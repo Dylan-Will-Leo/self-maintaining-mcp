@@ -60,8 +60,23 @@ export async function createMcpFixture(name: string, hooks?: FixtureHooks): Prom
   return module.createServer(hooks);
 }
 
-export async function connectClient(server: McpServer): Promise<Client> {
+export const FAKE_API_KEYS: ReadonlyMap<string, string> = new Map([
+  ['fake-key-alice-0000', 'alice'],
+  ['fake-key-support-bot-0000', 'support-bot'],
+]);
+
+export const fakeAuthenticate = (apiKey: string): Promise<string | undefined> => Promise.resolve(FAKE_API_KEYS.get(apiKey));
+
+export type ConnectOptions = { readonly apiKey?: string; readonly sessionId?: string };
+
+export async function connectClient(server: McpServer, { apiKey, sessionId }: ConnectOptions = {}): Promise<Client> {
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+  if (sessionId !== undefined) serverTransport.sessionId = sessionId;
+  if (apiKey !== undefined) {
+    const send = clientTransport.send.bind(clientTransport);
+    clientTransport.send = (message, options) =>
+      send(message, { ...options, authInfo: { token: apiKey, clientId: 'fixture-client', scopes: [] } });
+  }
   const client = new Client({ name: 'fixture-client', version: '1.0.0' });
   await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
   return client;

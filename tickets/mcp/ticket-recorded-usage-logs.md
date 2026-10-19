@@ -1,6 +1,6 @@
 # Recorded usage log fixtures
 
-Branch: `feature/adapt-fixtures--recorded-usage-logs`, from `epic/adapt-fixtures`. Phase 0, ticket 6 of 6. Depends on [healthy MCP fixture](../archive/mcp/ticket-healthy-mcp-fixture.md) and [usage middleware](ticket-usage-middleware.md).
+Branch: `feature/adapt-fixtures--recorded-usage-logs`, from `epic/adapt-fixtures`. Phase 0, ticket 6 of 6. Depends on [healthy MCP fixture](../archive/mcp/ticket-healthy-mcp-fixture.md) and [usage middleware](../archive/mcp/ticket-usage-middleware.md).
 
 ## What is the problem we are trying to solve?
 

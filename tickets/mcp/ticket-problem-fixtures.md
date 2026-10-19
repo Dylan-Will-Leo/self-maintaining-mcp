@@ -1,6 +1,6 @@
 # Problem MCP and config fixtures
 
-Branch: `feature/adapt-fixtures--problem-fixtures`, from `epic/adapt-fixtures`. Phase 0, ticket 5 of 6. Depends on [adapt schemas](../archive/mcp/ticket-adapt-schemas.md) and [healthy MCP fixture](../archive/mcp/ticket-healthy-mcp-fixture.md). Can run in parallel with [usage middleware](ticket-usage-middleware.md).
+Branch: `feature/adapt-fixtures--problem-fixtures`, from `epic/adapt-fixtures`. Phase 0, ticket 5 of 6. Depends on [adapt schemas](../archive/mcp/ticket-adapt-schemas.md) and [healthy MCP fixture](../archive/mcp/ticket-healthy-mcp-fixture.md). Can run in parallel with [usage middleware](../archive/mcp/ticket-usage-middleware.md).
 
 ## What is the problem we are trying to solve?
 
