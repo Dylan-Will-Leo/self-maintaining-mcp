@@ -258,7 +258,7 @@ Phase 0 unblocks everything and runs first, as epic `epic/adapt-fixtures`. Withi
 
 1. Scaffold the TypeScript toolchain and CI — [ticket](../../tickets/mcp/ticket-project-scaffold.md).
 2. Define the zod schemas, `config/healthy` and the fixture loaders — [ticket](../../tickets/archive/mcp/ticket-adapt-schemas.md).
-3. Build `mcp/healthy` — [ticket](../../tickets/mcp/ticket-healthy-mcp-fixture.md).
+3. Build `mcp/healthy` — [ticket](../../tickets/archive/mcp/ticket-healthy-mcp-fixture.md).
 4. Build `withUsage` with API key authentication — [ticket](../../tickets/mcp/ticket-usage-middleware.md).
 5. Build the problem `mcp/` and `config/` fixtures, in parallel with step 4 — [ticket](../../tickets/mcp/ticket-problem-fixtures.md).
 6. Write the session scripts and record the `logs/` fixtures — [ticket](../../tickets/mcp/ticket-recorded-usage-logs.md).

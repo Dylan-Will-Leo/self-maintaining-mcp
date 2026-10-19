@@ -5,3 +5,4 @@ export { type ServerConfig, ServerConfigSchema } from './server-config.js';
 export { type ToolSnapshot, ToolSnapshotSchema } from './tool-snapshot.js';
 export { type UsageEvent, UsageEventSchema } from './usage-event.js';
 export { parseUsageLog } from './usage-log.js';
+export type { SourceFile } from './source-file.js';

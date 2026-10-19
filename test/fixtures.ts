@@ -1,13 +1,18 @@
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
+import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { parse } from 'yaml';
 import type { z } from 'zod';
+import type { FixtureHooks } from '../fixtures/mcp/fixture-hooks.js';
 import {
   parseAdaptInput,
   parseUsageLog,
   type PermissionFile,
   PermissionFileSchema,
   type ServerConfig,
+  type SourceFile,
   ServerConfigSchema,
   type ToolSnapshot,
   ToolSnapshotSchema,
@@ -40,4 +45,33 @@ export async function loadConfigFixture(name: string): Promise<ConfigFixture> {
 
 export async function loadUsageLogFixture(name: string): Promise<UsageEvent[]> {
   return parseUsageLog(await readFile(fixturePath(`logs/${name}.jsonl`), 'utf8'));
+}
+
+type McpFixtureModule = { createServer: (hooks?: FixtureHooks) => McpServer };
+
+const isMcpFixtureModule = (module: unknown): module is McpFixtureModule =>
+  typeof module === 'object' && module !== null && 'createServer' in module && typeof module.createServer === 'function';
+
+export async function createMcpFixture(name: string, hooks?: FixtureHooks): Promise<McpServer> {
+  const module: unknown = await import(`../fixtures/mcp/${name}/server.ts`);
+  if (!isMcpFixtureModule(module)) {
+    throw new Error(`fixtures/mcp/${name}/server.ts does not export createServer`);
+  }
+  return module.createServer(hooks);
+}
+
+export async function connectClient(server: McpServer): Promise<Client> {
+  const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+  const client = new Client({ name: 'fixture-client', version: '1.0.0' });
+  await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
+  return client;
+}
+
+export async function connectMcpFixture(name: string, hooks?: FixtureHooks): Promise<Client> {
+  return connectClient(await createMcpFixture(name, hooks));
+}
+
+export async function loadMcpSourceFixture(name: string): Promise<SourceFile[]> {
+  const path = `mcp/${name}/server.ts`;
+  return [{ path: `fixtures/${path}`, content: await readFile(fixturePath(path), 'utf8') }];
 }

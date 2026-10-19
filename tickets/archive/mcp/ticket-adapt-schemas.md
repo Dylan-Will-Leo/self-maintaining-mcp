@@ -31,7 +31,7 @@ Add one zod schema per type in the plan, the `config/healthy` fixture, and loade
 - `config/healthy/`:
   - `server.yaml`: name `orders`, `transport: http`, host `127.0.0.1`, one allowed origin, `auth.kind: api-key`, `keysInQuery: false`, `maxKeyAgeDays: 90`, a rate limit.
   - `permissions.yaml`: `alice` with write scopes, `support-bot` with read scopes only. No wildcards, nothing expired.
-  - `tool-snapshot.yaml`: the four `mcp/healthy` tools (see [healthy MCP fixture](../../mcp/ticket-healthy-mcp-fixture.md)), written by hand for now.
+  - `tool-snapshot.yaml`: the four `mcp/healthy` tools (see [healthy MCP fixture](ticket-healthy-mcp-fixture.md)), written by hand for now.
 - `test/fixtures.ts` loaders, all returning parsed types:
   - `loadConfigFixture(name)` returns `{ config, permissions, toolSnapshot }`.
   - `loadUsageLogFixture(name)` returns `UsageEvent[]`.
