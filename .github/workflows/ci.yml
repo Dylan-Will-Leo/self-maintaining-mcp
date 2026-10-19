@@ -13,18 +13,36 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  ci:
-    runs-on: ubuntu-latest
+  build:
+    name: build (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
     steps:
       - uses: actions/checkout@v7
 
       - name: Validate repository structure
+        shell: pwsh
         run: |
-          test -f README.md
-          test -d plans
-          test -d tickets
+          if (-not (Test-Path "README.md" -PathType Leaf)) { throw "README.md is missing" }
+          if (-not (Test-Path "plans" -PathType Container)) { throw "plans directory is missing" }
+          if (-not (Test-Path "tickets" -PathType Container)) { throw "tickets directory is missing" }
 
       - name: Ensure markdown content exists
+        shell: pwsh
         run: |
-          markdown_files="$(find . -maxdepth 3 -type f -name '*.md' | wc -l)"
-          test "$markdown_files" -gt 0
+          $markdownFiles = Get-ChildItem -Path . -Recurse -File -Filter *.md | Measure-Object | Select-Object -ExpandProperty Count
+          if ($markdownFiles -le 0) { throw "No markdown files found" }
+
+  ci:
+    if: always()
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - if: needs.build.result != 'success'
+        run: |
+          echo "build result: ${{ needs.build.result }}"
+          exit 1
+      - run: echo "All builds passed"
