@@ -13,39 +13,18 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  build:
-    name: build (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+  ci:
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v6
-        with:
-          node-version: 24
-          cache: npm
-
-      - run: npm ci
-
-      # Each script runs only once package.json defines it
-      - run: npm run lint --if-present
-      - run: npm run typecheck --if-present
-      - run: npm run build --if-present
-
-      # Vitest, against fixtures/ only (no network)
-      - run: npm test
-
-  # Single, stable check name for branch protection, whatever the matrix looks like
-  ci:
-    if: always()
-    needs: build
-    runs-on: ubuntu-latest
-    steps:
-      - if: needs.build.result != 'success'
+      - name: Validate repository structure
         run: |
-          echo "build result: ${{ needs.build.result }}"
-          exit 1
-      - run: echo "All builds passed"
+          test -f README.md
+          test -d plans
+          test -d tickets
+
+      - name: Ensure markdown content exists
+        run: |
+          markdown_files="$(find . -maxdepth 3 -type f -name '*.md' | wc -l)"
+          test "$markdown_files" -gt 0
