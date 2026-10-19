@@ -27,11 +27,11 @@ Add the TypeScript toolchain so that every command in `.claude/CLAUDE.md` `## Co
 
 ## Definition of done
 
-- [ ] One smoke test, `test/toolchain.test.ts`, passes, so `vitest run` doesn't fail on zero tests
-- [ ] `npm ci`, `npm run lint`, `npm run typecheck`, `npm run build` and `npm test` pass locally
+- [x] One smoke test, `test/toolchain.test.ts`, passes, so `vitest run` doesn't fail on zero tests
+- [x] `npm ci`, `npm run lint`, `npm run typecheck`, `npm run build` and `npm test` pass locally
 - [ ] CI is green on Ubuntu, Windows and macOS
-- [ ] A `console.log` in `src/` fails lint
-- [ ] Any command that differs from `.claude/CLAUDE.md` `## Commands` is updated there
+- [x] A `console.log` in `src/` fails lint
+- [x] Any command that differs from `.claude/CLAUDE.md` `## Commands` is updated there
 
 ## Out of scope
 
