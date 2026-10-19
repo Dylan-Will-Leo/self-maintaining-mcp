@@ -1,6 +1,6 @@
 # Problem MCP and config fixtures
 
-Branch: `feature/adapt-fixtures--problem-fixtures`, from `epic/adapt-fixtures`. Phase 0, ticket 5 of 6. Depends on [adapt schemas](../archive/mcp/ticket-adapt-schemas.md) and [healthy MCP fixture](../archive/mcp/ticket-healthy-mcp-fixture.md). Can run in parallel with [usage middleware](ticket-usage-middleware.md).
+Branch: `feature/adapt-fixtures--problem-fixtures`, from `epic/adapt-fixtures`. Phase 0, ticket 5 of 6. Depends on [adapt schemas](ticket-adapt-schemas.md) and [healthy MCP fixture](ticket-healthy-mcp-fixture.md). Can run in parallel with [usage middleware](../../mcp/ticket-usage-middleware.md).
 
 ## What is the problem we are trying to solve?
 
@@ -41,13 +41,13 @@ Config fixtures are copies of `config/healthy`:
 
 ## Definition of done
 
-- [ ] Tests written first (TDD) and passing: every MCP fixture connects and lists its tools, and every config fixture parses with `loadConfigFixture`
-- [ ] A `diffFromHealthy` test per fixture shows only the intended change
-- [ ] `mcp/healthy` and `config/healthy` are unchanged, and `diffFromHealthy` on them is empty
-- [ ] `fixtures/README.md` lists every fixture in one line
-- [ ] No real secrets: a secret scan of `fixtures/` finds only `fake-` values
-- [ ] Typecheck, lint and tests pass
-- [ ] The [MCP fixtures list](../../plans/MCP/OVERVIEW.md#fixtures) matches what was built
+- [x] Tests written first (TDD) and passing: every MCP fixture connects and lists its tools, and every config fixture parses with `loadConfigFixture`
+- [x] A `diffFromHealthy` test per fixture shows only the intended change
+- [x] `mcp/healthy` and `config/healthy` are unchanged, and `diffFromHealthy` on them is empty
+- [x] `fixtures/README.md` lists every fixture in one line
+- [x] No real secrets: a secret scan of `fixtures/` finds only `fake-` values
+- [x] Typecheck, lint and tests pass
+- [x] The [MCP fixtures list](../../../plans/MCP/OVERVIEW.md#fixtures) matches what was built
 
 ## Out of scope
 

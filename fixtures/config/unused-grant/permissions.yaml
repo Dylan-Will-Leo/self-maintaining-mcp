@@ -1,0 +1,14 @@
+grants:
+  - userId: alice
+    scopes:
+      - tools:get_order
+      - tools:list_orders
+      - tools:create_refund
+      - tools:delete_order
+  - userId: support-bot
+    scopes:
+      - tools:get_order
+      - tools:list_orders
+  - userId: bob
+    scopes:
+      - tools:get_order
