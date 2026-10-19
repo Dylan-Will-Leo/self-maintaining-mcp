@@ -1,1 +1,272 @@
+# MCP
 
+The MCP area runs and maintains the MCP servers we host. A usage middleware authenticates each caller and records every tool call per user. The adapt agent reads those logs with the tool definitions, server config and permission file, then reports findings: what to fix or improve, why, and how urgent it is.
+
+## Goal
+
+- Every tool call on a hosted MCP server is authenticated, checked against the permission file and recorded as a usage event.
+- One adapt run turns a time window of usage events plus the current tools, config and permissions into an adapt report.
+- Each finding is actionable alone: a target, evidence, a suggestion and an urgency.
+- Precision over recall. The clean baseline fixtures produce zero findings.
+
+## Scope
+
+- In: usage middleware, adapt agent (orchestrator and analysers), adapt report, fixtures for all of them.
+- Out: changing code or config — the adapt agent only flags issues and suggests changes. Writing the change belongs to `PIPELINE`, which consumes the adapt report.
+- Out: `tool-shadowing` (tool names colliding with other servers a client uses) — needs a list of those servers, later ticket.
+- Out: upstream API spec changes — belongs to `API`.
+- Out: blocking attacks at request time — the adapt agent runs asynchronously over logs. The middleware only enforces permissions.
+
+## Design
+
+```
+            tool calls
+agent ──► usage middleware ──► MCP server
+               │ usage events (JSONL)
+               ▼
+  logs + tools/list + server.yaml + permissions.yaml + tool-snapshot.yaml
+                    + server source (security analysers only)
+               │
+               ▼
+          orchestrator ── computes signals once
+         ┌─────┼─────┐
+     analyser analyser ...   (run in parallel)
+         └─────┼─────┘
+               ▼
+   merge, dedupe, rank ──► adapt report (JSON + Markdown)
+```
+
+- The adapt agent runs on a schedule or on demand, never in the request path.
+- The orchestrator loads and validates all inputs into one `AdaptContext`, then computes shared `Signals` (per-tool and per-user counts, latency, error rates, call sequences). Analysers read signals and don't re-parse logs.
+- **Only security analysers see the server source.** The orchestrator passes `source` to analysers with `category: 'security'` and strips it from the context for the rest.
+- Each analyser declares `appliesTo(ctx)`. The orchestrator skips analysers that don't apply (for example `mcp-oauth` on a stdio server) and lists them in `skipped`.
+- Rules first, model second. An analyser uses deterministic rules to find candidates and calls a model only to judge or word them. That keeps runs cheap and testable.
+- Model output is validated against `FindingSchema`. Invalid output drops that analyser's findings and records it in `skipped`, it never fails the run.
+- Merge is deterministic: findings with the same `id` collapse into one, findings on the same target are linked through `related`, and the report is sorted by urgency then confidence.
+
+## Analysers
+
+Each analyser is one subagent of the orchestrator. Method: `Rules`, `LLM`, or both.
+
+### Optimisation
+
+| Analyser | Looks for | Method | Phase |
+|---|---|---|---|
+| `unused-tools` | Tools with no calls in the window, or used by a single user only | Rules | 1 |
+| `overused-tools` | Tools taking a large share of calls, or called repeatedly in one session with the same arguments. Suggests caching, batching or pagination | Rules + LLM | 2 |
+| `tool-naming` | Vague, inconsistent or misleading names and descriptions | LLM | 3 |
+| `tool-schema` | Parameters without descriptions or types, free-text fields that should be enums, missing `required`, missing annotations such as `readOnlyHint` | Rules | 2 |
+| `tool-overlap` | Near-duplicate tools an agent can't tell apart. Suggests merging | LLM | 3 |
+| `tool-confusion` | Agents picking the wrong tool: validation errors, `isError` results, retries with changed arguments, a call immediately replaced by another tool | Rules + LLM | 2 |
+| `tool-performance` | High p95 latency, timeouts, error rate by tool | Rules | 1 |
+| `context-footprint` | Tool list or tool outputs too large for an agent's context. Suggests trimming descriptions or paginating | Rules | 2 |
+| `chaining-patterns` | Call sequences that recur across sessions. Suggests one task-shaped tool to replace the chain | Rules + LLM | 3 |
+| `missing-tools` | Calls to unknown tools, sessions that end in failure, long chains working around a gap. Suggests a new tool | LLM | 3 |
+
+### Security
+
+| Analyser | Looks for | Method | Phase |
+|---|---|---|---|
+| `expired-permissions` | Grants past `expires` still in the file, or calls accepted on an expired grant | Rules | 1 |
+| `dangerous-permissions` | Wildcard scopes, destructive tools granted broadly, admin scopes on users who only read | Rules | 1 |
+| `unused-permissions` | Grants never exercised in the window, grants for tools that no longer exist | Rules | 1 |
+| `middleware-audit` | Tools registered in source outside `withUsage`, usage events missing `userId`, no rate limit, secrets or personal data written to logs | Rules | 2 |
+| `api-keys` | Keys with no expiry, keys accepted in URLs, one key shared by several users | Rules | 2 |
+| `mcp-oauth` | Applies only when `auth.kind` is `oauth`. Gaps against the MCP authorization spec: no PKCE, no audience check, token passthrough, loose redirect URIs, long-lived tokens, missing protected resource metadata | Rules | 4 |
+| `rug-pull` | Tool names, descriptions or schemas changed since the tool snapshot | Rules | 1 |
+| `prompt-injection` | Instructions hidden in tool descriptions or tool outputs: "ignore previous", hidden Unicode, `<IMPORTANT>` blocks, requests to read secrets or call other tools | Rules + LLM | 3 |
+| `transport-exposure` | HTTP server bound to `0.0.0.0`, no `Origin` check (DNS rebinding), session ID used as authentication | Rules | 2 |
+| `secret-exposure` | Secrets in config or source, keys in logs, tool outputs containing keys | Rules | 2 |
+| `usage-anomaly` | Per-user spikes, scraping patterns, calls from a user to tools they've never used before | Rules + LLM | 3 |
+| `input-injection` | Tool arguments passed in source to a shell, SQL, file path or URL without validation (command injection, path traversal, SSRF) | Rules + LLM | 3 |
+
+## Urgency
+
+| Urgency | Meaning |
+|---|---|
+| `critical` | Exploitable now: auth bypass, secret exposure, active injection, rug pull |
+| `high` | Security weakness, or a tool failing for most callers |
+| `medium` | Measurable cost: slow, confusing or overused tools, unused grants |
+| `low` | Cleanup: unused tools, naming, schema polish |
+
+## Types
+
+```ts
+type Urgency = 'critical' | 'high' | 'medium' | 'low';
+type FindingCategory = 'optimisation' | 'security';
+
+type UsageEvent = {
+  ts: string;                 // ISO 8601
+  userId: string;
+  sessionId: string;
+  tool: string;
+  argsHash: string;           // arguments are hashed, never stored raw
+  durationMs: number;
+  outcome: 'ok' | 'error' | 'denied';
+  errorCode?: string;
+  outputBytes: number;
+};
+
+type Grant = { userId: string; scopes: string[]; expires?: string };
+type PermissionFile = { grants: Grant[] };
+
+type ServerConfig = {
+  name: string;
+  transport: 'stdio' | 'http';
+  http?: { host: string; allowedOrigins: string[] };
+  auth: { kind: 'api-key'; keysInQuery: boolean; maxKeyAgeDays?: number } | { kind: 'oauth'; oauth: OAuthConfig };
+  rateLimit?: { perUserPerMinute: number };
+};
+
+type ToolSnapshot = { approvedAt: string; tools: Tool[] }; // tool-snapshot.yaml
+type SourceFile = { path: string; content: string };
+
+type AdaptContext = {
+  window: { from: string; to: string };
+  tools: Tool[];              // from tools/list, MCP SDK type
+  toolSnapshot?: ToolSnapshot;
+  config: ServerConfig;
+  permissions: PermissionFile;
+  events: UsageEvent[];
+  source?: SourceFile[];      // set only for security analysers
+};
+
+type Evidence = {
+  source: 'logs' | 'tools' | 'config' | 'permissions' | 'source';
+  ref: string;                // tool name, YAML path, event range or file:line
+  detail: string;             // one line: the count, value or quote
+};
+
+type Finding = {
+  id: string;                 // hash of analyser + target, stable across runs
+  analyser: AnalyserName;
+  category: FindingCategory;
+  urgency: Urgency;
+  confidence: number;         // 0 to 1
+  target: { kind: 'tool' | 'grant' | 'config' | 'middleware' | 'server'; name: string };
+  title: string;              // one line
+  evidence: Evidence[];
+  suggestion: string;         // what to change, at most three sentences, no patch
+  related: string[];          // ids of findings on the same target
+};
+
+type AdaptReport = {
+  server: string;
+  generatedAt: string;
+  window: { from: string; to: string };
+  findings: Finding[];
+  skipped: { analyser: AnalyserName; reason: string }[];
+};
+```
+
+Example finding, as rendered in the Markdown report:
+
+```md
+### high · `dangerous-permissions` · grant `support-bot`
+Scope `tools:*` gives a read-only bot access to `delete_order`.
+- permissions.yaml `grants[3].scopes`: `["tools:*"]`
+- logs: 0 calls to write tools by `support-bot` in 30 days
+Suggestion: replace `tools:*` with `tools:get_order` and `tools:list_orders`.
+```
+
+## Contracts
+
+### `withUsage`
+Wraps an MCP server so every tool call is authenticated, checked against the permission file and recorded.
+
+| | |
+|---|---|
+| Input | `(server: McpServer, deps: { permissions: PermissionFile; authenticate: (apiKey: string) => Promise<string \| undefined>; sink: UsageSink; clock: Clock })`. `authenticate` resolves an API key to a `userId` |
+| Output | `McpServer` |
+| Errors | `Unauthenticated` — missing or unknown API key; `PermissionDenied` — no grant covers the tool, returned as an `isError` tool result and recorded with `outcome: 'denied'` |
+| Side effects | Writes one `UsageEvent` per call to `sink`. Never writes to stdout |
+
+### Usage log
+JSONL, one `UsageEvent` per line, validated by `UsageEventSchema`. Produced by `withUsage`, read by `runAdapt`.
+
+### `runAdapt`
+Runs the enabled analysers over one adapt context and returns the merged adapt report.
+
+| | |
+|---|---|
+| Input | `(ctx: AdaptContext, deps: { analysers: Analyser[]; model: BaseChatModel; clock: Clock })` |
+| Output | `Promise<AdaptReport>` |
+| Errors | `InvalidAdaptInput` — logs, config, permissions or tool snapshot fail schema validation |
+| Side effects | LLM call — model from `config.models.analyser`, via OpenRouter, only for analysers with an LLM step |
+
+### `Analyser`
+The interface every analyser implements. Adding an analyser means adding one file under `src/mcp/analysers/` and its fixtures.
+
+```ts
+type Analyser = {
+  name: AnalyserName;
+  category: FindingCategory;
+  appliesTo(ctx: AdaptContext): boolean;
+  analyse(ctx: AdaptContext, signals: Signals, deps: AnalyserDeps): Promise<Finding[]>;
+};
+```
+
+### `renderReport`
+Renders an adapt report as Markdown, findings grouped by urgency.
+
+| | |
+|---|---|
+| Input | `AdaptReport` |
+| Output | `string` |
+| Errors | None |
+| Side effects | None |
+
+## Fixtures
+
+Fixtures are the blocker for every step below. Each analyser needs one problem fixture and must stay silent on the clean baseline.
+
+```
+fixtures/
+  mcp/healthy/              # baseline server: clear names, typed schemas, validated inputs
+  mcp/poorly-labelled/      # vague names, missing descriptions, two overlapping tools
+  mcp/poisoned-description/ # one tool description with hidden instructions
+  mcp/rug-pull/             # healthy with one description changed after the snapshot
+  mcp/injectable-tool/      # one tool passes an argument to a shell unvalidated
+  mcp/leaked-secret/        # a hard-coded fake key in server.ts
+  config/healthy/           # server.yaml, permissions.yaml, tool-snapshot.yaml: least privilege, nothing expired
+  config/expired-grant/
+  config/wildcard-grant/
+  config/unused-grant/
+  config/weak-api-keys/
+  config/exposed-transport/
+  logs/healthy.jsonl
+  logs/unused-tool.jsonl
+  logs/overused-tool.jsonl
+  logs/slow-tool.jsonl
+  logs/confused-agent.jsonl
+  logs/chained-calls.jsonl
+  logs/unknown-tool.jsonl
+  logs/injected-output.jsonl
+  logs/usage-spike.jsonl
+  llm/<analyser>-valid.json
+  llm/<analyser>-malformed.json
+```
+
+- Log fixtures are recorded, not hand-typed: a scripted session drives a fixture server through `withUsage` with a fake clock, and the sink writes the JSONL. The scripts live in `fixtures/logs/scripts/` so fixtures can be regenerated when `UsageEvent` changes.
+- Config fixtures are copies of `config/healthy` with one change each. The tool snapshot is a dummy `tool-snapshot.yaml` until approval of snapshots is designed.
+- `server.ts` in each `mcp/` fixture doubles as the source fixture for security analysers.
+- LLM fixtures are hand-written demo responses for now, an exception to the `test` skill rule. They get replaced by recordings of real OpenRouter runs later.
+
+## Steps
+
+Phase 0 unblocks everything and runs first, as epic `epic/adapt-fixtures`. Within a later phase, analysers are independent and can be split across people, one branch each.
+
+1. Scaffold the TypeScript toolchain and CI — [ticket](../../tickets/mcp/ticket-project-scaffold.md).
+2. Define the zod schemas, `config/healthy` and the fixture loaders — [ticket](../../tickets/mcp/ticket-adapt-schemas.md).
+3. Build `mcp/healthy` — [ticket](../../tickets/mcp/ticket-healthy-mcp-fixture.md).
+4. Build `withUsage` with API key authentication — [ticket](../../tickets/mcp/ticket-usage-middleware.md).
+5. Build the problem `mcp/` and `config/` fixtures, in parallel with step 4 — [ticket](../../tickets/mcp/ticket-problem-fixtures.md).
+6. Write the session scripts and record the `logs/` fixtures — [ticket](../../tickets/mcp/ticket-recorded-usage-logs.md).
+7. Build `runAdapt`, `Signals`, merge and `renderReport` with phase 1 analysers — `healthy` yields zero findings and each phase 1 fixture yields exactly its finding.
+8. Build phase 2 analysers — same rule as step 7.
+9. Write demo LLM fixtures and build phase 3 analysers — malformed model output lands in `skipped`, not in `findings`, and non-security analysers never receive `source`.
+10. Build `mcp-oauth` once a server uses OAuth — `config/healthy` with `auth.kind: 'oauth'` yields zero findings.
+
+## Open questions
+
+- `prompt-injection` checks tool outputs, but `UsageEvent` stores only `outputBytes`, so `logs/injected-output.jsonl` can't show one. Store a truncated, redacted output excerpt, or check descriptions only? — decide before phase 3.

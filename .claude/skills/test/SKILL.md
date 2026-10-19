@@ -15,7 +15,8 @@ We build tools for MCP servers and APIs. Every test runs against dummy MCP serve
 fixtures/
   mcp/<name>/        # dummy MCP servers: server.ts + expected tools/resources
   api/<name>/        # dummy APIs: openapi.yaml + recorded responses (*.json)
-  logs/<name>.jsonl  # sample logs: MCP JSON-RPC traffic, API request logs
+  config/<name>/     # server.yaml + permissions.yaml for one MCP server
+  logs/<name>.jsonl  # sample logs: MCP JSON-RPC traffic, API request logs, usage logs
   llm/<name>.json    # recorded model responses (OpenRouter, via LangChain)
 ```
 

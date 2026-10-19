@@ -1,1 +1,24 @@
+# Self-maintaining MCP
 
+A team of AI agents that maintains, improves and optimises MCP servers and integrates API changes. Areas: [API](API/OVERVIEW.md), [MCP](MCP/OVERVIEW.md), [PIPELINE](PIPELINE/OVERVIEW.md).
+
+## Glossary
+
+| Term | Meaning |
+|---|---|
+| Usage middleware | Layer in front of an MCP server that authenticates each caller, enforces the permission file and records usage events. `withUsage` in code |
+| Usage event | One recorded tool call: who, which tool, how long, what outcome. `UsageEvent` |
+| Usage log | JSONL file of usage events |
+| Permission file | `permissions.yaml`: the grants that say which user may call which tools |
+| Grant | One entry in the permission file: a user, its scopes and an optional expiry |
+| Server config | `server.yaml`: transport, auth and rate-limit settings of one MCP server |
+| API key | Secret a caller sends to the usage middleware, which resolves it to a user |
+| Tool snapshot | `tool-snapshot.yaml`: the last approved copy of a server's tool definitions, used to detect rug pulls |
+| Adapt agent | The asynchronous agent that reviews an MCP server and reports findings. An orchestrator plus analysers |
+| Orchestrator | The part of the adapt agent that loads inputs, runs analysers and merges their findings |
+| Analyser | One subagent of the orchestrator that checks one concern, such as `unused-tools` |
+| Signals | Statistics computed once from usage events and shared by all analysers |
+| Finding | One issue an analyser reports, with evidence, a suggestion and an urgency |
+| Urgency | How soon a finding should be acted on: `critical`, `high`, `medium` or `low` |
+| Adapt report | The output of one adapt run: all findings for one server and time window |
+| Rug pull | A tool whose definition changes after users approved it |
