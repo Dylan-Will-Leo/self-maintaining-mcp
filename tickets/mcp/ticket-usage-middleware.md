@@ -1,6 +1,6 @@
 # Usage middleware
 
-Branch: `feature/adapt-fixtures--usage-middleware`, from `epic/adapt-fixtures`. Phase 0, ticket 4 of 6. Depends on [adapt schemas](../archive/mcp/ticket-adapt-schemas.md) and [healthy MCP fixture](ticket-healthy-mcp-fixture.md).
+Branch: `feature/adapt-fixtures--usage-middleware`, from `epic/adapt-fixtures`. Phase 0, ticket 4 of 6. Depends on [adapt schemas](../archive/mcp/ticket-adapt-schemas.md) and [healthy MCP fixture](../archive/mcp/ticket-healthy-mcp-fixture.md).
 
 ## What is the problem we are trying to solve?
 
