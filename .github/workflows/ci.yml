@@ -19,65 +19,24 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: ubuntu-latest
-            mvnw: ./mvnw
-          - os: windows-latest
-            mvnw: .\mvnw.cmd
-          - os: macos-latest
-            mvnw: ./mvnw
+        os: [ubuntu-latest, windows-latest, macos-latest]
     steps:
       - uses: actions/checkout@v7
 
-      - uses: actions/setup-java@v6
+      - uses: actions/setup-node@v6
         with:
-          distribution: temurin
-          java-version: 21
-          cache: maven
+          node-version: 24
+          cache: npm
 
-      # Tests (Surefire *Test, Failsafe *IT) and spotless:check
-      - run: ${{ matrix.mvnw }} -B -ntp verify
+      - run: npm ci
 
-      # Packages the CLI zip the same way a release does (what brew and scoop install), then runs its launcher
-      - name: Assemble release zip
-        run: ${{ matrix.mvnw }} -B -ntp -N jreleaser:assemble
+      # Each script runs only once package.json defines it
+      - run: npm run lint --if-present
+      - run: npm run typecheck --if-present
+      - run: npm run build --if-present
 
-      - name: Run packaged CLI (Linux)
-        if: runner.os == 'Linux'
-        run: |
-          unzip -q target/jreleaser/assemble/stealth/java-archive/stealth-*.zip -d target/smoke
-          stealth=$(echo target/smoke/stealth-*/bin/stealth)
-          "$stealth" --version
-          "$stealth" doctor fixtures/boot4-clean
-
-      - name: Run packaged CLI (Windows)
-        if: runner.os == 'Windows'
-        run: |
-          $zip = Get-ChildItem target/jreleaser/assemble/stealth/java-archive/stealth-*.zip
-          Expand-Archive -Path $zip.FullName -DestinationPath target/smoke
-          $stealth = (Get-ChildItem target/smoke/stealth-*/bin/stealth.bat).FullName
-          & $stealth --version
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          & $stealth doctor fixtures/boot4-clean
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
-      - name: Run packaged CLI (macOS)
-        if: runner.os == 'macOS'
-        run: |
-          unzip -q target/jreleaser/assemble/stealth/java-archive/stealth-*.zip -d target/smoke
-          stealth=$(echo target/smoke/stealth-*/bin/stealth)
-          "$stealth" --version
-          "$stealth" doctor fixtures/boot4-clean
-
-      - name: Upload test reports
-        if: failure()
-        uses: actions/upload-artifact@v7
-        with:
-          name: test-reports-${{ matrix.os }}
-          path: |
-            **/target/surefire-reports/
-            **/target/failsafe-reports/
-          if-no-files-found: ignore
+      # Vitest, against fixtures/ only (no network)
+      - run: npm test
 
   # Single, stable check name for branch protection, whatever the matrix looks like
   ci:
