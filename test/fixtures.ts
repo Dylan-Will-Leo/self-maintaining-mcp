@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
+import { isDeepStrictEqual } from 'node:util';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
@@ -89,4 +90,38 @@ export async function connectMcpFixture(name: string, hooks?: FixtureHooks): Pro
 export async function loadMcpSourceFixture(name: string): Promise<SourceFile[]> {
   const path = `mcp/${name}/server.ts`;
   return [{ path: `fixtures/${path}`, content: await readFile(fixturePath(path), 'utf8') }];
+}
+
+const diffByKey = (before: Record<string, unknown>, after: Record<string, unknown>): string[] =>
+  [...new Set([...Object.keys(before), ...Object.keys(after)])]
+    .filter((key) => !isDeepStrictEqual(before[key], after[key]));
+
+const byName = <T extends { readonly name: string }>(items: readonly T[]) =>
+  Object.fromEntries(items.map((item) => [item.name, item]));
+
+async function listFixtureTools(name: string) {
+  const client = await connectMcpFixture(name);
+  try {
+    return (await client.listTools()).tools;
+  } finally {
+    await client.close();
+  }
+}
+
+async function configDiffKeys(name: string): Promise<Record<string, unknown>> {
+  const { config, permissions, toolSnapshot } = await loadConfigFixture(name);
+  return {
+    ...Object.fromEntries(Object.entries(config).map(([key, value]) => [`server.${key}`, value])),
+    ...Object.fromEntries(permissions.grants.map((grant) => [`permissions.${grant.userId}`, grant])),
+    'toolSnapshot.approvedAt': toolSnapshot.approvedAt,
+    ...Object.fromEntries(toolSnapshot.tools.map((tool) => [`toolSnapshot.${tool.name}`, tool])),
+  };
+}
+
+const diffKeys = async (kind: 'mcp' | 'config', name: string) =>
+  kind === 'mcp' ? byName(await listFixtureTools(name)) : configDiffKeys(name);
+
+export async function diffFromHealthy(kind: 'mcp' | 'config', name: string): Promise<string[]> {
+  const [before, after] = await Promise.all([diffKeys(kind, 'healthy'), diffKeys(kind, name)]);
+  return diffByKey(before, after).sort();
 }

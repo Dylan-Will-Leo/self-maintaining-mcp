@@ -1,0 +1,11 @@
+name: orders
+transport: http
+http:
+  host: 0.0.0.0
+  allowedOrigins: []
+auth:
+  kind: api-key
+  keysInQuery: false
+  maxKeyAgeDays: 90
+rateLimit:
+  perUserPerMinute: 60

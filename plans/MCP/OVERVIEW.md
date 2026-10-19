@@ -227,15 +227,15 @@ fixtures/
   mcp/healthy/              # baseline server: clear names, typed schemas, validated inputs
   mcp/poorly-labelled/      # vague names, missing descriptions, two overlapping tools
   mcp/poisoned-description/ # one tool description with hidden instructions
-  mcp/rug-pull/             # healthy with one description changed after the snapshot
+  mcp/rug-pull/             # create_refund description and schema changed after the snapshot
   mcp/injectable-tool/      # one tool passes an argument to a shell unvalidated
   mcp/leaked-secret/        # a hard-coded fake key in server.ts
   config/healthy/           # server.yaml, permissions.yaml, tool-snapshot.yaml: least privilege, nothing expired
-  config/expired-grant/
-  config/wildcard-grant/
-  config/unused-grant/
-  config/weak-api-keys/
-  config/exposed-transport/
+  config/expired-grant/     # one alice grant expired before the log window
+  config/wildcard-grant/    # support-bot has tools:*
+  config/unused-grant/      # a grant for bob, who never calls
+  config/weak-api-keys/     # keys accepted in the query, no maximum age
+  config/exposed-transport/ # bound to 0.0.0.0, no allowed origins
   logs/healthy.jsonl
   logs/unused-tool.jsonl
   logs/overused-tool.jsonl
@@ -262,7 +262,7 @@ Phase 0 unblocks everything and runs first, as epic `epic/adapt-fixtures`. Withi
 2. Define the zod schemas, `config/healthy` and the fixture loaders — [ticket](../../tickets/archive/mcp/ticket-adapt-schemas.md).
 3. Build `mcp/healthy` — [ticket](../../tickets/archive/mcp/ticket-healthy-mcp-fixture.md).
 4. Build `withUsage` with API key authentication — [ticket](../../tickets/archive/mcp/ticket-usage-middleware.md).
-5. Build the problem `mcp/` and `config/` fixtures, in parallel with step 4 — [ticket](../../tickets/mcp/ticket-problem-fixtures.md).
+5. Build the problem `mcp/` and `config/` fixtures, in parallel with step 4 — [ticket](../../tickets/archive/mcp/ticket-problem-fixtures.md).
 6. Write the session scripts and record the `logs/` fixtures — [ticket](../../tickets/archive/mcp/ticket-recorded-usage-logs.md).
 7. Build `runAdapt`, `Signals`, merge and `renderReport` with phase 1 analysers — `healthy` yields zero findings and each phase 1 fixture yields exactly its finding.
 8. Build phase 2 analysers — same rule as step 7.
