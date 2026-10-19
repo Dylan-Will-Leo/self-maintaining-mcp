@@ -16,7 +16,7 @@ Review the current uncommitted changes (or a specific file if provided via `$ARG
    git diff --cached
    ```
 
-2. **Before a ticket commit**, check that the diff holds that ticket only, nothing from another ticket, and that every item in its definition of done is met. Report anything missing as an error.
+2. **Before a ticket commit**, check that the diff holds that ticket only, nothing from another ticket, and that every item in its definition of done is met **and ticked** in the ticket file, with the ticket moved to `tickets/archive/<area>/`. Report anything missing as an error. Draft the commit message body from what a reviewer should know: deviations from the ticket, decisions, risks, follow-ups.
 
 3. **Review each changed file** against these conventions:
 

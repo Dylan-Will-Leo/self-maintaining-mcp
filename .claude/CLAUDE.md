@@ -14,7 +14,8 @@ A team of AI agents that maintains, improves and optimises MCP servers and integ
 ```
 plans/OVERVIEW.md          # goal, areas, glossary
 plans/<AREA>/OVERVIEW.md   # API, MCP, PIPELINE: scope, types, contracts
-tickets/<area>/ticket-<slug>.md
+tickets/<area>/ticket-<slug>.md          # open tickets
+tickets/archive/<area>/ticket-<slug>.md  # done tickets: the log of past work
 fixtures/                  # dummy MCP servers, API specs, logs, recorded LLM responses
 src/<area>/                # code, tests next to source as <file>.test.ts
 .claude/skills/            # project skills, see below
@@ -39,9 +40,11 @@ Use the project skill for the task instead of improvising. Each skill holds the 
 2. Write the failing test first, against `fixtures/` (`test`).
 3. Write the minimum code to pass, then refactor with the tests green.
 4. Run lint, typecheck and tests (commands below).
+   Throughout: tick each definition of done item in the ticket file as soon as it's met (`ticket`).
 5. Review the diff against the conventions (`review`) and delete comments that don't earn their keep.
 6. Update any plan or doc the change affects (`docs`).
-7. Commit the ticket as **one commit** on its own branch, after `review` finds no errors. Then start the next ticket.
+7. When every definition of done item is ticked, move the ticket to `tickets/archive/<area>/` (`ticket`).
+8. Commit the ticket as **one commit** on its own branch, after `review` finds no errors. The message body lists what a reviewer should know. Then start the next ticket.
 
 ## Commands
 
