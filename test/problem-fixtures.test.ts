@@ -24,8 +24,8 @@ const CONFIG_FIXTURES = [
 
 const sourceLinesAddedToHealthy = async (name: string) => {
   const [[healthy], [fixture]] = await Promise.all([loadMcpSourceFixture('healthy'), loadMcpSourceFixture(name)]);
-  const healthyLines = new Set(healthy?.content.split('\n'));
-  return fixture?.content.split('\n').filter((line) => !healthyLines.has(line));
+  const healthyLines = new Set(healthy?.content.split(/\r?\n/));
+  return fixture?.content.split(/\r?\n/).filter((line) => !healthyLines.has(line));
 };
 
 describe('mcp problem fixtures', () => {
