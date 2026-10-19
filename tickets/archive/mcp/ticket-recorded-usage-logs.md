@@ -1,6 +1,6 @@
 # Recorded usage log fixtures
 
-Branch: `feature/adapt-fixtures--recorded-usage-logs`, from `epic/adapt-fixtures`. Phase 0, ticket 6 of 6. Depends on [healthy MCP fixture](../archive/mcp/ticket-healthy-mcp-fixture.md) and [usage middleware](../archive/mcp/ticket-usage-middleware.md).
+Branch: `feature/adapt-fixtures--recorded-usage-logs`, from `epic/adapt-fixtures`. Phase 0, ticket 6 of 6. Depends on [healthy MCP fixture](ticket-healthy-mcp-fixture.md) and [usage middleware](ticket-usage-middleware.md).
 
 ## What is the problem we are trying to solve?
 
@@ -37,13 +37,13 @@ Record each log by running a scripted session through `withUsage` on `mcp/health
 
 ## Definition of done
 
-- [ ] Tests written first (TDD) and passing: each scenario re-recorded in memory equals its committed `.jsonl` (`toEqual`), so the logs regenerate identically
-- [ ] Every event in every log parses with `UsageEventSchema`
-- [ ] A test per scenario checks its defining property, for example no `delete_order` events in `unused-tool`
-- [ ] `healthy` has no unknown tools, no `denied` or `error` outcomes, and p95 under 300 ms
-- [ ] `fixtures/README.md` lists every log in one line
-- [ ] Typecheck, lint and tests pass
-- [ ] The [MCP fixtures list](../../plans/MCP/OVERVIEW.md#fixtures) matches what was built
+- [x] Tests written first (TDD) and passing: each scenario re-recorded in memory equals its committed `.jsonl` (`toEqual`), so the logs regenerate identically
+- [x] Every event in every log parses with `UsageEventSchema`
+- [x] A test per scenario checks its defining property, for example no `delete_order` events in `unused-tool`
+- [x] `healthy` has no unknown tools, no `denied` or `error` outcomes, and p95 under 300 ms
+- [x] `fixtures/README.md` lists every log in one line
+- [x] Typecheck, lint and tests pass
+- [x] The [MCP fixtures list](../../../plans/MCP/OVERVIEW.md#fixtures) matches what was built
 
 ## Out of scope
 

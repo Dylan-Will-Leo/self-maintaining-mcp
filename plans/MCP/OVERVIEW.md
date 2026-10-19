@@ -243,7 +243,7 @@ fixtures/
   logs/confused-agent.jsonl
   logs/chained-calls.jsonl
   logs/unknown-tool.jsonl
-  logs/injected-output.jsonl
+  logs/injected-output.jsonl # not built: see open questions
   logs/usage-spike.jsonl
   llm/<analyser>-valid.json
   llm/<analyser>-malformed.json
@@ -263,7 +263,7 @@ Phase 0 unblocks everything and runs first, as epic `epic/adapt-fixtures`. Withi
 3. Build `mcp/healthy` — [ticket](../../tickets/archive/mcp/ticket-healthy-mcp-fixture.md).
 4. Build `withUsage` with API key authentication — [ticket](../../tickets/archive/mcp/ticket-usage-middleware.md).
 5. Build the problem `mcp/` and `config/` fixtures, in parallel with step 4 — [ticket](../../tickets/mcp/ticket-problem-fixtures.md).
-6. Write the session scripts and record the `logs/` fixtures — [ticket](../../tickets/mcp/ticket-recorded-usage-logs.md).
+6. Write the session scripts and record the `logs/` fixtures — [ticket](../../tickets/archive/mcp/ticket-recorded-usage-logs.md).
 7. Build `runAdapt`, `Signals`, merge and `renderReport` with phase 1 analysers — `healthy` yields zero findings and each phase 1 fixture yields exactly its finding.
 8. Build phase 2 analysers — same rule as step 7.
 9. Write demo LLM fixtures and build phase 3 analysers — malformed model output lands in `skipped`, not in `findings`, and non-security analysers never receive `source`.
