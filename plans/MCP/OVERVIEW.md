@@ -114,7 +114,7 @@ type ServerConfig = {
   name: string;
   transport: 'stdio' | 'http';
   http?: { host: string; allowedOrigins: string[] };
-  auth: { kind: 'api-key'; keysInQuery: boolean; maxKeyAgeDays?: number } | { kind: 'oauth'; oauth: OAuthConfig };
+  auth: { kind: 'api-key'; keysInQuery: boolean; maxKeyAgeDays?: number } | { kind: 'oauth'; oauth: OAuthConfig }; // OAuthConfig is defined with mcp-oauth, phase 4. Until then ServerConfigSchema accepts api-key only
   rateLimit?: { perUserPerMinute: number };
 };
 
@@ -257,7 +257,7 @@ fixtures/
 Phase 0 unblocks everything and runs first, as epic `epic/adapt-fixtures`. Within a later phase, analysers are independent and can be split across people, one branch each.
 
 1. Scaffold the TypeScript toolchain and CI — [ticket](../../tickets/mcp/ticket-project-scaffold.md).
-2. Define the zod schemas, `config/healthy` and the fixture loaders — [ticket](../../tickets/mcp/ticket-adapt-schemas.md).
+2. Define the zod schemas, `config/healthy` and the fixture loaders — [ticket](../../tickets/archive/mcp/ticket-adapt-schemas.md).
 3. Build `mcp/healthy` — [ticket](../../tickets/mcp/ticket-healthy-mcp-fixture.md).
 4. Build `withUsage` with API key authentication — [ticket](../../tickets/mcp/ticket-usage-middleware.md).
 5. Build the problem `mcp/` and `config/` fixtures, in parallel with step 4 — [ticket](../../tickets/mcp/ticket-problem-fixtures.md).

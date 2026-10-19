@@ -1,10 +1,10 @@
 # Adapt input schemas and fixture loaders
 
-Branch: `feature/adapt-fixtures--adapt-schemas`, from `epic/adapt-fixtures`. Phase 0, ticket 2 of 6. Depends on [project scaffold](ticket-project-scaffold.md).
+Branch: `feature/adapt-fixtures--adapt-schemas`, from `epic/adapt-fixtures`. Phase 0, ticket 2 of 6. Depends on [project scaffold](../../mcp/ticket-project-scaffold.md).
 
 ## What is the problem we are trying to solve?
 
-Every adapt agent input crosses a boundary: usage logs, `server.yaml`, `permissions.yaml`, `tool-snapshot.yaml` and model output. There are no zod schemas for them yet. Without schemas, fixtures can drift from the types in [MCP types](../../plans/MCP/OVERVIEW.md#types) and nothing catches it. Tests also have no shared way to load fixtures.
+Every adapt agent input crosses a boundary: usage logs, `server.yaml`, `permissions.yaml`, `tool-snapshot.yaml` and model output. There are no zod schemas for them yet. Without schemas, fixtures can drift from the types in [MCP types](../../../plans/MCP/OVERVIEW.md#types) and nothing catches it. Tests also have no shared way to load fixtures.
 
 ## Who is impacted?
 
@@ -31,7 +31,7 @@ Add one zod schema per type in the plan, the `config/healthy` fixture, and loade
 - `config/healthy/`:
   - `server.yaml`: name `orders`, `transport: http`, host `127.0.0.1`, one allowed origin, `auth.kind: api-key`, `keysInQuery: false`, `maxKeyAgeDays: 90`, a rate limit.
   - `permissions.yaml`: `alice` with write scopes, `support-bot` with read scopes only. No wildcards, nothing expired.
-  - `tool-snapshot.yaml`: the four `mcp/healthy` tools (see [healthy MCP fixture](ticket-healthy-mcp-fixture.md)), written by hand for now.
+  - `tool-snapshot.yaml`: the four `mcp/healthy` tools (see [healthy MCP fixture](../../mcp/ticket-healthy-mcp-fixture.md)), written by hand for now.
 - `test/fixtures.ts` loaders, all returning parsed types:
   - `loadConfigFixture(name)` returns `{ config, permissions, toolSnapshot }`.
   - `loadUsageLogFixture(name)` returns `UsageEvent[]`.
@@ -39,12 +39,12 @@ Add one zod schema per type in the plan, the `config/healthy` fixture, and loade
 
 ## Definition of done
 
-- [ ] Tests written first (TDD) and passing for each schema: valid input parses, and each invalid case throws `InvalidAdaptInput` (missing field, wrong enum, `confidence` above 1, bad timestamp)
-- [ ] `loadConfigFixture('healthy')` parses all three files
-- [ ] `parseUsageLog` reports the line number of a bad line
-- [ ] `fixtures/README.md` created, listing `config/healthy` in one line
-- [ ] Typecheck, lint and tests pass
-- [ ] Any type that changed while writing the schemas is updated in [MCP types](../../plans/MCP/OVERVIEW.md#types)
+- [x] Tests written first (TDD) and passing for each schema: valid input parses, and each invalid case throws `InvalidAdaptInput` (missing field, wrong enum, `confidence` above 1, bad timestamp)
+- [x] `loadConfigFixture('healthy')` parses all three files
+- [x] `parseUsageLog` reports the line number of a bad line
+- [x] `fixtures/README.md` created, listing `config/healthy` in one line
+- [x] Typecheck, lint and tests pass
+- [x] Any type that changed while writing the schemas is updated in [MCP types](../../../plans/MCP/OVERVIEW.md#types)
 
 ## Out of scope
 
