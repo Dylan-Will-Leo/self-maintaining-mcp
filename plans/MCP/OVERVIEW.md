@@ -103,7 +103,7 @@ type UsageEvent = {
   argsHash: string;           // arguments are hashed, never stored raw
   durationMs: number;
   outcome: 'ok' | 'error' | 'denied';
-  errorCode?: string;
+  errorCode?: string;         // see withUsage
   outputBytes: number;
 };
 
@@ -177,9 +177,11 @@ Wraps an MCP server so every tool call is authenticated, checked against the per
 | | |
 |---|---|
 | Input | `(server: McpServer, deps: { permissions: PermissionFile; authenticate: (apiKey: string) => Promise<string \| undefined>; sink: UsageSink; clock: Clock })`. `authenticate` resolves an API key to a `userId` |
-| Output | `McpServer` |
-| Errors | `Unauthenticated` — missing or unknown API key; `PermissionDenied` — no grant covers the tool, returned as an `isError` tool result and recorded with `outcome: 'denied'` |
+| Output | `McpServer` — the same instance, wrapped in place |
+| Errors | `Unauthenticated` — missing or unknown API key, a JSON-RPC error with code `-32001`, recorded as `userId: 'anonymous'`; `PermissionDenied` — no unexpired grant covers the tool, returned as an `isError` tool result and recorded with `outcome: 'denied'` |
 | Side effects | Writes one `UsageEvent` per call to `sink`. Never writes to stdout |
+
+Checks run in order: API key, unknown tool, grant. `errorCode` is `unauthenticated`, `unknown_tool`, `tool_error` (an `isError` result, including invalid arguments) or `protocol_error` (the server threw).
 
 ### Usage log
 JSONL, one `UsageEvent` per line, validated by `UsageEventSchema`. Produced by `withUsage`, read by `runAdapt`.
@@ -259,7 +261,7 @@ Phase 0 unblocks everything and runs first, as epic `epic/adapt-fixtures`. Withi
 1. Scaffold the TypeScript toolchain and CI — [ticket](../../tickets/mcp/ticket-project-scaffold.md).
 2. Define the zod schemas, `config/healthy` and the fixture loaders — [ticket](../../tickets/archive/mcp/ticket-adapt-schemas.md).
 3. Build `mcp/healthy` — [ticket](../../tickets/archive/mcp/ticket-healthy-mcp-fixture.md).
-4. Build `withUsage` with API key authentication — [ticket](../../tickets/mcp/ticket-usage-middleware.md).
+4. Build `withUsage` with API key authentication — [ticket](../../tickets/archive/mcp/ticket-usage-middleware.md).
 5. Build the problem `mcp/` and `config/` fixtures, in parallel with step 4 — [ticket](../../tickets/mcp/ticket-problem-fixtures.md).
 6. Write the session scripts and record the `logs/` fixtures — [ticket](../../tickets/mcp/ticket-recorded-usage-logs.md).
 7. Build `runAdapt`, `Signals`, merge and `renderReport` with phase 1 analysers — `healthy` yields zero findings and each phase 1 fixture yields exactly its finding.

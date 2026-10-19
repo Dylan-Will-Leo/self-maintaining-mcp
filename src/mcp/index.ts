@@ -6,3 +6,6 @@ export { type ToolSnapshot, ToolSnapshotSchema } from './tool-snapshot.js';
 export { type UsageEvent, UsageEventSchema } from './usage-event.js';
 export { parseUsageLog } from './usage-log.js';
 export type { SourceFile } from './source-file.js';
+export type { Clock } from './clock.js';
+export { createJsonlSink, createMemorySink, type MemorySink, type UsageSink } from './usage-sink.js';
+export { Unauthenticated, type UsageDeps, withUsage } from './with-usage.js';

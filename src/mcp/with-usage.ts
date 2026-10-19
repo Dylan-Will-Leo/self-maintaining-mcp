@@ -1,0 +1,143 @@
+import { createHash } from 'node:crypto';
+import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import type { RequestHandlerExtra } from '@modelcontextprotocol/sdk/shared/protocol.js';
+import {
+  type CallToolResult,
+  CallToolRequestSchema,
+  CallToolResultSchema,
+  ListToolsResultSchema,
+  McpError,
+  type ServerNotification,
+  type ServerRequest,
+} from '@modelcontextprotocol/sdk/types.js';
+import { canonicalJson } from './canonical-json.js';
+import type { Clock } from './clock.js';
+import type { PermissionFile } from './permission-file.js';
+import type { UsageEvent } from './usage-event.js';
+import type { UsageSink } from './usage-sink.js';
+
+const ANONYMOUS = 'anonymous';
+const UNAUTHENTICATED_CODE = -32001;
+const PROBE_TOOL = 'with-usage-probe';
+
+export class Unauthenticated extends McpError {
+  constructor() {
+    super(UNAUTHENTICATED_CODE, 'Unauthenticated: missing or unknown API key');
+  }
+}
+
+export type UsageDeps = {
+  readonly permissions: PermissionFile;
+  readonly authenticate: (apiKey: string) => Promise<string | undefined>;
+  readonly sink: UsageSink;
+  readonly clock: Clock;
+};
+
+type Extra = RequestHandlerExtra<ServerRequest, ServerNotification>;
+type RequestHandler = (request: unknown, extra: Extra) => Promise<unknown>;
+type Recorded = Pick<UsageEvent, 'userId' | 'outcome' | 'errorCode' | 'outputBytes'>;
+
+export function withUsage(server: McpServer, deps: UsageDeps): McpServer {
+  const handlers = requestHandlers(server);
+  if (!handlers.has('tools/call')) {
+    server.registerTool(PROBE_TOOL, {}, () => ({ content: [] })).remove();
+  }
+  const callTool = handlerFor(handlers, 'tools/call');
+  const listTools = handlerFor(handlers, 'tools/list');
+
+  let connections = 0;
+  const connect = server.connect.bind(server);
+  server.connect = async (transport) => {
+    connections += 1;
+    await connect(transport);
+  };
+
+  const knownTools = async (extra: Extra) => {
+    const { tools } = ListToolsResultSchema.parse(await listTools({ method: 'tools/list', params: {} }, extra));
+    return new Set(tools.map((tool) => tool.name));
+  };
+
+  handlers.set('tools/call', async (request, extra) => {
+    const parsed = CallToolRequestSchema.safeParse(request);
+    if (!parsed.success) return callTool(request, extra);
+
+    const started = deps.clock();
+    const { name: tool, arguments: args = {} } = parsed.data.params;
+    const record = ({ errorCode, ...rest }: Recorded) =>
+      deps.sink.write({
+        ts: started.toISOString(),
+        sessionId: extra.sessionId ?? `connection-${connections}`,
+        tool,
+        argsHash: createHash('sha256').update(canonicalJson(args)).digest('hex'),
+        durationMs: deps.clock().getTime() - started.getTime(),
+        ...rest,
+        ...(errorCode === undefined ? {} : { errorCode }),
+      });
+
+    const apiKey = extra.authInfo?.token;
+    const userId = apiKey === undefined ? undefined : await deps.authenticate(apiKey);
+    if (userId === undefined) {
+      await record({ userId: ANONYMOUS, outcome: 'denied', errorCode: 'unauthenticated', outputBytes: 0 });
+      throw new Unauthenticated();
+    }
+
+    if (!(await knownTools(extra)).has(tool)) {
+      const result = CallToolResultSchema.parse(await callTool(request, extra));
+      await record({ userId, outcome: 'error', errorCode: 'unknown_tool', outputBytes: outputBytes(result) });
+      return result;
+    }
+
+    if (!isGranted(deps.permissions, userId, tool, started)) {
+      const result = permissionDenied(userId, tool);
+      await record({ userId, outcome: 'denied', outputBytes: outputBytes(result) });
+      return result;
+    }
+
+    let result: CallToolResult;
+    try {
+      result = CallToolResultSchema.parse(await callTool(request, extra));
+    } catch (error) {
+      await record({ userId, outcome: 'error', errorCode: 'protocol_error', outputBytes: 0 });
+      throw error;
+    }
+    await record(
+      result.isError === true
+        ? { userId, outcome: 'error', errorCode: 'tool_error', outputBytes: outputBytes(result) }
+        : { userId, outcome: 'ok', outputBytes: outputBytes(result) },
+    );
+    return result;
+  });
+
+  return server;
+}
+
+// SDK 1.32 has no public hook around tools/call, so this reads Protocol's private handler map.
+function requestHandlers(server: McpServer): Map<string, RequestHandler> {
+  const handlers: unknown = Reflect.get(server.server, '_requestHandlers');
+  if (!(handlers instanceof Map)) {
+    throw new Error('withUsage: request handlers not found, @modelcontextprotocol/sdk internals changed');
+  }
+  return handlers as Map<string, RequestHandler>;
+}
+
+function handlerFor(handlers: ReadonlyMap<string, RequestHandler>, method: string): RequestHandler {
+  const handler = handlers.get(method);
+  if (handler === undefined) throw new Error(`withUsage: no ${method} handler registered`);
+  return handler;
+}
+
+function isGranted(permissions: PermissionFile, userId: string, tool: string, now: Date): boolean {
+  return permissions.grants.some(
+    (grant) =>
+      grant.userId === userId &&
+      (grant.expires === undefined || Date.parse(grant.expires) > now.getTime()) &&
+      grant.scopes.some((scope) => scope === `tools:${tool}` || scope === 'tools:*'),
+  );
+}
+
+const permissionDenied = (userId: string, tool: string): CallToolResult => ({
+  content: [{ type: 'text', text: `PermissionDenied: ${userId} has no grant for ${tool}` }],
+  isError: true,
+});
+
+const outputBytes = (result: CallToolResult) => Buffer.byteLength(JSON.stringify(result.content), 'utf8');
