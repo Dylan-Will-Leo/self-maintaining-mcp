@@ -75,5 +75,12 @@ When the ticket introduces a feature that's a subset or variant of an existing f
 3. Output the ticket in markdown.
 4. Omit sections with no content rather than leaving them empty.
 5. When the implementation is already done (the user is documenting after the fact), pre-tick the DoD checkboxes with `[x]` and reference the actual file/function/test names rather than hypothetical ones. Concrete names age better than placeholders.
-6. Suggest a branch name for the work: `feature/<short-description>` (or `fix/…`, `chore/…`), kebab-case. If the ticket is a sub-feature of an epic, use `feature/<epic>--<short-description>`, branched from `epic/<epic>` (see `## Git` in `.claude/CLAUDE.md`).
-7. Store the ticket under `tickets/<area>/ticket-<slug>.md` so it's committed to the repo and available to the team and future sessions (e.g. `tickets/mcp/ticket-tool-schema-diff.md`, `tickets/api/ticket-spec-loader.md`, `tickets/pipeline/ticket-regen-on-change.md`). Area folder names are lowercase and match the `plans/` areas.
+6. Suggest a branch name for the work: `feature/<short-description>` (or `fix/…`, `chore/…`), kebab-case. If the ticket is a sub-feature of an epic, use `feature/<epic>--<short-description>`, branched from `epic/<epic>` (see `## Git` in `.claude/CLAUDE.md`). One ticket is one branch and one commit, so size a ticket to fit one commit.
+7. Store a new ticket under `tickets/<area>/ticket-<slug>.md` so it's committed to the repo and available to the team and future sessions (e.g. `tickets/mcp/ticket-tool-schema-diff.md`, `tickets/api/ticket-spec-loader.md`, `tickets/pipeline/ticket-regen-on-change.md`). Area folder names are lowercase and match the `plans/` areas.
+
+## Working a ticket
+
+- **Tick as you go.** Tick each definition of done item (`- [ ]` → `- [x]`) in the ticket file as soon as it's met. Don't save the ticking for the end.
+- **Only move off a ticket when every item is ticked.** If an item can't be met yet, for example it needs CI to run, leave it unticked, keep the ticket in `tickets/<area>/`, and tell the user what's blocking it.
+- **Archive when done.** Once every item is ticked, `git mv` the ticket to `tickets/archive/<area>/ticket-<slug>.md`. Fix the relative links in it, and the links to it from plans and other tickets. The move goes in the ticket's commit.
+- **The commit message carries the context.** The body lists what a reviewer should know: deviations from the ticket, decisions taken, risks and follow-ups. Keep it to short bullets.

@@ -16,7 +16,9 @@ Review the current uncommitted changes (or a specific file if provided via `$ARG
    git diff --cached
    ```
 
-2. **Review each changed file** against these conventions:
+2. **Before a ticket commit**, check that the diff holds that ticket only, nothing from another ticket, and that every item in its definition of done is met **and ticked** in the ticket file, with the ticket moved to `tickets/archive/<area>/`. Report anything missing as an error. Draft the commit message body from what a reviewer should know: deviations from the ticket, decisions, risks, follow-ups.
+
+3. **Review each changed file** against these conventions:
 
 ### TypeScript Conventions
 - `strict` mode on. Flag any change that loosens `tsconfig.json`.
@@ -107,7 +109,7 @@ Keep (real non-obvious WHY):
 - Security: no credentials, tokens or API keys in code, tests, fixtures or config. Fixtures that need secrets use obviously fake values.
 - New dependencies: check the license and maintenance status, and that the version is pinned in `package.json`. Prefer the standard library when it's enough.
 
-3. **Report findings** organized by severity:
+4. **Report findings** organized by severity:
    - **Errors**: Convention violations that must be fixed
    - **Warnings**: Potential issues worth discussing
    - **Suggestions**: Optional improvements
