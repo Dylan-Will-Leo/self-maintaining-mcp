@@ -10,7 +10,8 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "build": "tsc -p tsconfig.build.json",
-    "test": "vitest run"
+    "test": "vitest run",
+    "fixtures:logs": "tsx fixtures/logs/scripts/record.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.1",
