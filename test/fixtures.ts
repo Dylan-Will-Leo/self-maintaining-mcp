@@ -8,6 +8,7 @@ import { parse } from 'yaml';
 import type { z } from 'zod';
 import type { FixtureHooks } from '../fixtures/mcp/fixture-hooks.js';
 import {
+  type AdaptContext,
   parseAdaptInput,
   parseUsageLog,
   type PermissionFile,
@@ -124,4 +125,31 @@ const diffKeys = async (kind: 'mcp' | 'config', name: string) =>
 export async function diffFromHealthy(kind: 'mcp' | 'config', name: string): Promise<string[]> {
   const [before, after] = await Promise.all([diffKeys(kind, 'healthy'), diffKeys(kind, name)]);
   return diffByKey(before, after).sort();
+}
+
+export const FIXTURE_WINDOW = { from: '2026-09-01T00:00:00Z', to: '2026-09-30T23:59:59Z' } as const;
+
+export type AdaptContextFixture = {
+  readonly mcp: string;
+  readonly config: string;
+  readonly logs: string;
+  readonly withSource?: boolean;
+};
+
+export async function loadAdaptContextFixture({ mcp, config, logs, withSource = false }: AdaptContextFixture): Promise<AdaptContext> {
+  const [tools, configFixture, events, source] = await Promise.all([
+    listFixtureTools(mcp),
+    loadConfigFixture(config),
+    loadUsageLogFixture(logs),
+    withSource ? loadMcpSourceFixture(mcp) : undefined,
+  ]);
+  return {
+    window: FIXTURE_WINDOW,
+    tools,
+    toolSnapshot: configFixture.toolSnapshot,
+    config: configFixture.config,
+    permissions: configFixture.permissions,
+    events,
+    ...(source === undefined ? {} : { source }),
+  };
 }

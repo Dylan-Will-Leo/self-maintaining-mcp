@@ -25,7 +25,7 @@ const ANALYSER_NAMES = [
   'input-injection',
 ] as const;
 
-const AnalyserNameSchema = z.enum(ANALYSER_NAMES);
+export const AnalyserNameSchema = z.enum(ANALYSER_NAMES);
 const UrgencySchema = z.enum(['critical', 'high', 'medium', 'low']);
 const FindingCategorySchema = z.enum(['optimisation', 'security']);
 
