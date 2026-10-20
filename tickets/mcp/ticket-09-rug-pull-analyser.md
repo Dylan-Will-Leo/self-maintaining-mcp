@@ -1,6 +1,6 @@
 # `rug-pull` analyser
 
-Branch: `feature/adapt-phase-1--rug-pull-analyser`, from `epic/adapt-phase-1`. Phase 1, ticket 9 of 10. Depends on [run adapt](ticket-02-run-adapt.md).
+Branch: `feature/adapt-phase-1--rug-pull-analyser`, from `epic/adapt-phase-1`. Phase 1, ticket 9 of 10. Depends on [run adapt](../archive/mcp/ticket-02-run-adapt.md).
 
 ## What is the problem we are trying to solve?
 

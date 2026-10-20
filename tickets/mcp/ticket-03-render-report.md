@@ -1,6 +1,6 @@
 # Render the adapt report as Markdown
 
-Branch: `feature/adapt-phase-1--render-report`, from `epic/adapt-phase-1`. Phase 1, ticket 3 of 10. Depends on [run adapt](ticket-02-run-adapt.md). Can run in parallel with the analyser tickets.
+Branch: `feature/adapt-phase-1--render-report`, from `epic/adapt-phase-1`. Phase 1, ticket 3 of 10. Depends on [run adapt](../archive/mcp/ticket-02-run-adapt.md). Can run in parallel with the analyser tickets.
 
 ## What is the problem we are trying to solve?
 
