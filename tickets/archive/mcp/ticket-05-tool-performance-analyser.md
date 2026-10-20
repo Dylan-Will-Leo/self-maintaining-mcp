@@ -1,6 +1,6 @@
 # `tool-performance` analyser
 
-Branch: `feature/adapt-phase-1--tool-performance-analyser`, from `epic/adapt-phase-1`. Phase 1, ticket 5 of 10. Depends on [run adapt](../archive/mcp/ticket-02-run-adapt.md).
+Branch: `feature/adapt-phase-1--analysers`, from `epic/adapt-phase-1`. Phase 1, ticket 5 of 10. Depends on [run adapt](ticket-02-run-adapt.md).
 
 ## What is the problem we are trying to solve?
 
@@ -37,9 +37,9 @@ Flag tools whose p95 latency or failure rate crosses a threshold, with the numbe
 
 ## Definition of done
 
-- [ ] Tests written first (TDD) and passing
-- [ ] `logs/slow-tool` gives exactly one finding, for `list_orders`, `medium`, with two evidence lines
-- [ ] `logs/healthy` and `logs/confused-agent` give no findings
-- [ ] A tool under `minCalls` with a high p95 gives no finding
-- [ ] Custom thresholds are respected (`it.each`)
-- [ ] Typecheck, lint and tests pass
+- [x] Tests written first (TDD) and passing
+- [x] `logs/slow-tool` gives exactly one finding, for `list_orders`, `medium`, with two evidence lines
+- [x] `logs/healthy` and `logs/confused-agent` give no findings
+- [x] A tool under `minCalls` with a high p95 gives no finding
+- [x] Custom thresholds are respected (`it.each`)
+- [x] Typecheck, lint and tests pass
