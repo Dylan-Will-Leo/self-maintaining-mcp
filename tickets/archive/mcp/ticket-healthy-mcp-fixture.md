@@ -1,6 +1,6 @@
 # Healthy MCP fixture server
 
-Branch: `feature/adapt-fixtures--healthy-mcp-fixture`, from `epic/adapt-fixtures`. Phase 0, ticket 3 of 6. Depends on [project scaffold](ticket-project-scaffold.md).
+Branch: `feature/adapt-fixtures--healthy-mcp-fixture`, from `epic/adapt-fixtures`. Phase 0, ticket 3 of 6. Depends on [project scaffold](../../mcp/ticket-project-scaffold.md).
 
 ## What is the problem we are trying to solve?
 
@@ -35,8 +35,8 @@ Add a small dummy MCP server, `fixtures/mcp/healthy`, that shows good tool desig
 
 ## Definition of done
 
-- [ ] Tests written first (TDD) and passing: `listTools` matches `expected-tools.json`, each tool succeeds on a valid call, an unknown order returns `isError`, and invalid arguments return a validation error
-- [ ] The test proving `config/healthy/tool-snapshot.yaml` matches the live tool list passes
-- [ ] Nothing in `fixtures/mcp/healthy` writes to stdout
-- [ ] `fixtures/README.md` lists `mcp/healthy`
-- [ ] Typecheck, lint and tests pass
+- [x] Tests written first (TDD) and passing: `listTools` matches `expected-tools.json`, each tool succeeds on a valid call, an unknown order returns `isError`, and invalid arguments return a validation error
+- [x] The test proving `config/healthy/tool-snapshot.yaml` matches the live tool list passes
+- [x] Nothing in `fixtures/mcp/healthy` writes to stdout
+- [x] `fixtures/README.md` lists `mcp/healthy`
+- [x] Typecheck, lint and tests pass

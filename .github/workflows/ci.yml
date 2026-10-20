@@ -23,18 +23,16 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Validate repository structure
-        shell: pwsh
-        run: |
-          if (-not (Test-Path "README.md" -PathType Leaf)) { throw "README.md is missing" }
-          if (-not (Test-Path "plans" -PathType Container)) { throw "plans directory is missing" }
-          if (-not (Test-Path "tickets" -PathType Container)) { throw "tickets directory is missing" }
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
 
-      - name: Ensure markdown content exists
-        shell: pwsh
-        run: |
-          $markdownFiles = Get-ChildItem -Path . -Recurse -File -Filter *.md | Measure-Object | Select-Object -ExpandProperty Count
-          if ($markdownFiles -le 0) { throw "No markdown files found" }
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run build
+      - run: npm test
 
   ci:
     if: always()
