@@ -1,6 +1,6 @@
 # `expired-permissions` analyser
 
-Branch: `feature/adapt-phase-1--expired-permissions-analyser`, from `epic/adapt-phase-1`. Phase 1, ticket 6 of 10. Depends on [run adapt](../archive/mcp/ticket-02-run-adapt.md).
+Branch: `feature/adapt-phase-1--analysers`, from `epic/adapt-phase-1`. Phase 1, ticket 6 of 10. Depends on [run adapt](ticket-02-run-adapt.md).
 
 ## What is the problem we are trying to solve?
 
@@ -31,9 +31,9 @@ Flag every grant whose `expires` is in the past. Raise it to critical when the u
 
 ## Definition of done
 
-- [ ] Tests written first (TDD) and passing, with a fixed clock at `2026-10-01T00:00:00Z`
-- [ ] `config/expired-grant` + `logs/healthy` gives exactly one `critical` finding, for `alice`, with both evidence lines
-- [ ] `config/expired-grant` + a log with no `alice` events gives one `medium` finding
-- [ ] `config/healthy` + `logs/healthy` gives no findings
-- [ ] A grant expiring after the clock gives no finding
-- [ ] Typecheck, lint and tests pass
+- [x] Tests written first (TDD) and passing, with a fixed clock at `2026-10-01T00:00:00Z`
+- [x] `config/expired-grant` + `logs/healthy` gives exactly one `critical` finding, for `alice`, with both evidence lines
+- [x] `config/expired-grant` + a log with no `alice` events gives one `medium` finding
+- [x] `config/healthy` + `logs/healthy` gives no findings
+- [x] A grant expiring after the clock gives no finding
+- [x] Typecheck, lint and tests pass
