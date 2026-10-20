@@ -131,6 +131,22 @@ type AdaptContext = {
   source?: SourceFile[];      // set only for security analysers
 };
 
+type ToolStats = {
+  calls: number;              // every event for the tool, including denied
+  okCalls: number;
+  deniedCalls: number;
+  errorsByCode: Record<string, number>;
+  users: string[];            // sorted
+  p50Ms: number;              // nearest rank, leaving out denied and unknown_tool events
+  p95Ms: number;
+  maxMs: number;
+};
+type UserStats = { calls: number; tools: string[]; firstTs: string; lastTs: string };
+type Signals = {
+  tools: Map<string, ToolStats>;  // keyed by tool name, including tools not in tools/list
+  users: Map<string, UserStats>;  // keyed by userId
+};
+
 type Evidence = {
   source: 'logs' | 'tools' | 'config' | 'permissions' | 'source';
   ref: string;                // tool name, YAML path, event range or file:line

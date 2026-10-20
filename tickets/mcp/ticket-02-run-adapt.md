@@ -1,6 +1,6 @@
 # Adapt orchestrator: `runAdapt`
 
-Branch: `feature/adapt-phase-1--run-adapt`, from `epic/adapt-phase-1`. Phase 1, ticket 2 of 10. Depends on [adapt signals](ticket-01-adapt-signals.md).
+Branch: `feature/adapt-phase-1--run-adapt`, from `epic/adapt-phase-1`. Phase 1, ticket 2 of 10. Depends on [adapt signals](../archive/mcp/ticket-01-adapt-signals.md).
 
 ## What is the problem we are trying to solve?
 
