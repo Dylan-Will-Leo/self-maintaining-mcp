@@ -2,6 +2,7 @@ export { type AnalyserName, type Evidence, type Finding, type FindingCategory, F
 export { InvalidAdaptInput, parseAdaptInput } from './invalid-adapt-input.js';
 export { type Grant, type PermissionFile, PermissionFileSchema } from './permission-file.js';
 export { type ServerConfig, ServerConfigSchema } from './server-config.js';
+export { computeSignals, type Signals, type ToolStats, type UserStats } from './signals.js';
 export { type ToolSnapshot, ToolSnapshotSchema } from './tool-snapshot.js';
 export { type UsageEvent, UsageEventSchema } from './usage-event.js';
 export { parseUsageLog } from './usage-log.js';
