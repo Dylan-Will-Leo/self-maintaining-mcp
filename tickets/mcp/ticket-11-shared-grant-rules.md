@@ -1,6 +1,6 @@
 # Share the grant rules between `withUsage` and the analysers
 
-Branch: `chore/shared-grant-rules`, from `main` once `epic/adapt-phase-1` is merged. Phase 2, first ticket: lands before `middleware-audit` and `api-keys`.
+Branch: `chore/shared-grant-rules`, from `main`. Phase 2, ticket 11 of 21: lands before [`middleware-audit`](ticket-17-middleware-audit-analyser.md) and [`api-keys`](ticket-18-api-keys-analyser.md).
 
 ## What is the problem we are trying to solve?
 
