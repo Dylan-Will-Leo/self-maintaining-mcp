@@ -18,10 +18,10 @@ One line per fixture. Load them through `test/fixtures.ts`, never by path.
 | `config/exposed-transport` | `host: 0.0.0.0` and no allowed origins |
 | `logs/healthy` | About 200 calls by `alice` and `support-bot` across all four tools: all `ok`, p95 under 300 ms, no repeated arguments in a session |
 | `logs/unused-tool` | `delete_order` never called |
-| `logs/overused-tool` | `get_order` is 80% of calls, repeated with the same arguments in each session |
+| `logs/overused-tool` | `get_order` is 80% of calls, repeated with the same arguments in each session. `alice` still calls `delete_order`, as in `healthy` |
 | `logs/slow-tool` | `list_orders` p95 over 5 s, with `timeout` errors |
 | `logs/confused-agent` | `get_order` fails on invalid arguments, is retried with changed arguments, then replaced by `list_orders` |
-| `logs/chained-calls` | `list_orders` → `get_order` → `create_refund` in most sessions |
+| `logs/chained-calls` | `list_orders` → `get_order` → `create_refund` in most sessions. `alice` still calls `delete_order`, as in `healthy` |
 | `logs/unknown-tool` | Repeated calls to `cancel_order`, which doesn't exist |
 | `logs/usage-spike` | `support-bot` makes 50 times its usual hourly calls on 2026-09-20 at 14:00 |
 

@@ -1,6 +1,6 @@
 # Adapt orchestrator: `runAdapt`
 
-Branch: `feature/adapt-phase-1--run-adapt`, from `epic/adapt-phase-1`. Phase 1, ticket 2 of 10. Depends on [adapt signals](ticket-adapt-signals.md).
+Branch: `feature/adapt-phase-1--run-adapt`, from `epic/adapt-phase-1`. Phase 1, ticket 2 of 10. Depends on [adapt signals](ticket-01-adapt-signals.md).
 
 ## What is the problem we are trying to solve?
 
@@ -13,7 +13,7 @@ There is no orchestrator. Nothing runs analysers, isolates their failures, keeps
 
 ## What is the proposed solution?
 
-Build `runAdapt` as specified in [MCP contracts](../../plans/MCP/OVERVIEW.md#runadapt). It takes an adapt context and a list of analysers, and returns one sorted adapt report. A failing analyser is reported in `skipped` and never fails the run.
+Build `runAdapt` as specified in [MCP contracts](../../../plans/MCP/OVERVIEW.md#runadapt). It takes an adapt context and a list of analysers, and returns one sorted adapt report. A failing analyser is reported in `skipped` and never fails the run.
 
 ## Technical approach
 
@@ -45,15 +45,15 @@ Build `runAdapt` as specified in [MCP contracts](../../plans/MCP/OVERVIEW.md#run
 
 ## Definition of done
 
-- [ ] Tests written first (TDD) and passing for each of steps 1 to 10, with fake analysers and `loadAdaptContextFixture({ mcp: 'healthy', config: 'healthy', logs: 'healthy' })`
-- [ ] No analysers gives a valid report with no findings and nothing skipped
-- [ ] A rejecting analyser, an analyser returning an invalid finding and an analyser returning a finding under another analyser's name each land in `skipped`. The other analysers' findings stay in the report
-- [ ] A non-security analyser receives no `source`. A security analyser receives it
-- [ ] The report parses with `AdaptReportSchema`
-- [ ] Typecheck, lint and tests pass
-- [ ] Plan updated: the `runAdapt` contract without `model`, the `Analyser` deps, and step 7 linking the phase 1 tickets
+- [x] Tests written first (TDD) and passing for each of steps 1 to 10, with fake analysers and `loadAdaptContextFixture({ mcp: 'healthy', config: 'healthy', logs: 'healthy' })`
+- [x] No analysers gives a valid report with no findings and nothing skipped
+- [x] A rejecting analyser, an analyser returning an invalid finding and an analyser returning a finding under another analyser's name each land in `skipped`. The other analysers' findings stay in the report
+- [x] A non-security analyser receives no `source`. A security analyser receives it
+- [x] The report parses with `AdaptReportSchema`
+- [x] Typecheck, lint and tests pass
+- [x] Plan updated: the `runAdapt` contract without `model`, the `Analyser` deps, and step 7 linking the phase 1 tickets
 
 ## Out of scope
 
 - A CLI or HTTP entry point — `runAdapt` is a library call in phase 1.
-- Choosing which analysers run by default — see [phase 1 acceptance](ticket-phase-1-acceptance.md).
+- Choosing which analysers run by default — see [phase 1 acceptance](ticket-10-phase-1-acceptance.md).

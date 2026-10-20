@@ -1,6 +1,6 @@
 # `unused-permissions` analyser
 
-Branch: `feature/adapt-phase-1--unused-permissions-analyser`, from `epic/adapt-phase-1`. Phase 1, ticket 8 of 10. Depends on [run adapt](ticket-run-adapt.md).
+Branch: `feature/adapt-phase-1--analysers`, from `epic/adapt-phase-1`. Phase 1, ticket 8 of 10. Depends on [run adapt](ticket-02-run-adapt.md).
 
 ## What is the problem we are trying to solve?
 
@@ -30,9 +30,9 @@ Flag grants whose user made no calls in the window, and scopes that name a tool 
 
 ## Definition of done
 
-- [ ] Tests written first (TDD) and passing
-- [ ] `config/unused-grant` + `logs/healthy` gives exactly one `medium` finding, for `bob`
-- [ ] `config/healthy` + `logs/healthy` and `config/healthy` + `logs/unused-tool` give no findings
-- [ ] A scope for a tool that doesn't exist gives a `low` finding (inline permission file)
-- [ ] Typecheck, lint and tests pass
-- [ ] Plan row for `unused-permissions` updated if the rules changed
+- [x] Tests written first (TDD) and passing
+- [x] `config/unused-grant` + `logs/healthy` gives exactly one `medium` finding, for `bob`
+- [x] `config/healthy` + `logs/healthy` and `config/healthy` + `logs/unused-tool` give no findings
+- [x] A scope for a tool that doesn't exist gives a `low` finding (inline permission file)
+- [x] Typecheck, lint and tests pass
+- [x] Plan row for `unused-permissions` updated if the rules changed

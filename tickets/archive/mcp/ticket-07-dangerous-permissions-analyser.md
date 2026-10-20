@@ -1,6 +1,6 @@
 # `dangerous-permissions` analyser
 
-Branch: `feature/adapt-phase-1--dangerous-permissions-analyser`, from `epic/adapt-phase-1`. Phase 1, ticket 7 of 10. Depends on [run adapt](ticket-run-adapt.md).
+Branch: `feature/adapt-phase-1--analysers`, from `epic/adapt-phase-1`. Phase 1, ticket 7 of 10. Depends on [run adapt](ticket-02-run-adapt.md).
 
 ## What is the problem we are trying to solve?
 
@@ -30,8 +30,8 @@ Flag wildcard scopes, and write scopes held by users who only ever read. Suggest
 
 ## Definition of done
 
-- [ ] Tests written first (TDD) and passing
-- [ ] `mcp/healthy` + `config/wildcard-grant` + `logs/healthy` gives exactly one `high` finding, for `support-bot`, with both evidence lines, and a suggestion naming `tools:get_order` and `tools:list_orders`
-- [ ] `config/healthy` + `logs/healthy` gives no findings
-- [ ] `config/healthy` + `logs/unused-tool` gives no findings: `alice` stops calling `delete_order` but still writes with `create_refund`
-- [ ] Typecheck, lint and tests pass
+- [x] Tests written first (TDD) and passing
+- [x] `mcp/healthy` + `config/wildcard-grant` + `logs/healthy` gives exactly one `high` finding, for `support-bot`, with both evidence lines, and a suggestion naming `tools:get_order` and `tools:list_orders`
+- [x] `config/healthy` + `logs/healthy` gives no findings
+- [x] `config/healthy` + `logs/unused-tool` gives no findings: `alice` stops calling `delete_order` but still writes with `create_refund`
+- [x] Typecheck, lint and tests pass

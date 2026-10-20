@@ -1,6 +1,6 @@
 # `unused-tools` analyser
 
-Branch: `feature/adapt-phase-1--unused-tools-analyser`, from `epic/adapt-phase-1`. Phase 1, ticket 4 of 10. Depends on [run adapt](ticket-run-adapt.md).
+Branch: `feature/adapt-phase-1--analysers`, from `epic/adapt-phase-1`. Phase 1, ticket 4 of 10. Depends on [run adapt](ticket-02-run-adapt.md).
 
 ## What is the problem we are trying to solve?
 
@@ -33,9 +33,9 @@ Flag every tool in `tools/list` that has no calls in the window, and suggest rem
 
 ## Definition of done
 
-- [ ] Tests written first (TDD) and passing
-- [ ] `mcp/healthy` + `logs/unused-tool` gives exactly one finding, for `delete_order`
-- [ ] `mcp/healthy` + `logs/healthy` gives no findings
-- [ ] A 3-day window and an empty log each make the analyser not apply
-- [ ] Typecheck, lint and tests pass
-- [ ] Plan row for `unused-tools` updated
+- [x] Tests written first (TDD) and passing
+- [x] `mcp/healthy` + `logs/unused-tool` gives exactly one finding, for `delete_order`
+- [x] `mcp/healthy` + `logs/healthy` gives no findings
+- [x] A 3-day window and an empty log each make the analyser not apply
+- [x] Typecheck, lint and tests pass
+- [x] Plan row for `unused-tools` updated

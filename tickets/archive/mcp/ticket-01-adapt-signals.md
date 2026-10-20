@@ -42,9 +42,9 @@ A pure function that turns the usage events of one window into `Signals`.
 
 ## Definition of done
 
-- [ ] Tests written first (TDD) and passing against `logs/healthy`, `logs/slow-tool` and `logs/unknown-tool`, using `toEqual` on the stats of one tool each
-- [ ] `logs/slow-tool`: `list_orders` has `p95Ms: 8000` and `errorsByCode.timeout: 24`
-- [ ] `logs/unknown-tool`: `cancel_order` appears in `tools` with `p95Ms: 0`
-- [ ] No events gives empty maps. Percentiles are checked with `it.each` on small inline event lists (1, 2, 20 and 21 events)
-- [ ] Typecheck, lint and tests pass
-- [ ] `Signals` added to [MCP types](../../plans/MCP/OVERVIEW.md#types)
+- [x] Tests written first (TDD) and passing against `logs/healthy`, `logs/slow-tool` and `logs/unknown-tool`, using `toEqual` on the stats of one tool each
+- [x] `logs/slow-tool`: `list_orders` has `p95Ms: 8000` and `errorsByCode.timeout: 24`
+- [x] `logs/unknown-tool`: `cancel_order` appears in `tools` with `p95Ms: 0`
+- [x] No events gives empty maps. Percentiles are checked with `it.each` on small inline event lists (1, 2, 20 and 21 events)
+- [x] Typecheck, lint and tests pass
+- [x] `Signals` added to [MCP types](../../../plans/MCP/OVERVIEW.md#types)
