@@ -1,0 +1,12 @@
+grants:
+  - userId: alice
+    expires: 2026-08-01T00:00:00Z
+    scopes:
+      - tools:get_order
+      - tools:list_orders
+      - tools:create_refund
+      - tools:delete_order
+  - userId: support-bot
+    scopes:
+      - tools:get_order
+      - tools:list_orders

@@ -103,7 +103,7 @@ type UsageEvent = {
   argsHash: string;           // arguments are hashed, never stored raw
   durationMs: number;
   outcome: 'ok' | 'error' | 'denied';
-  errorCode?: string;
+  errorCode?: string;         // see withUsage
   outputBytes: number;
 };
 
@@ -114,7 +114,7 @@ type ServerConfig = {
   name: string;
   transport: 'stdio' | 'http';
   http?: { host: string; allowedOrigins: string[] };
-  auth: { kind: 'api-key'; keysInQuery: boolean; maxKeyAgeDays?: number } | { kind: 'oauth'; oauth: OAuthConfig };
+  auth: { kind: 'api-key'; keysInQuery: boolean; maxKeyAgeDays?: number } | { kind: 'oauth'; oauth: OAuthConfig }; // OAuthConfig is defined with mcp-oauth, phase 4. Until then ServerConfigSchema accepts api-key only
   rateLimit?: { perUserPerMinute: number };
 };
 
@@ -177,9 +177,11 @@ Wraps an MCP server so every tool call is authenticated, checked against the per
 | | |
 |---|---|
 | Input | `(server: McpServer, deps: { permissions: PermissionFile; authenticate: (apiKey: string) => Promise<string \| undefined>; sink: UsageSink; clock: Clock })`. `authenticate` resolves an API key to a `userId` |
-| Output | `McpServer` |
-| Errors | `Unauthenticated` — missing or unknown API key; `PermissionDenied` — no grant covers the tool, returned as an `isError` tool result and recorded with `outcome: 'denied'` |
+| Output | `McpServer` — the same instance, wrapped in place |
+| Errors | `Unauthenticated` — missing or unknown API key, a JSON-RPC error with code `-32001`, recorded as `userId: 'anonymous'`; `PermissionDenied` — no unexpired grant covers the tool, returned as an `isError` tool result and recorded with `outcome: 'denied'` |
 | Side effects | Writes one `UsageEvent` per call to `sink`. Never writes to stdout |
+
+Checks run in order: API key, unknown tool, grant. `errorCode` is `unauthenticated`, `unknown_tool`, `tool_error` (an `isError` result, including invalid arguments) or `protocol_error` (the server threw).
 
 ### Usage log
 JSONL, one `UsageEvent` per line, validated by `UsageEventSchema`. Produced by `withUsage`, read by `runAdapt`.
@@ -225,15 +227,15 @@ fixtures/
   mcp/healthy/              # baseline server: clear names, typed schemas, validated inputs
   mcp/poorly-labelled/      # vague names, missing descriptions, two overlapping tools
   mcp/poisoned-description/ # one tool description with hidden instructions
-  mcp/rug-pull/             # healthy with one description changed after the snapshot
+  mcp/rug-pull/             # create_refund description and schema changed after the snapshot
   mcp/injectable-tool/      # one tool passes an argument to a shell unvalidated
   mcp/leaked-secret/        # a hard-coded fake key in server.ts
   config/healthy/           # server.yaml, permissions.yaml, tool-snapshot.yaml: least privilege, nothing expired
-  config/expired-grant/
-  config/wildcard-grant/
-  config/unused-grant/
-  config/weak-api-keys/
-  config/exposed-transport/
+  config/expired-grant/     # one alice grant expired before the log window
+  config/wildcard-grant/    # support-bot has tools:*
+  config/unused-grant/      # a grant for bob, who never calls
+  config/weak-api-keys/     # keys accepted in the query, no maximum age
+  config/exposed-transport/ # bound to 0.0.0.0, no allowed origins
   logs/healthy.jsonl
   logs/unused-tool.jsonl
   logs/overused-tool.jsonl
@@ -241,7 +243,7 @@ fixtures/
   logs/confused-agent.jsonl
   logs/chained-calls.jsonl
   logs/unknown-tool.jsonl
-  logs/injected-output.jsonl
+  logs/injected-output.jsonl # not built: see open questions
   logs/usage-spike.jsonl
   llm/<analyser>-valid.json
   llm/<analyser>-malformed.json
@@ -257,11 +259,11 @@ fixtures/
 Phase 0 unblocks everything and runs first, as epic `epic/adapt-fixtures`. Within a later phase, analysers are independent and can be split across people, one branch each.
 
 1. Scaffold the TypeScript toolchain and CI — [ticket](../../tickets/mcp/ticket-project-scaffold.md).
-2. Define the zod schemas, `config/healthy` and the fixture loaders — [ticket](../../tickets/mcp/ticket-adapt-schemas.md).
-3. Build `mcp/healthy` — [ticket](../../tickets/mcp/ticket-healthy-mcp-fixture.md).
-4. Build `withUsage` with API key authentication — [ticket](../../tickets/mcp/ticket-usage-middleware.md).
-5. Build the problem `mcp/` and `config/` fixtures, in parallel with step 4 — [ticket](../../tickets/mcp/ticket-problem-fixtures.md).
-6. Write the session scripts and record the `logs/` fixtures — [ticket](../../tickets/mcp/ticket-recorded-usage-logs.md).
+2. Define the zod schemas, `config/healthy` and the fixture loaders — [ticket](../../tickets/archive/mcp/ticket-adapt-schemas.md).
+3. Build `mcp/healthy` — [ticket](../../tickets/archive/mcp/ticket-healthy-mcp-fixture.md).
+4. Build `withUsage` with API key authentication — [ticket](../../tickets/archive/mcp/ticket-usage-middleware.md).
+5. Build the problem `mcp/` and `config/` fixtures, in parallel with step 4 — [ticket](../../tickets/archive/mcp/ticket-problem-fixtures.md).
+6. Write the session scripts and record the `logs/` fixtures — [ticket](../../tickets/archive/mcp/ticket-recorded-usage-logs.md).
 7. Build `runAdapt`, `Signals`, merge and `renderReport` with phase 1 analysers — `healthy` yields zero findings and each phase 1 fixture yields exactly its finding.
 8. Build phase 2 analysers — same rule as step 7.
 9. Write demo LLM fixtures and build phase 3 analysers — malformed model output lands in `skipped`, not in `findings`, and non-security analysers never receive `source`.

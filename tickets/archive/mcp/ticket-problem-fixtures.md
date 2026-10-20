@@ -41,13 +41,13 @@ Config fixtures are copies of `config/healthy`:
 
 ## Definition of done
 
-- [ ] Tests written first (TDD) and passing: every MCP fixture connects and lists its tools, and every config fixture parses with `loadConfigFixture`
-- [ ] A `diffFromHealthy` test per fixture shows only the intended change
-- [ ] `mcp/healthy` and `config/healthy` are unchanged, and `diffFromHealthy` on them is empty
-- [ ] `fixtures/README.md` lists every fixture in one line
-- [ ] No real secrets: a secret scan of `fixtures/` finds only `fake-` values
-- [ ] Typecheck, lint and tests pass
-- [ ] The [MCP fixtures list](../../plans/MCP/OVERVIEW.md#fixtures) matches what was built
+- [x] Tests written first (TDD) and passing: every MCP fixture connects and lists its tools, and every config fixture parses with `loadConfigFixture`
+- [x] A `diffFromHealthy` test per fixture shows only the intended change
+- [x] `mcp/healthy` and `config/healthy` are unchanged, and `diffFromHealthy` on them is empty
+- [x] `fixtures/README.md` lists every fixture in one line
+- [x] No real secrets: a secret scan of `fixtures/` finds only `fake-` values
+- [x] Typecheck, lint and tests pass
+- [x] The [MCP fixtures list](../../../plans/MCP/OVERVIEW.md#fixtures) matches what was built
 
 ## Out of scope
 

@@ -1,0 +1,64 @@
+import { z } from 'zod';
+
+const ANALYSER_NAMES = [
+  'unused-tools',
+  'overused-tools',
+  'tool-naming',
+  'tool-schema',
+  'tool-overlap',
+  'tool-confusion',
+  'tool-performance',
+  'context-footprint',
+  'chaining-patterns',
+  'missing-tools',
+  'expired-permissions',
+  'dangerous-permissions',
+  'unused-permissions',
+  'middleware-audit',
+  'api-keys',
+  'mcp-oauth',
+  'rug-pull',
+  'prompt-injection',
+  'transport-exposure',
+  'secret-exposure',
+  'usage-anomaly',
+  'input-injection',
+] as const;
+
+const AnalyserNameSchema = z.enum(ANALYSER_NAMES);
+const UrgencySchema = z.enum(['critical', 'high', 'medium', 'low']);
+const FindingCategorySchema = z.enum(['optimisation', 'security']);
+
+const EvidenceSchema = z
+  .strictObject({
+    source: z.enum(['logs', 'tools', 'config', 'permissions', 'source']),
+    ref: z.string().min(1),
+    detail: z.string().min(1),
+  })
+  .readonly();
+
+export const FindingSchema = z
+  .strictObject({
+    id: z.string().min(1),
+    analyser: AnalyserNameSchema,
+    category: FindingCategorySchema,
+    urgency: UrgencySchema,
+    confidence: z.number().min(0).max(1),
+    target: z
+      .strictObject({
+        kind: z.enum(['tool', 'grant', 'config', 'middleware', 'server']),
+        name: z.string().min(1),
+      })
+      .readonly(),
+    title: z.string().min(1),
+    evidence: z.array(EvidenceSchema).min(1).readonly(),
+    suggestion: z.string().min(1),
+    related: z.array(z.string().min(1)).readonly(),
+  })
+  .readonly();
+
+export type AnalyserName = z.infer<typeof AnalyserNameSchema>;
+export type Urgency = z.infer<typeof UrgencySchema>;
+export type FindingCategory = z.infer<typeof FindingCategorySchema>;
+export type Evidence = z.infer<typeof EvidenceSchema>;
+export type Finding = z.infer<typeof FindingSchema>;

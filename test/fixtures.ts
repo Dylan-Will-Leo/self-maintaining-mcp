@@ -1,0 +1,127 @@
+import { readFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import { isDeepStrictEqual } from 'node:util';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
+import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { parse } from 'yaml';
+import type { z } from 'zod';
+import type { FixtureHooks } from '../fixtures/mcp/fixture-hooks.js';
+import {
+  parseAdaptInput,
+  parseUsageLog,
+  type PermissionFile,
+  PermissionFileSchema,
+  type ServerConfig,
+  type SourceFile,
+  ServerConfigSchema,
+  type ToolSnapshot,
+  ToolSnapshotSchema,
+  type UsageEvent,
+} from '../src/mcp/index.js';
+
+const FIXTURES_DIR = fileURLToPath(new URL('../fixtures/', import.meta.url));
+
+const fixturePath = (relativePath: string) => `${FIXTURES_DIR}${relativePath}`;
+
+async function loadYaml<S extends z.ZodType>(schema: S, relativePath: string): Promise<z.output<S>> {
+  const text = await readFile(fixturePath(relativePath), 'utf8');
+  return parseAdaptInput(schema, parse(text), relativePath);
+}
+
+export type ConfigFixture = {
+  readonly config: ServerConfig;
+  readonly permissions: PermissionFile;
+  readonly toolSnapshot: ToolSnapshot;
+};
+
+export async function loadConfigFixture(name: string): Promise<ConfigFixture> {
+  const [config, permissions, toolSnapshot] = await Promise.all([
+    loadYaml(ServerConfigSchema, `config/${name}/server.yaml`),
+    loadYaml(PermissionFileSchema, `config/${name}/permissions.yaml`),
+    loadYaml(ToolSnapshotSchema, `config/${name}/tool-snapshot.yaml`),
+  ]);
+  return { config, permissions, toolSnapshot };
+}
+
+export async function loadUsageLogFixture(name: string): Promise<UsageEvent[]> {
+  return parseUsageLog(await readFile(fixturePath(`logs/${name}.jsonl`), 'utf8'));
+}
+
+type McpFixtureModule = { createServer: (hooks?: FixtureHooks) => McpServer };
+
+const isMcpFixtureModule = (module: unknown): module is McpFixtureModule =>
+  typeof module === 'object' && module !== null && 'createServer' in module && typeof module.createServer === 'function';
+
+export async function createMcpFixture(name: string, hooks?: FixtureHooks): Promise<McpServer> {
+  const module: unknown = await import(`../fixtures/mcp/${name}/server.ts`);
+  if (!isMcpFixtureModule(module)) {
+    throw new Error(`fixtures/mcp/${name}/server.ts does not export createServer`);
+  }
+  return module.createServer(hooks);
+}
+
+export const FAKE_API_KEYS: ReadonlyMap<string, string> = new Map([
+  ['fake-key-alice-0000', 'alice'],
+  ['fake-key-support-bot-0000', 'support-bot'],
+]);
+
+export const fakeAuthenticate = (apiKey: string): Promise<string | undefined> => Promise.resolve(FAKE_API_KEYS.get(apiKey));
+
+export type ConnectOptions = { readonly apiKey?: string; readonly sessionId?: string };
+
+export async function connectClient(server: McpServer, { apiKey, sessionId }: ConnectOptions = {}): Promise<Client> {
+  const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+  if (sessionId !== undefined) serverTransport.sessionId = sessionId;
+  if (apiKey !== undefined) {
+    const send = clientTransport.send.bind(clientTransport);
+    clientTransport.send = (message, options) =>
+      send(message, { ...options, authInfo: { token: apiKey, clientId: 'fixture-client', scopes: [] } });
+  }
+  const client = new Client({ name: 'fixture-client', version: '1.0.0' });
+  await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
+  return client;
+}
+
+export async function connectMcpFixture(name: string, hooks?: FixtureHooks): Promise<Client> {
+  return connectClient(await createMcpFixture(name, hooks));
+}
+
+export async function loadMcpSourceFixture(name: string): Promise<SourceFile[]> {
+  const path = `mcp/${name}/server.ts`;
+  return [{ path: `fixtures/${path}`, content: await readFile(fixturePath(path), 'utf8') }];
+}
+
+const diffByKey = (before: Record<string, unknown>, after: Record<string, unknown>): string[] =>
+  [...new Set([...Object.keys(before), ...Object.keys(after)])]
+    .filter((key) => !isDeepStrictEqual(before[key], after[key]));
+
+const byName = <T extends { readonly name: string }>(items: readonly T[]) =>
+  Object.fromEntries(items.map((item) => [item.name, item]));
+
+async function listFixtureTools(name: string) {
+  const client = await connectMcpFixture(name);
+  try {
+    return (await client.listTools()).tools;
+  } finally {
+    await client.close();
+  }
+}
+
+async function configDiffKeys(name: string): Promise<Record<string, unknown>> {
+  const { config, permissions, toolSnapshot } = await loadConfigFixture(name);
+  return {
+    ...Object.fromEntries(Object.entries(config).map(([key, value]) => [`server.${key}`, value])),
+    ...Object.fromEntries(permissions.grants.map((grant) => [`permissions.${grant.userId}`, grant])),
+    'toolSnapshot.approvedAt': toolSnapshot.approvedAt,
+    ...Object.fromEntries(toolSnapshot.tools.map((tool) => [`toolSnapshot.${tool.name}`, tool])),
+  };
+}
+
+const diffKeys = async (kind: 'mcp' | 'config', name: string) =>
+  kind === 'mcp' ? byName(await listFixtureTools(name)) : configDiffKeys(name);
+
+export async function diffFromHealthy(kind: 'mcp' | 'config', name: string): Promise<string[]> {
+  const [before, after] = await Promise.all([diffKeys(kind, 'healthy'), diffKeys(kind, name)]);
+  return diffByKey(before, after).sort();
+}
