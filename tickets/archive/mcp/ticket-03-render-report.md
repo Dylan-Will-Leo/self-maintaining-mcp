@@ -1,6 +1,6 @@
 # Render the adapt report as Markdown
 
-Branch: `feature/adapt-phase-1--render-report`, from `epic/adapt-phase-1`. Phase 1, ticket 3 of 10. Depends on [run adapt](../archive/mcp/ticket-02-run-adapt.md). Can run in parallel with the analyser tickets.
+Branch: `feature/adapt-phase-1--render-report`, from `epic/adapt-phase-1`. Phase 1, ticket 3 of 10. Depends on [run adapt](ticket-02-run-adapt.md). Can run in parallel with the analyser tickets.
 
 ## What is the problem we are trying to solve?
 
@@ -12,7 +12,7 @@ MCP server maintainers reading adapt reports, and anyone demoing the adapt agent
 
 ## What is the proposed solution?
 
-Build `renderReport` as specified in [MCP contracts](../../plans/MCP/OVERVIEW.md#renderreport). It turns a report into Markdown, grouped by urgency, with each finding in the format of the plan's example finding.
+Build `renderReport` as specified in [MCP contracts](../../../plans/MCP/OVERVIEW.md#renderreport). It turns a report into Markdown, grouped by urgency, with each finding in the format of the plan's example finding.
 
 ## Technical approach
 
@@ -41,8 +41,8 @@ Build `renderReport` as specified in [MCP contracts](../../plans/MCP/OVERVIEW.md
 
 ## Definition of done
 
-- [ ] Tests written first (TDD) and passing, using inline snapshots of small reports built with `aFinding()` / `reportWith(...findings)` helpers
-- [ ] An empty report renders `No findings.` and no urgency sections
-- [ ] A finding whose title contains `<IMPORTANT>` renders it escaped
-- [ ] Every urgency appears in order `critical`, `high`, `medium`, `low`
-- [ ] Typecheck, lint and tests pass
+- [x] Tests written first (TDD) and passing, using inline snapshots of small reports built with `aFinding()` / `reportWith(...findings)` helpers
+- [x] An empty report renders `No findings.` and no urgency sections
+- [x] A finding whose title contains `<IMPORTANT>` renders it escaped
+- [x] Every urgency appears in order `critical`, `high`, `medium`, `low`
+- [x] Typecheck, lint and tests pass
