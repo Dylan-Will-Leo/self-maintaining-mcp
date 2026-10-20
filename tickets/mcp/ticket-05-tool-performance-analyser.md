@@ -1,6 +1,6 @@
 # `tool-performance` analyser
 
-Branch: `feature/adapt-phase-1--tool-performance-analyser`, from `epic/adapt-phase-1`. Phase 1, ticket 5 of 10. Depends on [run adapt](ticket-run-adapt.md).
+Branch: `feature/adapt-phase-1--tool-performance-analyser`, from `epic/adapt-phase-1`. Phase 1, ticket 5 of 10. Depends on [run adapt](ticket-02-run-adapt.md).
 
 ## What is the problem we are trying to solve?
 

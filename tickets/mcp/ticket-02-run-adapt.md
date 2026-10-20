@@ -1,6 +1,6 @@
 # Adapt orchestrator: `runAdapt`
 
-Branch: `feature/adapt-phase-1--run-adapt`, from `epic/adapt-phase-1`. Phase 1, ticket 2 of 10. Depends on [adapt signals](ticket-adapt-signals.md).
+Branch: `feature/adapt-phase-1--run-adapt`, from `epic/adapt-phase-1`. Phase 1, ticket 2 of 10. Depends on [adapt signals](ticket-01-adapt-signals.md).
 
 ## What is the problem we are trying to solve?
 
@@ -56,4 +56,4 @@ Build `runAdapt` as specified in [MCP contracts](../../plans/MCP/OVERVIEW.md#run
 ## Out of scope
 
 - A CLI or HTTP entry point — `runAdapt` is a library call in phase 1.
-- Choosing which analysers run by default — see [phase 1 acceptance](ticket-phase-1-acceptance.md).
+- Choosing which analysers run by default — see [phase 1 acceptance](ticket-10-phase-1-acceptance.md).

@@ -1,6 +1,6 @@
 # `unused-tools` analyser
 
-Branch: `feature/adapt-phase-1--unused-tools-analyser`, from `epic/adapt-phase-1`. Phase 1, ticket 4 of 10. Depends on [run adapt](ticket-run-adapt.md).
+Branch: `feature/adapt-phase-1--unused-tools-analyser`, from `epic/adapt-phase-1`. Phase 1, ticket 4 of 10. Depends on [run adapt](ticket-02-run-adapt.md).
 
 ## What is the problem we are trying to solve?
 

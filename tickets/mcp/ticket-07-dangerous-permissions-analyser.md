@@ -1,6 +1,6 @@
 # `dangerous-permissions` analyser
 
-Branch: `feature/adapt-phase-1--dangerous-permissions-analyser`, from `epic/adapt-phase-1`. Phase 1, ticket 7 of 10. Depends on [run adapt](ticket-run-adapt.md).
+Branch: `feature/adapt-phase-1--dangerous-permissions-analyser`, from `epic/adapt-phase-1`. Phase 1, ticket 7 of 10. Depends on [run adapt](ticket-02-run-adapt.md).
 
 ## What is the problem we are trying to solve?
 
