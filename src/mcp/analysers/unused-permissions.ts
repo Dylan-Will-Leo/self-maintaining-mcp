@@ -1,0 +1,56 @@
+import type { Analyser } from '../analyser.js';
+import type { Evidence, Finding } from '../finding.js';
+import { findingId } from '../finding-id.js';
+import { listPhrase } from './list-phrase.js';
+import { scopedTool } from './scopes.js';
+import { windowDays, windowRef } from './window.js';
+
+export type UnusedPermissionsOptions = { readonly minWindowDays?: number };
+
+export function createUnusedPermissionsAnalyser({ minWindowDays = 7 }: UnusedPermissionsOptions = {}): Analyser {
+  return {
+    name: 'unused-permissions',
+    category: 'security',
+    appliesTo: (ctx) => windowDays(ctx.window) >= minWindowDays,
+    analyse: (ctx, signals) => {
+      const days = Math.round(windowDays(ctx.window));
+      const toolNames = new Set(ctx.tools.map((t) => t.name));
+
+      const findings = ctx.permissions.grants.flatMap((grant, i): Finding[] => {
+        const isUnused = !signals.users.has(grant.userId);
+        const missingScopes = grant.scopes.filter((scope) => {
+          const tool = scopedTool(scope);
+          return tool !== undefined && !toolNames.has(tool);
+        });
+        if (!isUnused && missingScopes.length === 0) return [];
+
+        const evidence: Evidence[] = missingScopes.map((scope) => ({
+          source: 'permissions',
+          ref: `grants[${i}].scopes`,
+          detail: `${scope}: no such tool`,
+        }));
+        if (isUnused) evidence.unshift({ source: 'logs', ref: windowRef(ctx.window), detail: `0 calls in ${days} days` });
+        const target = { kind: 'grant', name: grant.userId } as const;
+        return [
+          {
+            id: findingId('unused-permissions', target),
+            analyser: 'unused-permissions',
+            category: 'security',
+            urgency: isUnused ? 'medium' : 'low',
+            confidence: isUnused ? 0.9 : 1,
+            target,
+            title: isUnused
+              ? `Grant for ${grant.userId} was not used in ${days} days`
+              : `Grant for ${grant.userId} names tools that do not exist`,
+            evidence,
+            suggestion: isUnused
+              ? `Remove the grant for ${grant.userId} if it is no longer needed.`
+              : `Remove ${listPhrase(missingScopes)} from the grant for ${grant.userId}.`,
+            related: [],
+          },
+        ];
+      });
+      return Promise.resolve(findings);
+    },
+  };
+}
