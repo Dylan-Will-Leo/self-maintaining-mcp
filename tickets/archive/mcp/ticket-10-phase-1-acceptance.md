@@ -40,8 +40,8 @@ Fix the two scenarios, add the default phase 1 analyser list, and add one end-to
 
 ## Definition of done
 
-- [ ] Tests written first (TDD) and passing for every matrix row
-- [ ] `logs/overused-tool` and `logs/chained-calls` regenerated, their scenario tests still pass, and `fixtures/README.md` updated
-- [ ] The combined case's rendered report is committed as an inline snapshot
-- [ ] Typecheck, lint and tests pass
-- [ ] Plan step 7 ticked off: the phase 1 analysers in the plan tables match what was built
+- [x] Tests written first (TDD) and passing for every matrix row
+- [x] `logs/overused-tool` and `logs/chained-calls` regenerated, their scenario tests still pass, and `fixtures/README.md` updated
+- [x] The combined case's rendered report is committed as an inline snapshot
+- [x] Typecheck, lint and tests pass
+- [x] Plan step 7 ticked off: the phase 1 analysers in the plan tables match what was built

@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
 import type { Call } from './scenario.js';
-import { createRandom, healthyPlans, toScenario } from './sessions.js';
+import { createRandom, DELETE_CALL, healthyPlans, toScenario } from './sessions.js';
 
 const random = createRandom(6);
 
@@ -12,8 +12,12 @@ const CHAIN: readonly Call[] = [
 
 const isInChain = (call: Call) => CHAIN.some((link) => isDeepStrictEqual(link, call));
 
-const plans = healthyPlans(random).map((plan) =>
-  plan.userId === 'alice' ? { ...plan, calls: [...CHAIN, ...plan.calls.filter((call) => !isInChain(call)).slice(0, 2)] } : plan,
-);
+// Sessions that delete in healthy keep the delete, so delete_order stays used.
+const aliceCalls = (calls: readonly Call[]): Call[] => {
+  const others = calls.filter((call) => !isInChain(call) && call !== DELETE_CALL);
+  return calls.includes(DELETE_CALL) ? [...CHAIN, ...others.slice(0, 1), DELETE_CALL] : [...CHAIN, ...others.slice(0, 2)];
+};
+
+const plans = healthyPlans(random).map((plan) => (plan.userId === 'alice' ? { ...plan, calls: aliceCalls(plan.calls) } : plan));
 
 export const scenario = toScenario(plans, random);

@@ -56,4 +56,4 @@ Build `runAdapt` as specified in [MCP contracts](../../../plans/MCP/OVERVIEW.md#
 ## Out of scope
 
 - A CLI or HTTP entry point — `runAdapt` is a library call in phase 1.
-- Choosing which analysers run by default — see [phase 1 acceptance](../../mcp/ticket-10-phase-1-acceptance.md).
+- Choosing which analysers run by default — see [phase 1 acceptance](ticket-10-phase-1-acceptance.md).
