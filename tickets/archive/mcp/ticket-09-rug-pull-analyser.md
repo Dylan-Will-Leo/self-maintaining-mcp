@@ -1,6 +1,6 @@
 # `rug-pull` analyser
 
-Branch: `feature/adapt-phase-1--rug-pull-analyser`, from `epic/adapt-phase-1`. Phase 1, ticket 9 of 10. Depends on [run adapt](../archive/mcp/ticket-02-run-adapt.md).
+Branch: `feature/adapt-phase-1--analysers`, from `epic/adapt-phase-1`. Phase 1, ticket 9 of 10. Depends on [run adapt](ticket-02-run-adapt.md).
 
 ## What is the problem we are trying to solve?
 
@@ -31,9 +31,9 @@ Compare `tools/list` with `tool-snapshot.yaml`. Flag every changed tool as criti
 
 ## Definition of done
 
-- [ ] Tests written first (TDD) and passing
-- [ ] `mcp/rug-pull` + `config/healthy` gives exactly one `critical` finding, for `create_refund`, with one evidence line per changed field
-- [ ] `mcp/healthy` + `config/healthy` gives no findings
-- [ ] A live tool missing from the snapshot gives one `high` finding (inline snapshot)
-- [ ] A context without `toolSnapshot` makes the analyser not apply
-- [ ] Typecheck, lint and tests pass
+- [x] Tests written first (TDD) and passing
+- [x] `mcp/rug-pull` + `config/healthy` gives exactly one `critical` finding, for `create_refund`, with one evidence line per changed field
+- [x] `mcp/healthy` + `config/healthy` gives no findings
+- [x] A live tool missing from the snapshot gives one `high` finding (inline snapshot)
+- [x] A context without `toolSnapshot` makes the analyser not apply
+- [x] Typecheck, lint and tests pass
