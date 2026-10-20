@@ -52,7 +52,7 @@ Each analyser is one subagent of the orchestrator. Method: `Rules`, `LLM`, or bo
 
 | Analyser | Looks for | Method | Phase |
 |---|---|---|---|
-| `unused-tools` | Tools with no calls in the window, or used by a single user only | Rules | 1 |
+| `unused-tools` | Tools with no calls in the window. Denied calls count as calls | Rules | 1 |
 | `overused-tools` | Tools taking a large share of calls, or called repeatedly in one session with the same arguments. Suggests caching, batching or pagination | Rules + LLM | 2 |
 | `tool-naming` | Vague, inconsistent or misleading names and descriptions | LLM | 3 |
 | `tool-schema` | Parameters without descriptions or types, free-text fields that should be enums, missing `required`, missing annotations such as `readOnlyHint` | Rules | 2 |
@@ -281,7 +281,7 @@ Phase 0 unblocks everything and runs first, as epic `epic/adapt-fixtures`. Withi
 4. Build `withUsage` with API key authentication — [ticket](../../tickets/archive/mcp/ticket-usage-middleware.md).
 5. Build the problem `mcp/` and `config/` fixtures, in parallel with step 4 — [ticket](../../tickets/archive/mcp/ticket-problem-fixtures.md).
 6. Write the session scripts and record the `logs/` fixtures — [ticket](../../tickets/archive/mcp/ticket-recorded-usage-logs.md).
-7. Build `runAdapt`, `Signals`, merge and `renderReport` with phase 1 analysers — `healthy` yields zero findings and each phase 1 fixture yields exactly its finding. Tickets: [signals](../../tickets/archive/mcp/ticket-01-adapt-signals.md), [run adapt](../../tickets/archive/mcp/ticket-02-run-adapt.md), [render report](../../tickets/archive/mcp/ticket-03-render-report.md), [`unused-tools`](../../tickets/mcp/ticket-04-unused-tools-analyser.md), [`tool-performance`](../../tickets/mcp/ticket-05-tool-performance-analyser.md), [`expired-permissions`](../../tickets/mcp/ticket-06-expired-permissions-analyser.md), [`dangerous-permissions`](../../tickets/mcp/ticket-07-dangerous-permissions-analyser.md), [`unused-permissions`](../../tickets/mcp/ticket-08-unused-permissions-analyser.md), [`rug-pull`](../../tickets/mcp/ticket-09-rug-pull-analyser.md), [acceptance](../../tickets/mcp/ticket-10-phase-1-acceptance.md).
+7. Build `runAdapt`, `Signals`, merge and `renderReport` with phase 1 analysers — `healthy` yields zero findings and each phase 1 fixture yields exactly its finding. Tickets: [signals](../../tickets/archive/mcp/ticket-01-adapt-signals.md), [run adapt](../../tickets/archive/mcp/ticket-02-run-adapt.md), [render report](../../tickets/archive/mcp/ticket-03-render-report.md), [`unused-tools`](../../tickets/archive/mcp/ticket-04-unused-tools-analyser.md), [`tool-performance`](../../tickets/mcp/ticket-05-tool-performance-analyser.md), [`expired-permissions`](../../tickets/mcp/ticket-06-expired-permissions-analyser.md), [`dangerous-permissions`](../../tickets/mcp/ticket-07-dangerous-permissions-analyser.md), [`unused-permissions`](../../tickets/mcp/ticket-08-unused-permissions-analyser.md), [`rug-pull`](../../tickets/mcp/ticket-09-rug-pull-analyser.md), [acceptance](../../tickets/mcp/ticket-10-phase-1-acceptance.md).
 8. Build phase 2 analysers — same rule as step 7.
 9. Write demo LLM fixtures and build phase 3 analysers — malformed model output lands in `skipped`, not in `findings`, and non-security analysers never receive `source`.
 10. Build `mcp-oauth` once a server uses OAuth — `config/healthy` with `auth.kind: 'oauth'` yields zero findings.
