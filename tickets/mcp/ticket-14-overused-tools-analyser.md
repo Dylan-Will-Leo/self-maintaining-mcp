@@ -1,6 +1,6 @@
 # `overused-tools` analyser
 
-Branch: `feature/adapt-phase-2--overused-tools-analyser`, from `epic/adapt-phase-2`. Phase 2, ticket 14 of 21. Depends on [session signals](ticket-12-session-signals.md).
+Branch: `feature/adapt-phase-2--overused-tools-analyser`, from `epic/adapt-phase-2`. Phase 2, ticket 14 of 21. Depends on [session signals](../archive/mcp/ticket-12-session-signals.md).
 
 ## What is the problem we are trying to solve?
 
