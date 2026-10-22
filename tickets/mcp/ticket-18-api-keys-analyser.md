@@ -1,6 +1,6 @@
 # `api-keys` analyser
 
-Branch: `feature/adapt-phase-2--api-keys-analyser`, from `epic/adapt-phase-2`. Phase 2, ticket 18 of 21. Lands after [shared grant rules](ticket-11-shared-grant-rules.md).
+Branch: `feature/adapt-phase-2--api-keys-analyser`, from `epic/adapt-phase-2`. Phase 2, ticket 18 of 21. Lands after [shared grant rules](../archive/mcp/ticket-11-shared-grant-rules.md).
 
 ## What is the problem we are trying to solve?
 

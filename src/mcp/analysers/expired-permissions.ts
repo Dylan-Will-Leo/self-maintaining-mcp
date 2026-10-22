@@ -1,6 +1,7 @@
 import type { Analyser } from '../analyser.js';
 import type { Evidence, Finding } from '../finding.js';
 import { findingId } from '../finding-id.js';
+import { isGrantExpired } from '../permission-file.js';
 
 export function createExpiredPermissionsAnalyser(): Analyser {
   return {
@@ -8,12 +9,11 @@ export function createExpiredPermissionsAnalyser(): Analyser {
     category: 'security',
     appliesTo: (ctx) => ctx.permissions.grants.some((grant) => grant.expires !== undefined),
     analyse: (ctx, _signals, { clock }) => {
-      const now = clock().getTime();
+      const now = clock();
       const findings = ctx.permissions.grants.flatMap((grant, i): Finding[] => {
         const { expires } = grant;
-        if (expires === undefined) return [];
+        if (expires === undefined || !isGrantExpired(grant, now)) return [];
         const expiresMs = Date.parse(expires);
-        if (expiresMs >= now) return [];
 
         const acceptedAfterExpiry = ctx.events
           .filter((e) => e.userId === grant.userId && e.outcome === 'ok' && Date.parse(e.ts) > expiresMs)
