@@ -30,6 +30,7 @@ describe('computeSignals', () => {
       p50Ms: 101,
       p95Ms: 239,
       maxMs: 250,
+      p95OutputBytes: 143,
     });
   });
 
@@ -56,6 +57,7 @@ describe('computeSignals', () => {
       p50Ms: 6569,
       p95Ms: 8000,
       maxMs: 8000,
+      p95OutputBytes: 349,
     });
   });
 
@@ -71,11 +73,65 @@ describe('computeSignals', () => {
       p50Ms: 0,
       p95Ms: 0,
       maxMs: 0,
+      p95OutputBytes: 0,
     });
   });
 
   it('computeSignals_noEvents_returnsEmptyMaps', () => {
-    expect(computeSignals([])).toEqual({ tools: new Map(), users: new Map() });
+    expect(computeSignals([])).toEqual({ tools: new Map(), users: new Map(), sessions: new Map() });
+  });
+
+  it('computeSignals_healthyLog_returnsOneSessionPerSessionIdSortedByTs', async () => {
+    const events = await loadUsageLogFixture('healthy');
+
+    const { sessions } = computeSignals(events);
+
+    expect([...sessions.keys()].sort()).toEqual([...new Set(events.map((e) => e.sessionId))].sort());
+    for (const [sessionId, session] of sessions) {
+      expect(session.every((e) => e.sessionId === sessionId)).toBe(true);
+      expect(session.map((e) => e.ts)).toEqual(session.map((e) => e.ts).sort());
+    }
+    expect([...sessions.values()].flat()).toHaveLength(events.length);
+  });
+
+  it('computeSignals_sameTs_keepsLogOrderWithinSession', () => {
+    const first = anEvent({ ts: '2026-09-01T10:00:05.000Z', tool: 'list_orders' });
+    const second = anEvent({ ts: '2026-09-01T10:00:05.000Z', tool: 'get_order' });
+    const earliest = anEvent({ ts: '2026-09-01T10:00:00.000Z', tool: 'create_refund' });
+    const other = anEvent({ sessionId: 'session-2' });
+
+    const { sessions } = computeSignals([first, other, second, earliest]);
+
+    expect(sessions).toEqual(
+      new Map([
+        ['session-1', [earliest, first, second]],
+        ['session-2', [other]],
+      ]),
+    );
+  });
+
+  it('computeSignals_mixedTsPrecision_sortsSessionByTime', () => {
+    const later = anEvent({ ts: '2026-09-01T10:00:00.500Z' });
+    const earlier = anEvent({ ts: '2026-09-01T10:00:00Z' });
+
+    expect(computeSignals([later, earlier]).sessions.get('session-1')).toEqual([earlier, later]);
+  });
+
+  it('computeSignals_deniedAndUnknownToolEvents_leftOutOfP95OutputBytes', () => {
+    const events = [
+      anEvent({ outputBytes: 100 }),
+      anEvent({ outputBytes: 200, outcome: 'error', errorCode: 'timeout' }),
+      anEvent({ outputBytes: 9999, outcome: 'denied' }),
+      anEvent({ outputBytes: 9999, outcome: 'error', errorCode: 'unknown_tool' }),
+    ];
+
+    expect(computeSignals(events).tools.get('get_order')?.p95OutputBytes).toBe(200);
+  });
+
+  it('computeSignals_onlyDeniedCalls_returnsZeroP95OutputBytes', () => {
+    const events = [anEvent({ outputBytes: 500, outcome: 'denied' }), anEvent({ outputBytes: 700, outcome: 'denied' })];
+
+    expect(computeSignals(events).tools.get('get_order')?.p95OutputBytes).toBe(0);
   });
 
   it.each([
@@ -104,6 +160,7 @@ describe('computeSignals', () => {
       p50Ms: 10,
       p95Ms: 10,
       maxMs: 10,
+      p95OutputBytes: 100,
     });
   });
 });
