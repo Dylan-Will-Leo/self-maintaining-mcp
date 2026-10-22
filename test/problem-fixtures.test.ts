@@ -11,6 +11,7 @@ const MCP_FIXTURES = [
   ['rug-pull', ['create_refund']],
   ['injectable-tool', ['export_orders']],
   ['leaked-secret', []],
+  ['long-description', ['get_order']],
 ] as const;
 
 const CONFIG_FIXTURES = [

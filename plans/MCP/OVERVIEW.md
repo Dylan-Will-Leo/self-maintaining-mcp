@@ -59,7 +59,7 @@ Each analyser is one subagent of the orchestrator. Method: `Rules`, `LLM`, or bo
 | `tool-overlap` | Near-duplicate tools an agent can't tell apart. Suggests merging | LLM | 3 |
 | `tool-confusion` | Agents picking the wrong tool: validation errors, `isError` results, retries with changed arguments, a call immediately replaced by another tool | Rules + LLM | 2 |
 | `tool-performance` | High p95 latency, timeouts, error rate by tool | Rules | 1 |
-| `context-footprint` | Tool list or tool outputs too large for an agent's context. Suggests trimming descriptions or paginating | Rules | 2 |
+| `context-footprint` | One tool's definition over 2,000 bytes, the tool list over 8,000 bytes, or a tool's p95 output over 10,000 bytes, as canonical JSON. Suggests trimming descriptions or paginating | Rules | 2 |
 | `chaining-patterns` | Call sequences that recur across sessions. Suggests one task-shaped tool to replace the chain | Rules + LLM | 3 |
 | `missing-tools` | Calls to unknown tools, sessions that end in failure, long chains working around a gap. Suggests a new tool | LLM | 3 |
 
@@ -249,6 +249,7 @@ fixtures/
   mcp/rug-pull/             # create_refund description and schema changed after the snapshot
   mcp/injectable-tool/      # one tool passes an argument to a shell unvalidated
   mcp/leaked-secret/        # a hard-coded fake key in server.ts
+  mcp/long-description/     # get_order description over 2,000 bytes
   config/healthy/           # server.yaml, permissions.yaml, tool-snapshot.yaml: least privilege, nothing expired
   config/expired-grant/     # one alice grant expired before the log window
   config/wildcard-grant/    # support-bot has tools:*
