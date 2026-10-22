@@ -1,6 +1,6 @@
 # `overused-tools` analyser
 
-Branch: `feature/adapt-phase-2--overused-tools-analyser`, from `epic/adapt-phase-2`. Phase 2, ticket 14 of 21. Depends on [session signals](../archive/mcp/ticket-12-session-signals.md).
+Branch: `feature/adapt-phase-2--overused-tools-analyser`, from `epic/adapt-phase-2`. Phase 2, ticket 14 of 21. Depends on [session signals](ticket-12-session-signals.md).
 
 ## What is the problem we are trying to solve?
 
@@ -21,7 +21,7 @@ Flag tools that take a large share of all calls or are repeated with the same ar
   | Threshold | Default |
   |---|---|
   | `minCalls` | `50` calls in the window across all tools. Fewer and the analyser returns nothing |
-  | `share` | `0.5` of all calls |
+  | `share` | `0.75` of all calls. `list_orders` is 64% of `logs/healthy`, so a lower default flags the baseline |
   | `repeatRate` | `0.2`: repeated calls as a share of the tool's calls |
 
 - A repeated call is a call whose `tool` and `argsHash` already appeared earlier in the same session, from `signals.sessions`.
@@ -39,10 +39,10 @@ Flag tools that take a large share of all calls or are repeated with the same ar
 
 ## Definition of done
 
-- [ ] Tests written first (TDD) and passing
-- [ ] `logs/overused-tool` gives exactly one finding, for `get_order`, with two evidence lines
-- [ ] `logs/healthy`, `logs/chained-calls` and `logs/confused-agent` give no findings
-- [ ] A window under `minCalls` gives no findings
-- [ ] Custom thresholds are respected (`it.each`)
-- [ ] Typecheck, lint and tests pass
-- [ ] `overused-tools` row in `plans/MCP/OVERVIEW.md` says the model step lands in phase 3
+- [x] Tests written first (TDD) and passing
+- [x] `logs/overused-tool` gives exactly one finding, for `get_order`, with two evidence lines
+- [x] `logs/healthy`, `logs/chained-calls` and `logs/confused-agent` give no findings
+- [x] A window under `minCalls` gives no findings
+- [x] Custom thresholds are respected (`it.each`)
+- [x] Typecheck, lint and tests pass
+- [x] `overused-tools` row in `plans/MCP/OVERVIEW.md` says the model step lands in phase 3
