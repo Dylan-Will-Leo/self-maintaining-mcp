@@ -1,6 +1,6 @@
 # `tool-confusion` analyser
 
-Branch: `feature/adapt-phase-2--tool-confusion-analyser`, from `epic/adapt-phase-2`. Phase 2, ticket 15 of 21. Depends on [session signals](../archive/mcp/ticket-12-session-signals.md).
+Branch: `feature/adapt-phase-2--tool-confusion-analyser`, from `epic/adapt-phase-2`. Phase 2, ticket 15 of 21. Depends on [session signals](ticket-12-session-signals.md).
 
 ## What is the problem we are trying to solve?
 
@@ -42,10 +42,10 @@ Flag tools that agents repeatedly get wrong, with how often it happens and what 
 
 ## Definition of done
 
-- [ ] Tests written first (TDD) and passing
-- [ ] `logs/confused-agent` gives exactly one finding, for `get_order`, with a retry line and a `list_orders` replacement line
-- [ ] `logs/healthy`, `logs/slow-tool` and `logs/unknown-tool` give no findings
-- [ ] An error followed by a retry with the same `argsHash` isn't counted as confusion
-- [ ] Custom thresholds are respected (`it.each`)
-- [ ] Typecheck, lint and tests pass
-- [ ] `tool-confusion` row in `plans/MCP/OVERVIEW.md` says the model step lands in phase 3
+- [x] Tests written first (TDD) and passing
+- [x] `logs/confused-agent` gives exactly one finding, for `get_order`, with a retry line and a `list_orders` replacement line
+- [x] `logs/healthy`, `logs/slow-tool` and `logs/unknown-tool` give no findings
+- [x] An error followed by a retry with the same `argsHash` isn't counted as confusion
+- [x] Custom thresholds are respected (`it.each`)
+- [x] Typecheck, lint and tests pass
+- [x] `tool-confusion` row in `plans/MCP/OVERVIEW.md` says the model step lands in phase 3
