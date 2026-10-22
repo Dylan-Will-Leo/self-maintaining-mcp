@@ -1,8 +1,8 @@
 import type { Analyser } from '../analyser.js';
 import type { Evidence, Finding } from '../finding.js';
 import { findingId } from '../finding-id.js';
+import { scopedTool } from '../permission-file.js';
 import { listPhrase } from './list-phrase.js';
-import { scopedTool } from './scopes.js';
 import { windowDays, windowRef } from './window.js';
 
 export type UnusedPermissionsOptions = { readonly minWindowDays?: number };

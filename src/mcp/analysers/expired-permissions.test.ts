@@ -62,7 +62,7 @@ describe('expired-permissions', () => {
     expect(await analyse({ ...ctx, permissions: future })).toEqual([]);
   });
 
-  it('analyse_timestampsEqualToExpiry_areNotExpiredOrAfterExpiry', async () => {
+  it('analyse_timestampsEqualToExpiry_grantIsExpiredButCallIsNotAfterExpiry', async () => {
     const ctx = await contextWithConfig('healthy');
     const [someEvent] = ctx.events;
     if (someEvent === undefined) throw new Error('logs/healthy is empty');
@@ -73,6 +73,7 @@ describe('expired-permissions', () => {
     const events = [{ ...someEvent, userId: 'bob', ts: '2026-09-15T00:00:00.000Z' }];
 
     expect(await analyse({ ...ctx, permissions: { grants }, events })).toEqual([
+      expect.objectContaining({ target: { kind: 'grant', name: 'alice' }, urgency: 'medium' }),
       expect.objectContaining({ target: { kind: 'grant', name: 'bob' }, urgency: 'medium' }),
     ]);
   });

@@ -2,8 +2,8 @@ import type { Tool } from '@modelcontextprotocol/sdk/types.js';
 import type { Analyser } from '../analyser.js';
 import type { Evidence, Finding } from '../finding.js';
 import { findingId } from '../finding-id.js';
+import { grantCovers, toolScope, WILDCARD_SCOPE } from '../permission-file.js';
 import { listPhrase } from './list-phrase.js';
-import { grantCovers, toolScope, WILDCARD_SCOPE } from './scopes.js';
 
 export function createDangerousPermissionsAnalyser(): Analyser {
   return {
