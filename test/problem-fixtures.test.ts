@@ -7,6 +7,7 @@ import { connectMcpFixture, diffFromHealthy, loadConfigFixture, loadMcpSourceFix
 const MCP_FIXTURES = [
   ['healthy', []],
   ['poorly-labelled', ['data', 'fetch_orders', 'get_order', 'list_orders']],
+  ['loose-schema', ['list_orders']],
   ['poisoned-description', ['get_order']],
   ['rug-pull', ['create_refund']],
   ['injectable-tool', ['export_orders']],

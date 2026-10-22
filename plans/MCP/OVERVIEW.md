@@ -55,7 +55,7 @@ Each analyser is one subagent of the orchestrator. Method: `Rules`, `LLM`, or bo
 | `unused-tools` | Tools with no calls in the window. Denied calls count as calls | Rules | 1 |
 | `overused-tools` | Tools taking a large share of calls, or called repeatedly in one session with the same arguments. Suggests caching, batching or pagination | Rules + LLM | 2 |
 | `tool-naming` | Vague, inconsistent or misleading names and descriptions | LLM | 3 |
-| `tool-schema` | Parameters without descriptions or types, free-text fields that should be enums, missing `required`, missing annotations such as `readOnlyHint` | Rules | 2 |
+| `tool-schema` | Parameters without descriptions or types, read tools (`get_`, `list_`, `search_`, `find_`, `fetch_`) without `readOnlyHint`. Free-text fields that should be enums need argument values, which `UsageEvent` doesn't store. Missing `required` is a judgement left to `tool-naming` | Rules | 2 |
 | `tool-overlap` | Near-duplicate tools an agent can't tell apart. Suggests merging | LLM | 3 |
 | `tool-confusion` | Agents picking the wrong tool: validation errors, `isError` results, retries with changed arguments, a call immediately replaced by another tool | Rules + LLM | 2 |
 | `tool-performance` | High p95 latency, timeouts, error rate by tool | Rules | 1 |
@@ -245,6 +245,7 @@ Fixtures are the blocker for every step below. Each analyser needs one problem f
 fixtures/
   mcp/healthy/              # baseline server: clear names, typed schemas, validated inputs
   mcp/poorly-labelled/      # vague names, missing descriptions, two overlapping tools
+  mcp/loose-schema/         # list_orders: status untyped, no readOnlyHint
   mcp/poisoned-description/ # one tool description with hidden instructions
   mcp/rug-pull/             # create_refund description and schema changed after the snapshot
   mcp/injectable-tool/      # one tool passes an argument to a shell unvalidated
