@@ -38,3 +38,9 @@ export const REPAIR_PROMPT = ChatPromptTemplate.fromMessages([
 ]);
 
 export const asData = (value: string): string => value.replaceAll('</data', '<\\/data');
+
+export const TOOL_NAMING_PROMPT = modelStepPrompt(
+  `Find tools whose name or description is vague, inconsistent with the other tools, or misleading about what the tool does. For each one, suggest a clearer name or description. Allowed targets: the tool names in the tools block.`,
+  ['tools'],
+  { ruleFindings: false },
+);
