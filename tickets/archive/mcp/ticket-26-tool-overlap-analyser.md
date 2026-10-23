@@ -1,6 +1,6 @@
 # `tool-overlap` analyser
 
-Branch: `feature/adapt-phase-3--tool-overlap-analyser`, from `epic/adapt-phase-3`. Phase 3, ticket 26 of 33. Depends on [model step](../archive/mcp/ticket-23-model-step.md).
+Branch: `feature/adapt-phase-3--tool-overlap-analyser`, from `epic/adapt-phase-3`. Phase 3, ticket 26 of 33. Depends on [model step](ticket-23-model-step.md).
 
 ## What is the problem we are trying to solve?
 
@@ -17,7 +17,7 @@ Flag pairs of tools an agent can't tell apart, and suggest which one to keep. Th
 ## Technical approach
 
 - `src/mcp/analysers/tool-overlap.ts` exports `createToolOverlapAnalyser()`. Category `optimisation`.
-- Model only. `analyse` returns no findings, so the model step gets an empty rule findings block.
+- Model only. `analyse` returns no findings. The prompt is built with `modelStepPrompt(task, dataKeys, { ruleFindings: false })`, so it never mentions rules.
 - Model step:
   - Gets every tool definition: name, description, input schema and annotations.
   - Flags tools whose purpose overlaps, by description or by schema, and says which tool to keep.
@@ -29,9 +29,10 @@ Flag pairs of tools an agent can't tell apart, and suggest which one to keep. Th
 
 ## Definition of done
 
-- [ ] Tests written first (TDD) and passing
-- [ ] `mcp/poorly-labelled` with the valid fixture gives exactly one finding, a model finding on `fetch_orders`
-- [ ] `mcp/healthy` makes one model call, and with an empty model response gives no findings
-- [ ] The malformed fixture gives no findings, and the model step fails
-- [ ] Typecheck, lint and tests pass
-- [ ] `tool-overlap` row in `plans/MCP/OVERVIEW.md` says `LLM` and what the model gets
+- [x] Tests written first (TDD) and passing
+- [x] `mcp/poorly-labelled` with the valid fixture gives exactly one finding, a model finding on `fetch_orders`
+- [x] `mcp/healthy` makes one model call, and with an empty model response gives no findings
+- [x] The malformed fixture gives no findings, and the model step fails
+- [x] The model step's prompt has no rule findings block and never mentions rules
+- [x] Typecheck, lint and tests pass
+- [x] `tool-overlap` row in `plans/MCP/OVERVIEW.md` says `LLM` and what the model gets
