@@ -1,6 +1,6 @@
 # `tool-naming` analyser
 
-Branch: `feature/adapt-phase-3--tool-naming-analyser`, from `epic/adapt-phase-3`. Phase 3, ticket 25 of 33. Depends on [model step](../archive/mcp/ticket-23-model-step.md).
+Branch: `feature/adapt-phase-3--tool-naming-analyser`, from `epic/adapt-phase-3`. Phase 3, ticket 25 of 33. Depends on [model step](ticket-23-model-step.md).
 
 ## What is the problem we are trying to solve?
 
@@ -17,7 +17,7 @@ Flag tools with vague or misleading names or descriptions, and suggest a clearer
 ## Technical approach
 
 - `src/mcp/analysers/tool-naming.ts` exports `createToolNamingAnalyser()`. Category `optimisation`.
-- Model only. `analyse` returns no findings, so the model step gets an empty rule findings block.
+- Model only. `analyse` returns no findings. The prompt is built with `modelStepPrompt(task, dataKeys, { ruleFindings: false })`, so it never mentions rules.
 - Model step:
   - Gets every tool's name, description and input schema.
   - Flags names or descriptions that are vague, inconsistent with the other tools, or misleading, with a suggested name or description.
@@ -28,12 +28,13 @@ Flag tools with vague or misleading names or descriptions, and suggest a clearer
 
 ## Definition of done
 
-- [ ] Tests written first (TDD) and passing
-- [ ] `mcp/poorly-labelled` with the valid fixture gives exactly one finding, a model finding for `data`
-- [ ] `mcp/healthy` makes one model call, and with an empty model response gives no findings
-- [ ] The malformed fixture gives no findings, and the model step fails
-- [ ] Typecheck, lint and tests pass
-- [ ] `tool-naming` row in `plans/MCP/OVERVIEW.md` says `LLM` and what the model gets
+- [x] Tests written first (TDD) and passing
+- [x] `mcp/poorly-labelled` with the valid fixture gives exactly one finding, a model finding for `data`
+- [x] `mcp/healthy` makes one model call, and with an empty model response gives no findings
+- [x] The malformed fixture gives no findings, and the model step fails
+- [x] The model step's prompt has no rule findings block and never mentions rules
+- [x] Typecheck, lint and tests pass
+- [x] `tool-naming` row in `plans/MCP/OVERVIEW.md` says `LLM` and what the model gets
 
 ## Out of scope
 
