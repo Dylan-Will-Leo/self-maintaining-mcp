@@ -65,3 +65,13 @@ export const USAGE_ANOMALY_PROMPT = modelStepPrompt(
   `Find users whose usage looks like abuse the rule check misses: scraping (many calls walking through ids or pages), or a user suddenly calling tools they never used before. Allowed targets: the userId values in the usage block.`,
   ['usage'],
 );
+
+export const OVERUSED_TOOLS_PROMPT = modelStepPrompt(
+  `Find tools agents call more than the task needs, from each tool's share of calls and how often it repeats arguments already sent in the same session. Say what to cache, batch or paginate, and how, for each tool. Allowed targets: the tool names in the usage block.`,
+  ['tools', 'usage'],
+);
+
+export const TOOL_CONFUSION_PROMPT = modelStepPrompt(
+  `Find tools agents get wrong, from each tool's tool_error count, sessions that retry with changed arguments, and the tools agents switch to after an error. Read the tool's schema and say which parameter or description misleads agents, and how to fix it. Allowed targets: the tool names in the usage block.`,
+  ['tools', 'usage'],
+);

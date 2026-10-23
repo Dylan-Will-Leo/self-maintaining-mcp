@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "target": "get_order",
+      "urgency": "medium",
+      "title": "Agents fetch the same order again and again in one session",
+      "evidence": [
+        {
+          "source": "logs",
+          "ref": "get_order",
+          "detail": "half of get_order calls repeat an orderId already fetched in the session"
+        }
+      ],
+      "suggestion": "Return the order's status and totals from list_orders, so agents don't call get_order again for orders they already listed."
+    }
+  ]
+}

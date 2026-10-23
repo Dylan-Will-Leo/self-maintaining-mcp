@@ -1,0 +1,11 @@
+{
+  "findings": [
+    {
+      "target": "get_order",
+      "urgency": "medium",
+      "title": "get_order's orderId format misleads agents",
+      "evidence": [],
+      "suggestion": "Describe the orderId format."
+    }
+  ]
+}
