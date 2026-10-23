@@ -71,7 +71,7 @@ Each analyser is one subagent of the orchestrator. Method: `Rules`, `LLM`, or bo
 | `dangerous-permissions` | Wildcard scopes, destructive tools granted broadly, admin scopes on users who only read | Rules | 1 |
 | `unused-permissions` | Grants never exercised in the window, grants for tools that no longer exist | Rules | 1 |
 | `middleware-audit` | Calls accepted with no unexpired grant for the tool, including `anonymous` ones, and no rate limit. **Bypass checks use their own grant logic, not `permission-file.ts`**, so a bug in the shared rule can't hide itself. Tools registered outside `withUsage` need a hosting entry point in source, later ticket. `UsageEventSchema` already rules out events without `userId` and raw arguments in logs | Rules | 2 |
-| `api-keys` | Keys with no expiry, keys accepted in URLs, one key shared by several users | Rules | 2 |
+| `api-keys` | Keys accepted in the query string, keys with no maximum age or one over 365 days. One key shared by several users needs a key ID on `UsageEvent`, later ticket | Rules | 2 |
 | `mcp-oauth` | Applies only when `auth.kind` is `oauth`. Gaps against the MCP authorization spec: no PKCE, no audience check, token passthrough, loose redirect URIs, long-lived tokens, missing protected resource metadata | Rules | 4 |
 | `rug-pull` | Tool names, descriptions or schemas changed since the tool snapshot | Rules | 1 |
 | `prompt-injection` | Instructions hidden in tool descriptions or tool outputs: "ignore previous", hidden Unicode, `<IMPORTANT>` blocks, requests to read secrets or call other tools | Rules + LLM | 3 |
