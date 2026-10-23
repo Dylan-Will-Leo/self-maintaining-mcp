@@ -28,6 +28,7 @@ const reportWith = (...findings: Finding[]): AdaptReport => ({
   window: { from: '2026-09-01T00:00:00.000Z', to: '2026-09-30T23:59:59.999Z' },
   findings,
   skipped: [],
+  deadLetters: [],
 });
 
 describe('renderReport', () => {
@@ -129,6 +130,28 @@ describe('renderReport', () => {
       - \`mcp-oauth\`: does not apply
       "
     `);
+  });
+
+  it('renderReport_withDeadLetters_listsThemAfterSkipped', () => {
+    const report: AdaptReport = {
+      ...reportWith(aFinding()),
+      skipped: [{ analyser: 'mcp-oauth', reason: 'does not apply' }],
+      deadLetters: [{ analyser: 'tool-naming', id: '0123456789abcdef', reason: 'invalid output: target <x> is not one of the allowed targets' }],
+    };
+
+    expect(renderReport(report).split('## Skipped')[1]).toMatchInlineSnapshot(`
+      "
+      - \`mcp-oauth\`: does not apply
+
+      ## Dead letters
+      These model steps failed, so the report is missing their model findings. Rule findings from those analysers are still listed above.
+      - \`tool-naming\` \`0123456789abcdef\`: invalid output: target &lt;x&gt; is not one of the allowed targets
+      "
+    `);
+  });
+
+  it('renderReport_noDeadLetters_hasNoDeadLettersSection', () => {
+    expect(renderReport(reportWith(aFinding()))).not.toContain('## Dead letters');
   });
 
   it('renderReport_findingsInSomeUrgencies_omitsEmptySectionsAndCountsOnlyPresentOnes', () => {

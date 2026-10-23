@@ -31,3 +31,13 @@ export type { SourceFile } from './source-file.js';
 export type { Clock } from './clock.js';
 export { createJsonlSink, createMemorySink, type MemorySink, type UsageSink } from './usage-sink.js';
 export { Unauthenticated, type UsageDeps, withUsage } from './with-usage.js';
+export {
+  createDeadLetter,
+  createJsonlDeadLetterSink,
+  createMemoryDeadLetterSink,
+  type DeadLetter,
+  type DeadLetterInput,
+  DeadLetterSchema,
+  type DeadLetterSink,
+  type MemoryDeadLetterSink,
+} from './dead-letter.js';

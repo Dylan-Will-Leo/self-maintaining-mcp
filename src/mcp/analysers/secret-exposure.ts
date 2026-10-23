@@ -1,17 +1,10 @@
 import type { Analyser } from '../analyser.js';
 import type { Evidence, RuleFinding } from '../finding.js';
 import { findingId } from '../finding-id.js';
+import { isKeyShaped, KEY_SHAPES, MIN_SECRET_LENGTH, redact, SECRET_NAME } from '../redact.js';
 import type { SourceFile } from '../source-file.js';
 
-const MIN_SECRET_LENGTH = 16;
-const SECRET_NAME = /key|secret|token|password/i;
 const NAMED_LITERAL = new RegExp(`([A-Za-z_$][\\w$]*)\\s*[:=]\\s*(['"\`])([^'"\`]{${MIN_SECRET_LENGTH},})\\2`, 'g');
-const KEY_SHAPES = [
-  { prefix: 'sk_live_', label: 'an sk_live_ key' },
-  { prefix: 'sk-', label: 'an sk- key' },
-  { prefix: 'ghp_', label: 'a ghp_ key' },
-  { prefix: 'AKIA', label: 'an AKIA key' },
-] as const;
 const QUOTED_LITERAL = /(['"`])([^'"`]+)\1/g;
 
 export function createSecretExposureAnalyser(): Analyser {
@@ -62,8 +55,3 @@ function secretIn(line: string): string | undefined {
   }
   return undefined;
 }
-
-const isKeyShaped = (value: string, prefix: string): boolean =>
-  value.startsWith(prefix) && /^[A-Za-z0-9_-]+$/.test(value.slice(prefix.length)) && value.length - prefix.length >= MIN_SECRET_LENGTH;
-
-const redact = (value: string): string => `'${value.slice(0, 2)}…${value.slice(-2)}' (${value.length} characters)`;

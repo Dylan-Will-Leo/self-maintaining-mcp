@@ -42,7 +42,7 @@ agent ──► usage middleware ──► MCP server
 - Each analyser declares `appliesTo(ctx)`. The orchestrator skips analysers that don't apply (for example `mcp-oauth` on a stdio server) and lists them in `skipped`.
 - **Hybrid analysers run rules and a model step as two separate processes**, on every run. Each gives its own findings, marked `method: 'rules'` or `'model'`. They are used together and never cancel each other out: the model sees the rule findings but can't change or remove them.
 - **Model-only analysers** (`tool-naming`, `tool-overlap`, `missing-tools`) have no rules. `analyse` returns no findings, and the model step runs on every run and judges everything.
-- Model output is untrusted. It is validated against one shared schema and the analyser's allowed targets, with one repair call on failure. Output that still fails, or a model call that throws, goes to the dead letter queue. The rule findings stay in the report, and the run never fails.
+- Model output is untrusted. It is validated against one shared schema and the analyser's allowed targets, with one repair call on failure. Output that still fails, or a model call that throws, goes to the dead letter queue: one `DeadLetter` per failed step, written to `deps.deadLetters` and listed in the report's `deadLetters`. The output is redacted with the `secret-exposure` rules from `src/mcp/redact.ts` and cut to 4,000 characters. The prompt isn't stored, since it holds logs and source. The rule findings stay in the report, and the run never fails.
 - Thresholds are defaults, measured on the fixtures. They get tuned per server later, by the improvement loop.
 - Merge is deterministic: findings with the same `id` (analyser, method and target) collapse into one, findings on the same target are linked through `related`, and the report is sorted by urgency then confidence.
 
@@ -179,7 +179,19 @@ type AdaptReport = {
   generatedAt: string;
   window: { from: string; to: string };
   findings: Finding[];
-  skipped: { analyser: AnalyserName; reason: string }[];
+  skipped: { analyser: AnalyserName; reason: string }[];      // didn't apply, or rules threw or returned an invalid finding
+  deadLetters: { analyser: AnalyserName; id: string; reason: string }[];  // failed model steps
+};
+
+type DeadLetter = {
+  id: string;                 // hash of analyser, server, window and generatedAt
+  analyser: AnalyserName;
+  server: string;
+  window: { from: string; to: string };
+  generatedAt: string;
+  reason: string;             // zod or reference error, or the model call error
+  attempts: number;           // model calls made: 0 if the step failed before calling, 1, or 2 with the repair call
+  output?: string;            // raw model output, redacted, at most 4,000 characters. None when the call threw
 };
 ```
 
@@ -215,10 +227,10 @@ Runs the enabled analysers over one adapt context and returns the merged adapt r
 
 | | |
 |---|---|
-| Input | `(ctx: AdaptContext, deps: { analysers: Analyser[]; clock: Clock; model: BaseChatModel })` |
+| Input | `(ctx: AdaptContext, deps: { analysers: Analyser[]; clock: Clock; model: BaseChatModel; deadLetters: DeadLetterSink })` |
 | Output | `Promise<AdaptReport>` |
-| Errors | `InvalidAdaptInput` — `window.from` isn't before `window.to`. An analyser that throws, doesn't apply or returns an invalid finding lands in `skipped` and never fails the run. A model step whose output is still invalid after one repair call, or whose call throws, lands in `skipped` as `model step: <reason>`, and the analyser's rule findings stay |
-| Side effects | One LLM call per analyser with a `modelStep`, plus at most one repair call — model built by `createModel(config, 'analyser')` from `config.models.analyser`, via OpenRouter |
+| Errors | `InvalidAdaptInput` — `window.from` isn't before `window.to`. An analyser that throws, doesn't apply or returns an invalid finding lands in `skipped` and never fails the run. A model step whose output is still invalid after one repair call, or whose call throws, becomes a dead letter, and the analyser's rule findings stay. A `DeadLetterSink` that throws fails the run |
+| Side effects | One LLM call per analyser with a `modelStep`, plus at most one repair call — model built by `createModel(config, 'analyser')` from `config.models.analyser`, via OpenRouter. Writes one dead letter per failed model step to `deadLetters` (`createJsonlDeadLetterSink(path)` or `createMemoryDeadLetterSink()`) |
 
 ### `Analyser`
 The interface every analyser implements. Adding an analyser means adding one file under `src/mcp/analysers/` and its fixtures.
@@ -245,7 +257,7 @@ type ModelStep = {
 - Invalid output is a schema error, a target not in `targets()`, or a `source` ref that isn't a file, or a line in a file, in `ctx.source`.
 
 ### `renderReport`
-Renders an adapt report as Markdown, findings grouped by urgency.
+Renders an adapt report as Markdown, findings grouped by urgency, then `## Skipped` and `## Dead letters` when there are any.
 
 | | |
 |---|---|
@@ -305,7 +317,7 @@ Phase 0 unblocks everything and runs first, as epic `epic/adapt-fixtures`. Withi
 6. Write the session scripts and record the `logs/` fixtures — [ticket](../../tickets/archive/mcp/ticket-recorded-usage-logs.md).
 7. Build `runAdapt`, `Signals`, merge and `renderReport` with phase 1 analysers — `healthy` yields zero findings and each phase 1 fixture yields exactly its finding. Tickets: [signals](../../tickets/archive/mcp/ticket-01-adapt-signals.md), [run adapt](../../tickets/archive/mcp/ticket-02-run-adapt.md), [render report](../../tickets/archive/mcp/ticket-03-render-report.md), [`unused-tools`](../../tickets/archive/mcp/ticket-04-unused-tools-analyser.md), [`tool-performance`](../../tickets/archive/mcp/ticket-05-tool-performance-analyser.md), [`expired-permissions`](../../tickets/archive/mcp/ticket-06-expired-permissions-analyser.md), [`dangerous-permissions`](../../tickets/archive/mcp/ticket-07-dangerous-permissions-analyser.md), [`unused-permissions`](../../tickets/archive/mcp/ticket-08-unused-permissions-analyser.md), [`rug-pull`](../../tickets/archive/mcp/ticket-09-rug-pull-analyser.md), [acceptance](../../tickets/archive/mcp/ticket-10-phase-1-acceptance.md).
 8. Build phase 2 analysers, as epic `epic/adapt-phase-2` — same rule as step 7. Their model steps land in phase 3, with the model. Tickets: [shared grant rules](../../tickets/archive/mcp/ticket-11-shared-grant-rules.md), [session signals](../../tickets/archive/mcp/ticket-12-session-signals.md), [`tool-schema`](../../tickets/archive/mcp/ticket-13-tool-schema-analyser.md), [`overused-tools`](../../tickets/archive/mcp/ticket-14-overused-tools-analyser.md), [`tool-confusion`](../../tickets/archive/mcp/ticket-15-tool-confusion-analyser.md), [`context-footprint`](../../tickets/archive/mcp/ticket-16-context-footprint-analyser.md), [`middleware-audit`](../../tickets/archive/mcp/ticket-17-middleware-audit-analyser.md), [`api-keys`](../../tickets/archive/mcp/ticket-18-api-keys-analyser.md), [`transport-exposure`](../../tickets/archive/mcp/ticket-19-transport-exposure-analyser.md), [`secret-exposure`](../../tickets/archive/mcp/ticket-20-secret-exposure-analyser.md), [acceptance](../../tickets/archive/mcp/ticket-21-phase-2-acceptance.md).
-9. Write demo LLM fixtures and build phase 3 analysers, as epic `epic/adapt-phase-3` — a failed model step is dead-lettered and its rule findings stay, non-security analysers never receive `source`, and `healthy` yields zero findings. Tickets: [model factory](../../tickets/archive/mcp/ticket-22-model-factory.md), [model step](../../tickets/archive/mcp/ticket-23-model-step.md), [dead letter queue](../../tickets/mcp/ticket-24-dead-letter-queue.md), [`tool-naming`](../../tickets/mcp/ticket-25-tool-naming-analyser.md), [`tool-overlap`](../../tickets/mcp/ticket-26-tool-overlap-analyser.md), [`overused-tools` and `tool-confusion` model steps](../../tickets/mcp/ticket-27-overused-tools-and-tool-confusion-model-steps.md), [`chaining-patterns`](../../tickets/mcp/ticket-28-chaining-patterns-analyser.md), [`missing-tools`](../../tickets/mcp/ticket-29-missing-tools-analyser.md), [`prompt-injection`](../../tickets/mcp/ticket-30-prompt-injection-analyser.md), [`usage-anomaly`](../../tickets/mcp/ticket-31-usage-anomaly-analyser.md), [`input-injection`](../../tickets/mcp/ticket-32-input-injection-analyser.md), [acceptance](../../tickets/mcp/ticket-33-phase-3-acceptance.md).
+9. Write demo LLM fixtures and build phase 3 analysers, as epic `epic/adapt-phase-3` — a failed model step is dead-lettered and its rule findings stay, non-security analysers never receive `source`, and `healthy` yields zero findings. Tickets: [model factory](../../tickets/archive/mcp/ticket-22-model-factory.md), [model step](../../tickets/archive/mcp/ticket-23-model-step.md), [dead letter queue](../../tickets/archive/mcp/ticket-24-dead-letter-queue.md), [`tool-naming`](../../tickets/mcp/ticket-25-tool-naming-analyser.md), [`tool-overlap`](../../tickets/mcp/ticket-26-tool-overlap-analyser.md), [`overused-tools` and `tool-confusion` model steps](../../tickets/mcp/ticket-27-overused-tools-and-tool-confusion-model-steps.md), [`chaining-patterns`](../../tickets/mcp/ticket-28-chaining-patterns-analyser.md), [`missing-tools`](../../tickets/mcp/ticket-29-missing-tools-analyser.md), [`prompt-injection`](../../tickets/mcp/ticket-30-prompt-injection-analyser.md), [`usage-anomaly`](../../tickets/mcp/ticket-31-usage-anomaly-analyser.md), [`input-injection`](../../tickets/mcp/ticket-32-input-injection-analyser.md), [acceptance](../../tickets/mcp/ticket-33-phase-3-acceptance.md).
 10. Build `mcp-oauth` once a server uses OAuth — `config/healthy` with `auth.kind: 'oauth'` yields zero findings.
 
 ## Open questions

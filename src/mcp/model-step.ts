@@ -3,6 +3,7 @@ import type { BaseMessage } from '@langchain/core/messages';
 import { OutputParserException } from '@langchain/core/output_parsers';
 import { z } from 'zod';
 import type { AdaptContext } from './adapt-context.js';
+import { errorReason } from './error-reason.js';
 import type { Analyser, ModelStep } from './analyser.js';
 import { EvidenceSchema, type Finding, type RuleFinding, UrgencySchema } from './finding.js';
 import { findingId } from './finding-id.js';
@@ -25,7 +26,9 @@ export const ModelFindingsSchema = z.strictObject({
 
 type ModelFindings = z.infer<typeof ModelFindingsSchema>;
 
-export type ModelStepOutcome = { readonly findings: readonly Finding[] } | { readonly failure: string };
+export type ModelStepFailure = { readonly reason: string; readonly attempts: number; readonly output?: string };
+
+export type ModelStepOutcome = { readonly findings: readonly Finding[] } | { readonly failure: ModelStepFailure };
 
 type Attempt = { readonly findings: ModelFindings } | { readonly invalid: string; readonly output: string };
 
@@ -40,20 +43,26 @@ export type ModelStepRun = {
 export async function runModelStep(run: ModelStepRun, model: BaseChatModel): Promise<ModelStepOutcome> {
   const { analyser, step, ctx, signals, ruleFindings } = run;
   const structured = model.withStructuredOutput(ModelFindingsSchema, { name: analyser.name, method: 'functionCalling' });
-  const targets = step.targets(ctx, signals);
-  const attempt = async (messages: BaseMessage[]): Promise<Attempt> => {
+  let attempts = 0;
+  const attempt = async (messages: BaseMessage[], targets: ReadonlySet<string>): Promise<Attempt> => {
+    attempts += 1;
     const output = await invoke(() => structured.invoke(messages));
     return 'invalid' in output ? output : check(output.value, targets, ctx);
   };
 
-  const messages = await step.prompt.formatMessages(promptInput(step.input(ctx, signals, ruleFindings), ruleFindings));
-  const first = await attempt(messages);
-  if (!('invalid' in first)) return { findings: first.findings.findings.map((f) => toFinding(analyser, step, f)) };
+  try {
+    const targets = step.targets(ctx, signals);
+    const messages = await step.prompt.formatMessages(promptInput(step.input(ctx, signals, ruleFindings), ruleFindings));
+    const first = await attempt(messages, targets);
+    if (!('invalid' in first)) return { findings: first.findings.findings.map((f) => toFinding(analyser, step, f)) };
 
-  const repair = await REPAIR_PROMPT.formatMessages({ error: first.invalid, output: asData(first.output) });
-  const final = await attempt([...messages, ...repair]);
-  if ('invalid' in final) return { failure: `invalid output: ${final.invalid}` };
-  return { findings: final.findings.findings.map((f) => toFinding(analyser, step, f)) };
+    const repair = await REPAIR_PROMPT.formatMessages({ error: first.invalid, output: asData(first.output) });
+    const final = await attempt([...messages, ...repair], targets);
+    if ('invalid' in final) return { failure: { reason: `invalid output: ${final.invalid}`, attempts, output: final.output } };
+    return { findings: final.findings.findings.map((f) => toFinding(analyser, step, f)) };
+  } catch (error) {
+    return { failure: { reason: errorReason(error), attempts } };
+  }
 }
 
 const promptInput = (input: Record<string, string>, ruleFindings: readonly RuleFinding[]): Record<string, string> => ({

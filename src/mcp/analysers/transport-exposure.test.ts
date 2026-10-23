@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { unusedModel } from '../../../test/fake-model.js';
 import { loadAdaptContextFixture } from '../../../test/fixtures.js';
-import { type AdaptContext, computeSignals, findingId, runAdapt, type ServerConfig } from '../index.js';
+import { type AdaptContext, computeSignals, createMemoryDeadLetterSink, findingId, runAdapt, type ServerConfig } from '../index.js';
 import { createTransportExposureAnalyser } from './transport-exposure.js';
 
 const clock = () => new Date('2026-10-01T00:00:00.000Z');
@@ -66,7 +66,7 @@ describe('transport-exposure', () => {
     const ctx = await contextWithConfig('healthy');
     const stdio: ServerConfig = { name: ctx.config.name, transport: 'stdio', auth: ctx.config.auth };
 
-    const report = await runAdapt({ ...ctx, config: stdio }, { analysers: [createTransportExposureAnalyser()], clock, model: unusedModel() });
+    const report = await runAdapt({ ...ctx, config: stdio }, { analysers: [createTransportExposureAnalyser()], clock, model: unusedModel(), deadLetters: createMemoryDeadLetterSink() });
 
     expect(report.skipped).toEqual([{ analyser: 'transport-exposure', reason: 'does not apply' }]);
   });

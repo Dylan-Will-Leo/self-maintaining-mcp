@@ -6,14 +6,26 @@ import type { Analyser, AnalyserDeps } from './analyser.js';
 import { canonicalJson } from './canonical-json.js';
 import type { Clock } from './clock.js';
 import { type Finding, type RuleFinding, RuleFindingSchema, type Urgency } from './finding.js';
+import { createDeadLetter, type DeadLetterSink } from './dead-letter.js';
+import { errorReason } from './error-reason.js';
 import { InvalidAdaptInput } from './invalid-adapt-input.js';
-import { runModelStep } from './model-step.js';
+import { type ModelStepFailure, runModelStep } from './model-step.js';
 import { computeSignals, type Signals } from './signals.js';
 
-export type RunAdaptDeps = { readonly analysers: readonly Analyser[]; readonly clock: Clock; readonly model: BaseChatModel };
+export type RunAdaptDeps = {
+  readonly analysers: readonly Analyser[];
+  readonly clock: Clock;
+  readonly model: BaseChatModel;
+  readonly deadLetters: DeadLetterSink;
+};
 
 type Skipped = AdaptReport['skipped'][number];
-type AnalyserOutcome = { readonly findings: readonly Finding[]; readonly skipped: readonly Skipped[] };
+type ModelFailure = { readonly analyser: Analyser; readonly failure: ModelStepFailure };
+type AnalyserOutcome = {
+  readonly findings: readonly Finding[];
+  readonly skipped: readonly Skipped[];
+  readonly modelFailure?: ModelFailure;
+};
 type RulesOutcome = { readonly findings: readonly RuleFinding[] } | { readonly skipped: Skipped };
 
 const URGENCY_RANK: Readonly<Record<Urgency, number>> = { critical: 0, high: 1, medium: 2, low: 3 };
@@ -28,6 +40,7 @@ export async function runAdapt(ctx: AdaptContext, deps: RunAdaptDeps): Promise<A
     const ts = Date.parse(e.ts);
     return ts >= from && ts <= to;
   });
+  const generatedAt = deps.clock().toISOString();
   const inWindow: AdaptContext = { ...ctx, events };
   const signals = computeSignals(events);
   const analyserDeps: AnalyserDeps = { clock: deps.clock, model: deps.model };
@@ -40,12 +53,20 @@ export async function runAdapt(ctx: AdaptContext, deps: RunAdaptDeps): Promise<A
     ),
   );
 
+  const deadLetters = outcomes.flatMap(({ modelFailure }) =>
+    modelFailure === undefined
+      ? []
+      : [createDeadLetter({ analyser: modelFailure.analyser.name, server: ctx.config.name, window: ctx.window, generatedAt, ...modelFailure.failure })],
+  );
+  for (const deadLetter of deadLetters) await deps.deadLetters.write(deadLetter);
+
   return {
     server: ctx.config.name,
-    generatedAt: deps.clock().toISOString(),
+    generatedAt,
     window: ctx.window,
     findings: withRelated(merge(outcomes.flatMap((o) => o.findings)).sort(byPriority)),
     skipped: outcomes.flatMap((o) => o.skipped),
+    deadLetters: deadLetters.map(({ analyser, id, reason }) => ({ analyser, id, reason })),
   };
 }
 
@@ -57,9 +78,9 @@ async function runAnalyser(analyser: Analyser, ctx: AdaptContext, signals: Signa
   if (analyser.modelStep === undefined) return { findings: ruleFindings, skipped: rulesSkipped };
 
   const run = { analyser, step: analyser.modelStep, ctx, signals, ruleFindings: 'findings' in rules ? rules.findings : [] };
-  const model = await runModelStep(run, deps.model).catch((error: unknown) => ({ failure: errorReason(error) }));
+  const model = await runModelStep(run, deps.model);
   return 'failure' in model
-    ? { findings: ruleFindings, skipped: [...rulesSkipped, skipped(analyser, `model step: ${model.failure}`)] }
+    ? { findings: ruleFindings, skipped: rulesSkipped, modelFailure: { analyser, failure: model.failure } }
     : { findings: [...ruleFindings, ...model.findings], skipped: rulesSkipped };
 }
 
@@ -126,5 +147,3 @@ const byPriority = (a: Finding, b: Finding): number =>
   URGENCY_RANK[a.urgency] - URGENCY_RANK[b.urgency] || b.confidence - a.confidence || compareStrings(a.id, b.id);
 
 const compareStrings = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
-
-const errorReason = (error: unknown): string => (error instanceof Error && error.message !== '' ? error.message : String(error));
