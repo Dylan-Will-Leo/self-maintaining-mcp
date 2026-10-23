@@ -12,6 +12,7 @@ export type ModelStep = {
   readonly targetKind: Finding['target']['kind'];
   input(ctx: AdaptContext, signals: Signals, ruleFindings: readonly RuleFinding[]): Record<string, string>;
   targets(ctx: AdaptContext, signals: Signals): ReadonlySet<string>;
+  readonly evidenceDetail?: (detail: string) => string;  // rewrites each model evidence detail before it reaches the report
 };
 
 export type Analyser = {

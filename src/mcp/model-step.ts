@@ -110,7 +110,7 @@ function toFinding(analyser: Analyser, step: ModelStep, finding: ModelFindings['
     confidence: MODEL_CONFIDENCE,
     target,
     title: finding.title,
-    evidence: finding.evidence,
+    evidence: step.evidenceDetail === undefined ? finding.evidence : finding.evidence.map((e) => ({ ...e, detail: step.evidenceDetail?.(e.detail) ?? e.detail })),
     suggestion: finding.suggestion,
     related: [],
   };
