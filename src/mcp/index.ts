@@ -5,6 +5,7 @@ export { type AnalyserName, type Evidence, type Finding, type FindingCategory, F
 export { findingId } from './finding-id.js';
 export { runAdapt, type RunAdaptDeps } from './run-adapt.js';
 export { renderReport } from './render-report.js';
+export { defaultAnalysers, phase1Analysers, phase2Analysers } from './analysers/index.js';
 export { InvalidAdaptInput, parseAdaptInput } from './invalid-adapt-input.js';
 export { type Grant, type PermissionFile, PermissionFileSchema } from './permission-file.js';
 export { type ServerConfig, ServerConfigSchema } from './server-config.js';

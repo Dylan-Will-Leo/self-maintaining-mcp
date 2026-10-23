@@ -1,12 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { type AdaptContextFixture, loadAdaptContextFixture } from '../../test/fixtures.js';
-import { phase1Analysers } from './analysers/index.js';
-import { type AnalyserName, renderReport, runAdapt } from './index.js';
+import { type AnalyserName, defaultAnalysers, renderReport, runAdapt } from './index.js';
 
 const clock = () => new Date('2026-10-01T00:00:00Z');
 
 const run = async (fixture: AdaptContextFixture) =>
-  runAdapt(await loadAdaptContextFixture(fixture), { analysers: phase1Analysers(), clock });
+  runAdapt(await loadAdaptContextFixture(fixture), { analysers: defaultAnalysers(), clock });
 
 const healthy = { mcp: 'healthy', config: 'healthy', logs: 'healthy' } as const;
 
@@ -15,12 +14,32 @@ describe('runAdapt end to end', () => {
     ['healthy', healthy, []],
     ['logsUnusedTool', { ...healthy, logs: 'unused-tool' }, [['unused-tools', 'delete_order']]],
     ['logsSlowTool', { ...healthy, logs: 'slow-tool' }, [['tool-performance', 'list_orders']]],
-    ['configExpiredGrant', { ...healthy, config: 'expired-grant' }, [['expired-permissions', 'alice']]],
+    ['configExpiredGrant', { ...healthy, config: 'expired-grant' }, [['middleware-audit', 'withUsage'], ['expired-permissions', 'alice']]],
     ['configWildcardGrant', { ...healthy, config: 'wildcard-grant' }, [['dangerous-permissions', 'support-bot']]],
     ['configUnusedGrant', { ...healthy, config: 'unused-grant' }, [['unused-permissions', 'bob']]],
+    ['configNoRateLimit', { ...healthy, config: 'no-rate-limit' }, [['middleware-audit', 'rateLimit']]],
+    ['configWeakApiKeys', { ...healthy, config: 'weak-api-keys' }, [['api-keys', 'auth.keysInQuery'], ['api-keys', 'auth.maxKeyAgeDays']]],
+    ['configExposedTransport', { ...healthy, config: 'exposed-transport' }, [['transport-exposure', 'http.allowedOrigins'], ['transport-exposure', 'http.host']]],
     ['mcpRugPull', { ...healthy, mcp: 'rug-pull' }, [['rug-pull', 'create_refund']]],
-    ['logsOverusedTool', { ...healthy, logs: 'overused-tool' }, []],
-    ['logsConfusedAgent', { ...healthy, logs: 'confused-agent' }, []],
+    ['mcpLeakedSecret', { ...healthy, mcp: 'leaked-secret', withSource: true }, [['secret-exposure', 'fixtures/mcp/leaked-secret/server.ts']]],
+    ['mcpLooseSchema', { ...healthy, mcp: 'loose-schema' }, [['rug-pull', 'list_orders'], ['tool-schema', 'list_orders']]],
+    [
+      'mcpPoorlyLabelled',
+      { ...healthy, mcp: 'poorly-labelled' },
+      [
+        ['rug-pull', 'list_orders'],
+        ['rug-pull', 'data'],
+        ['rug-pull', 'fetch_orders'],
+        ['unused-permissions', 'support-bot'],
+        ['unused-permissions', 'alice'],
+        ['tool-schema', 'list_orders'],
+        ['unused-tools', 'fetch_orders'],
+        ['unused-tools', 'data'],
+      ],
+    ],
+    ['mcpLongDescription', { ...healthy, mcp: 'long-description' }, [['rug-pull', 'get_order'], ['context-footprint', 'get_order']]],
+    ['logsOverusedTool', { ...healthy, logs: 'overused-tool' }, [['overused-tools', 'get_order']]],
+    ['logsConfusedAgent', { ...healthy, logs: 'confused-agent' }, [['tool-confusion', 'get_order']]],
     ['logsChainedCalls', { ...healthy, logs: 'chained-calls' }, []],
     ['logsUnknownTool', { ...healthy, logs: 'unknown-tool' }, []],
     ['logsUsageSpike', { ...healthy, logs: 'usage-spike' }, []],
@@ -30,12 +49,12 @@ describe('runAdapt end to end', () => {
     expect(report.findings.map((f) => [f.analyser, f.target.name])).toEqual(expected);
   });
 
-  it('runAdapt_allPhase1Problems_rendersDemoReport', async () => {
-    const report = await run({ mcp: 'rug-pull', config: 'wildcard-grant', logs: 'slow-tool' });
+  it('runAdapt_phase1AndPhase2Problems_rendersDemoReport', async () => {
+    const report = await run({ mcp: 'rug-pull', config: 'weak-api-keys', logs: 'confused-agent' });
 
     expect(renderReport(report)).toMatchInlineSnapshot(`
       "# Adapt report: orders
-      2026-09-01 to 2026-09-30 · generated 2026-10-01T00:00:00.000Z · 3 findings (1 critical, 1 high, 1 medium)
+      2026-09-01 to 2026-09-30 · generated 2026-10-01T00:00:00.000Z · 4 findings (1 critical, 1 high, 2 medium)
 
       ## Critical
 
@@ -47,22 +66,28 @@ describe('runAdapt end to end', () => {
 
       ## High
 
-      ### high · \`dangerous-permissions\` · grant \`support-bot\`
-      support-bot has the wildcard scope tools:* but only reads
-      - permissions \`grants[1].scopes\`: tools:* covers 4 tools, including destructive delete_order
-      - logs \`support-bot\`: 0 of 60 calls to write tools
-      Suggestion: Replace tools:* with tools:get_order and tools:list_orders.
+      ### high · \`api-keys\` · config \`auth.keysInQuery\`
+      API keys are accepted in the query string
+      - config \`server.yaml auth.keysInQuery\`: keys accepted in the query string
+      Suggestion: Accept keys only in the Authorization header, so they stay out of URLs and logs.
 
       ## Medium
 
-      ### medium · \`tool-performance\` · tool \`list_orders\`
-      list_orders is slow and failing
-      - logs \`list_orders\`: p95 8000 ms over 137 calls (threshold 2000 ms)
-      - logs \`list_orders\`: 24 of 137 calls timed out (17.5%, threshold 5%)
-      Suggestion: Add pagination or caching to list_orders to cut its latency. Make list_orders fail fast or raise the server timeout, so calls stop timing out.
+      ### medium · \`api-keys\` · config \`auth.maxKeyAgeDays\`
+      API keys never expire
+      - config \`server.yaml auth.maxKeyAgeDays\`: keys never expire
+      Suggestion: Set maxKeyAgeDays to 90 or less and rotate keys.
+
+      ### medium · \`tool-confusion\` · tool \`get_order\`
+      Agents get get_order wrong in 10 of 34 sessions
+      - logs \`get_order\`: 10 of 34 sessions fail on get_order (29.4%, threshold 10%)
+      - logs \`get_order\`: 10 sessions retry with changed arguments after an error
+      - logs \`get_order\`: 10 sessions switch to list_orders after an error
+      Suggestion: Clarify the get_order parameter names and descriptions agents get wrong, and say when to use get_order instead of list_orders.
 
       ## Skipped
       - \`expired-permissions\`: does not apply
+      - \`secret-exposure\`: does not apply
       "
     `);
   });

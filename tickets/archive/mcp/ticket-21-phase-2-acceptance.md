@@ -30,7 +30,7 @@ Add the phase 2 analysers to the default list, and extend the end-to-end matrix 
   | `leaked-secret` | `healthy` | `healthy` | `secret-exposure` → `server.ts` |
   | `loose-schema` | `healthy` | `healthy` | `rug-pull` → `list_orders`, `tool-schema` → `list_orders` |
   | `long-description` | `healthy` | `healthy` | `rug-pull` → `get_order`, `context-footprint` → `get_order` |
-  | `poorly-labelled` | `healthy` | `healthy` | Written out in the test: `tool-schema` → `list_orders`, plus the `rug-pull` and `unused-tools` findings its renamed and added tools cause |
+  | `poorly-labelled` | `healthy` | `healthy` | Written out in the test: `tool-schema` → `list_orders`, plus the `rug-pull`, `unused-tools` and `unused-permissions` findings its renamed and added tools cause |
 
   Rows with a problem `mcp/` fixture expect `rug-pull` too: their tools differ from `config/healthy/tool-snapshot.yaml` on purpose. The `leaked-secret` row loads `withSource: true`.
 - Every other phase 1 row keeps its expected findings. `chained-calls`, `unknown-tool` and `usage-spike` still give none: their analysers are phase 3.
@@ -38,8 +38,8 @@ Add the phase 2 analysers to the default list, and extend the end-to-end matrix 
 
 ## Definition of done
 
-- [ ] Tests written first (TDD) and passing for every matrix row
-- [ ] `defaultAnalysers()` used by the end-to-end test, and exported from `src/mcp/index.ts`
-- [ ] The new demo case's rendered report is committed as an inline snapshot, with no secret value in it
-- [ ] Typecheck, lint and tests pass
-- [ ] Plan step 8 ticked off: the phase 2 rows in the plan tables match what was built
+- [x] Tests written first (TDD) and passing for every matrix row
+- [x] `defaultAnalysers()` used by the end-to-end test, and exported from `src/mcp/index.ts`
+- [x] The new demo case's rendered report is committed as an inline snapshot, with no secret value in it
+- [x] Typecheck, lint and tests pass
+- [x] Plan step 8 ticked off: the phase 2 rows in the plan tables match what was built
