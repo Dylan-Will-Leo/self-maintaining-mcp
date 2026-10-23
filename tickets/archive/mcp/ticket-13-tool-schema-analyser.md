@@ -39,13 +39,13 @@ Flag tools whose input schema or annotations are incomplete, one finding per too
 
 ## Definition of done
 
-- [ ] Tests written first (TDD) and passing
-- [ ] `mcp/poorly-labelled` gives one finding, for `list_orders`, with three missing descriptions
-- [ ] `mcp/loose-schema` gives one finding, for `list_orders`, with a missing type and a missing `readOnlyHint`
-- [ ] `mcp/healthy` gives no findings, including `create_refund`, which has no annotations and isn't a read tool
-- [ ] `mcp/loose-schema` added, listed in `fixtures/README.md` and covered by the `diffFromHealthy` test
-- [ ] Typecheck, lint and tests pass
-- [ ] `tool-schema` row in `plans/MCP/OVERVIEW.md` matches the rules built
+- [x] Tests written first (TDD) and passing
+- [x] `mcp/poorly-labelled` gives one finding, for `list_orders`, with three missing descriptions
+- [x] `mcp/loose-schema` gives one finding, for `list_orders`, with a missing type and a missing `readOnlyHint`
+- [x] `mcp/healthy` gives no findings, including `create_refund`, which has no annotations and isn't a read tool
+- [x] `mcp/loose-schema` added, listed in `fixtures/README.md` and covered by the `diffFromHealthy` test
+- [x] Typecheck, lint and tests pass
+- [x] `tool-schema` row in `plans/MCP/OVERVIEW.md` matches the rules built
 
 ## Out of scope
 
