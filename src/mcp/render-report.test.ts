@@ -16,6 +16,7 @@ const aFinding = (overrides: FindingOverrides = {}): Finding => {
     title: '`delete_order` is never called.',
     evidence: [{ source: 'logs', ref: 'delete_order', detail: '0 calls in 30 days' }],
     suggestion: 'Remove `delete_order`.',
+    method: 'rules',
     related: [],
     ...overrides,
   };

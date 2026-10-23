@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
+import { unusedModel } from '../../test/fake-model.js';
 import { type AdaptContextFixture, loadAdaptContextFixture } from '../../test/fixtures.js';
 import { type AnalyserName, defaultAnalysers, renderReport, runAdapt } from './index.js';
 
 const clock = () => new Date('2026-10-01T00:00:00Z');
 
 const run = async (fixture: AdaptContextFixture) =>
-  runAdapt(await loadAdaptContextFixture(fixture), { analysers: defaultAnalysers(), clock });
+  runAdapt(await loadAdaptContextFixture(fixture), { analysers: defaultAnalysers(), clock, model: unusedModel() });
 
 const healthy = { mcp: 'healthy', config: 'healthy', logs: 'healthy' } as const;
 

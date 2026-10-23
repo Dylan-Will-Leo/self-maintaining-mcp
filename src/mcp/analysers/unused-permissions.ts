@@ -1,5 +1,5 @@
 import type { Analyser } from '../analyser.js';
-import type { Evidence, Finding } from '../finding.js';
+import type { Evidence, RuleFinding } from '../finding.js';
 import { findingId } from '../finding-id.js';
 import { scopedTool } from '../permission-file.js';
 import { listPhrase } from './list-phrase.js';
@@ -16,7 +16,7 @@ export function createUnusedPermissionsAnalyser({ minWindowDays = 7 }: UnusedPer
       const days = Math.round(windowDays(ctx.window));
       const toolNames = new Set(ctx.tools.map((t) => t.name));
 
-      const findings = ctx.permissions.grants.flatMap((grant, i): Finding[] => {
+      const findings = ctx.permissions.grants.flatMap((grant, i): RuleFinding[] => {
         const isUnused = !signals.users.has(grant.userId);
         const missingScopes = grant.scopes.filter((scope) => {
           const tool = scopedTool(scope);

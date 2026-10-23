@@ -48,6 +48,7 @@ const aFinding = () => ({
   title: 'Scope `tools:*` gives a read-only bot access to `delete_order`.',
   evidence: [{ source: 'permissions', ref: 'grants[1].scopes', detail: '["tools:*"]' }],
   suggestion: 'Replace `tools:*` with `tools:get_order` and `tools:list_orders`.',
+  method: 'rules',
   related: [],
 });
 
@@ -80,6 +81,7 @@ const invalid: [string, string, (valid: Record<string, unknown>) => unknown][] =
   ['FindingSchema', 'missing field', (v) => without(v, 'suggestion')],
   ['FindingSchema', 'wrong enum', (v) => ({ ...v, urgency: 'urgent' })],
   ['FindingSchema', 'unknown analyser', (v) => ({ ...v, analyser: 'vibes' })],
+  ['FindingSchema', 'unknown method', (v) => ({ ...v, method: 'vibes' })],
   ['FindingSchema', 'confidence above 1', (v) => ({ ...v, confidence: 1.01 })],
   ['FindingSchema', 'confidence below 0', (v) => ({ ...v, confidence: -0.1 })],
 ];

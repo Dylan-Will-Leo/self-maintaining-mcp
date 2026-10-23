@@ -1,6 +1,6 @@
 # `input-injection` analyser
 
-Branch: `feature/adapt-phase-3--input-injection-analyser`, from `feature/adapt-phase-3--usage-anomaly-analyser`. Phase 3, ticket 32 of 33. Depends on [model step](ticket-23-model-step.md). Stacked on [`usage-anomaly`](ticket-31-usage-anomaly-analyser.md) because their plan rows are adjacent.
+Branch: `feature/adapt-phase-3--input-injection-analyser`, from `feature/adapt-phase-3--usage-anomaly-analyser`. Phase 3, ticket 32 of 33. Depends on [model step](../archive/mcp/ticket-23-model-step.md). Stacked on [`usage-anomaly`](ticket-31-usage-anomaly-analyser.md) because their plan rows are adjacent.
 
 ## What is the problem we are trying to solve?
 

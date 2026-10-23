@@ -1,7 +1,7 @@
 import type { Tool } from '@modelcontextprotocol/sdk/types.js';
 import type { Analyser } from '../analyser.js';
 import { canonicalJson } from '../canonical-json.js';
-import type { Evidence, Finding } from '../finding.js';
+import type { Evidence, RuleFinding } from '../finding.js';
 import { findingId } from '../finding-id.js';
 
 export type ContextFootprintThresholds = {
@@ -22,7 +22,7 @@ export function createContextFootprintAnalyser({
     category: 'optimisation',
     appliesTo: (ctx) => ctx.tools.length > 0,
     analyse: (ctx, signals) => {
-      const toolFindings = ctx.tools.flatMap((tool): Finding[] => {
+      const toolFindings = ctx.tools.flatMap((tool): RuleFinding[] => {
         const definitionBytes = byteSize(definition(tool));
         const stats = signals.tools.get(tool.name);
         const isLargeDefinition = definitionBytes > maxToolBytes;
@@ -65,7 +65,7 @@ export function createContextFootprintAnalyser({
   };
 }
 
-function finding(target: Finding['target'], title: string, evidence: readonly Evidence[], suggestions: readonly string[]): Finding {
+function finding(target: RuleFinding['target'], title: string, evidence: readonly Evidence[], suggestions: readonly string[]): RuleFinding {
   return {
     id: findingId('context-footprint', target),
     analyser: 'context-footprint',

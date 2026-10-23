@@ -1,5 +1,5 @@
 import type { Analyser } from '../analyser.js';
-import type { Finding } from '../finding.js';
+import type { RuleFinding } from '../finding.js';
 import { findingId } from '../finding-id.js';
 import { isGrantExpired } from '../permission-file.js';
 
@@ -10,7 +10,7 @@ export function createExpiredPermissionsAnalyser(): Analyser {
     appliesTo: (ctx) => ctx.permissions.grants.some((grant) => grant.expires !== undefined),
     analyse: (ctx, _signals, { clock }) => {
       const now = clock();
-      const findings = ctx.permissions.grants.flatMap((grant, i): Finding[] => {
+      const findings = ctx.permissions.grants.flatMap((grant, i): RuleFinding[] => {
         const { expires } = grant;
         if (expires === undefined || !isGrantExpired(grant, now)) return [];
         const expiredOn = expires.slice(0, 10);

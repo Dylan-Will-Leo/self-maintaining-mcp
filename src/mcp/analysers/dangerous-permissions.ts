@@ -1,6 +1,6 @@
 import type { Tool } from '@modelcontextprotocol/sdk/types.js';
 import type { Analyser } from '../analyser.js';
-import type { Evidence, Finding } from '../finding.js';
+import type { Evidence, RuleFinding } from '../finding.js';
 import { findingId } from '../finding-id.js';
 import { grantCovers, toolScope, WILDCARD_SCOPE } from '../permission-file.js';
 import { listPhrase } from './list-phrase.js';
@@ -17,7 +17,7 @@ export function createDangerousPermissionsAnalyser(): Analyser {
       const writeTools = ctx.tools.filter((t) => !readOnlyTools.has(t.name));
       const destructiveTools = ctx.tools.filter((t) => t.annotations?.destructiveHint === true);
 
-      const findings = ctx.permissions.grants.flatMap((grant, i): Finding[] => {
+      const findings = ctx.permissions.grants.flatMap((grant, i): RuleFinding[] => {
         const user = signals.users.get(grant.userId);
         const usedScopes = (user?.tools ?? []).filter((tool) => toolNames.has(tool)).map(toolScope);
         const hasWildcard = grant.scopes.includes(WILDCARD_SCOPE);
