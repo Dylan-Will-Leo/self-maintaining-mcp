@@ -57,9 +57,9 @@ Each analyser is one subagent of the orchestrator. Method: `Rules`, `LLM`, or bo
 | `tool-naming` | Vague, inconsistent or misleading names and descriptions | LLM | 3 |
 | `tool-schema` | Parameters without descriptions or types, free-text fields that should be enums, missing `required`, missing annotations such as `readOnlyHint` | Rules | 2 |
 | `tool-overlap` | Near-duplicate tools an agent can't tell apart. Suggests merging | LLM | 3 |
-| `tool-confusion` | Agents picking the wrong tool: validation errors, `isError` results, retries with changed arguments, a call immediately replaced by another tool | Rules + LLM | 2 |
+| `tool-confusion` | Agents getting a tool wrong: a `tool_error` followed in the same session by a retry with changed arguments, or by a different tool. Timeouts, protocol errors and unknown tools belong to other analysers. Rules in phase 2, the model step that reads the schema and words the suggestion in phase 3 | Rules + LLM | 2 |
 | `tool-performance` | High p95 latency, timeouts, error rate by tool | Rules | 1 |
-| `context-footprint` | Tool list or tool outputs too large for an agent's context. Suggests trimming descriptions or paginating | Rules | 2 |
+| `context-footprint` | One tool's definition over 2,000 bytes, the tool list over 8,000 bytes, or a tool's p95 output over 10,000 bytes, as canonical JSON. Suggests trimming descriptions or paginating | Rules | 2 |
 | `chaining-patterns` | Call sequences that recur across sessions. Suggests one task-shaped tool to replace the chain | Rules + LLM | 3 |
 | `missing-tools` | Calls to unknown tools, sessions that end in failure, long chains working around a gap. Suggests a new tool | LLM | 3 |
 
@@ -70,13 +70,13 @@ Each analyser is one subagent of the orchestrator. Method: `Rules`, `LLM`, or bo
 | `expired-permissions` | Grants past `expires` still in the file, or calls accepted on an expired grant | Rules | 1 |
 | `dangerous-permissions` | Wildcard scopes, destructive tools granted broadly, admin scopes on users who only read | Rules | 1 |
 | `unused-permissions` | Grants never exercised in the window, grants for tools that no longer exist | Rules | 1 |
-| `middleware-audit` | Tools registered in source outside `withUsage`, usage events missing `userId`, no rate limit, secrets or personal data written to logs | Rules | 2 |
+| `middleware-audit` | Tools registered in source outside `withUsage`, usage events missing `userId`, no rate limit, secrets or personal data written to logs. **Bypass checks use their own grant logic, not `permission-file.ts`**, so a bug in the middleware's rule can't hide itself | Rules | 2 |
 | `api-keys` | Keys with no expiry, keys accepted in URLs, one key shared by several users | Rules | 2 |
 | `mcp-oauth` | Applies only when `auth.kind` is `oauth`. Gaps against the MCP authorization spec: no PKCE, no audience check, token passthrough, loose redirect URIs, long-lived tokens, missing protected resource metadata | Rules | 4 |
 | `rug-pull` | Tool names, descriptions or schemas changed since the tool snapshot | Rules | 1 |
 | `prompt-injection` | Instructions hidden in tool descriptions or tool outputs: "ignore previous", hidden Unicode, `<IMPORTANT>` blocks, requests to read secrets or call other tools | Rules + LLM | 3 |
 | `transport-exposure` | Applies only to `http` servers. Bound to `0.0.0.0` or `::`, no `Origin` allow-list or `*` in it (DNS rebinding). Session ID used as authentication needs an HTTP entry point in source to check, later ticket | Rules | 2 |
-| `secret-exposure` | Secrets in config or source, keys in logs, tool outputs containing keys | Rules | 2 |
+| `secret-exposure` | Secrets hard-coded in source: a literal of 16 or more characters named like a key, secret, token or password, or shaped like a known key (`sk-`, `sk_live_`, `ghp_`, `AKIA`). Evidence never repeats the secret. Config holds no secrets, and logs store only `argsHash` and `outputBytes` | Rules | 2 |
 | `usage-anomaly` | Per-user spikes, scraping patterns, calls from a user to tools they've never used before | Rules + LLM | 3 |
 | `input-injection` | Tool arguments passed in source to a shell, SQL, file path or URL without validation (command injection, path traversal, SSRF) | Rules + LLM | 3 |
 
@@ -249,6 +249,7 @@ fixtures/
   mcp/rug-pull/             # create_refund description and schema changed after the snapshot
   mcp/injectable-tool/      # one tool passes an argument to a shell unvalidated
   mcp/leaked-secret/        # a hard-coded fake key in server.ts
+  mcp/long-description/     # get_order description over 2,000 bytes
   config/healthy/           # server.yaml, permissions.yaml, tool-snapshot.yaml: least privilege, nothing expired
   config/expired-grant/     # one alice grant expired before the log window
   config/wildcard-grant/    # support-bot has tools:*
@@ -284,7 +285,7 @@ Phase 0 unblocks everything and runs first, as epic `epic/adapt-fixtures`. Withi
 5. Build the problem `mcp/` and `config/` fixtures, in parallel with step 4 — [ticket](../../tickets/archive/mcp/ticket-problem-fixtures.md).
 6. Write the session scripts and record the `logs/` fixtures — [ticket](../../tickets/archive/mcp/ticket-recorded-usage-logs.md).
 7. Build `runAdapt`, `Signals`, merge and `renderReport` with phase 1 analysers — `healthy` yields zero findings and each phase 1 fixture yields exactly its finding. Tickets: [signals](../../tickets/archive/mcp/ticket-01-adapt-signals.md), [run adapt](../../tickets/archive/mcp/ticket-02-run-adapt.md), [render report](../../tickets/archive/mcp/ticket-03-render-report.md), [`unused-tools`](../../tickets/archive/mcp/ticket-04-unused-tools-analyser.md), [`tool-performance`](../../tickets/archive/mcp/ticket-05-tool-performance-analyser.md), [`expired-permissions`](../../tickets/archive/mcp/ticket-06-expired-permissions-analyser.md), [`dangerous-permissions`](../../tickets/archive/mcp/ticket-07-dangerous-permissions-analyser.md), [`unused-permissions`](../../tickets/archive/mcp/ticket-08-unused-permissions-analyser.md), [`rug-pull`](../../tickets/archive/mcp/ticket-09-rug-pull-analyser.md), [acceptance](../../tickets/archive/mcp/ticket-10-phase-1-acceptance.md).
-8. Build phase 2 analysers, as epic `epic/adapt-phase-2` — same rule as step 7. Their model steps land in phase 3, with the model. Tickets: [shared grant rules](../../tickets/mcp/ticket-11-shared-grant-rules.md), [session signals](../../tickets/archive/mcp/ticket-12-session-signals.md), [`tool-schema`](../../tickets/mcp/ticket-13-tool-schema-analyser.md), [`overused-tools`](../../tickets/mcp/ticket-14-overused-tools-analyser.md), [`tool-confusion`](../../tickets/mcp/ticket-15-tool-confusion-analyser.md), [`context-footprint`](../../tickets/mcp/ticket-16-context-footprint-analyser.md), [`middleware-audit`](../../tickets/mcp/ticket-17-middleware-audit-analyser.md), [`api-keys`](../../tickets/mcp/ticket-18-api-keys-analyser.md), [`transport-exposure`](../../tickets/mcp/ticket-19-transport-exposure-analyser.md), [`secret-exposure`](../../tickets/mcp/ticket-20-secret-exposure-analyser.md), [acceptance](../../tickets/mcp/ticket-21-phase-2-acceptance.md).
+8. Build phase 2 analysers, as epic `epic/adapt-phase-2` — same rule as step 7. Their model steps land in phase 3, with the model. Tickets: [shared grant rules](../../tickets/archive/mcp/ticket-11-shared-grant-rules.md), [session signals](../../tickets/archive/mcp/ticket-12-session-signals.md), [`tool-schema`](../../tickets/mcp/ticket-13-tool-schema-analyser.md), [`overused-tools`](../../tickets/mcp/ticket-14-overused-tools-analyser.md), [`tool-confusion`](../../tickets/mcp/ticket-15-tool-confusion-analyser.md), [`context-footprint`](../../tickets/mcp/ticket-16-context-footprint-analyser.md), [`middleware-audit`](../../tickets/mcp/ticket-17-middleware-audit-analyser.md), [`api-keys`](../../tickets/mcp/ticket-18-api-keys-analyser.md), [`transport-exposure`](../../tickets/mcp/ticket-19-transport-exposure-analyser.md), [`secret-exposure`](../../tickets/mcp/ticket-20-secret-exposure-analyser.md), [acceptance](../../tickets/mcp/ticket-21-phase-2-acceptance.md).
 9. Write demo LLM fixtures and build phase 3 analysers — malformed model output lands in `skipped`, not in `findings`, and non-security analysers never receive `source`.
 10. Build `mcp-oauth` once a server uses OAuth — `config/healthy` with `auth.kind: 'oauth'` yields zero findings.
 

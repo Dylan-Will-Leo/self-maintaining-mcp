@@ -1,6 +1,6 @@
 # Share the grant rules between `withUsage` and the analysers
 
-Branch: `chore/shared-grant-rules`, from `main`. Phase 2, ticket 11 of 21: lands before [`middleware-audit`](ticket-17-middleware-audit-analyser.md) and [`api-keys`](ticket-18-api-keys-analyser.md).
+Branch: `feature/adapt-phase-2--shared-grant-rules`, from `epic/adapt-phase-2`. Phase 2, ticket 11 of 21: lands before [`middleware-audit`](../../mcp/ticket-17-middleware-audit-analyser.md) and [`api-keys`](../../mcp/ticket-18-api-keys-analyser.md).
 
 ## What is the problem we are trying to solve?
 
@@ -32,12 +32,12 @@ One copy of each rule, used by the usage middleware and by the analysers that de
 
 ## Definition of done
 
-- [ ] Tests written first (TDD) and passing for `grantCovers` and `isGrantExpired`, including the exact expiry instant
-- [ ] Existing `with-usage` tests pass unchanged
-- [ ] `config/healthy` + `logs/healthy` still gives no findings from any phase 1 analyser
-- [ ] `src/mcp/analysers/scopes.ts` deleted, no grant rule defined outside `permission-file.ts`
-- [ ] Typecheck, lint and tests pass
-- [ ] `middleware-audit` plan row says bypass checks use their own logic
+- [x] Tests written first (TDD) and passing for `grantCovers` and `isGrantExpired`, including the exact expiry instant
+- [x] Existing `with-usage` tests pass unchanged
+- [x] `config/healthy` + `logs/healthy` still gives no findings from any phase 1 analyser
+- [x] `src/mcp/analysers/scopes.ts` deleted, no grant rule defined outside `permission-file.ts`
+- [x] Typecheck, lint and tests pass
+- [x] `middleware-audit` plan row says bypass checks use their own logic
 
 ## Out of scope
 

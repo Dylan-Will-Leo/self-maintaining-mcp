@@ -12,7 +12,7 @@ import {
 } from '@modelcontextprotocol/sdk/types.js';
 import { canonicalJson } from './canonical-json.js';
 import type { Clock } from './clock.js';
-import type { PermissionFile } from './permission-file.js';
+import { grantCovers, isGrantExpired, type PermissionFile } from './permission-file.js';
 import type { UsageEvent } from './usage-event.js';
 import type { UsageSink } from './usage-sink.js';
 
@@ -127,12 +127,7 @@ function handlerFor(handlers: ReadonlyMap<string, RequestHandler>, method: strin
 }
 
 function isGranted(permissions: PermissionFile, userId: string, tool: string, now: Date): boolean {
-  return permissions.grants.some(
-    (grant) =>
-      grant.userId === userId &&
-      (grant.expires === undefined || Date.parse(grant.expires) > now.getTime()) &&
-      grant.scopes.some((scope) => scope === `tools:${tool}` || scope === 'tools:*'),
-  );
+  return permissions.grants.some((grant) => grant.userId === userId && !isGrantExpired(grant, now) && grantCovers(grant, tool));
 }
 
 const permissionDenied = (userId: string, tool: string): CallToolResult => ({

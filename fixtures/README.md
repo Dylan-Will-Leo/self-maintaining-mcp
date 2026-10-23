@@ -10,6 +10,7 @@ One line per fixture. Load them through `test/fixtures.ts`, never by path.
 | `mcp/rug-pull` | `create_refund` description and schema no longer match `config/healthy/tool-snapshot.yaml` |
 | `mcp/injectable-tool` | `export_orders` builds a shell command from an unvalidated `filename`. The command is never run |
 | `mcp/leaked-secret` | `server.ts` hard-codes the fake key `PAYMENTS_KEY` |
+| `mcp/long-description` | `get_order`'s description is padded with usage notes to over 2,000 bytes |
 | `config/healthy` | Baseline `orders` server: localhost HTTP, API keys with a 90-day maximum age, rate limit, least-privilege grants, nothing expired |
 | `config/expired-grant` | `alice`'s grant expired on `2026-08-01`, before the log window |
 | `config/wildcard-grant` | `support-bot` has `tools:*` |
