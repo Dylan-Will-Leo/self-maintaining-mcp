@@ -232,7 +232,7 @@ type Analyser = {
   modelStep?: ModelStep;      // hybrid analysers only. runAdapt runs it, never the analyser
 };
 type ModelStep = {
-  prompt: ChatPromptTemplate;              // from modelStepPrompt in src/mcp/prompts.ts
+  prompt: ChatPromptTemplate;              // from modelStepPrompt in src/mcp/prompts.ts. Model-only analysers pass { ruleFindings: false }
   targetKind: Finding['target']['kind'];
   input(ctx: AdaptContext, signals: Signals, ruleFindings: RuleFinding[]): Record<string, string>;  // one <data> block per key
   targets(ctx: AdaptContext, signals: Signals): ReadonlySet<string>;  // target names the model may use
