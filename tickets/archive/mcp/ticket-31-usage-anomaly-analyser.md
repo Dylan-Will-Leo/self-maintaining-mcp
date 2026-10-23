@@ -1,6 +1,6 @@
 # `usage-anomaly` analyser
 
-Branch: `feature/adapt-phase-3--usage-anomaly-analyser`, from `epic/adapt-phase-3`. Phase 3, ticket 31 of 33. Depends on [model step](../archive/mcp/ticket-23-model-step.md).
+Branch: `feature/adapt-phase-3--usage-anomaly-analyser`, from `epic/adapt-phase-3`. Phase 3, ticket 31 of 33. Depends on [model step](ticket-23-model-step.md).
 
 ## What is the problem we are trying to solve?
 
@@ -34,9 +34,9 @@ Flag users whose usage stands out, by rules and by the model, and say what to ch
 
 ## Definition of done
 
-- [ ] Tests written first (TDD) and passing
-- [ ] `logs/usage-spike` gives a rule finding and a model finding for `support-bot`
-- [ ] Every other `logs/` fixture gives no rule findings, and with an empty model response no findings at all
-- [ ] Custom thresholds are respected (`it.each`)
-- [ ] Typecheck, lint and tests pass
-- [ ] `usage-anomaly` row in `plans/MCP/OVERVIEW.md` names the spike rule
+- [x] Tests written first (TDD) and passing
+- [x] `logs/usage-spike` gives a rule finding and a model finding for `support-bot`
+- [x] Every other `logs/` fixture gives no rule findings, and with an empty model response no findings at all
+- [x] Custom thresholds are respected (`it.each`)
+- [x] Typecheck, lint and tests pass
+- [x] `usage-anomaly` row in `plans/MCP/OVERVIEW.md` names the spike rule

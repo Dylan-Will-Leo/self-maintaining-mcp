@@ -1,0 +1,11 @@
+{
+  "findings": [
+    {
+      "target": "mallory",
+      "urgency": "high",
+      "title": "mallory calls tools she never used before",
+      "evidence": [{ "source": "logs", "ref": "mallory", "detail": "new tools in the last week" }],
+      "suggestion": "Review mallory's grant."
+    }
+  ]
+}

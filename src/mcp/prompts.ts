@@ -38,3 +38,8 @@ export const REPAIR_PROMPT = ChatPromptTemplate.fromMessages([
 ]);
 
 export const asData = (value: string): string => value.replaceAll('</data', '<\\/data');
+
+export const USAGE_ANOMALY_PROMPT = modelStepPrompt(
+  `Find users whose usage looks like abuse the rule check misses: scraping (many calls walking through ids or pages), or a user suddenly calling tools they never used before. Allowed targets: the userId values in the usage block.`,
+  ['usage'],
+);
