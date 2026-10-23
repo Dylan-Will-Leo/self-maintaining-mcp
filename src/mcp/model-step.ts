@@ -9,14 +9,13 @@ import { findingId } from './finding-id.js';
 import { asData, REPAIR_PROMPT, RULE_FINDINGS_KEY } from './prompts.js';
 import type { Signals } from './signals.js';
 
-const MAX_MODEL_CONFIDENCE = 0.7;
+const MODEL_CONFIDENCE = 0.7;
 
 export const ModelFindingsSchema = z.strictObject({
   findings: z.array(
     z.strictObject({
       target: z.string().min(1),
       urgency: UrgencySchema,
-      confidence: z.number().min(0).max(1),
       title: z.string().min(1),
       evidence: z.array(EvidenceSchema).min(1),
       suggestion: z.string().min(1),
@@ -99,7 +98,7 @@ function toFinding(analyser: Analyser, step: ModelStep, finding: ModelFindings['
     category: analyser.category,
     method: 'model',
     urgency: finding.urgency,
-    confidence: Math.min(finding.confidence, MAX_MODEL_CONFIDENCE),
+    confidence: MODEL_CONFIDENCE,
     target,
     title: finding.title,
     evidence: finding.evidence,

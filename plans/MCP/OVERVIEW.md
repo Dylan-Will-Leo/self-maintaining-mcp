@@ -164,7 +164,7 @@ type Finding = {
   category: FindingCategory;
   method: 'rules' | 'model';
   urgency: Urgency;
-  confidence: number;         // 0 to 1, at most 0.7 for model findings
+  confidence: number;         // 0 to 1. Model findings get 0.7, so a rule finding ranks first at the same urgency
   target: { kind: 'tool' | 'grant' | 'config' | 'middleware' | 'server'; name: string };
   title: string;              // one line
   evidence: Evidence[];
@@ -240,7 +240,7 @@ type ModelStep = {
 ```
 
 - The model step runs whenever the analyser applies, whatever the rules found, even if the rules throw.
-- The model answers through `withStructuredOutput(ModelFindingsSchema, { name: <analyser> })`: `{ findings: { target, urgency, confidence, title, evidence, suggestion }[] }`.
+- The model answers through `withStructuredOutput(ModelFindingsSchema, { name: <analyser> })`: `{ findings: { target, urgency, title, evidence, suggestion }[] }`. The model gives no confidence.
 - Invalid output is a schema error, a target not in `targets()`, or a `source` ref that isn't a file, or a line in a file, in `ctx.source`.
 
 ### `renderReport`

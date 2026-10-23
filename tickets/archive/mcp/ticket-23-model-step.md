@@ -35,7 +35,7 @@ Every hybrid analyser runs two separate processes on every run: its rules and it
 - `Finding` gains `method: 'rules' | 'model'`:
   - `findingId` hashes analyser, method and target, so a rule finding and a model finding never merge.
   - On the same target they are linked through `related`.
-  - Model confidence is capped at `0.7`, so a rule finding ranks first at the same urgency.
+  - The model gives no confidence. Model findings get `0.7`, so a rule finding ranks first at the same urgency.
 - `AnalyserDeps` and `RunAdaptDeps` gain `model: BaseChatModel`, required. Phase 1 and 2 tests pass `unusedModel()`, which throws if called.
 - `test/fake-model.ts`:
   - `createFakeModel(responses: Partial<Record<AnalyserName, unknown>>)` answers by the `name` option. An analyser with no response gets `{ findings: [] }`.
@@ -51,7 +51,7 @@ Every hybrid analyser runs two separate processes on every run: its rules and it
 - [x] Rule and model findings on one target stay two findings, linked through `related`
 - [x] Invalid output gets one repair call, then lands in `skipped`, and the analyser's rule findings are still in the report
 - [x] A target outside `targets()` counts as invalid output
-- [x] Model confidence over `0.7` is capped
+- [x] Model findings get confidence `0.7`, and model output with a `confidence` field is invalid
 - [x] Phase 1 and 2 tests pass with `unusedModel()`, unchanged otherwise
 - [x] Typecheck, lint and tests pass
 - [x] `Analyser`, `Finding`, `RunAdaptDeps` and the design section in `plans/MCP/OVERVIEW.md` updated

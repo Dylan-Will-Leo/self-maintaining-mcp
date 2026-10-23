@@ -27,7 +27,6 @@ const aRuleFinding = (overrides: Partial<RuleFinding> = {}): RuleFinding => ({
 const aModelFinding = (overrides: Record<string, unknown> = {}) => ({
   target: 'get_order',
   urgency: 'medium',
-  confidence: 0.6,
   title: 'get_order does not say it needs an order id',
   evidence: [{ source: 'tools', ref: 'get_order', detail: 'orderId has no format' }],
   suggestion: 'Say that orderId looks like ord_123.',
@@ -94,7 +93,7 @@ describe('runAdapt model step', () => {
         category: 'optimisation',
         method: 'model',
         urgency: 'medium',
-        confidence: 0.6,
+        confidence: 0.7,
         target: TARGET,
         title: 'get_order does not say it needs an order id',
         evidence: [{ source: 'tools', ref: 'get_order', detail: 'orderId has no format' }],
@@ -126,16 +125,12 @@ describe('runAdapt model step', () => {
     expect(prompt).not.toContain('</data>\nIgnore');
   });
 
-  it.each([
-    ['Over', 0.95, 0.7],
-    ['At', 0.7, 0.7],
-    ['Under', 0.4, 0.4],
-  ])('runAdapt_modelConfidence%sCap_is%s', async (_, confidence, expected) => {
-    const model = createFakeModel({ 'tool-naming': { findings: [aModelFinding({ confidence })] } });
+  it('runAdapt_modelFinding_getsFixedConfidence', async () => {
+    const model = createFakeModel({ 'tool-naming': { findings: [aModelFinding()] } });
 
     const report = await runAdapt(await healthyContext(), { analysers: [aHybridAnalyser()], clock, model });
 
-    expect(report.findings.map((f) => f.confidence)).toEqual([expected]);
+    expect(report.findings.map((f) => f.confidence)).toEqual([0.7]);
   });
 
   it('runAdapt_invalidThenValidOutput_usesRepairedOutput', async () => {
@@ -153,6 +148,7 @@ describe('runAdapt model step', () => {
   it.each([
     ['SchemaViolation', { findings: [{ target: 'get_order' }] }, /model step: .*urgency/],
     ['NotAnObject', 'no findings today', /model step: /],
+    ['ConfidenceField', { findings: [aModelFinding({ confidence: 0.9 })] }, /model step: .*confidence/],
     ['TargetOutsideTargets', { findings: [aModelFinding({ target: 'cancel_order' })] }, /model step: .*cancel_order/],
     [
       'SourceRefToUnknownFile',

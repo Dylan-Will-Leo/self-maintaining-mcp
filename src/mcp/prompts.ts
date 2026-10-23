@@ -11,7 +11,6 @@ The rule findings block lists what the rule check already found. Don't repeat th
 Report each finding with:
 - target: one of the allowed targets named in the task
 - urgency: critical, high, medium or low
-- confidence: 0 to 1
 - title: one line
 - evidence: at least one item, each with source (logs, tools, config, permissions or source), ref and a one-line detail. A source ref is file:line from the source data
 - suggestion: what to change, at most three sentences, no patch
