@@ -1,6 +1,6 @@
 # Model step in `runAdapt`, fake model and LLM fixtures
 
-Branch: `feature/adapt-phase-3--model-step`, from `feature/adapt-phase-3--model-factory`. Phase 3, ticket 23 of 33. Depends on [model factory](ticket-22-model-factory.md). Every phase 3 analyser depends on this ticket.
+Branch: `feature/adapt-phase-3--model-step`, from `feature/adapt-phase-3--model-factory`. Phase 3, ticket 23 of 33. Depends on [model factory](../archive/mcp/ticket-22-model-factory.md). Every phase 3 analyser depends on this ticket.
 
 ## What is the problem we are trying to solve?
 
