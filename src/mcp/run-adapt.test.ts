@@ -4,6 +4,7 @@ import { loadAdaptContextFixture } from '../../test/fixtures.js';
 import {
   type AdaptContext,
   AdaptReportSchema,
+  createMemoryDeadLetterSink,
   type Analyser,
   type AnalyserName,
   findingId,
@@ -85,7 +86,7 @@ describe('findingId', () => {
 
 describe('runAdapt', () => {
   it('runAdapt_noAnalysers_returnsEmptyValidReport', async () => {
-    const report = await runAdapt(await healthyContext(), { analysers: [], clock, model: unusedModel() });
+    const report = await runAdapt(await healthyContext(), { analysers: [], clock, model: unusedModel(), deadLetters: createMemoryDeadLetterSink() });
 
     expect(report).toEqual({
       server: 'orders',
@@ -93,6 +94,7 @@ describe('runAdapt', () => {
       window: { from: '2026-09-01T00:00:00Z', to: '2026-09-30T23:59:59Z' },
       findings: [],
       skipped: [],
+      deadLetters: [],
     });
     expect(AdaptReportSchema.parse(report)).toEqual(report);
   });
@@ -103,7 +105,7 @@ describe('runAdapt', () => {
   ])('runAdapt_windowWith%s_throwsInvalidAdaptInput', async (_, window) => {
     const ctx = { ...(await healthyContext()), window };
 
-    await expect(runAdapt(ctx, { analysers: [], clock, model: unusedModel() })).rejects.toThrow(InvalidAdaptInput);
+    await expect(runAdapt(ctx, { analysers: [], clock, model: unusedModel(), deadLetters: createMemoryDeadLetterSink() })).rejects.toThrow(InvalidAdaptInput);
   });
 
   it('runAdapt_eventsOutsideWindow_areDroppedBeforeSignals', async () => {
@@ -119,7 +121,7 @@ describe('runAdapt', () => {
       },
     });
 
-    await runAdapt(ctx, { analysers: [analyser], clock, model: unusedModel() });
+    await runAdapt(ctx, { analysers: [analyser], clock, model: unusedModel(), deadLetters: createMemoryDeadLetterSink() });
 
     expect(seen[0]?.events.map((e) => e.ts)).toEqual(['2026-09-01T00:00:00Z', '2026-09-30T23:59:59Z']);
     expect(seen[0]?.signals.tools.get('get_order')?.calls).toBe(2);
@@ -129,7 +131,7 @@ describe('runAdapt', () => {
     const analyse = vi.fn(() => Promise.resolve([aFinding()]));
     const analyser = anAnalyser({ appliesTo: () => false, analyse });
 
-    const report = await runAdapt(await healthyContext(), { analysers: [analyser], clock, model: unusedModel() });
+    const report = await runAdapt(await healthyContext(), { analysers: [analyser], clock, model: unusedModel(), deadLetters: createMemoryDeadLetterSink() });
 
     expect(analyse).not.toHaveBeenCalled();
     expect(report.findings).toEqual([]);
@@ -149,7 +151,7 @@ describe('runAdapt', () => {
       });
     const ctx = await loadAdaptContextFixture({ mcp: 'healthy', config: 'healthy', logs: 'healthy', withSource: true });
 
-    await runAdapt(ctx, { analysers: [analyserRecordingSource('unused-tools', 'optimisation'), analyserRecordingSource('rug-pull', 'security')], clock, model: unusedModel() });
+    await runAdapt(ctx, { analysers: [analyserRecordingSource('unused-tools', 'optimisation'), analyserRecordingSource('rug-pull', 'security')], clock, model: unusedModel(), deadLetters: createMemoryDeadLetterSink() });
 
     expect(Object.fromEntries(received)).toEqual({ 'unused-tools': false, 'rug-pull': true });
   });
@@ -159,7 +161,7 @@ describe('runAdapt', () => {
 
     const model = unusedModel();
 
-    await runAdapt(await healthyContext(), { analysers: [anAnalyser({ analyse })], clock, model });
+    await runAdapt(await healthyContext(), { analysers: [anAnalyser({ analyse })], clock, model, deadLetters: createMemoryDeadLetterSink() });
 
     expect(analyse).toHaveBeenCalledWith(expect.anything(), expect.anything(), { clock, model });
   });
@@ -173,7 +175,7 @@ describe('runAdapt', () => {
     const good = analyserWithFindings('unused-tools', aFinding());
     const kept = analyserWithFindings('tool-performance', aFinding({ analyser: 'tool-performance', target: { kind: 'tool', name: 'list_orders' } }));
 
-    const report = await runAdapt(await healthyContext(), { analysers: [good, bad, kept], clock, model: unusedModel() });
+    const report = await runAdapt(await healthyContext(), { analysers: [good, bad, kept], clock, model: unusedModel(), deadLetters: createMemoryDeadLetterSink() });
 
     expect(report.findings.map((f) => f.analyser).sort()).toEqual(['tool-performance', 'unused-tools']);
     expect(report.skipped).toEqual([{ analyser: 'rug-pull', reason: expect.stringMatching(reason) }]);
@@ -186,7 +188,7 @@ describe('runAdapt', () => {
       aFinding({ target: { kind: 'tool', name: 'get_order' }, title: '' }),
     );
 
-    const report = await runAdapt(await healthyContext(), { analysers: [analyser], clock, model: unusedModel() });
+    const report = await runAdapt(await healthyContext(), { analysers: [analyser], clock, model: unusedModel(), deadLetters: createMemoryDeadLetterSink() });
 
     expect(report.findings).toEqual([]);
     expect(report.skipped).toEqual([{ analyser: 'unused-tools', reason: expect.stringMatching(/^invalid finding/) }]);
@@ -206,7 +208,7 @@ describe('runAdapt', () => {
       }),
     );
 
-    const report = await runAdapt(await healthyContext(), { analysers: [analyser], clock, model: unusedModel() });
+    const report = await runAdapt(await healthyContext(), { analysers: [analyser], clock, model: unusedModel(), deadLetters: createMemoryDeadLetterSink() });
 
     expect(report.findings).toEqual([
       {
@@ -238,6 +240,7 @@ describe('runAdapt', () => {
       ],
       clock,
       model: unusedModel(),
+      deadLetters: createMemoryDeadLetterSink(),
     });
 
     const relatedById = Object.fromEntries(report.findings.map((f) => [f.id, f.related]));
@@ -260,7 +263,7 @@ describe('runAdapt', () => {
     ];
     const [e, f] = [findings[4]?.id ?? '', findings[5]?.id ?? ''].sort();
 
-    const report = await runAdapt(await healthyContext(), { analysers: [analyserWithFindings('unused-tools', ...findings)], clock, model: unusedModel() });
+    const report = await runAdapt(await healthyContext(), { analysers: [analyserWithFindings('unused-tools', ...findings)], clock, model: unusedModel(), deadLetters: createMemoryDeadLetterSink() });
 
     expect(report.findings.map((x) => x.id)).toEqual([
       findings[3]?.id,
@@ -277,6 +280,7 @@ describe('runAdapt', () => {
       analysers: [analyserWithFindings('unused-tools', aFinding()), anAnalyser({ name: 'rug-pull', appliesTo: () => false })],
       clock,
       model: unusedModel(),
+      deadLetters: createMemoryDeadLetterSink(),
     });
 
     expect(AdaptReportSchema.parse(report)).toEqual(report);

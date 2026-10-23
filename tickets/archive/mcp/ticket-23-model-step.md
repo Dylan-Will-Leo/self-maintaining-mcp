@@ -32,7 +32,7 @@ Every hybrid analyser runs two separate processes on every run: its rules and it
   - A model-only analyser builds its prompt with `modelStepPrompt(task, dataKeys, { ruleFindings: false })`, which leaves out the rule findings block and every mention of rules.
   - `model.withStructuredOutput(ModelFindingsSchema, { name: '<analyser>' })`. `ModelFindingsSchema` is one shape for every analyser: `{ findings: { target, urgency, title, evidence, suggestion }[] }`.
   - A target outside `targets()`, or a `source` ref to a file not in `ctx.source`, is invalid output.
-  - Invalid output gets one repair call with the zod or reference error. If that fails too, it goes to `skipped` with the reason, and the rule findings are kept. [Dead letter queue](../../mcp/ticket-24-dead-letter-queue.md) replaces this with a dead letter.
+  - Invalid output gets one repair call with the zod or reference error. If that fails too, it goes to `skipped` with the reason, and the rule findings are kept. [Dead letter queue](ticket-24-dead-letter-queue.md) replaces this with a dead letter.
 - `Finding` gains `method: 'rules' | 'model'`:
   - `findingId` hashes analyser, method and target, so a rule finding and a model finding never merge.
   - On the same target they are linked through `related`.

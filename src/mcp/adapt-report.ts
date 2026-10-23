@@ -9,6 +9,9 @@ export const AdaptReportSchema = z
     window: z.strictObject({ from: TimestampSchema, to: TimestampSchema }).readonly(),
     findings: z.array(FindingSchema).readonly(),
     skipped: z.array(z.strictObject({ analyser: AnalyserNameSchema, reason: z.string().min(1) }).readonly()).readonly(),
+    deadLetters: z
+      .array(z.strictObject({ analyser: AnalyserNameSchema, id: z.string().min(1), reason: z.string().min(1) }).readonly())
+      .readonly(),
   })
   .readonly();
 
