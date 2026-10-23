@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "target": "data",
+      "urgency": "low",
+      "title": "The name data says nothing about what the tool does",
+      "evidence": [
+        {
+          "source": "tools",
+          "ref": "data",
+          "detail": "named data, but its description is \"Get one order by its id.\" and the other tools follow <verb>_orders"
+        }
+      ],
+      "suggestion": "Rename data to get_order, so it matches list_orders and create_refund."
+    }
+  ]
+}
