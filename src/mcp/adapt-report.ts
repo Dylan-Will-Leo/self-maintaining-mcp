@@ -1,12 +1,9 @@
 import { z } from 'zod';
-import { AnalyserNameSchema, FindingSchema } from './finding.js';
+import { AnalyserNameSchema, FindingMethodSchema, FindingSchema } from './finding.js';
 import { TimestampSchema } from './timestamp.js';
 
-const FailureSchema = z
-  .discriminatedUnion('method', [
-    z.strictObject({ analyser: AnalyserNameSchema, method: z.literal('rules'), reason: z.string().min(1) }),
-    z.strictObject({ analyser: AnalyserNameSchema, method: z.literal('model'), reason: z.string().min(1), deadLetter: z.string().min(1) }),
-  ])
+const ReportDeadLetterSchema = z
+  .strictObject({ analyser: AnalyserNameSchema, method: FindingMethodSchema, id: z.string().min(1), reason: z.string().min(1) })
   .readonly();
 
 export const AdaptReportSchema = z
@@ -15,10 +12,10 @@ export const AdaptReportSchema = z
     generatedAt: TimestampSchema,
     window: z.strictObject({ from: TimestampSchema, to: TimestampSchema }).readonly(),
     findings: z.array(FindingSchema).readonly(),
-    notApplicable: z.array(z.strictObject({ analyser: AnalyserNameSchema }).readonly()).readonly(),
-    failed: z.array(FailureSchema).readonly(),
+    skipped: z.array(z.strictObject({ analyser: AnalyserNameSchema, reason: z.string().min(1) }).readonly()).readonly(),
+    deadLetters: z.array(ReportDeadLetterSchema).readonly(),
   })
   .readonly();
 
 export type AdaptReport = z.infer<typeof AdaptReportSchema>;
-export type Failure = z.infer<typeof FailureSchema>;
+export type ReportDeadLetter = z.infer<typeof ReportDeadLetterSchema>;

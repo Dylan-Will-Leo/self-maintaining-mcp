@@ -28,7 +28,7 @@ const ANALYSER_NAMES = [
 export const AnalyserNameSchema = z.enum(ANALYSER_NAMES);
 export const UrgencySchema = z.enum(['critical', 'high', 'medium', 'low']);
 const FindingCategorySchema = z.enum(['optimisation', 'security']);
-const FindingMethodSchema = z.enum(['rules', 'model']);
+export const FindingMethodSchema = z.enum(['rules', 'model']);
 
 export const EvidenceSchema = z
   .strictObject({

@@ -68,6 +68,6 @@ describe('transport-exposure', () => {
 
     const report = await runAdapt({ ...ctx, config: stdio }, { analysers: [createTransportExposureAnalyser()], clock, model: unusedModel(), deadLetters: createMemoryDeadLetterSink() });
 
-    expect(report.notApplicable).toEqual([{ analyser: 'transport-exposure' }]);
+    expect(report.skipped).toEqual([{ analyser: 'transport-exposure', reason: 'does not apply' }]);
   });
 });

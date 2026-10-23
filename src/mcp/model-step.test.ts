@@ -60,7 +60,7 @@ describe('runAdapt model step', () => {
 
     expect(model.callsFor('tool-naming')).toHaveLength(1);
     expect(report.findings).toEqual([]);
-    expect(report.failed).toEqual([]);
+    expect(report.deadLetters).toEqual([]);
   });
 
   it('runAdapt_analyserWithoutModelStep_neverCallsModel', async () => {
@@ -124,7 +124,7 @@ describe('runAdapt model step', () => {
     const prompt = text(model.callsFor('tool-naming')[0]?.messages ?? []);
     expect(prompt).toMatch(/<data name="tools">/);
     expect(prompt).not.toMatch(/rule/i);
-    expect(report.failed).toEqual([]);
+    expect(report.deadLetters).toEqual([]);
   });
 
   it('runAdapt_inputClosingTheDataBlock_cannotEscapeIt', async () => {
@@ -154,7 +154,7 @@ describe('runAdapt model step', () => {
     expect(calls).toHaveLength(2);
     expect(text(calls[1]?.messages ?? [])).toMatch(/invalid/i);
     expect(report.findings.map((f) => f.method)).toEqual(['model']);
-    expect(report.failed).toEqual([]);
+    expect(report.deadLetters).toEqual([]);
   });
 
   it.each([
@@ -179,6 +179,7 @@ describe('runAdapt model step', () => {
       {
         id: expect.any(String),
         analyser: 'tool-naming',
+        method: 'model',
         server: 'orders',
         window: { from: '2026-09-01T00:00:00Z', to: '2026-09-30T23:59:59Z' },
         generatedAt: '2026-10-01T00:00:00.000Z',
@@ -187,7 +188,7 @@ describe('runAdapt model step', () => {
         output: expect.any(String),
       },
     ]);
-    expect(report.failed).toEqual(deadLetters.deadLetters.map(({ analyser, id, reason: r }) => ({ analyser, method: 'model', reason: r, deadLetter: id })));
+    expect(report.deadLetters).toEqual(deadLetters.deadLetters.map(({ analyser, method, id, reason: r }) => ({ analyser, method, id, reason: r })));
   });
 
   it('runAdapt_sourceRefToALineInSource_isValidForSecurityAnalyser', async () => {
@@ -198,7 +199,7 @@ describe('runAdapt model step', () => {
 
     const report = await runAdapt(ctx, { analysers: [analyser], clock, model, deadLetters: createMemoryDeadLetterSink() });
 
-    expect(report.failed).toEqual([]);
+    expect(report.deadLetters).toEqual([]);
     expect(report.findings.map((f) => f.evidence)).toEqual([[{ source: 'source', ref, detail: 'x' }]]);
   });
 
@@ -213,8 +214,8 @@ describe('runAdapt model step', () => {
 
     const report = await runAdapt(ctx, { analysers: [analyser], clock, model, deadLetters: createMemoryDeadLetterSink() });
 
-    expect(report.failed).toEqual([
-      { analyser: analyserName, method: 'model', reason: expect.stringMatching(/fixtures\/mcp\/healthy\/server\.ts/), deadLetter: expect.any(String) },
+    expect(report.deadLetters).toEqual([
+      { analyser: analyserName, method: 'model', id: expect.any(String), reason: expect.stringMatching(/fixtures\/mcp\/healthy\/server\.ts/) },
     ]);
   });
 
@@ -226,7 +227,7 @@ describe('runAdapt model step', () => {
 
     expect(model.callsFor('tool-naming')).toHaveLength(1);
     expect(report.findings.map((f) => f.method)).toEqual(['rules']);
-    expect(report.failed).toEqual([{ analyser: 'tool-naming', method: 'model', reason: '429 rate limited', deadLetter: deadLetters.deadLetters[0]?.id }]);
+    expect(report.deadLetters).toEqual([{ analyser: 'tool-naming', method: 'model', id: deadLetters.deadLetters[0]?.id, reason: '429 rate limited' }]);
     expect(deadLetters.deadLetters).toEqual([expect.objectContaining({ reason: '429 rate limited', attempts: 1 })]);
     expect(deadLetters.deadLetters[0]).not.toHaveProperty('output');
   });
@@ -247,8 +248,8 @@ describe('runAdapt model step', () => {
 
     await runAdapt(await healthyContext(), { analysers: [aHybridAnalyser()], clock, model, deadLetters });
 
-    expect(deadLetters.deadLetters[0]?.output).toMatch(/cancel_order/);
-    expect(deadLetters.deadLetters[0]?.output).not.toContain(key);
+    expect(deadLetters.deadLetters).toEqual([expect.objectContaining({ method: 'model', output: expect.stringMatching(/cancel_order/) })]);
+    expect(JSON.stringify(deadLetters.deadLetters)).not.toContain(key);
   });
 
   it('runAdapt_modelStepInputThrows_deadLettersWithNoAttempts', async () => {
@@ -280,17 +281,29 @@ describe('runAdapt model step', () => {
     const report = await runAdapt(await healthyContext(), { analysers: [aHybridAnalyser([aRuleFinding()])], clock, model, deadLetters });
 
     expect(deadLetters.deadLetters).toEqual([]);
-    expect(report.failed).toEqual([]);
+    expect(report.deadLetters).toEqual([]);
   });
 
-  it('runAdapt_rulesThrow_modelStepStillRuns', async () => {
+  it('runAdapt_rulesThrow_deadLettersRulesAndModelStepStillRuns', async () => {
     const model = createFakeModel({ 'tool-naming': { findings: [aModelFinding()] } });
     const analyser = aHybridAnalyser([], { analyse: () => Promise.reject(new Error('boom')) });
+    const deadLetters = createMemoryDeadLetterSink();
 
-    const report = await runAdapt(await healthyContext(), { analysers: [analyser], clock, model, deadLetters: createMemoryDeadLetterSink() });
+    const report = await runAdapt(await healthyContext(), { analysers: [analyser], clock, model, deadLetters });
 
     expect(report.findings.map((f) => f.method)).toEqual(['model']);
-    expect(report.failed).toEqual([{ analyser: 'tool-naming', method: 'rules', reason: 'boom' }]);
+    expect(report.deadLetters).toEqual([{ analyser: 'tool-naming', method: 'rules', id: expect.any(String), reason: 'boom' }]);
+    expect(deadLetters.deadLetters).toEqual([
+      {
+        id: report.deadLetters[0]?.id,
+        analyser: 'tool-naming',
+        method: 'rules',
+        server: 'orders',
+        window: { from: '2026-09-01T00:00:00Z', to: '2026-09-30T23:59:59Z' },
+        generatedAt: '2026-10-01T00:00:00.000Z',
+        reason: 'boom',
+      },
+    ]);
   });
 
   it('runAdapt_rulesAndModelFailOnTwoAnalysers_listsFailuresByAnalyserThenRulesBeforeModel', async () => {
@@ -300,13 +313,13 @@ describe('runAdapt model step', () => {
 
     const report = await runAdapt(await healthyContext(), { analysers: [failing('tool-overlap'), failing('tool-naming')], clock, model, deadLetters });
 
-    const deadLetterOf = (name: string) => deadLetters.deadLetters.find((d) => d.analyser === name)?.id;
-    expect(report.failed).toEqual([
-      { analyser: 'tool-naming', method: 'rules', reason: 'tool-naming rules broke' },
-      { analyser: 'tool-naming', method: 'model', reason: expect.stringMatching(/^invalid output/), deadLetter: deadLetterOf('tool-naming') },
-      { analyser: 'tool-overlap', method: 'rules', reason: 'tool-overlap rules broke' },
-      { analyser: 'tool-overlap', method: 'model', reason: expect.stringMatching(/^invalid output/), deadLetter: deadLetterOf('tool-overlap') },
+    const deadLetterOf = (name: string, method: string) => deadLetters.deadLetters.find((d) => d.analyser === name && d.method === method)?.id;
+    expect(report.deadLetters).toEqual([
+      { analyser: 'tool-naming', method: 'rules', id: deadLetterOf('tool-naming', 'rules'), reason: 'tool-naming rules broke' },
+      { analyser: 'tool-naming', method: 'model', id: deadLetterOf('tool-naming', 'model'), reason: expect.stringMatching(/^invalid output/) },
+      { analyser: 'tool-overlap', method: 'rules', id: deadLetterOf('tool-overlap', 'rules'), reason: 'tool-overlap rules broke' },
+      { analyser: 'tool-overlap', method: 'model', id: deadLetterOf('tool-overlap', 'model'), reason: expect.stringMatching(/^invalid output/) },
     ]);
-    expect(report.notApplicable).toEqual([]);
+    expect(report.skipped).toEqual([]);
   });
 });
