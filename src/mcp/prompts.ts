@@ -38,3 +38,9 @@ export const REPAIR_PROMPT = ChatPromptTemplate.fromMessages([
 ]);
 
 export const asData = (value: string): string => value.replaceAll('</data', '<\\/data');
+
+export const TOOL_OVERLAP_PROMPT = modelStepPrompt(
+  `Find tools whose purpose overlaps another tool's, by description or by input schema, so an agent can't tell which to call. For each overlap, the target is the tool to drop, and the suggestion says which tool to keep and how to merge them. Allowed targets: the tool names in the tools block.`,
+  ['tools'],
+  { ruleFindings: false },
+);
