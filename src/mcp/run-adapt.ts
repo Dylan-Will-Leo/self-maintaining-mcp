@@ -1,12 +1,12 @@
 import type { BaseChatModel } from '@langchain/core/language_models/chat_models';
 import { z } from 'zod';
 import type { AdaptContext } from './adapt-context.js';
-import type { AdaptReport, Failure } from './adapt-report.js';
+import type { AdaptReport } from './adapt-report.js';
 import type { Analyser, AnalyserDeps } from './analyser.js';
 import { canonicalJson } from './canonical-json.js';
 import type { Clock } from './clock.js';
 import { type Finding, type RuleFinding, RuleFindingSchema, type Urgency } from './finding.js';
-import { createDeadLetter, type DeadLetterSink } from './dead-letter.js';
+import { createDeadLetter, type DeadLetterInput, type DeadLetterSink } from './dead-letter.js';
 import { errorReason } from './error-reason.js';
 import { InvalidAdaptInput } from './invalid-adapt-input.js';
 import { type ModelStepFailure, runModelStep } from './model-step.js';
@@ -22,7 +22,7 @@ export type RunAdaptDeps = {
 type AnalyserOutcome = {
   readonly analyser: Analyser;
   readonly findings: readonly Finding[];
-  readonly notApplicable?: true;
+  readonly skipped?: string;
   readonly rulesFailure?: string;
   readonly modelFailure?: ModelStepFailure & { readonly promptVersion: number };
 };
@@ -53,27 +53,28 @@ export async function runAdapt(ctx: AdaptContext, deps: RunAdaptDeps): Promise<A
     ),
   );
 
-  const failed: Failure[] = [];
-  for (const { analyser, rulesFailure, modelFailure } of outcomes) {
-    if (rulesFailure !== undefined) failed.push({ analyser: analyser.name, method: 'rules', reason: rulesFailure });
-    if (modelFailure === undefined) continue;
-    const deadLetter = createDeadLetter({ analyser: analyser.name, server: ctx.config.name, window: ctx.window, generatedAt, ...modelFailure });
-    await deps.deadLetters.write(deadLetter);
-    failed.push({ analyser: analyser.name, method: 'model', reason: deadLetter.reason, deadLetter: deadLetter.id });
-  }
+  const step = { server: ctx.config.name, window: ctx.window, generatedAt };
+  const deadLetters = outcomes
+    .flatMap(({ analyser, rulesFailure, modelFailure }): DeadLetterInput[] => [
+      ...(rulesFailure === undefined ? [] : [{ analyser: analyser.name, method: 'rules' as const, ...step, reason: rulesFailure }]),
+      ...(modelFailure === undefined ? [] : [{ analyser: analyser.name, method: 'model' as const, ...step, ...modelFailure }]),
+    ])
+    .sort(byAnalyserThenMethod)
+    .map(createDeadLetter);
+  for (const deadLetter of deadLetters) await deps.deadLetters.write(deadLetter);
 
   return {
     server: ctx.config.name,
     generatedAt,
     window: ctx.window,
     findings: withRelated(merge(outcomes.flatMap((o) => o.findings)).sort(byPriority)),
-    notApplicable: outcomes.flatMap((o) => (o.notApplicable === true ? [{ analyser: o.analyser.name }] : [])),
-    failed: failed.sort(byAnalyserThenMethod),
+    skipped: outcomes.flatMap((o) => (o.skipped === undefined ? [] : [{ analyser: o.analyser.name, reason: o.skipped }])),
+    deadLetters: deadLetters.map(({ analyser, method, id, reason }) => ({ analyser, method, id, reason })),
   };
 }
 
 async function runAnalyser(analyser: Analyser, ctx: AdaptContext, signals: Signals, deps: AnalyserDeps): Promise<AnalyserOutcome> {
-  if (!analyser.appliesTo(ctx)) return { analyser, findings: [], notApplicable: true };
+  if (!analyser.appliesTo(ctx)) return { analyser, findings: [], skipped: 'does not apply' };
   const rules = await runRules(analyser, ctx, signals, deps);
   const ruleFindings = 'findings' in rules ? rules.findings.map((f): Finding => ({ ...f, method: 'rules' })) : [];
   const rulesOutcome = { analyser, findings: ruleFindings, ...('failure' in rules ? { rulesFailure: rules.failure } : {}) };
@@ -146,7 +147,7 @@ const withRelated = (findings: readonly Finding[]): Finding[] =>
 const byPriority = (a: Finding, b: Finding): number =>
   URGENCY_RANK[a.urgency] - URGENCY_RANK[b.urgency] || b.confidence - a.confidence || compareStrings(a.id, b.id);
 
-const byAnalyserThenMethod = (a: Failure, b: Failure): number =>
+const byAnalyserThenMethod = (a: DeadLetterInput, b: DeadLetterInput): number =>
   compareStrings(a.analyser, b.analyser) || (a.method === b.method ? 0 : a.method === 'rules' ? -1 : 1);
 
 const compareStrings = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);

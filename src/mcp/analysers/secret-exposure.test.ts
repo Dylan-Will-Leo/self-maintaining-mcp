@@ -72,6 +72,6 @@ describe('secret-exposure', () => {
 
     const report = await runAdapt(ctx, { analysers: [createSecretExposureAnalyser()], clock, model: unusedModel(), deadLetters: createMemoryDeadLetterSink() });
 
-    expect(report.notApplicable).toEqual([{ analyser: 'secret-exposure' }]);
+    expect(report.skipped).toEqual([{ analyser: 'secret-exposure', reason: 'does not apply' }]);
   });
 });

@@ -119,7 +119,7 @@ describe('input-injection', () => {
     const { report, calls } = await run(await loadAdaptContextFixture({ mcp: 'injectable-tool', config: 'healthy', logs: 'healthy' }));
 
     expect(calls).toBe(0);
-    expect(report.notApplicable).toEqual([{ analyser: 'input-injection' }]);
+    expect(report.skipped).toEqual([{ analyser: 'input-injection', reason: 'does not apply' }]);
   });
 
   it('runAdapt_injectableTool_promptHoldsNumberedHandlerSourceAndRuleFindings', async () => {

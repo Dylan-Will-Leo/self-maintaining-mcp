@@ -3,7 +3,7 @@ export { type AgentConfig, AgentConfigSchema, InvalidAgentConfig, loadAgentConfi
 export { createModel } from './model.js';
 export { ModelFindingsSchema } from './model-step.js';
 export { analyserPrompt, type AnalyserPrompt, type AnalyserPromptMode, type AnalyserPromptSpec } from './prompts/shared.js';
-export { type AdaptReport, AdaptReportSchema, type Failure } from './adapt-report.js';
+export { type AdaptReport, AdaptReportSchema, type ReportDeadLetter } from './adapt-report.js';
 export type { Analyser, AnalyserDeps, ModelStep } from './analyser.js';
 export {
   type AnalyserName,

@@ -56,7 +56,7 @@ Each analyser with a model step gets its own prompt, written for its concern, in
   - Hybrid analysers get `RULE_FINDINGS_RULES` and the `rule_findings` block, and model-only ones don't. This is decided by `modelStep.mode`, `'hybrid' | 'model-only'`, which replaces `{ ruleFindings: false }`.
   - `data` keys must match the keys `modelStep.input` returns. Checked in a test, not at runtime.
 - `ModelStep.prompt` becomes an `AnalyserPrompt`. `runModelStep` uses `prompt.template`.
-- `DeadLetter` gains `promptVersion: number`, so the improvement loop can tell which prompt failed.
+- `model` dead letters gain `promptVersion: number`, so the improvement loop can tell which prompt failed. `rules` dead letters have no prompt.
 - Write each of the four prompts from its analyser's plan row and ticket:
   - `prompt-injection`: `critical` for anything asking for secrets or files, or to hide something from the user. Don't flag descriptions that only describe what the tool does.
   - `tool-naming`: `low` or `medium` only. Don't flag `<verb>_<noun>` names whose description matches what the tool does.
