@@ -1,0 +1,11 @@
+{
+  "findings": [
+    {
+      "target": "cancel_order",
+      "urgency": "medium",
+      "title": "Agents keep asking for cancel_order, which the server doesn't have",
+      "evidence": [{ "source": "logs", "ref": "cancel_order", "detail": "10 unknown_tool calls from 2 users" }],
+      "suggestion": "Add cancel_order(orderId) that cancels an open order, described as \"Cancel an open order. Shipped orders need create_refund.\""
+    }
+  ]
+}
