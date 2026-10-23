@@ -57,7 +57,7 @@ Each analyser is one subagent of the orchestrator. Method: `Rules`, `LLM`, or bo
 | `tool-naming` | Vague, inconsistent or misleading names and descriptions | LLM | 3 |
 | `tool-schema` | Parameters without descriptions or types, free-text fields that should be enums, missing `required`, missing annotations such as `readOnlyHint` | Rules | 2 |
 | `tool-overlap` | Near-duplicate tools an agent can't tell apart. Suggests merging | LLM | 3 |
-| `tool-confusion` | Agents picking the wrong tool: validation errors, `isError` results, retries with changed arguments, a call immediately replaced by another tool | Rules + LLM | 2 |
+| `tool-confusion` | Agents getting a tool wrong: a `tool_error` followed in the same session by a retry with changed arguments, or by a different tool. Timeouts, protocol errors and unknown tools belong to other analysers. Rules in phase 2, the model step that reads the schema and words the suggestion in phase 3 | Rules + LLM | 2 |
 | `tool-performance` | High p95 latency, timeouts, error rate by tool | Rules | 1 |
 | `context-footprint` | One tool's definition over 2,000 bytes, the tool list over 8,000 bytes, or a tool's p95 output over 10,000 bytes, as canonical JSON. Suggests trimming descriptions or paginating | Rules | 2 |
 | `chaining-patterns` | Call sequences that recur across sessions. Suggests one task-shaped tool to replace the chain | Rules + LLM | 3 |
