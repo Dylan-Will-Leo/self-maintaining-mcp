@@ -75,3 +75,9 @@ export const TOOL_CONFUSION_PROMPT = modelStepPrompt(
   `Find tools agents get wrong, from each tool's tool_error count, sessions that retry with changed arguments, and the tools agents switch to after an error. Read the tool's schema and say which parameter or description misleads agents, and how to fix it. Allowed targets: the tool names in the usage block.`,
   ['tools', 'usage'],
 );
+
+export const MISSING_TOOLS_PROMPT = modelStepPrompt(
+  `Agents called the tools in the unknown_tools block, but the server has no such tools. For each one that matters, suggest the tool to add, with a one-line description, or name the existing tool in the tools block that agents meant. Allowed targets: the names in the unknown_tools block.`,
+  ['unknown_tools', 'tools'],
+  { ruleFindings: false },
+);

@@ -1,0 +1,11 @@
+{
+  "findings": [
+    {
+      "target": "archive_order",
+      "urgency": "low",
+      "title": "Agents may want archive_order",
+      "evidence": [{ "source": "logs", "ref": "archive_order", "detail": "guess" }],
+      "suggestion": "Add archive_order."
+    }
+  ]
+}
