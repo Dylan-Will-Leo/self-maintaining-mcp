@@ -41,6 +41,8 @@ export const asData = (value: string): string => value.replaceAll('</data', '<\\
 
 export const TOOL_OVERLAP_PROMPT = modelStepPrompt(
   `Find tools whose purpose overlaps another tool's, by description or by input schema, so an agent can't tell which to call. For each overlap, the target is the tool to drop, and the suggestion says which tool to keep and how to merge them. Allowed targets: the tool names in the tools block.`,
+export const TOOL_NAMING_PROMPT = modelStepPrompt(
+  `Find tools whose name or description is vague, inconsistent with the other tools, or misleading about what the tool does. For each one, suggest a clearer name or description. Allowed targets: the tool names in the tools block.`,
   ['tools'],
   { ruleFindings: false },
 );
