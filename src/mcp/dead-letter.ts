@@ -16,6 +16,7 @@ export const DeadLetterSchema = z
     generatedAt: TimestampSchema,
     reason: z.string().min(1),
     attempts: z.int().nonnegative(),
+    promptVersion: z.int().positive(),
     output: z.string().max(MAX_OUTPUT_LENGTH).optional(),
   })
   .readonly();

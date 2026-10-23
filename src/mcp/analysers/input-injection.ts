@@ -2,7 +2,7 @@ import type { Analyser } from '../analyser.js';
 import { canonicalJson } from '../canonical-json.js';
 import type { Evidence, RuleFinding } from '../finding.js';
 import { findingId } from '../finding-id.js';
-import { INPUT_INJECTION_PROMPT } from '../prompts.js';
+import { INPUT_INJECTION_PROMPT } from '../prompts/input-injection.js';
 import { findToolHandlers, lineAt, type ToolHandler } from './tool-handlers.js';
 
 const SHELL_COMMAND = /^\s*(?:tar|zip|unzip|gzip|rm|cp|mv|cat|ls|curl|wget|sh|bash|git|node|python3?|echo|find|grep|sed|awk|chmod|chown|mkdir|touch|psql|mysql)\b|\||&&|;/;

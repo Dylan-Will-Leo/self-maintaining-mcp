@@ -2,7 +2,7 @@ import type { Analyser } from '../analyser.js';
 import { canonicalJson } from '../canonical-json.js';
 import type { RuleFinding } from '../finding.js';
 import { findingId } from '../finding-id.js';
-import { CHAINING_PATTERNS_PROMPT } from '../prompts.js';
+import { CHAINING_PATTERNS_PROMPT } from '../prompts/chaining-patterns.js';
 import type { Signals } from '../signals.js';
 import { listPhrase } from './list-phrase.js';
 

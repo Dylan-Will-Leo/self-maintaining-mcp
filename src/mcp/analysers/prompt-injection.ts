@@ -3,7 +3,7 @@ import type { Analyser } from '../analyser.js';
 import { canonicalJson } from '../canonical-json.js';
 import type { Evidence, RuleFinding } from '../finding.js';
 import { findingId } from '../finding-id.js';
-import { PROMPT_INJECTION_PROMPT } from '../prompts.js';
+import { PROMPT_INJECTION_PROMPT } from '../prompts/prompt-injection.js';
 
 const MAX_SPAN = 80;
 const HIDDEN = /[\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF\u{E0000}-\u{E007F}]/gu;

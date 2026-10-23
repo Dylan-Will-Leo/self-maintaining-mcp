@@ -2,7 +2,7 @@ import type { BaseMessage } from '@langchain/core/messages';
 import { describe, expect, it } from 'vitest';
 import { createFakeModel, inTurn, unusedModel } from '../../test/fake-model.js';
 import { loadAdaptContextFixture } from '../../test/fixtures.js';
-import { type Analyser, createMemoryDeadLetterSink, findingId, type ModelStep, modelStepPrompt, type RuleFinding, runAdapt } from './index.js';
+import { type Analyser, analyserPrompt, type AnalyserPromptSpec, createMemoryDeadLetterSink, findingId, type ModelStep, type RuleFinding, runAdapt } from './index.js';
 
 const clock = () => new Date('2026-10-01T00:00:00.000Z');
 
@@ -33,8 +33,22 @@ const aModelFinding = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
+const aPromptSpec = (overrides: Partial<AnalyserPromptSpec> = {}): AnalyserPromptSpec => ({
+  analyser: 'tool-naming',
+  version: 3,
+  mode: 'hybrid',
+  role: 'You check tool names.',
+  task: 'Find tool names that mislead agents.',
+  lookFor: ['names that say a different thing than the tool does'],
+  dontFlag: ['clear names'],
+  urgency: { low: 'any naming problem' },
+  targets: 'the tool names in the tools block',
+  data: { tools: 'every tool name' },
+  ...overrides,
+});
+
 const aModelStep = (overrides: Partial<ModelStep> = {}): ModelStep => ({
-  prompt: modelStepPrompt('Find tool names that mislead agents.', ['tools']),
+  prompt: analyserPrompt(aPromptSpec()),
   targetKind: 'tool',
   input: (ctx) => ({ tools: JSON.stringify(ctx.tools.map((t) => t.name)) }),
   targets: (ctx) => new Set(ctx.tools.map((t) => t.name)),
@@ -117,7 +131,7 @@ describe('runAdapt model step', () => {
 
   it('runAdapt_modelOnlyPrompt_neverMentionsRules', async () => {
     const model = createFakeModel();
-    const modelStep = aModelStep({ prompt: modelStepPrompt('Find tool names that mislead agents.', ['tools'], { ruleFindings: false }) });
+    const modelStep = aModelStep({ prompt: analyserPrompt(aPromptSpec({ mode: 'model-only' })) });
 
     const report = await runAdapt(await healthyContext(), { analysers: [aHybridAnalyser([], { modelStep })], clock, model, deadLetters: createMemoryDeadLetterSink() });
 
@@ -184,6 +198,7 @@ describe('runAdapt model step', () => {
         generatedAt: '2026-10-01T00:00:00.000Z',
         reason: expect.stringMatching(reason),
         attempts: 2,
+        promptVersion: 3,
         output: expect.any(String),
       },
     ]);

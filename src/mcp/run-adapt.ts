@@ -24,7 +24,7 @@ type AnalyserOutcome = {
   readonly findings: readonly Finding[];
   readonly notApplicable?: true;
   readonly rulesFailure?: string;
-  readonly modelFailure?: ModelStepFailure;
+  readonly modelFailure?: ModelStepFailure & { readonly promptVersion: number };
 };
 type RulesOutcome = { readonly findings: readonly RuleFinding[] } | { readonly failure: string };
 
@@ -82,7 +82,7 @@ async function runAnalyser(analyser: Analyser, ctx: AdaptContext, signals: Signa
   const run = { analyser, step: analyser.modelStep, ctx, signals, ruleFindings: 'findings' in rules ? rules.findings : [] };
   const model = await runModelStep(run, deps.model);
   return 'failure' in model
-    ? { ...rulesOutcome, modelFailure: model.failure }
+    ? { ...rulesOutcome, modelFailure: { ...model.failure, promptVersion: analyser.modelStep.prompt.version } }
     : { ...rulesOutcome, findings: [...ruleFindings, ...model.findings] };
 }
 
