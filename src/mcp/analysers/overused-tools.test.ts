@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { unusedModel } from '../../../test/fake-model.js';
-import { loadAdaptContextFixture } from '../../../test/fixtures.js';
-import { type AdaptContext, computeSignals, findingId } from '../index.js';
+import { createFakeModel, unusedModel } from '../../../test/fake-model.js';
+import { loadAdaptContextFixture, loadLlmFixture } from '../../../test/fixtures.js';
+import { type AdaptContext, computeSignals, createMemoryDeadLetterSink, findingId, runAdapt } from '../index.js';
 import { createOverusedToolsAnalyser, type OverusedToolsThresholds } from './overused-tools.js';
 
 const clock = () => new Date('2026-10-01T00:00:00.000Z');
@@ -68,5 +68,53 @@ describe('overused-tools', () => {
     const findings = await analyse(await contextWithLogs('overused-tool'), thresholds);
 
     expect(findings.flatMap((f) => f.evidence.map((e) => e.detail))).toEqual(details);
+  });
+});
+
+describe('overused-tools model step', () => {
+  async function run(ctx: AdaptContext, response?: unknown) {
+    const model = createFakeModel(response === undefined ? {} : { 'overused-tools': response });
+    const deadLetters = createMemoryDeadLetterSink();
+    const report = await runAdapt(ctx, { analysers: [createOverusedToolsAnalyser()], clock, model, deadLetters });
+    const prompt = model.callsFor('overused-tools')[0]?.messages.map((m) => m.text).join('\n') ?? '';
+    return { report, deadLetters: deadLetters.deadLetters, prompt };
+  }
+
+  it('runAdapt_overusedToolWithValidResponse_keepsRuleFindingAndAddsModelFinding', async () => {
+    const ctx = await contextWithLogs('overused-tool');
+    const rules = await analyse(ctx);
+
+    const { report } = await run(ctx, await loadLlmFixture('overused-tools', 'valid'));
+
+    const target = { kind: 'tool', name: 'get_order' } as const;
+    const modelId = findingId('overused-tools', target, 'model');
+    expect(report.findings.filter((f) => f.method === 'rules')).toEqual(rules.map((f) => ({ ...f, method: 'rules', related: [modelId] })));
+    expect(report.findings.filter((f) => f.method === 'model')).toEqual([
+      expect.objectContaining({ id: modelId, target, title: 'Agents fetch the same order again and again in one session', related: [findingId('overused-tools', target)] }),
+    ]);
+  });
+
+  it('runAdapt_healthyWithEmptyResponse_givesNoFindings', async () => {
+    const { report, deadLetters } = await run(await contextWithLogs('healthy'));
+
+    expect(report.findings).toEqual([]);
+    expect(deadLetters).toEqual([]);
+  });
+
+  it('runAdapt_malformedResponse_keepsRuleFindingAndDeadLettersTheStep', async () => {
+    const ctx = await contextWithLogs('overused-tool');
+
+    const { report, deadLetters } = await run(ctx, await loadLlmFixture('overused-tools', 'malformed'));
+
+    expect(report.findings.map((f) => f.method)).toEqual(['rules']);
+    expect(deadLetters).toEqual([expect.objectContaining({ analyser: 'overused-tools' })]);
+  });
+
+  it('runAdapt_overusedTool_promptHoldsToolDefinitionsSignalsAndRuleFindings', async () => {
+    const { prompt } = await run(await contextWithLogs('overused-tool'));
+
+    expect(prompt).toMatch(/<data name="tools">\n.*"name":"get_order"/);
+    expect(prompt).toMatch(/<data name="usage">\n.*"get_order":\{.*"calls":\d+/);
+    expect(prompt).toMatch(/<data name="rule_findings">\n.*get_order/);
   });
 });

@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "target": "get_order",
+      "urgency": "medium",
+      "title": "get_order's orderId format misleads agents",
+      "evidence": [
+        {
+          "source": "tools",
+          "ref": "get_order.inputSchema.orderId",
+          "detail": "only an example is given, so agents send bare numbers and retry or fall back to list_orders"
+        }
+      ],
+      "suggestion": "Describe orderId as \"ord_ followed by digits, for example ord_1001\", and add a pattern to the schema."
+    }
+  ]
+}
