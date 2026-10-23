@@ -41,6 +41,7 @@ agent ──► usage middleware ──► MCP server
 - **Only security analysers see the server source.** The orchestrator passes `source` to analysers with `category: 'security'` and strips it from the context for the rest.
 - Each analyser declares `appliesTo(ctx)`. The orchestrator skips analysers that don't apply (for example `mcp-oauth` on a stdio server) and lists them in `skipped`.
 - **Hybrid analysers run rules and a model step as two separate processes**, on every run. Each gives its own findings, marked `method: 'rules'` or `'model'`. They are used together and never cancel each other out: the model sees the rule findings but can't change or remove them.
+- **Model-only analysers** (`tool-naming`, `tool-overlap`, `missing-tools`) have no rules. `analyse` returns no findings, and the model step runs on every run and judges everything.
 - Model output is untrusted. It is validated against one shared schema and the analyser's allowed targets, with one repair call on failure. Output that still fails, or a model call that throws, goes to the dead letter queue. The rule findings stay in the report, and the run never fails.
 - Thresholds are defaults, measured on the fixtures. They get tuned per server later, by the improvement loop.
 - Merge is deterministic: findings with the same `id` (analyser, method and target) collapse into one, findings on the same target are linked through `related`, and the report is sorted by urgency then confidence.

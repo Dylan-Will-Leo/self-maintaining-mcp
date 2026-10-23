@@ -12,20 +12,16 @@ Agents choosing between tools, and maintainers keeping both up to date.
 
 ## What is the proposed solution?
 
-Flag pairs of tools an agent can't tell apart, by rules and by the model, and suggest which one to keep.
+Flag pairs of tools an agent can't tell apart, and suggest which one to keep. The model does all the judging: there are no rules.
 
 ## Technical approach
 
-- `src/mcp/analysers/tool-overlap.ts` exports `createToolOverlapAnalyser(thresholds?)`. Category `optimisation`.
-- Rules, one finding per pair:
-  - Both tools have the same `readOnlyHint` and `destructiveHint`.
-  - The Jaccard similarity of their input property names is at least `minSchemaOverlap`, default `0.6`.
-  - The target is the later tool in `tools/list`.
-  - `urgency` `medium`, `confidence` `0.8`, evidence `tools`, ref `<a>, <b>`: `same annotations, 3 of 3 input properties shared`.
-- In `mcp/healthy`, `get_order` and `delete_order` share all their input properties but differ in annotations. The only pair with matching annotations, `get_order` and `list_orders`, shares none. So the rules stay silent.
+- `src/mcp/analysers/tool-overlap.ts` exports `createToolOverlapAnalyser()`. Category `optimisation`.
+- Model only. `analyse` returns no findings, so the model step gets an empty rule findings block.
 - Model step:
-  - Gets every tool definition and the rule findings.
-  - Flags tools whose descriptions overlap even when their schemas differ, and says which tool to keep.
+  - Gets every tool definition: name, description, input schema and annotations.
+  - Flags tools whose purpose overlaps, by description or by schema, and says which tool to keep.
+  - The target is the tool to drop.
   - `targets()` is the tools in `tools/list`.
 - Fixtures:
   - `tool-overlap-valid.json` says to merge `fetch_orders` into `list_orders`.
@@ -34,9 +30,8 @@ Flag pairs of tools an agent can't tell apart, by rules and by the model, and su
 ## Definition of done
 
 - [ ] Tests written first (TDD) and passing
-- [ ] `mcp/poorly-labelled` gives a rule finding and a model finding on `fetch_orders`
-- [ ] `mcp/healthy` gives no rule findings, and with an empty model response no findings at all
-- [ ] Custom thresholds are respected (`it.each`)
-- [ ] The malformed fixture keeps the rule finding, and the model step fails
+- [ ] `mcp/poorly-labelled` with the valid fixture gives exactly one finding, a model finding on `fetch_orders`
+- [ ] `mcp/healthy` makes one model call, and with an empty model response gives no findings
+- [ ] The malformed fixture gives no findings, and the model step fails
 - [ ] Typecheck, lint and tests pass
-- [ ] `tool-overlap` row in `plans/MCP/OVERVIEW.md` says `Rules + LLM` and names the rule
+- [ ] `tool-overlap` row in `plans/MCP/OVERVIEW.md` says `LLM` and what the model gets
