@@ -53,7 +53,7 @@ Each analyser is one subagent of the orchestrator. Method: `Rules`, `LLM`, or bo
 | Analyser | Looks for | Method | Phase |
 |---|---|---|---|
 | `unused-tools` | Tools with no calls in the window. Denied calls count as calls | Rules | 1 |
-| `overused-tools` | Tools taking a large share of calls, or called repeatedly in one session with the same arguments. Suggests caching, batching or pagination | Rules + LLM | 2 |
+| `overused-tools` | Tools taking over 75% of calls, or repeating arguments already sent in the same session. Suggests caching, batching or pagination. Rules in phase 2, the model step that words the suggestion in phase 3 | Rules + LLM | 2 |
 | `tool-naming` | Vague, inconsistent or misleading names and descriptions | LLM | 3 |
 | `tool-schema` | Parameters without descriptions or types, read tools (`get_`, `list_`, `search_`, `find_`, `fetch_`) without `readOnlyHint`. Free-text fields that should be enums need argument values, which `UsageEvent` doesn't store. Missing `required` is a judgement left to `tool-naming` | Rules | 2 |
 | `tool-overlap` | Near-duplicate tools an agent can't tell apart. Suggests merging | LLM | 3 |
