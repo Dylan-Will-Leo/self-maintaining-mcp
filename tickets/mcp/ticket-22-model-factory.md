@@ -1,6 +1,6 @@
 # Model factory and agent config
 
-Branch: `feature/adapt-phase-3--model-factory`, from `epic/adapt-phase-3`. Phase 3, ticket 22 of 32. Create `epic/adapt-phase-3` from `main` first.
+Branch: `feature/adapt-phase-3--model-factory`, from `epic/adapt-phase-3`. Phase 3, ticket 22 of 33. Create `epic/adapt-phase-3` from `main` first.
 
 ## What is the problem we are trying to solve?
 
