@@ -31,13 +31,13 @@ Compute sessions and output sizes once, in `computeSignals`, next to the existin
 
 ## Definition of done
 
-- [ ] Tests written first (TDD) and passing in `src/mcp/signals.test.ts`
-- [ ] `logs/healthy` gives one session per `sessionId`, each sorted by `ts`
-- [ ] Two events with the same `ts` keep their log order
-- [ ] `p95OutputBytes` leaves out denied and `unknown_tool` events, and is `0` for a tool with only denied calls
-- [ ] Existing phase 1 analyser and end-to-end tests pass unchanged
-- [ ] Typecheck, lint and tests pass
-- [ ] `Signals` and `ToolStats` in `plans/MCP/OVERVIEW.md` updated
+- [x] Tests written first (TDD) and passing in `src/mcp/signals.test.ts`
+- [x] `logs/healthy` gives one session per `sessionId`, each sorted by `ts`
+- [x] Two events with the same `ts` keep their log order
+- [x] `p95OutputBytes` leaves out denied and `unknown_tool` events, and is `0` for a tool with only denied calls
+- [x] Existing phase 1 analyser and end-to-end tests pass unchanged
+- [x] Typecheck, lint and tests pass
+- [x] `Signals` and `ToolStats` in `plans/MCP/OVERVIEW.md` updated
 
 ## Out of scope
 

@@ -31,16 +31,16 @@ One analyser that audits the middleware from the outside: it compares what the l
 
 ## Definition of done
 
-- [ ] Tests written first (TDD) and passing
-- [ ] `config/expired-grant` with `logs/healthy` gives one `critical` finding on `withUsage`, with evidence for `alice`
-- [ ] `config/no-rate-limit` gives one `high` finding on `rateLimit`
-- [ ] `config/healthy` with `logs/healthy` gives no findings
-- [ ] Denied and error events are never counted as accepted
-- [ ] A test pins the audit's grant check and `permission-file.ts` to the same answers on every config fixture
-- [ ] `expired-permissions` no longer reports accepted calls, and a user with an expired and a current grant gives only the `medium` finding
-- [ ] `config/no-rate-limit` added, listed in `fixtures/README.md` and covered by the `diffFromHealthy` test
-- [ ] Typecheck, lint and tests pass
-- [ ] `middleware-audit` and `expired-permissions` rows in `plans/MCP/OVERVIEW.md` updated
+- [x] Tests written first (TDD) and passing
+- [x] `config/expired-grant` with `logs/healthy` gives one `critical` finding on `withUsage`, with evidence for `alice`
+- [x] `config/no-rate-limit` gives one `high` finding on `rateLimit`
+- [x] `config/healthy` with `logs/healthy` gives no findings
+- [x] Denied and error events are never counted as accepted
+- [x] A test pins the audit's grant check and `permission-file.ts` to the same answers on every config fixture
+- [x] `expired-permissions` no longer reports accepted calls, and a user with an expired and a current grant gives only the `medium` finding
+- [x] `config/no-rate-limit` added, listed in `fixtures/README.md` and covered by the `diffFromHealthy` test
+- [x] Typecheck, lint and tests pass
+- [x] `middleware-audit` and `expired-permissions` rows in `plans/MCP/OVERVIEW.md` updated
 
 ## Out of scope
 

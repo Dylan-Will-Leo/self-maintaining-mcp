@@ -16,7 +16,7 @@ Flag API key settings in `server.yaml` that make keys easy to leak or keep valid
 
 ## Technical approach
 
-- `src/mcp/analysers/api-keys.ts` exports `createApiKeysAnalyser(thresholds?)`. Category `security`. `appliesTo`: `ctx.config.auth.kind === 'api-key'`.
+- `src/mcp/analysers/api-keys.ts` exports `createApiKeysAnalyser(thresholds?)`. Category `security`. `appliesTo` is always true while `ServerConfigSchema` accepts only `api-key` auth. When `oauth` joins, reading `auth.keysInQuery` stops typechecking until a `kind` guard is added.
 - One finding per setting, so each can be fixed and tracked on its own:
 
   | Rule | `target` | Urgency | Evidence detail |
@@ -30,12 +30,12 @@ Flag API key settings in `server.yaml` that make keys easy to leak or keep valid
 
 ## Definition of done
 
-- [ ] Tests written first (TDD) and passing
-- [ ] `config/weak-api-keys` gives exactly two findings: `auth.keysInQuery` `high` and `auth.maxKeyAgeDays` `medium`
-- [ ] `config/healthy` gives no findings
-- [ ] Key age over and under the threshold, and a custom threshold, are covered (`it.each`)
-- [ ] Typecheck, lint and tests pass
-- [ ] `api-keys` row in `plans/MCP/OVERVIEW.md` matches the rules built
+- [x] Tests written first (TDD) and passing
+- [x] `config/weak-api-keys` gives exactly two findings: `auth.keysInQuery` `high` and `auth.maxKeyAgeDays` `medium`
+- [x] `config/healthy` gives no findings
+- [x] Key age over and under the threshold, and a custom threshold, are covered (`it.each`)
+- [x] Typecheck, lint and tests pass
+- [x] `api-keys` row in `plans/MCP/OVERVIEW.md` matches the rules built
 
 ## Out of scope
 

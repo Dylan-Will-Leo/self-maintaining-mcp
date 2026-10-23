@@ -39,14 +39,14 @@ Flag tool definitions and tool outputs that are too large, with their size in by
 
 ## Definition of done
 
-- [ ] Tests written first (TDD) and passing
-- [ ] `mcp/long-description` gives exactly one finding, for `get_order`
-- [ ] `mcp/healthy` with `logs/healthy` gives no findings
-- [ ] The output rule fires on `logs/healthy` when `maxOutputBytes` is set below its p95, and the tool list rule when `maxToolListBytes` is set below its size (`it.each`)
-- [ ] A tool under `minCalls` gives no output finding
-- [ ] `mcp/long-description` added, listed in `fixtures/README.md` and covered by the `diffFromHealthy` test
-- [ ] Typecheck, lint and tests pass
-- [ ] `context-footprint` row in `plans/MCP/OVERVIEW.md` lists the three rules
+- [x] Tests written first (TDD) and passing
+- [x] `mcp/long-description` gives exactly one finding, for `get_order`
+- [x] `mcp/healthy` with `logs/healthy` gives no findings
+- [x] The output rule fires on `logs/healthy` when `maxOutputBytes` is set below its p95, and the tool list rule when `maxToolListBytes` is set below its size (`it.each`)
+- [x] A tool under `minCalls` gives no output finding
+- [x] `mcp/long-description` added, listed in `fixtures/README.md` and covered by the `diffFromHealthy` test
+- [x] Typecheck, lint and tests pass
+- [x] `context-footprint` row in `plans/MCP/OVERVIEW.md` lists the three rules
 
 ## Out of scope
 

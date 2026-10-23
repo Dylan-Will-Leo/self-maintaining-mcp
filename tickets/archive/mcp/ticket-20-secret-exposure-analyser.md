@@ -41,14 +41,14 @@ Scan the server source for hard-coded secrets and report where they are, without
 
 ## Definition of done
 
-- [ ] Tests written first (TDD) and passing
-- [ ] `mcp/leaked-secret` gives exactly one finding, with evidence `server.ts:6`
-- [ ] `mcp/healthy` gives no findings
-- [ ] No finding contains the secret value: the test checks the serialised report for `fake-key-do-not-use-0000`
-- [ ] Short literals, and names like `apiKey` without a literal, give no findings (`it.each`)
-- [ ] Without `source`, the analyser is skipped with reason `does not apply`
-- [ ] Typecheck, lint and tests pass
-- [ ] `secret-exposure` row in `plans/MCP/OVERVIEW.md` matches the rules built
+- [x] Tests written first (TDD) and passing
+- [x] `mcp/leaked-secret` gives exactly one finding, with evidence `fixtures/mcp/leaked-secret/server.ts:6`: refs use `SourceFile.path`
+- [x] `mcp/healthy` gives no findings
+- [x] No finding contains the secret value: the test checks the serialised report for `fake-key-do-not-use-0000`
+- [x] Short literals, and names like `apiKey` without a literal, give no findings (`it.each`)
+- [x] Without `source`, the analyser is skipped with reason `does not apply`
+- [x] Typecheck, lint and tests pass
+- [x] `secret-exposure` row in `plans/MCP/OVERVIEW.md` matches the rules built
 
 ## Out of scope
 

@@ -9,6 +9,7 @@ export type ToolStats = {
   readonly p50Ms: number;
   readonly p95Ms: number;
   readonly maxMs: number;
+  readonly p95OutputBytes: number;
 };
 
 export type UserStats = {
@@ -21,12 +22,14 @@ export type UserStats = {
 export type Signals = {
   readonly tools: ReadonlyMap<string, ToolStats>;
   readonly users: ReadonlyMap<string, UserStats>;
+  readonly sessions: ReadonlyMap<string, readonly UsageEvent[]>;
 };
 
 export function computeSignals(events: readonly UsageEvent[]): Signals {
   return {
     tools: mapGroups(groupBy(events, (e) => e.tool), toolStats),
     users: mapGroups(groupBy(events, (e) => e.userId), userStats),
+    sessions: mapGroups(groupBy(events, (e) => e.sessionId), byTs),
   };
 }
 
@@ -35,11 +38,9 @@ function toolStats(events: readonly UsageEvent[]): ToolStats {
   for (const { errorCode } of events) {
     if (errorCode !== undefined) errorsByCode[errorCode] = (errorsByCode[errorCode] ?? 0) + 1;
   }
-  // Denied and unknown-tool calls never reached a tool, so their durations say nothing about it.
-  const durations = events
-    .filter((e) => e.outcome !== 'denied' && e.errorCode !== 'unknown_tool')
-    .map((e) => e.durationMs)
-    .sort((a, b) => a - b);
+  // Denied and unknown-tool calls never reached a tool, so their durations and output sizes say nothing about it.
+  const reached = events.filter((e) => e.outcome !== 'denied' && e.errorCode !== 'unknown_tool');
+  const durations = sortedNumbers(reached.map((e) => e.durationMs));
   return {
     calls: events.length,
     okCalls: events.filter((e) => e.outcome === 'ok').length,
@@ -49,6 +50,7 @@ function toolStats(events: readonly UsageEvent[]): ToolStats {
     p50Ms: nearestRank(durations, 50),
     p95Ms: nearestRank(durations, 95),
     maxMs: durations.at(-1) ?? 0,
+    p95OutputBytes: nearestRank(sortedNumbers(reached.map((e) => e.outputBytes)), 95),
   };
 }
 
@@ -61,6 +63,12 @@ function userStats(events: readonly UsageEvent[]): UserStats {
     lastTs: timestamps.at(-1) ?? '',
   };
 }
+
+// Array sort is stable, so events with the same ts keep their log order.
+const byTs = (events: readonly UsageEvent[]): UsageEvent[] =>
+  [...events].sort((a, b) => Date.parse(a.ts) - Date.parse(b.ts));
+
+const sortedNumbers = (values: readonly number[]): number[] => [...values].sort((a, b) => a - b);
 
 function nearestRank(sorted: readonly number[], percentile: number): number {
   return sorted[Math.ceil((percentile / 100) * sorted.length) - 1] ?? 0;
