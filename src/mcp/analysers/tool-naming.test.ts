@@ -75,6 +75,6 @@ describe('tool-naming', () => {
     const { report, calls } = await run({ ...(await contextWithMcp('healthy')), tools: [] });
 
     expect(calls).toBe(0);
-    expect(report.skipped).toEqual([{ analyser: 'tool-naming', reason: 'does not apply' }]);
+    expect(report.notApplicable).toEqual([{ analyser: 'tool-naming' }]);
   });
 });

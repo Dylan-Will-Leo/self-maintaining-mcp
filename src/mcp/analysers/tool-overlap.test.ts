@@ -78,6 +78,6 @@ describe('tool-overlap', () => {
     const { report, calls } = await run({ ...ctx, tools: ctx.tools.slice(0, 1) });
 
     expect(calls).toBe(0);
-    expect(report.skipped).toEqual([{ analyser: 'tool-overlap', reason: 'does not apply' }]);
+    expect(report.notApplicable).toEqual([{ analyser: 'tool-overlap' }]);
   });
 });

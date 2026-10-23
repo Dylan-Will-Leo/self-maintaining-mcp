@@ -39,10 +39,10 @@ agent ──► usage middleware ──► MCP server
 - The adapt agent runs on a schedule or on demand, never in the request path.
 - The orchestrator loads and validates all inputs into one `AdaptContext`, then computes shared `Signals` (per-tool and per-user counts, latency, error rates, call sequences). Analysers read signals and don't re-parse logs.
 - **Only security analysers see the server source.** The orchestrator passes `source` to analysers with `category: 'security'` and strips it from the context for the rest.
-- Each analyser declares `appliesTo(ctx)`. The orchestrator skips analysers that don't apply (for example `mcp-oauth` on a stdio server) and lists them in `skipped`.
+- Each analyser declares `appliesTo(ctx)`. The orchestrator skips analysers that don't apply (for example `mcp-oauth` on a stdio server) and lists them in `notApplicable`. Rules that throw or return an invalid finding, and failed model steps, are listed in `failed`, each tagged `rules` or `model`.
 - **Hybrid analysers run rules and a model step as two separate processes**, on every run. Each gives its own findings, marked `method: 'rules'` or `'model'`. They are used together and never cancel each other out: the model sees the rule findings but can't change or remove them.
 - **Model-only analysers** (`tool-naming`, `tool-overlap`, `missing-tools`) have no rules. `analyse` returns no findings, and the model step runs on every run and judges everything.
-- Model output is untrusted. It is validated against one shared schema and the analyser's allowed targets, with one repair call on failure. Output that still fails, or a model call that throws, goes to the dead letter queue: one `DeadLetter` per failed step, written to `deps.deadLetters` and listed in the report's `deadLetters`. The output is redacted with the `secret-exposure` rules from `src/mcp/redact.ts` and cut to 4,000 characters. The prompt isn't stored, since it holds logs and source. The rule findings stay in the report, and the run never fails.
+- Model output is untrusted. It is validated against one shared schema and the analyser's allowed targets, with one repair call on failure. Output that still fails, or a model call that throws, goes to the dead letter queue: one `DeadLetter` per failed step, written to `deps.deadLetters` and listed in the report's `failed` with its id. The output is redacted with the `secret-exposure` rules from `src/mcp/redact.ts` and cut to 4,000 characters. The prompt isn't stored, since it holds logs and source. The rule findings stay in the report, and the run never fails.
 - Thresholds are defaults, measured on the fixtures. They get tuned per server later, by the improvement loop.
 - Merge is deterministic: findings with the same `id` (analyser, method and target) collapse into one, findings on the same target are linked through `related`, and the report is sorted by urgency then confidence.
 
@@ -179,9 +179,13 @@ type AdaptReport = {
   generatedAt: string;
   window: { from: string; to: string };
   findings: Finding[];
-  skipped: { analyser: AnalyserName; reason: string }[];      // didn't apply, or rules threw or returned an invalid finding
-  deadLetters: { analyser: AnalyserName; id: string; reason: string }[];  // failed model steps
+  notApplicable: { analyser: AnalyserName }[];  // appliesTo returned false
+  failed: Failure[];          // sorted by analyser, rules before model
 };
+
+type Failure =
+  | { analyser: AnalyserName; method: 'rules'; reason: string }   // rules or appliesTo threw, or returned an invalid finding
+  | { analyser: AnalyserName; method: 'model'; reason: string; deadLetter: string };  // dead letter id
 
 type DeadLetter = {
   id: string;                 // hash of analyser, server, window and generatedAt
@@ -229,7 +233,7 @@ Runs the enabled analysers over one adapt context and returns the merged adapt r
 |---|---|
 | Input | `(ctx: AdaptContext, deps: { analysers: Analyser[]; clock: Clock; model: BaseChatModel; deadLetters: DeadLetterSink })` |
 | Output | `Promise<AdaptReport>` |
-| Errors | `InvalidAdaptInput` — `window.from` isn't before `window.to`. An analyser that throws, doesn't apply or returns an invalid finding lands in `skipped` and never fails the run. A model step whose output is still invalid after one repair call, or whose call throws, becomes a dead letter, and the analyser's rule findings stay. A `DeadLetterSink` that throws fails the run |
+| Errors | `InvalidAdaptInput` — `window.from` isn't before `window.to`. An analyser that doesn't apply lands in `notApplicable`. One whose rules or `appliesTo` throw, or return an invalid finding, lands in `failed` with `method: 'rules'`. A model step whose output is still invalid after one repair call, or whose call throws, becomes a dead letter and lands in `failed` with `method: 'model'`, and the analyser's rule findings stay. None of these fail the run. A `DeadLetterSink` that throws fails the run |
 | Side effects | One LLM call per analyser with a `modelStep`, plus at most one repair call — model built by `createModel(config, 'analyser')` from `config.models.analyser`, via OpenRouter. Writes one dead letter per failed model step to `deadLetters` (`createJsonlDeadLetterSink(path)` or `createMemoryDeadLetterSink()`) |
 
 ### `Analyser`
@@ -258,7 +262,7 @@ type ModelStep = {
 - Invalid output is a schema error, a target not in `targets()`, or a `source` ref that isn't a file, or a line in a file, in `ctx.source`.
 
 ### `renderReport`
-Renders an adapt report as Markdown, findings grouped by urgency, then `## Skipped` and `## Dead letters` when there are any.
+Renders an adapt report as Markdown, findings grouped by urgency, then `## Not applicable` and `## Failed` when there are any. Each failure says whether rule or model findings are missing, and model failures name their dead letter.
 
 | | |
 |---|---|

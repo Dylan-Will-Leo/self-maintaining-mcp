@@ -27,8 +27,8 @@ const reportWith = (...findings: Finding[]): AdaptReport => ({
   generatedAt: '2026-10-01T00:00:00.000Z',
   window: { from: '2026-09-01T00:00:00.000Z', to: '2026-09-30T23:59:59.999Z' },
   findings,
-  skipped: [],
-  deadLetters: [],
+  notApplicable: [],
+  failed: [],
 });
 
 describe('renderReport', () => {
@@ -89,7 +89,7 @@ describe('renderReport', () => {
     });
     const report: AdaptReport = {
       ...reportWith(aFinding(), slow, rugPull, wildcard),
-      skipped: [{ analyser: 'mcp-oauth', reason: 'does not apply' }],
+      notApplicable: [{ analyser: 'mcp-oauth' }],
     };
 
     expect(renderReport(report)).toMatchInlineSnapshot(`
@@ -126,32 +126,38 @@ describe('renderReport', () => {
       - logs \`delete_order\`: 0 calls in 30 days
       Suggestion: Remove \`delete_order\`.
 
-      ## Skipped
-      - \`mcp-oauth\`: does not apply
+      ## Not applicable
+      - \`mcp-oauth\`
       "
     `);
   });
 
-  it('renderReport_withDeadLetters_listsThemAfterSkipped', () => {
+  it('renderReport_withFailures_listsEachMethodAndWhatIsMissingAfterNotApplicable', () => {
     const report: AdaptReport = {
       ...reportWith(aFinding()),
-      skipped: [{ analyser: 'mcp-oauth', reason: 'does not apply' }],
-      deadLetters: [{ analyser: 'tool-naming', id: '0123456789abcdef', reason: 'invalid output: target <x> is not one of the allowed targets' }],
+      notApplicable: [{ analyser: 'mcp-oauth' }],
+      failed: [
+        { analyser: 'tool-naming', method: 'rules', reason: 'boom' },
+        { analyser: 'tool-naming', method: 'model', reason: 'invalid output: target <x> is not one of the allowed targets', deadLetter: '0123456789abcdef' },
+      ],
     };
 
-    expect(renderReport(report).split('## Skipped')[1]).toMatchInlineSnapshot(`
+    expect(renderReport(report).split('## Not applicable')[1]).toMatchInlineSnapshot(`
       "
-      - \`mcp-oauth\`: does not apply
+      - \`mcp-oauth\`
 
-      ## Dead letters
-      These model steps failed, so the report is missing their model findings. Rule findings from those analysers are still listed above.
-      - \`tool-naming\` \`0123456789abcdef\`: invalid output: target &lt;x&gt; is not one of the allowed targets
+      ## Failed
+      - \`tool-naming\` · rules: rule findings are missing. Reason: boom
+      - \`tool-naming\` · model: model findings are missing, dead letter \`0123456789abcdef\`. Reason: invalid output: target &lt;x&gt; is not one of the allowed targets
       "
     `);
   });
 
-  it('renderReport_noDeadLetters_hasNoDeadLettersSection', () => {
-    expect(renderReport(reportWith(aFinding()))).not.toContain('## Dead letters');
+  it('renderReport_nothingNotApplicableOrFailed_hasNeitherSection', () => {
+    const markdown = renderReport(reportWith(aFinding()));
+
+    expect(markdown).not.toContain('## Not applicable');
+    expect(markdown).not.toContain('## Failed');
   });
 
   it('renderReport_findingsInSomeUrgencies_omitsEmptySectionsAndCountsOnlyPresentOnes', () => {

@@ -50,6 +50,14 @@ describe('runAdapt end to end', () => {
     expect(report.findings.map((f) => [f.analyser, f.target.name])).toEqual(expected);
   });
 
+  it('runAdapt_healthy_failsNothingAndListsOnlyNotApplicable', async () => {
+    const report = await run(healthy);
+
+    expect(report.failed).toEqual([]);
+    expect(report.notApplicable).toEqual([{ analyser: 'expired-permissions' }, { analyser: 'secret-exposure' }]);
+    expect(renderReport(report)).not.toContain('## Failed');
+  });
+
   it('runAdapt_phase1AndPhase2Problems_rendersDemoReport', async () => {
     const report = await run({ mcp: 'rug-pull', config: 'weak-api-keys', logs: 'confused-agent' });
 
@@ -86,9 +94,9 @@ describe('runAdapt end to end', () => {
       - logs \`get_order\`: 10 sessions switch to list_orders after an error
       Suggestion: Clarify the get_order parameter names and descriptions agents get wrong, and say when to use get_order instead of list_orders.
 
-      ## Skipped
-      - \`expired-permissions\`: does not apply
-      - \`secret-exposure\`: does not apply
+      ## Not applicable
+      - \`expired-permissions\`
+      - \`secret-exposure\`
       "
     `);
   });

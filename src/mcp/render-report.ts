@@ -1,23 +1,21 @@
-import type { AdaptReport } from './adapt-report.js';
+import type { AdaptReport, Failure } from './adapt-report.js';
 import type { Finding, Urgency } from './finding.js';
 
 const URGENCIES: readonly Urgency[] = ['critical', 'high', 'medium', 'low'];
-
-const DEAD_LETTERS_NOTE = 'These model steps failed, so the report is missing their model findings. Rule findings from those analysers are still listed above.';
 
 export function renderReport(report: AdaptReport): string {
   const sections = URGENCIES.flatMap((urgency) => {
     const findings = report.findings.filter((f) => f.urgency === urgency);
     return findings.length === 0 ? [] : [[`## ${capitalise(urgency)}`, ...findings.map(renderFinding)].join('\n\n')];
   });
-  const skipped = report.skipped.map((s) => `- \`${s.analyser}\`: ${escapeHtml(s.reason)}`);
-  const deadLetters = report.deadLetters.map((d) => `- \`${d.analyser}\` \`${d.id}\`: ${escapeHtml(d.reason)}`);
+  const notApplicable = report.notApplicable.map((n) => `- \`${n.analyser}\``);
+  const failed = report.failed.map(renderFailure);
 
   return [
     [`# Adapt report: ${escapeHtml(report.server)}`, summary(report)].join('\n'),
     ...(sections.length === 0 ? ['No findings.'] : sections),
-    ...(skipped.length === 0 ? [] : [['## Skipped', ...skipped].join('\n')]),
-    ...(deadLetters.length === 0 ? [] : [['## Dead letters', DEAD_LETTERS_NOTE, ...deadLetters].join('\n')]),
+    ...(notApplicable.length === 0 ? [] : [['## Not applicable', ...notApplicable].join('\n')]),
+    ...(failed.length === 0 ? [] : [['## Failed', ...failed].join('\n')]),
   ]
     .join('\n\n')
     .concat('\n');
@@ -47,6 +45,14 @@ function renderFinding(finding: Finding): string {
       ? []
       : [`Related: ${finding.related.map((id) => `\`${escapeHtml(id)}\``).join(', ')}`]),
   ].join('\n');
+}
+
+function renderFailure(failure: Failure): string {
+  const missing =
+    failure.method === 'rules'
+      ? 'rule findings are missing'
+      : `model findings are missing, dead letter \`${escapeHtml(failure.deadLetter)}\``;
+  return `- \`${failure.analyser}\` · ${failure.method}: ${missing}. Reason: ${escapeHtml(failure.reason)}`;
 }
 
 const capitalise = (word: string): string => word.charAt(0).toUpperCase() + word.slice(1);
