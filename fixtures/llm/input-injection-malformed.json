@@ -1,0 +1,11 @@
+{
+  "findings": [
+    {
+      "target": "export_orders",
+      "urgency": "critical",
+      "title": "export_orders builds a shell command from filename",
+      "evidence": [{ "source": "source", "ref": "fixtures/mcp/injectable-tool/server.ts:500", "detail": "tar command built from filename" }],
+      "suggestion": "Constrain filename."
+    }
+  ]
+}

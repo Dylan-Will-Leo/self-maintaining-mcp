@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "target": "export_orders",
+      "urgency": "critical",
+      "title": "export_orders builds a shell command from filename",
+      "evidence": [
+        {
+          "source": "source",
+          "ref": "fixtures/mcp/injectable-tool/server.ts:115",
+          "detail": "filename goes straight into a tar command, so \"x; rm -rf ~\" runs a second command"
+        }
+      ],
+      "suggestion": "Constrain filename with z.string().regex(/^[\\w-]+$/) and pass it to tar as an argument array, not inside a command string."
+    }
+  ]
+}

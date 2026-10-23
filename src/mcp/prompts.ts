@@ -81,3 +81,8 @@ export const MISSING_TOOLS_PROMPT = modelStepPrompt(
   ['unknown_tools', 'tools'],
   { ruleFindings: false },
 );
+
+export const INPUT_INJECTION_PROMPT = modelStepPrompt(
+  `Find tool arguments that reach a shell command, SQL query, file path or URL without validation, including through another function or variable. Each handler's source has line numbers. Cite evidence with source "source" and ref "<path>:<line>". Allowed targets: the tool names in the handlers block.`,
+  ['handlers'],
+);
