@@ -63,7 +63,7 @@ One YAML file holds every tunable value of every analyser, with the current valu
   - `AdaptSettingsSchema`: zod, strict, one schema per analyser section. It rejects unknown keys, out-of-range values (rates in 0 to 1, positive counts) and patterns that don't compile.
   - `parseAdaptSettings(defaults: string, override?: string): AdaptSettings` parses both YAML texts and deep-merges the override onto the defaults. Lists replace, they don't append, except security pattern lists (below).
   - Only an entry point reads the files, as with `loadAgentConfig`.
-- **Security pattern lists can only grow.** For `secret-exposure` `keyShapes` and `prompt-injection` rules, an override adds patterns and can't remove the built-in ones, so a server can't switch off detection by config. A server that wants an analyser off uses `enabled: false`, which lands it in `notApplicable`. That keeps a switched-off analyser visible in every report.
+- **Security pattern lists can only grow.** For `secret-exposure` `keyShapes` and `prompt-injection` rules, an override adds patterns and can't remove the built-in ones, so a server can't switch off detection by config. A server that wants an analyser off uses `enabled: false`, which lands it in `skipped` with the reason `disabled in adapt.yaml`. That keeps a switched-off analyser visible in every report.
 - Factories take their section, with no defaults of their own: `createOverusedToolsAnalyser(settings.analysers['overused-tools'])`. `defaultAnalysers(settings)` builds them all. `createModel` and `createDeadLetter` take their limits from `settings.model` and `settings.report`.
 - Stays in code, because it isn't tunable: `DAY_MS`, the chain `SEPARATOR`, `COMPARED_FIELDS`, JSON Schema `TYPE_KEYWORDS`, and the OpenRouter base URL, which the review skill requires in the model factory.
 - Tests load `config/adapt.yaml` once through `loadAdaptSettingsFixture()` in `test/fixtures.ts`. Tests that check a threshold pass a modified copy of that section.
@@ -77,7 +77,7 @@ One YAML file holds every tunable value of every analyser, with the current valu
 - [ ] An override file changes one threshold and leaves the rest at their defaults
 - [ ] Invalid settings are rejected with the key path: an unknown key, a rate over 1, a pattern that doesn't compile (`it.each`)
 - [ ] An override can add a `keyShapes` entry but not remove a built-in one
-- [ ] `enabled: false` puts the analyser in `notApplicable` and runs nothing
+- [ ] `enabled: false` puts the analyser in `skipped` with the reason `disabled in adapt.yaml`, and runs nothing
 - [ ] Typecheck, lint and tests pass
 - [ ] `AdaptSettings` added to `## Types` and the design section of `plans/MCP/OVERVIEW.md`, and the plan rows' numbers point at `config/adapt.yaml` instead of repeating them
 - [ ] The review skill gets a rule: tunable values live in `config/adapt.yaml`, not in analyser code
