@@ -29,13 +29,13 @@ Flag HTTP transport settings in `server.yaml` that expose the server beyond the 
 
 ## Definition of done
 
-- [ ] Tests written first (TDD) and passing
-- [ ] `config/exposed-transport` gives exactly two findings, on `http.host` and `http.allowedOrigins`
-- [ ] `config/healthy` gives no findings
-- [ ] A stdio config is skipped with reason `does not apply`
-- [ ] `::` and `*` are covered (`it.each`)
-- [ ] Typecheck, lint and tests pass
-- [ ] `transport-exposure` row in `plans/MCP/OVERVIEW.md` matches the rules built
+- [x] Tests written first (TDD) and passing
+- [x] `config/exposed-transport` gives exactly two findings, on `http.host` and `http.allowedOrigins`
+- [x] `config/healthy` gives no findings
+- [x] A stdio config is skipped with reason `does not apply`
+- [x] `::` and `*` are covered (`it.each`)
+- [x] Typecheck, lint and tests pass
+- [x] `transport-exposure` row in `plans/MCP/OVERVIEW.md` matches the rules built
 
 ## Out of scope
 

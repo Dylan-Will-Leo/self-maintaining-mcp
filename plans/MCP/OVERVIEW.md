@@ -75,8 +75,8 @@ Each analyser is one subagent of the orchestrator. Method: `Rules`, `LLM`, or bo
 | `mcp-oauth` | Applies only when `auth.kind` is `oauth`. Gaps against the MCP authorization spec: no PKCE, no audience check, token passthrough, loose redirect URIs, long-lived tokens, missing protected resource metadata | Rules | 4 |
 | `rug-pull` | Tool names, descriptions or schemas changed since the tool snapshot | Rules | 1 |
 | `prompt-injection` | Instructions hidden in tool descriptions or tool outputs: "ignore previous", hidden Unicode, `<IMPORTANT>` blocks, requests to read secrets or call other tools | Rules + LLM | 3 |
-| `transport-exposure` | HTTP server bound to `0.0.0.0`, no `Origin` check (DNS rebinding), session ID used as authentication | Rules | 2 |
-| `secret-exposure` | Secrets in config or source, keys in logs, tool outputs containing keys | Rules | 2 |
+| `transport-exposure` | Applies only to `http` servers. Bound to `0.0.0.0` or `::`, no `Origin` allow-list or `*` in it (DNS rebinding). Session ID used as authentication needs an HTTP entry point in source to check, later ticket | Rules | 2 |
+| `secret-exposure` | Secrets hard-coded in source: a literal of 16 or more characters named like a key, secret, token or password, or shaped like a known key (`sk-`, `sk_live_`, `ghp_`, `AKIA`). Evidence never repeats the secret. Config holds no secrets, and logs store only `argsHash` and `outputBytes` | Rules | 2 |
 | `usage-anomaly` | Per-user spikes, scraping patterns, calls from a user to tools they've never used before | Rules + LLM | 3 |
 | `input-injection` | Tool arguments passed in source to a shell, SQL, file path or URL without validation (command injection, path traversal, SSRF) | Rules + LLM | 3 |
 
