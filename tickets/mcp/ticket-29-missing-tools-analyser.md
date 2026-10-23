@@ -12,32 +12,31 @@ Agents that can't finish the task, and maintainers who don't know what users ask
 
 ## What is the proposed solution?
 
-Flag tools agents keep asking for, and suggest the tool to add, or the existing tool they meant.
+Flag tools agents keep asking for, and suggest the tool to add, or the existing tool they meant. The model does all the judging: there are no rules.
 
 ## Technical approach
 
-- `src/mcp/analysers/missing-tools.ts` exports `createMissingToolsAnalyser(thresholds?)`. Category `optimisation`.
-- Rules, one finding per tool name with at least `minCalls` events with `errorCode: 'unknown_tool'`, default `5`:
-  - Target `{ kind: 'tool', name: 'cancel_order' }`, `urgency` `medium`, `confidence` `0.9`.
-  - Evidence `logs`, ref the tool: `10 unknown_tool calls from 2 users`.
-  - Suggestion: add the tool, or point agents to an existing one.
+- `src/mcp/analysers/missing-tools.ts` exports `createMissingToolsAnalyser()`. Category `optimisation`.
+- Model only. `analyse` returns no findings, so the model step gets an empty rule findings block.
 - Model step:
-  - Gets the unknown tool names with their counts, the sessions that ended in an error, and the current tool definitions.
+  - Gets every tool name in `signals.tools` that isn't in `tools/list`, with its `unknown_tool` call count and users, and the current tool definitions. No minimum call count: the model judges which ones matter.
   - Suggests the tool to add, with a description, or names the existing tool agents meant.
-  - `targets()` is the tools in `tools/list` plus the unknown tool names in `signals.tools`.
+  - Target `{ kind: 'tool', name: <unknown tool> }`.
+  - `targets()` is the unknown tool names in `signals.tools`.
 - Fixtures:
-  - `missing-tools-valid.json` suggests adding `cancel_order`.
-  - `missing-tools-malformed.json` names a tool that is in neither.
+  - `missing-tools-valid.json` suggests adding `cancel_order`, with evidence `logs`, ref `cancel_order`: `10 unknown_tool calls from 2 users`.
+  - `missing-tools-malformed.json` names a tool that agents never called.
 
 ## Definition of done
 
 - [ ] Tests written first (TDD) and passing
-- [ ] `logs/unknown-tool` gives a rule finding and a model finding for `cancel_order`
-- [ ] `logs/healthy` gives no rule findings, and with an empty model response no findings at all
-- [ ] Custom thresholds are respected (`it.each`)
+- [ ] `logs/unknown-tool` with the valid fixture gives exactly one finding, a model finding for `cancel_order`
+- [ ] `logs/healthy` makes one model call, and with an empty model response gives no findings
+- [ ] The malformed fixture gives no findings, and the model step fails
 - [ ] Typecheck, lint and tests pass
-- [ ] `missing-tools` row in `plans/MCP/OVERVIEW.md` says `Rules + LLM` and names the rule
+- [ ] `missing-tools` row in `plans/MCP/OVERVIEW.md` says `LLM`, covers unknown tools only, and says what the model gets
 
 ## Out of scope
 
+- Sessions that end in failure: no fixture separates them from `tool-confusion`'s sessions yet.
 - Long chains working around a gap: `chaining-patterns` already covers recurring chains.
