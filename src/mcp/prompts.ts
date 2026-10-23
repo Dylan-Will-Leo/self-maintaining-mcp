@@ -38,3 +38,8 @@ export const REPAIR_PROMPT = ChatPromptTemplate.fromMessages([
 ]);
 
 export const asData = (value: string): string => value.replaceAll('</data', '<\\/data');
+
+export const CHAINING_PATTERNS_PROMPT = modelStepPrompt(
+  `Find recurring tool call chains an agent uses to do one task, including chains with a repeated tool. For each, name and describe one task-shaped tool that replaces the chain. Allowed targets: the chain strings in the chains block, written exactly as given.`,
+  ['chains', 'tools'],
+);

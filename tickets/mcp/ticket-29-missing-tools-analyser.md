@@ -1,6 +1,6 @@
 # `missing-tools` analyser
 
-Branch: `feature/adapt-phase-3--missing-tools-analyser`, from `feature/adapt-phase-3--chaining-patterns-analyser`. Phase 3, ticket 29 of 33. Depends on [model step](../archive/mcp/ticket-23-model-step.md). Stacked on [`chaining-patterns`](ticket-28-chaining-patterns-analyser.md) because their plan rows are adjacent.
+Branch: `feature/adapt-phase-3--missing-tools-analyser`, from `feature/adapt-phase-3--chaining-patterns-analyser`. Phase 3, ticket 29 of 33. Depends on [model step](../archive/mcp/ticket-23-model-step.md). Stacked on [`chaining-patterns`](../archive/mcp/ticket-28-chaining-patterns-analyser.md) because their plan rows are adjacent.
 
 ## What is the problem we are trying to solve?
 

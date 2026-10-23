@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "target": "list_orders → get_order → create_refund",
+      "urgency": "medium",
+      "title": "Refunds take three calls: list_orders, get_order, then create_refund",
+      "evidence": [
+        {
+          "source": "logs",
+          "ref": "list_orders → get_order → create_refund",
+          "detail": "28 of 40 sessions run this chain, and every one ends in create_refund"
+        }
+      ],
+      "suggestion": "Add refund_order(orderId, amountCents) that checks the order and refunds it in one call. Keep list_orders and get_order for browsing."
+    }
+  ]
+}

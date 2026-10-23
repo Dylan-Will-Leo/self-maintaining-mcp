@@ -1,0 +1,11 @@
+{
+  "findings": [
+    {
+      "target": "delete_order → get_order → list_orders",
+      "urgency": "medium",
+      "title": "Deletes are checked by hand afterwards",
+      "evidence": [{ "source": "logs", "ref": "delete_order → get_order → list_orders", "detail": "seen in many sessions" }],
+      "suggestion": "Return the deleted order from delete_order."
+    }
+  ]
+}
