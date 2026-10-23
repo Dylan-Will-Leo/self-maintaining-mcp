@@ -1,4 +1,6 @@
 export type { AdaptContext } from './adapt-context.js';
+export { type AgentConfig, AgentConfigSchema, InvalidAgentConfig, loadAgentConfig } from './agent-config.js';
+export { createModel } from './model.js';
 export { type AdaptReport, AdaptReportSchema } from './adapt-report.js';
 export type { Analyser, AnalyserDeps } from './analyser.js';
 export { type AnalyserName, type Evidence, type Finding, type FindingCategory, FindingSchema, type Urgency } from './finding.js';

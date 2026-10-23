@@ -29,12 +29,12 @@ One function that builds every chat model the project uses, through OpenRouter, 
 
 ## Definition of done
 
-- [ ] Tests written first (TDD) and passing
-- [ ] `createModel` sets the OpenRouter base URL, the key, the model ID from config, and the timeout, retry and token limits
-- [ ] `loadAgentConfig` with both variables set returns the config, and with either missing throws `InvalidAgentConfig` naming it (`it.each`)
-- [ ] No test makes a network call
-- [ ] Typecheck, lint and tests pass
-- [ ] `AgentConfig` added to `## Types` in `plans/MCP/OVERVIEW.md`, and the `runAdapt` side effects row names `createModel`
+- [x] Tests written first (TDD) and passing
+- [x] `createModel` sets the OpenRouter base URL, the key, the model ID from config, and the timeout, retry and token limits
+- [x] `loadAgentConfig` with both variables set returns the config, and with either missing throws `InvalidAgentConfig` naming it (`it.each`)
+- [x] No test makes a network call
+- [x] Typecheck, lint and tests pass
+- [x] `AgentConfig` added to `## Types` in `plans/MCP/OVERVIEW.md`, and the `runAdapt` side effects row names `createModel`
 
 ## Out of scope
 
