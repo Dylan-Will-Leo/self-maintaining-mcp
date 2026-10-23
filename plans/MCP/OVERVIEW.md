@@ -67,10 +67,10 @@ Each analyser is one subagent of the orchestrator. Method: `Rules`, `LLM`, or bo
 
 | Analyser | Looks for | Method | Phase |
 |---|---|---|---|
-| `expired-permissions` | Grants past `expires` still in the file, or calls accepted on an expired grant | Rules | 1 |
+| `expired-permissions` | Grants past `expires` still in the file. Calls accepted on an expired grant are `middleware-audit`'s | Rules | 1 |
 | `dangerous-permissions` | Wildcard scopes, destructive tools granted broadly, admin scopes on users who only read | Rules | 1 |
 | `unused-permissions` | Grants never exercised in the window, grants for tools that no longer exist | Rules | 1 |
-| `middleware-audit` | Tools registered in source outside `withUsage`, usage events missing `userId`, no rate limit, secrets or personal data written to logs. **Bypass checks use their own grant logic, not `permission-file.ts`**, so a bug in the middleware's rule can't hide itself | Rules | 2 |
+| `middleware-audit` | Calls accepted with no unexpired grant for the tool, including `anonymous` ones, and no rate limit. **Bypass checks use their own grant logic, not `permission-file.ts`**, so a bug in the shared rule can't hide itself. Tools registered outside `withUsage` need a hosting entry point in source, later ticket. `UsageEventSchema` already rules out events without `userId` and raw arguments in logs | Rules | 2 |
 | `api-keys` | Keys with no expiry, keys accepted in URLs, one key shared by several users | Rules | 2 |
 | `mcp-oauth` | Applies only when `auth.kind` is `oauth`. Gaps against the MCP authorization spec: no PKCE, no audience check, token passthrough, loose redirect URIs, long-lived tokens, missing protected resource metadata | Rules | 4 |
 | `rug-pull` | Tool names, descriptions or schemas changed since the tool snapshot | Rules | 1 |
@@ -257,6 +257,7 @@ fixtures/
   config/unused-grant/      # a grant for bob, who never calls
   config/weak-api-keys/     # keys accepted in the query, no maximum age
   config/exposed-transport/ # bound to 0.0.0.0, no allowed origins
+  config/no-rate-limit/     # no rateLimit
   logs/healthy.jsonl
   logs/unused-tool.jsonl
   logs/overused-tool.jsonl

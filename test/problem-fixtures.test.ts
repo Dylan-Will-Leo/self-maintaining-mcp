@@ -22,6 +22,7 @@ const CONFIG_FIXTURES = [
   ['unused-grant', ['permissions.bob']],
   ['weak-api-keys', ['server.auth']],
   ['exposed-transport', ['server.http']],
+  ['no-rate-limit', ['server.rateLimit']],
 ] as const;
 
 const sourceLinesAddedToHealthy = async (name: string) => {

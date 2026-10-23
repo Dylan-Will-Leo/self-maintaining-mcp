@@ -1,0 +1,10 @@
+name: orders
+transport: http
+http:
+  host: 127.0.0.1
+  allowedOrigins:
+    - https://agent.example.test
+auth:
+  kind: api-key
+  keysInQuery: false
+  maxKeyAgeDays: 90
