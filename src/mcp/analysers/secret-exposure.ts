@@ -1,5 +1,5 @@
 import type { Analyser } from '../analyser.js';
-import type { Evidence, Finding } from '../finding.js';
+import type { Evidence, RuleFinding } from '../finding.js';
 import { findingId } from '../finding-id.js';
 import type { SourceFile } from '../source-file.js';
 
@@ -29,7 +29,7 @@ export function createSecretExposureAnalyser(): Analyser {
   };
 }
 
-function check(file: SourceFile): Finding | undefined {
+function check(file: SourceFile): RuleFinding | undefined {
   const evidence = file.content.split(/\r?\n/).flatMap((line, i): Evidence[] => {
     const detail = secretIn(line);
     return detail === undefined ? [] : [{ source: 'source', ref: `${file.path}:${i + 1}`, detail }];

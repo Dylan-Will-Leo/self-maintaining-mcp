@@ -1,5 +1,5 @@
 import type { Analyser } from '../analyser.js';
-import type { Finding } from '../finding.js';
+import type { RuleFinding } from '../finding.js';
 import { findingId } from '../finding-id.js';
 import { windowDays, windowRef } from './window.js';
 
@@ -17,7 +17,7 @@ export function createUnusedToolsAnalyser({ minWindowDays = 7 }: UnusedToolsOpti
       const findings = ctx.tools
         // Denied calls count: someone tried to use the tool.
         .filter((tool) => (signals.tools.get(tool.name)?.calls ?? 0) === 0)
-        .map((tool): Finding => {
+        .map((tool): RuleFinding => {
           const target = { kind: 'tool', name: tool.name } as const;
           return {
             id: findingId('unused-tools', target),

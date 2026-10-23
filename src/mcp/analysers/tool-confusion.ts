@@ -1,5 +1,5 @@
 import type { Analyser } from '../analyser.js';
-import type { Evidence, Finding } from '../finding.js';
+import type { Evidence, RuleFinding } from '../finding.js';
 import { findingId } from '../finding-id.js';
 import type { Signals } from '../signals.js';
 import { listPhrase } from './list-phrase.js';
@@ -25,7 +25,7 @@ export function createToolConfusionAnalyser({ minSessions = 5, confusedRate = 0.
     appliesTo: () => true,
     analyse: (ctx, signals) => {
       const confusion = confusionByTool(signals);
-      const findings = ctx.tools.flatMap((tool): Finding[] => {
+      const findings = ctx.tools.flatMap((tool): RuleFinding[] => {
         const stats = confusion.get(tool.name);
         if (stats === undefined || stats.sessions < minSessions) return [];
         const rate = stats.confused / stats.sessions;

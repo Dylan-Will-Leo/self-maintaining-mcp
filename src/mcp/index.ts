@@ -1,9 +1,21 @@
 export type { AdaptContext } from './adapt-context.js';
 export { type AgentConfig, AgentConfigSchema, InvalidAgentConfig, loadAgentConfig } from './agent-config.js';
 export { createModel } from './model.js';
+export { ModelFindingsSchema } from './model-step.js';
+export { modelStepPrompt } from './prompts.js';
 export { type AdaptReport, AdaptReportSchema } from './adapt-report.js';
-export type { Analyser, AnalyserDeps } from './analyser.js';
-export { type AnalyserName, type Evidence, type Finding, type FindingCategory, FindingSchema, type Urgency } from './finding.js';
+export type { Analyser, AnalyserDeps, ModelStep } from './analyser.js';
+export {
+  type AnalyserName,
+  type Evidence,
+  type Finding,
+  type FindingCategory,
+  type FindingMethod,
+  FindingSchema,
+  type RuleFinding,
+  RuleFindingSchema,
+  type Urgency,
+} from './finding.js';
 export { findingId } from './finding-id.js';
 export { runAdapt, type RunAdaptDeps } from './run-adapt.js';
 export { renderReport } from './render-report.js';

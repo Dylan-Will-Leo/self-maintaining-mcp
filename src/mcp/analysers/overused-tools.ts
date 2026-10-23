@@ -1,5 +1,5 @@
 import type { Analyser } from '../analyser.js';
-import type { Evidence, Finding } from '../finding.js';
+import type { Evidence, RuleFinding } from '../finding.js';
 import { findingId } from '../finding-id.js';
 import type { Signals } from '../signals.js';
 
@@ -19,7 +19,7 @@ export function createOverusedToolsAnalyser({ minCalls = 50, share = 0.75, repea
       if (totalCalls < minCalls) return Promise.resolve([]);
       const repeats = repeatedCalls(signals);
 
-      const findings = ctx.tools.flatMap((tool): Finding[] => {
+      const findings = ctx.tools.flatMap((tool): RuleFinding[] => {
         const calls = signals.tools.get(tool.name)?.calls ?? 0;
         if (calls === 0) return [];
         const toolShare = calls / totalCalls;

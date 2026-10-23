@@ -1,6 +1,6 @@
 # Dead letter queue for model output
 
-Branch: `feature/adapt-phase-3--dead-letter-queue`, from `feature/adapt-phase-3--model-step`. Phase 3, ticket 24 of 33. Depends on [model step](ticket-23-model-step.md). Stacked on it because both change `run-adapt.ts`.
+Branch: `feature/adapt-phase-3--dead-letter-queue`, from `feature/adapt-phase-3--model-step`. Phase 3, ticket 24 of 33. Depends on [model step](../archive/mcp/ticket-23-model-step.md). Stacked on it because both change `run-adapt.ts`.
 
 ## What is the problem we are trying to solve?
 

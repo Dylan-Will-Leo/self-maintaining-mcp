@@ -1,17 +1,20 @@
+import type { BaseChatModel } from '@langchain/core/language_models/chat_models';
 import { z } from 'zod';
 import type { AdaptContext } from './adapt-context.js';
 import type { AdaptReport } from './adapt-report.js';
 import type { Analyser, AnalyserDeps } from './analyser.js';
 import { canonicalJson } from './canonical-json.js';
 import type { Clock } from './clock.js';
-import { type Finding, FindingSchema, type Urgency } from './finding.js';
+import { type Finding, type RuleFinding, RuleFindingSchema, type Urgency } from './finding.js';
 import { InvalidAdaptInput } from './invalid-adapt-input.js';
+import { runModelStep } from './model-step.js';
 import { computeSignals, type Signals } from './signals.js';
 
-export type RunAdaptDeps = { readonly analysers: readonly Analyser[]; readonly clock: Clock };
+export type RunAdaptDeps = { readonly analysers: readonly Analyser[]; readonly clock: Clock; readonly model: BaseChatModel };
 
 type Skipped = AdaptReport['skipped'][number];
-type AnalyserOutcome = { readonly findings: readonly Finding[] } | { readonly skipped: Skipped };
+type AnalyserOutcome = { readonly findings: readonly Finding[]; readonly skipped: readonly Skipped[] };
+type RulesOutcome = { readonly findings: readonly RuleFinding[] } | { readonly skipped: Skipped };
 
 const URGENCY_RANK: Readonly<Record<Urgency, number>> = { critical: 0, high: 1, medium: 2, low: 3 };
 
@@ -27,12 +30,12 @@ export async function runAdapt(ctx: AdaptContext, deps: RunAdaptDeps): Promise<A
   });
   const inWindow: AdaptContext = { ...ctx, events };
   const signals = computeSignals(events);
-  const analyserDeps: AnalyserDeps = { clock: deps.clock };
+  const analyserDeps: AnalyserDeps = { clock: deps.clock, model: deps.model };
 
   const outcomes = await Promise.all(
     deps.analysers.map((analyser) =>
       runAnalyser(analyser, contextFor(analyser, inWindow), signals, analyserDeps).catch(
-        (error: unknown): AnalyserOutcome => skip(analyser, errorReason(error)),
+        (error: unknown): AnalyserOutcome => ({ findings: [], skipped: [skipped(analyser, errorReason(error))] }),
       ),
     ),
   );
@@ -41,40 +44,51 @@ export async function runAdapt(ctx: AdaptContext, deps: RunAdaptDeps): Promise<A
     server: ctx.config.name,
     generatedAt: deps.clock().toISOString(),
     window: ctx.window,
-    findings: withRelated(merge(outcomes.flatMap((o) => ('findings' in o ? o.findings : []))).sort(byPriority)),
-    skipped: outcomes.flatMap((o) => ('skipped' in o ? [o.skipped] : [])),
+    findings: withRelated(merge(outcomes.flatMap((o) => o.findings)).sort(byPriority)),
+    skipped: outcomes.flatMap((o) => o.skipped),
   };
 }
 
-async function runAnalyser(
-  analyser: Analyser,
-  ctx: AdaptContext,
-  signals: Signals,
-  deps: AnalyserDeps,
-): Promise<AnalyserOutcome> {
-  if (!analyser.appliesTo(ctx)) return skip(analyser, 'does not apply');
-  return validate(analyser, await analyser.analyse(ctx, signals, deps));
+async function runAnalyser(analyser: Analyser, ctx: AdaptContext, signals: Signals, deps: AnalyserDeps): Promise<AnalyserOutcome> {
+  if (!analyser.appliesTo(ctx)) return { findings: [], skipped: [skipped(analyser, 'does not apply')] };
+  const rules = await runRules(analyser, ctx, signals, deps);
+  const ruleFindings = 'findings' in rules ? rules.findings.map((f): Finding => ({ ...f, method: 'rules' })) : [];
+  const rulesSkipped = 'skipped' in rules ? [rules.skipped] : [];
+  if (analyser.modelStep === undefined) return { findings: ruleFindings, skipped: rulesSkipped };
+
+  const run = { analyser, step: analyser.modelStep, ctx, signals, ruleFindings: 'findings' in rules ? rules.findings : [] };
+  const model = await runModelStep(run, deps.model).catch((error: unknown) => ({ failure: errorReason(error) }));
+  return 'failure' in model
+    ? { findings: ruleFindings, skipped: [...rulesSkipped, skipped(analyser, `model step: ${model.failure}`)] }
+    : { findings: [...ruleFindings, ...model.findings], skipped: rulesSkipped };
 }
 
-const skip = (analyser: Analyser, reason: string): AnalyserOutcome => ({ skipped: { analyser: analyser.name, reason } });
+async function runRules(analyser: Analyser, ctx: AdaptContext, signals: Signals, deps: AnalyserDeps): Promise<RulesOutcome> {
+  try {
+    return validate(analyser, await analyser.analyse(ctx, signals, deps));
+  } catch (error) {
+    return { skipped: skipped(analyser, errorReason(error)) };
+  }
+}
+
+const skipped = (analyser: Analyser, reason: string): Skipped => ({ analyser: analyser.name, reason });
 
 function contextFor(analyser: Analyser, ctx: AdaptContext): AdaptContext {
   const { source, ...withoutSource } = ctx;
   return analyser.category === 'security' || source === undefined ? ctx : withoutSource;
 }
 
-// Analysers are trusted code, but phase 3 ones relay model output, so every finding is parsed.
-function validate(analyser: Analyser, raw: readonly unknown[]): AnalyserOutcome {
-  const findings: Finding[] = [];
+function validate(analyser: Analyser, raw: readonly unknown[]): RulesOutcome {
+  const findings: RuleFinding[] = [];
   for (const candidate of raw) {
-    const parsed = FindingSchema.safeParse(candidate);
-    if (!parsed.success) return skip(analyser, `invalid finding: ${z.prettifyError(parsed.error)}`);
+    const parsed = RuleFindingSchema.safeParse(candidate);
+    if (!parsed.success) return { skipped: skipped(analyser, `invalid finding: ${z.prettifyError(parsed.error)}`) };
     const finding = parsed.data;
     if (finding.analyser !== analyser.name) {
-      return skip(analyser, `finding from ${finding.analyser}, expected ${analyser.name}`);
+      return { skipped: skipped(analyser, `finding from ${finding.analyser}, expected ${analyser.name}`) };
     }
     if (finding.category !== analyser.category) {
-      return skip(analyser, `finding with category ${finding.category}, expected ${analyser.category}`);
+      return { skipped: skipped(analyser, `finding with category ${finding.category}, expected ${analyser.category}`) };
     }
     findings.push(finding);
   }

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { unusedModel } from '../../../test/fake-model.js';
 import { loadAdaptContextFixture } from '../../../test/fixtures.js';
 import { type AdaptContext, computeSignals, findingId, type UsageEvent } from '../index.js';
 import { createToolConfusionAnalyser, type ToolConfusionThresholds } from './tool-confusion.js';
@@ -8,7 +9,7 @@ const clock = () => new Date('2026-10-01T00:00:00.000Z');
 const contextWithLogs = (logs: string) => loadAdaptContextFixture({ mcp: 'healthy', config: 'healthy', logs });
 
 const analyse = (ctx: AdaptContext, thresholds?: ToolConfusionThresholds) =>
-  createToolConfusionAnalyser(thresholds).analyse(ctx, computeSignals(ctx.events), { clock });
+  createToolConfusionAnalyser(thresholds).analyse(ctx, computeSignals(ctx.events), { clock, model: unusedModel() });
 
 const anEvent = (overrides: Partial<UsageEvent> = {}): UsageEvent => ({
   ts: '2026-09-10T10:00:00.000Z',

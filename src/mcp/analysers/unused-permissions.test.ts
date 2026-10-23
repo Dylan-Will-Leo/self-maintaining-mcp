@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { unusedModel } from '../../../test/fake-model.js';
 import { loadAdaptContextFixture } from '../../../test/fixtures.js';
 import { type AdaptContext, computeSignals, findingId } from '../index.js';
 import { createUnusedPermissionsAnalyser } from './unused-permissions.js';
@@ -7,7 +8,7 @@ const clock = () => new Date('2026-10-01T00:00:00.000Z');
 
 const contextWith = (config: string, logs = 'healthy') => loadAdaptContextFixture({ mcp: 'healthy', config, logs });
 
-const analyse = (ctx: AdaptContext) => createUnusedPermissionsAnalyser().analyse(ctx, computeSignals(ctx.events), { clock });
+const analyse = (ctx: AdaptContext) => createUnusedPermissionsAnalyser().analyse(ctx, computeSignals(ctx.events), { clock, model: unusedModel() });
 
 describe('unused-permissions', () => {
   it('analyse_grantForUserWithoutCalls_isMedium', async () => {

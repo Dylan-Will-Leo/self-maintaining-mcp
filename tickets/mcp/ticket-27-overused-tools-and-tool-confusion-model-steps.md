@@ -1,6 +1,6 @@
 # Model steps for `overused-tools` and `tool-confusion`
 
-Branch: `feature/adapt-phase-3--overused-tools-and-tool-confusion-model-steps`, from `epic/adapt-phase-3`. Phase 3, ticket 27 of 33. Depends on [model step](ticket-23-model-step.md).
+Branch: `feature/adapt-phase-3--overused-tools-and-tool-confusion-model-steps`, from `epic/adapt-phase-3`. Phase 3, ticket 27 of 33. Depends on [model step](../archive/mcp/ticket-23-model-step.md).
 
 ## What is the problem we are trying to solve?
 

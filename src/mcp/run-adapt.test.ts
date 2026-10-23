@@ -1,13 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
+import { unusedModel } from '../../test/fake-model.js';
 import { loadAdaptContextFixture } from '../../test/fixtures.js';
 import {
   type AdaptContext,
   AdaptReportSchema,
   type Analyser,
   type AnalyserName,
-  type Finding,
   findingId,
   InvalidAdaptInput,
+  type RuleFinding,
   runAdapt,
   type Signals,
   type UsageEvent,
@@ -18,9 +19,9 @@ const clock = () => NOW;
 
 const healthyContext = () => loadAdaptContextFixture({ mcp: 'healthy', config: 'healthy', logs: 'healthy' });
 
-type FindingOverrides = Partial<Omit<Finding, 'target'>> & { readonly target?: Finding['target'] };
+type FindingOverrides = Partial<Omit<RuleFinding, 'target'>> & { readonly target?: RuleFinding['target'] };
 
-const aFinding = (overrides: FindingOverrides = {}): Finding => {
+const aFinding = (overrides: FindingOverrides = {}): RuleFinding => {
   const analyser = overrides.analyser ?? 'unused-tools';
   const target = overrides.target ?? { kind: 'tool', name: 'delete_order' };
   return {
@@ -46,7 +47,7 @@ const anAnalyser = (overrides: Partial<Analyser> = {}): Analyser => ({
   ...overrides,
 });
 
-const analyserWithFindings = (name: AnalyserName, ...findings: Finding[]): Analyser =>
+const analyserWithFindings = (name: AnalyserName, ...findings: RuleFinding[]): Analyser =>
   anAnalyser({
     name,
     category: findings[0]?.category ?? 'optimisation',
@@ -76,6 +77,7 @@ describe('findingId', () => {
     ['Analyser', findingId('rug-pull', { kind: 'tool', name: 'delete_order' })],
     ['Kind', findingId('unused-tools', { kind: 'grant', name: 'delete_order' })],
     ['Name', findingId('unused-tools', { kind: 'tool', name: 'get_order' })],
+    ['Method', findingId('unused-tools', { kind: 'tool', name: 'delete_order' }, 'model')],
   ])('findingId_different%s_changesId', (_, other) => {
     expect(other).not.toBe(findingId('unused-tools', { kind: 'tool', name: 'delete_order' }));
   });
@@ -83,7 +85,7 @@ describe('findingId', () => {
 
 describe('runAdapt', () => {
   it('runAdapt_noAnalysers_returnsEmptyValidReport', async () => {
-    const report = await runAdapt(await healthyContext(), { analysers: [], clock });
+    const report = await runAdapt(await healthyContext(), { analysers: [], clock, model: unusedModel() });
 
     expect(report).toEqual({
       server: 'orders',
@@ -101,7 +103,7 @@ describe('runAdapt', () => {
   ])('runAdapt_windowWith%s_throwsInvalidAdaptInput', async (_, window) => {
     const ctx = { ...(await healthyContext()), window };
 
-    await expect(runAdapt(ctx, { analysers: [], clock })).rejects.toThrow(InvalidAdaptInput);
+    await expect(runAdapt(ctx, { analysers: [], clock, model: unusedModel() })).rejects.toThrow(InvalidAdaptInput);
   });
 
   it('runAdapt_eventsOutsideWindow_areDroppedBeforeSignals', async () => {
@@ -117,7 +119,7 @@ describe('runAdapt', () => {
       },
     });
 
-    await runAdapt(ctx, { analysers: [analyser], clock });
+    await runAdapt(ctx, { analysers: [analyser], clock, model: unusedModel() });
 
     expect(seen[0]?.events.map((e) => e.ts)).toEqual(['2026-09-01T00:00:00Z', '2026-09-30T23:59:59Z']);
     expect(seen[0]?.signals.tools.get('get_order')?.calls).toBe(2);
@@ -127,7 +129,7 @@ describe('runAdapt', () => {
     const analyse = vi.fn(() => Promise.resolve([aFinding()]));
     const analyser = anAnalyser({ appliesTo: () => false, analyse });
 
-    const report = await runAdapt(await healthyContext(), { analysers: [analyser], clock });
+    const report = await runAdapt(await healthyContext(), { analysers: [analyser], clock, model: unusedModel() });
 
     expect(analyse).not.toHaveBeenCalled();
     expect(report.findings).toEqual([]);
@@ -147,17 +149,19 @@ describe('runAdapt', () => {
       });
     const ctx = await loadAdaptContextFixture({ mcp: 'healthy', config: 'healthy', logs: 'healthy', withSource: true });
 
-    await runAdapt(ctx, { analysers: [analyserRecordingSource('unused-tools', 'optimisation'), analyserRecordingSource('rug-pull', 'security')], clock });
+    await runAdapt(ctx, { analysers: [analyserRecordingSource('unused-tools', 'optimisation'), analyserRecordingSource('rug-pull', 'security')], clock, model: unusedModel() });
 
     expect(Object.fromEntries(received)).toEqual({ 'unused-tools': false, 'rug-pull': true });
   });
 
-  it('runAdapt_analyser_receivesClock', async () => {
+  it('runAdapt_analyser_receivesClockAndModel', async () => {
     const analyse = vi.fn(() => Promise.resolve([]));
 
-    await runAdapt(await healthyContext(), { analysers: [anAnalyser({ analyse })], clock });
+    const model = unusedModel();
 
-    expect(analyse).toHaveBeenCalledWith(expect.anything(), expect.anything(), { clock });
+    await runAdapt(await healthyContext(), { analysers: [anAnalyser({ analyse })], clock, model });
+
+    expect(analyse).toHaveBeenCalledWith(expect.anything(), expect.anything(), { clock, model });
   });
 
   it.each([
@@ -169,7 +173,7 @@ describe('runAdapt', () => {
     const good = analyserWithFindings('unused-tools', aFinding());
     const kept = analyserWithFindings('tool-performance', aFinding({ analyser: 'tool-performance', target: { kind: 'tool', name: 'list_orders' } }));
 
-    const report = await runAdapt(await healthyContext(), { analysers: [good, bad, kept], clock });
+    const report = await runAdapt(await healthyContext(), { analysers: [good, bad, kept], clock, model: unusedModel() });
 
     expect(report.findings.map((f) => f.analyser).sort()).toEqual(['tool-performance', 'unused-tools']);
     expect(report.skipped).toEqual([{ analyser: 'rug-pull', reason: expect.stringMatching(reason) }]);
@@ -182,7 +186,7 @@ describe('runAdapt', () => {
       aFinding({ target: { kind: 'tool', name: 'get_order' }, title: '' }),
     );
 
-    const report = await runAdapt(await healthyContext(), { analysers: [analyser], clock });
+    const report = await runAdapt(await healthyContext(), { analysers: [analyser], clock, model: unusedModel() });
 
     expect(report.findings).toEqual([]);
     expect(report.skipped).toEqual([{ analyser: 'unused-tools', reason: expect.stringMatching(/^invalid finding/) }]);
@@ -202,17 +206,20 @@ describe('runAdapt', () => {
       }),
     );
 
-    const report = await runAdapt(await healthyContext(), { analysers: [analyser], clock });
+    const report = await runAdapt(await healthyContext(), { analysers: [analyser], clock, model: unusedModel() });
 
     expect(report.findings).toEqual([
-      aFinding({
-        urgency: 'medium',
-        confidence: 0.9,
-        evidence: [
-          { source: 'logs', ref: 'delete_order', detail: '0 calls in 30 days' },
-          { source: 'tools', ref: 'delete_order', detail: 'destructive' },
-        ],
-      }),
+      {
+        ...aFinding({
+          urgency: 'medium',
+          confidence: 0.9,
+          evidence: [
+            { source: 'logs', ref: 'delete_order', detail: '0 calls in 30 days' },
+            { source: 'tools', ref: 'delete_order', detail: 'destructive' },
+          ],
+        }),
+        method: 'rules',
+      },
     ]);
   });
 
@@ -230,6 +237,7 @@ describe('runAdapt', () => {
         analyserWithFindings('unused-permissions', sameNameOtherKind),
       ],
       clock,
+      model: unusedModel(),
     });
 
     const relatedById = Object.fromEntries(report.findings.map((f) => [f.id, f.related]));
@@ -252,7 +260,7 @@ describe('runAdapt', () => {
     ];
     const [e, f] = [findings[4]?.id ?? '', findings[5]?.id ?? ''].sort();
 
-    const report = await runAdapt(await healthyContext(), { analysers: [analyserWithFindings('unused-tools', ...findings)], clock });
+    const report = await runAdapt(await healthyContext(), { analysers: [analyserWithFindings('unused-tools', ...findings)], clock, model: unusedModel() });
 
     expect(report.findings.map((x) => x.id)).toEqual([
       findings[3]?.id,
@@ -268,6 +276,7 @@ describe('runAdapt', () => {
     const report = await runAdapt(await healthyContext(), {
       analysers: [analyserWithFindings('unused-tools', aFinding()), anAnalyser({ name: 'rug-pull', appliesTo: () => false })],
       clock,
+      model: unusedModel(),
     });
 
     expect(AdaptReportSchema.parse(report)).toEqual(report);
