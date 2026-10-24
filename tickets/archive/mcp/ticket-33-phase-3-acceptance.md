@@ -38,11 +38,11 @@ Add the phase 3 analysers to the default list, and run the end-to-end matrix wit
 
 ## Definition of done
 
-- [ ] Tests written first (TDD) and passing for every matrix row
-- [ ] `phase3Analysers()` and `defaultAnalysers()` exported from `src/mcp/index.ts`
-- [ ] `healthy` makes one model call per analyser with a model step, and gives no findings and no dead letters
-- [ ] Malformed output for each analyser with a model step keeps its rule findings and writes one dead letter
-- [ ] No non-security prompt contains source
-- [ ] The new demo report is committed as an inline snapshot, with no working injection or secret in it
-- [ ] Typecheck, lint and tests pass
-- [ ] Plan step 9 links point at the archived tickets, and the phase 3 rows match what was built
+- [x] Tests written first (TDD) and passing for every matrix row
+- [x] `phase3Analysers()` and `defaultAnalysers()` exported from `src/mcp/index.ts`
+- [x] `healthy` makes one model call per analyser with a model step, and gives no findings and no dead letters
+- [x] Malformed output for each analyser with a model step keeps its rule findings and writes one dead letter
+- [x] No non-security prompt contains source
+- [x] The new demo report is committed as an inline snapshot, with no working injection or secret in it
+- [x] Typecheck, lint and tests pass
+- [x] Plan step 9 links point at the archived tickets, and the phase 3 rows match what was built
