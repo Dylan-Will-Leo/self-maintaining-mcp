@@ -22,3 +22,11 @@ A team of AI agents that maintains, improves and optimises MCP servers and integ
 | Urgency | How soon a finding should be acted on: `critical`, `high`, `medium` or `low` |
 | Adapt report | The output of one adapt run: all findings for one server and time window |
 | Rug pull | A tool whose definition changes after users approved it |
+| API spec | An OpenAPI 3.0 or 3.1 document describing an API an MCP server wraps. `ApiSpec` |
+| Spec snapshot | `api-snapshot.yaml`: the last API spec an MCP server was updated against |
+| Operation key | Method and path that identify an operation when it has no `operationId`, such as `GET /orders/{}` |
+| Tool binding | One entry in `api-bindings.yaml`: an MCP tool and the operations it calls |
+| Spec diff | The comparison of the spec snapshot with a new API spec. `runSpecDiff` in code |
+| Spec change | One difference the spec diff reports, with a kind, a severity and the affected tools |
+| Severity | How a spec change affects callers: `breaking`, `deprecation` or `additive` |
+| API change report | The output of one spec diff: all spec changes for one MCP server |
