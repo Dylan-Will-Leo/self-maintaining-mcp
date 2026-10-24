@@ -15,7 +15,7 @@ A team of AI agents that maintains, improves and optimises MCP servers and integ
 | API key | Secret a caller sends to the usage middleware, which resolves it to a user |
 | Tool snapshot | `tool-snapshot.yaml`: the last approved copy of a server's tool definitions, used to detect rug pulls |
 | Adapt agent | The asynchronous agent that reviews an MCP server and reports findings. An orchestrator plus analysers |
-| Orchestrator | The part of the adapt agent that loads inputs, runs analysers and merges their findings |
+| Orchestrator | The part of the adapt agent or spec agent that loads inputs, runs analysers and merges their findings |
 | Analyser | One subagent of the orchestrator that checks one concern, such as `unused-tools` |
 | Signals | Statistics computed once from usage events and shared by all analysers |
 | Finding | One issue an analyser reports, with evidence, a suggestion and an urgency |
@@ -26,7 +26,6 @@ A team of AI agents that maintains, improves and optimises MCP servers and integ
 | Spec snapshot | `api-snapshot.yaml`: the last API spec an MCP server was updated against |
 | Operation key | Method and path that identify an operation when it has no `operationId`, such as `GET /orders/{}` |
 | Tool binding | One entry in `api-bindings.yaml`: an MCP tool and the operations it calls |
-| Spec diff | The comparison of the spec snapshot with a new API spec. `runSpecDiff` in code |
-| Spec change | One difference the spec diff reports, with a kind, a severity and the affected tools |
-| Severity | How a spec change affects callers: `breaking`, `deprecation` or `additive` |
-| API change report | The output of one spec diff: all spec changes for one MCP server |
+| Spec agent | The agent that compares a new API spec with the spec snapshot and reports findings. An orchestrator plus analysers. `runSpecAgent` in code |
+| Spec delta | The differences between two API specs, computed once and shared by all spec agent analysers |
+| Spec report | The output of one spec agent run: all findings for one MCP server and one spec change |
