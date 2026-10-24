@@ -23,6 +23,7 @@ export const DeadLetterSchema = z
       ...failedStep,
       method: z.literal('model'),
       attempts: z.int().nonnegative(),
+      promptVersion: z.int().positive(),
       output: z.string().max(MAX_OUTPUT_LENGTH).optional(),
     }),
   ])

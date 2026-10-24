@@ -2,7 +2,7 @@ export type { AdaptContext } from './adapt-context.js';
 export { type AgentConfig, AgentConfigSchema, InvalidAgentConfig, loadAgentConfig } from './agent-config.js';
 export { createModel } from './model.js';
 export { ModelFindingsSchema } from './model-step.js';
-export { modelStepPrompt, type ModelStepPromptOptions } from './prompts.js';
+export { analyserPrompt, type AnalyserPrompt, type AnalyserPromptMode, type AnalyserPromptSpec } from './prompts/shared.js';
 export { type AdaptReport, AdaptReportSchema, type ReportDeadLetter } from './adapt-report.js';
 export type { Analyser, AnalyserDeps, ModelStep } from './analyser.js';
 export {

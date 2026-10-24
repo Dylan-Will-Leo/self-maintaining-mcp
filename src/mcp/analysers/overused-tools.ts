@@ -2,7 +2,7 @@ import type { Analyser } from '../analyser.js';
 import { canonicalJson } from '../canonical-json.js';
 import type { Evidence, RuleFinding } from '../finding.js';
 import { findingId } from '../finding-id.js';
-import { OVERUSED_TOOLS_PROMPT } from '../prompts.js';
+import { OVERUSED_TOOLS_PROMPT } from '../prompts/overused-tools.js';
 import type { Signals } from '../signals.js';
 import { calledTools, toolDefinitions } from './called-tools.js';
 

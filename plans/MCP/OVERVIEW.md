@@ -195,6 +195,7 @@ type DeadLetter = {
   | {
       method: 'model';
       attempts: number;       // model calls made: 0 if the step failed before calling, 1, or 2 with the repair call
+      promptVersion: number;  // version of the analyser prompt that failed
       output?: string;        // raw model output, redacted, at most 4,000 characters. None when the call threw
     }
 );
@@ -250,7 +251,7 @@ type Analyser = {
   modelStep?: ModelStep;      // hybrid analysers only. runAdapt runs it, never the analyser
 };
 type ModelStep = {
-  prompt: ChatPromptTemplate;              // from modelStepPrompt in src/mcp/prompts.ts. Model-only analysers pass { ruleFindings: false }
+  prompt: AnalyserPrompt;                  // src/mcp/prompts/<analyser>.ts, built by analyserPrompt from a spec: role, task, what to look for and not flag, urgencies, data blocks. Its mode is 'hybrid' or 'model-only', and its version goes on dead letters
   targetKind: Finding['target']['kind'];
   input(ctx: AdaptContext, signals: Signals, ruleFindings: RuleFinding[]): Record<string, string>;  // one <data> block per key
   targets(ctx: AdaptContext, signals: Signals): ReadonlySet<string>;  // target names the model may use

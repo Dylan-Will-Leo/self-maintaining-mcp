@@ -71,7 +71,7 @@ Review the current uncommitted changes (or a specific file if provided via `$ARG
 - Logic takes a `BaseChatModel` (or a `Runnable`) as a parameter, like any other dependency, so tests pass a fake model.
 - Structured results use `withStructuredOutput(zodSchema)`. Flag regex or `JSON.parse` on free-text model output.
 - MCP tools are exposed to LangChain through `@langchain/mcp-adapters`, not hand-written tool wrappers.
-- Prompts are `ChatPromptTemplate`s kept in one module per area, not strings concatenated inline.
+- Prompts are `ChatPromptTemplate`s, one module per analyser under `src/mcp/prompts/`, built with `analyserPrompt` from `src/mcp/prompts/shared.ts`, not strings concatenated inline. Bump a prompt's `version` on every wording change, and review its snapshot in `src/mcp/prompts/__snapshots__/`.
 - Every model call sets `timeout`, `maxRetries` and `maxTokens`. Cost and latency are part of the contract.
 - **Model output is untrusted input.** Validate it before acting on it, especially before the pipeline writes code or calls a tool.
 - Don't log full prompts or responses that can contain secrets or user data.

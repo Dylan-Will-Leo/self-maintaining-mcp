@@ -22,6 +22,7 @@ const aDeadLetterInput = (overrides: Partial<ModelDeadLetterInput> = {}): ModelD
   generatedAt: '2026-10-01T00:00:00.000Z',
   reason: 'invalid output: target cancel_order is not one of the allowed targets',
   attempts: 2,
+  promptVersion: 1,
   output: '{"findings":[{"target":"cancel_order"}]}',
   ...overrides,
 });
@@ -86,10 +87,14 @@ describe('createDeadLetter', () => {
     expect(deadLetter.output).toHaveLength(4_000);
   });
 
-  it('createDeadLetter_noOutput_hasNoOutputField', () => {
-    const { analyser, method, server, window, generatedAt, reason, attempts } = aDeadLetterInput();
+  it.each([0, 1.5])('createDeadLetter_promptVersion%s_isRejectedBySchema', (promptVersion) => {
+    expect(DeadLetterSchema.safeParse({ ...createDeadLetter(aDeadLetterInput()), promptVersion }).success).toBe(false);
+  });
 
-    expect(createDeadLetter({ analyser, method, server, window, generatedAt, reason, attempts })).not.toHaveProperty('output');
+  it('createDeadLetter_noOutput_hasNoOutputField', () => {
+    const { analyser, method, server, window, generatedAt, reason, attempts, promptVersion } = aDeadLetterInput();
+
+    expect(createDeadLetter({ analyser, method, server, window, generatedAt, reason, attempts, promptVersion })).not.toHaveProperty('output');
   });
 });
 

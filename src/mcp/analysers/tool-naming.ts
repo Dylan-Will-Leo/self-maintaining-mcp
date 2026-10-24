@@ -1,6 +1,6 @@
 import type { Analyser } from '../analyser.js';
 import { canonicalJson } from '../canonical-json.js';
-import { TOOL_NAMING_PROMPT } from '../prompts.js';
+import { TOOL_NAMING_PROMPT } from '../prompts/tool-naming.js';
 
 export function createToolNamingAnalyser(): Analyser {
   return {

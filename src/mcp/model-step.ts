@@ -7,7 +7,7 @@ import { errorReason } from './error-reason.js';
 import type { Analyser, ModelStep } from './analyser.js';
 import { EvidenceSchema, type Finding, type RuleFinding, UrgencySchema } from './finding.js';
 import { findingId } from './finding-id.js';
-import { asData, REPAIR_PROMPT, RULE_FINDINGS_KEY } from './prompts.js';
+import { asData, REPAIR_PROMPT, RULE_FINDINGS_KEY } from './prompts/shared.js';
 import type { Signals } from './signals.js';
 
 const MODEL_CONFIDENCE = 0.7;
@@ -52,7 +52,7 @@ export async function runModelStep(run: ModelStepRun, model: BaseChatModel): Pro
 
   try {
     const targets = step.targets(ctx, signals);
-    const messages = await step.prompt.formatMessages(promptInput(step.input(ctx, signals, ruleFindings), ruleFindings));
+    const messages = await step.prompt.template.formatMessages(promptInput(step.input(ctx, signals, ruleFindings), ruleFindings));
     const first = await attempt(messages, targets);
     if (!('invalid' in first)) return { findings: first.findings.findings.map((f) => toFinding(analyser, step, f)) };
 

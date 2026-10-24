@@ -1,6 +1,6 @@
 # One prompt per analyser
 
-Branch: `feature/adapt-phase-3--analyser-prompts`, from `epic/adapt-phase-3`. Phase 3, ticket 35. Depends on [model step](../archive/mcp/ticket-23-model-step.md). Land it before [phase 3 acceptance](ticket-33-phase-3-acceptance.md), which snapshots the prompts' output.
+Branch: `feature/adapt-phase-3--analyser-prompts`, from `epic/adapt-phase-3`. Phase 3, ticket 35. Depends on [model step](ticket-23-model-step.md). Land it before [phase 3 acceptance](ticket-33-phase-3-acceptance.md), which snapshots the prompts' output.
 
 ## What is the problem we are trying to solve?
 
@@ -56,7 +56,7 @@ Each analyser with a model step gets its own prompt, written for its concern, in
   - Hybrid analysers get `RULE_FINDINGS_RULES` and the `rule_findings` block, and model-only ones don't. This is decided by `modelStep.mode`, `'hybrid' | 'model-only'`, which replaces `{ ruleFindings: false }`.
   - `data` keys must match the keys `modelStep.input` returns. Checked in a test, not at runtime.
 - `ModelStep.prompt` becomes an `AnalyserPrompt`. `runModelStep` uses `prompt.template`.
-- `DeadLetter` gains `promptVersion: number`, so the improvement loop can tell which prompt failed.
+- `model` dead letters gain `promptVersion: number`, so the improvement loop can tell which prompt failed. `rules` dead letters have no prompt.
 - Write each of the four prompts from its analyser's plan row and ticket:
   - `prompt-injection`: `critical` for anything asking for secrets or files, or to hide something from the user. Don't flag descriptions that only describe what the tool does.
   - `tool-naming`: `low` or `medium` only. Don't flag `<verb>_<noun>` names whose description matches what the tool does.
@@ -66,15 +66,15 @@ Each analyser with a model step gets its own prompt, written for its concern, in
 
 ## Definition of done
 
-- [ ] Tests written first (TDD) and passing
-- [ ] Each analyser with a model step has its own file in `src/mcp/prompts/`, and `src/mcp/prompts.ts` is gone
-- [ ] Every built prompt contains `DATA_RULES` and `OUTPUT_RULES`, and only hybrid ones contain the rule findings block (`it.each` over `defaultAnalysers()`)
-- [ ] Each prompt's `data` keys equal the keys its `modelStep.input` returns for `healthy` (`it.each`)
-- [ ] Each prompt's formatted messages for one fixture are committed as an inline snapshot, so wording changes show in review
-- [ ] A dead letter records the failing prompt's `promptVersion`
-- [ ] Existing analyser and `runAdapt` tests pass unchanged, apart from the prompt import
-- [ ] Typecheck, lint and tests pass
-- [ ] `ModelStep` and `DeadLetter` updated in `plans/MCP/OVERVIEW.md`, and the prompts rule in `.claude/skills/review/SKILL.md` says one module per analyser under `src/mcp/prompts/`
+- [x] Tests written first (TDD) and passing
+- [x] Each analyser with a model step has its own file in `src/mcp/prompts/`, and `src/mcp/prompts.ts` is gone
+- [x] Every built prompt contains `DATA_RULES` and `OUTPUT_RULES`, and only hybrid ones contain the rule findings block (`it.each` over the nine analysers with a model step, since `defaultAnalysers()` gains the phase 3 ones only in ticket 33)
+- [x] Each prompt's `data` keys equal the keys its `modelStep.input` returns for `healthy` (`it.each`)
+- [x] Each prompt's system message is committed as a file snapshot in `src/mcp/prompts/__snapshots__/<analyser>.md`, so wording changes show in review as readable Markdown
+- [x] A dead letter records the failing prompt's `promptVersion`
+- [x] Existing analyser and `runAdapt` tests pass unchanged, apart from the prompt import
+- [x] Typecheck, lint and tests pass
+- [x] `ModelStep` and `DeadLetter` updated in `plans/MCP/OVERVIEW.md`, and the prompts rule in `.claude/skills/review/SKILL.md` says one module per analyser under `src/mcp/prompts/`
 
 ## Out of scope
 
