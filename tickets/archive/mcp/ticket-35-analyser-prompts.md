@@ -1,6 +1,6 @@
 # One prompt per analyser
 
-Branch: `feature/adapt-phase-3--analyser-prompts`, from `epic/adapt-phase-3`. Phase 3, ticket 35. Depends on [model step](ticket-23-model-step.md). Land it before [phase 3 acceptance](../../mcp/ticket-33-phase-3-acceptance.md), which snapshots the prompts' output.
+Branch: `feature/adapt-phase-3--analyser-prompts`, from `epic/adapt-phase-3`. Phase 3, ticket 35. Depends on [model step](ticket-23-model-step.md). Land it before [phase 3 acceptance](ticket-33-phase-3-acceptance.md), which snapshots the prompts' output.
 
 ## What is the problem we are trying to solve?
 
