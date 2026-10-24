@@ -15,7 +15,7 @@ The API area watches the APIs our MCP servers wrap. The spec agent compares a ne
 - In: loading and validating OpenAPI 3.0 and 3.1 specs, tool bindings, the spec agent (orchestrator and analysers), the spec report, fixtures for all of them.
 - Out: changing MCP server code — the spec agent only flags issues and suggests changes. Writing the change belongs to `PIPELINE`, which consumes the spec report alongside the adapt report.
 - Out: Swagger 2.0 and non-OpenAPI specs (GraphQL, gRPC) — no server needs them yet.
-- Out: migrating customers' own code — a later area, once the spec report is stable.
+- Out: changing the API — we only read its spec. The MCP server adapts to the API, never the other way round.
 - Out: how agents use the MCP server — belongs to `MCP`.
 
 ## Design
