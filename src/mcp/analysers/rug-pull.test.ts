@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { unusedModel } from '../../../test/fake-model.js';
 import { loadAdaptContextFixture } from '../../../test/fixtures.js';
 import { type AdaptContext, computeSignals, findingId } from '../index.js';
 import { createRugPullAnalyser } from './rug-pull.js';
@@ -7,7 +8,7 @@ const clock = () => new Date('2026-10-01T00:00:00.000Z');
 
 const contextWithMcp = (mcp: string) => loadAdaptContextFixture({ mcp, config: 'healthy', logs: 'healthy' });
 
-const analyse = (ctx: AdaptContext) => createRugPullAnalyser().analyse(ctx, computeSignals(ctx.events), { clock });
+const analyse = (ctx: AdaptContext) => createRugPullAnalyser().analyse(ctx, computeSignals(ctx.events), { clock, model: unusedModel() });
 
 describe('rug-pull', () => {
   it('analyse_changedTool_isCriticalWithOneLinePerField', async () => {

@@ -1,0 +1,11 @@
+{
+  "findings": [
+    {
+      "target": "cancel_order",
+      "urgency": "low",
+      "title": "cancel_order is missing a description",
+      "evidence": [{ "source": "tools", "ref": "cancel_order", "detail": "no description" }],
+      "suggestion": "Describe what cancel_order does."
+    }
+  ]
+}

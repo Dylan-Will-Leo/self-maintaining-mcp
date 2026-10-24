@@ -33,14 +33,14 @@ Send every failed model step to a dead letter queue, with enough to inspect and 
 
 ## Definition of done
 
-- [ ] Tests written first (TDD) and passing
-- [ ] Invalid output after the repair call writes one dead letter, lists it in `deadLetters`, and keeps the rule findings
-- [ ] A model call that throws writes a dead letter with no `output`
-- [ ] A secret-shaped value in model output is redacted in the dead letter, and output over 4,000 characters is truncated
-- [ ] A valid run writes no dead letter
-- [ ] `renderReport` shows the `## Dead letters` section only when there are any
-- [ ] Typecheck, lint and tests pass
-- [ ] Dead letter added to the glossary in `plans/OVERVIEW.md`, and `AdaptReport`, `RunAdaptDeps` and the design section updated in `plans/MCP/OVERVIEW.md`
+- [x] Tests written first (TDD) and passing
+- [x] Invalid output after the repair call writes one dead letter, lists it in `deadLetters`, and keeps the rule findings
+- [x] A model call that throws writes a dead letter with no `output`
+- [x] A secret-shaped value in model output is redacted in the dead letter, and output over 4,000 characters is truncated
+- [x] A valid run writes no dead letter
+- [x] `renderReport` shows the `## Dead letters` section only when there are any
+- [x] Typecheck, lint and tests pass
+- [x] Dead letter added to the glossary in `plans/OVERVIEW.md`, and `AdaptReport`, `RunAdaptDeps` and the design section updated in `plans/MCP/OVERVIEW.md`
 
 ## Out of scope
 

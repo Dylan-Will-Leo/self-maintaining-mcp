@@ -1,0 +1,10 @@
+{
+  "findings": [
+    {
+      "target": "fetch_orders",
+      "urgency": "medium",
+      "title": "fetch_orders duplicates list_orders",
+      "evidence": [{ "source": "tools", "ref": "fetch_orders, list_orders", "detail": "same inputs and output" }]
+    }
+  ]
+}

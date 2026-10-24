@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "target": "support-bot",
+      "urgency": "high",
+      "title": "support-bot's spike looks like scraping",
+      "evidence": [
+        {
+          "source": "logs",
+          "ref": "support-bot 2026-09-20T14",
+          "detail": "252 calls in one hour, almost all get_order on consecutive order ids"
+        }
+      ],
+      "suggestion": "Check whether support-bot's key leaked and rotate it. Add a per-user rate limit on get_order."
+    }
+  ]
+}

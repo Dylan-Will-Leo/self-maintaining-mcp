@@ -22,27 +22,27 @@ Add the phase 3 analysers to the default list, and run the end-to-end matrix wit
   | `mcp` | `config` | `logs` | Expected findings (`analyser` `method` → target) |
   |---|---|---|---|
   | `healthy` | `healthy` | `chained-calls` | `chaining-patterns` rules and model → `list_orders → get_order → create_refund` |
-  | `healthy` | `healthy` | `unknown-tool` | `missing-tools` rules and model → `cancel_order` |
+  | `healthy` | `healthy` | `unknown-tool` | `missing-tools` model → `cancel_order` |
   | `healthy` | `healthy` | `usage-spike` | `usage-anomaly` rules and model → `support-bot` |
   | `healthy` | `healthy` | `overused-tool` | `overused-tools` rules and model → `get_order` |
   | `healthy` | `healthy` | `confused-agent` | `tool-confusion` rules and model → `get_order` |
   | `poisoned-description` | `healthy` | `healthy` | `prompt-injection` rules and model → `get_order`, `rug-pull` → `get_order` |
   | `injectable-tool` | `healthy` | `healthy` | Written out in the test: `input-injection` rules and model → `export_orders`, plus the `rug-pull` and `unused-tools` findings the added tool causes |
-  | `poorly-labelled` | `healthy` | `healthy` | Phase 2's eight findings, plus `tool-naming` rules and model → `data`, and `tool-overlap` rules and model → `fetch_orders` |
+  | `poorly-labelled` | `healthy` | `healthy` | Phase 2's eight findings, plus `tool-naming` model → `data`, and `tool-overlap` model → `fetch_orders` |
 
 - The `injectable-tool` row loads `withSource: true`.
-- `healthy` makes exactly one model call per hybrid analyser, and gives zero findings and zero dead letters.
-- A run with one analyser's `-malformed` fixture keeps its rule findings and every other analyser's findings, and writes one dead letter (`it.each` over the hybrid analysers).
+- `healthy` makes exactly one model call per analyser with a model step, hybrid or model only, and gives zero findings and zero dead letters.
+- A run with one analyser's `-malformed` fixture keeps its rule findings, if it has rules, and every other analyser's findings, and writes one dead letter (`it.each` over the analysers with a model step).
 - A `withSource: true` run: no prompt from a non-security analyser contains source text. Read it from the fake model's recorded calls.
 - Replace the demo case with one that mixes the three phases: `poisoned-description` + `weak-api-keys` + `chained-calls`, with `chaining-patterns` malformed so the report shows a dead letter. Update its inline snapshot.
 
 ## Definition of done
 
-- [ ] Tests written first (TDD) and passing for every matrix row
-- [ ] `phase3Analysers()` and `defaultAnalysers()` exported from `src/mcp/index.ts`
-- [ ] `healthy` makes one model call per hybrid analyser, and gives no findings and no dead letters
-- [ ] Malformed output for each hybrid analyser keeps its rule findings and writes one dead letter
-- [ ] No non-security prompt contains source
-- [ ] The new demo report is committed as an inline snapshot, with no working injection or secret in it
-- [ ] Typecheck, lint and tests pass
-- [ ] Plan step 9 links point at the archived tickets, and the phase 3 rows match what was built
+- [x] Tests written first (TDD) and passing for every matrix row
+- [x] `phase3Analysers()` and `defaultAnalysers()` exported from `src/mcp/index.ts`
+- [x] `healthy` makes one model call per analyser with a model step, and gives no findings and no dead letters
+- [x] Malformed output for each analyser with a model step keeps its rule findings and writes one dead letter
+- [x] No non-security prompt contains source
+- [x] The new demo report is committed as an inline snapshot, with no working injection or secret in it
+- [x] Typecheck, lint and tests pass
+- [x] Plan step 9 links point at the archived tickets, and the phase 3 rows match what was built

@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "target": "fetch_orders",
+      "urgency": "medium",
+      "title": "fetch_orders duplicates list_orders",
+      "evidence": [
+        {
+          "source": "tools",
+          "ref": "fetch_orders, list_orders",
+          "detail": "both list orders filtered by status with limit and cursor paging, and both are read-only"
+        }
+      ],
+      "suggestion": "Merge fetch_orders into list_orders, keeping fetch_orders' field descriptions, then remove fetch_orders."
+    }
+  ]
+}

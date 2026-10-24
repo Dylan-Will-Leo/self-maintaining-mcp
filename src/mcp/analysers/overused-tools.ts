@@ -1,7 +1,10 @@
 import type { Analyser } from '../analyser.js';
-import type { Evidence, Finding } from '../finding.js';
+import { canonicalJson } from '../canonical-json.js';
+import type { Evidence, RuleFinding } from '../finding.js';
 import { findingId } from '../finding-id.js';
+import { OVERUSED_TOOLS_PROMPT } from '../prompts/overused-tools.js';
 import type { Signals } from '../signals.js';
+import { calledTools, toolDefinitions } from './called-tools.js';
 
 export type OverusedToolsThresholds = {
   readonly minCalls?: number;
@@ -19,7 +22,7 @@ export function createOverusedToolsAnalyser({ minCalls = 50, share = 0.75, repea
       if (totalCalls < minCalls) return Promise.resolve([]);
       const repeats = repeatedCalls(signals);
 
-      const findings = ctx.tools.flatMap((tool): Finding[] => {
+      const findings = ctx.tools.flatMap((tool): RuleFinding[] => {
         const calls = signals.tools.get(tool.name)?.calls ?? 0;
         if (calls === 0) return [];
         const toolShare = calls / totalCalls;
@@ -62,6 +65,23 @@ export function createOverusedToolsAnalyser({ minCalls = 50, share = 0.75, repea
         ];
       });
       return Promise.resolve(findings);
+    },
+    modelStep: {
+      prompt: OVERUSED_TOOLS_PROMPT,
+      targetKind: 'tool',
+      input: (ctx, signals) => {
+        const repeats = repeatedCalls(signals);
+        const totalCalls = ctx.events.length;
+        const usage = Object.fromEntries(
+          calledTools(ctx, signals).map((tool) => {
+            const calls = signals.tools.get(tool.name)?.calls ?? 0;
+            const toolRepeats = repeats.get(tool.name) ?? 0;
+            return [tool.name, { calls, share: calls / totalCalls, repeats: toolRepeats, repeatRate: toolRepeats / calls }];
+          }),
+        );
+        return { tools: toolDefinitions(calledTools(ctx, signals)), usage: canonicalJson({ totalCalls, tools: usage }) };
+      },
+      targets: (ctx, signals) => new Set(calledTools(ctx, signals).map((tool) => tool.name)),
     },
   };
 }

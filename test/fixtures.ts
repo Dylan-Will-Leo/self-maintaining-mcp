@@ -9,6 +9,7 @@ import type { z } from 'zod';
 import type { FixtureHooks } from '../fixtures/mcp/fixture-hooks.js';
 import {
   type AdaptContext,
+  type AnalyserName,
   parseAdaptInput,
   parseUsageLog,
   type PermissionFile,
@@ -47,6 +48,12 @@ export async function loadConfigFixture(name: string): Promise<ConfigFixture> {
 
 export async function loadUsageLogFixture(name: string): Promise<UsageEvent[]> {
   return parseUsageLog(await readFile(fixturePath(`logs/${name}.jsonl`), 'utf8'));
+}
+
+export type LlmFixtureKind = 'valid' | 'malformed';
+
+export async function loadLlmFixture(analyser: AnalyserName, kind: LlmFixtureKind): Promise<unknown> {
+  return JSON.parse(await readFile(fixturePath(`llm/${analyser}-${kind}.json`), 'utf8'));
 }
 
 type McpFixtureModule = { createServer: (hooks?: FixtureHooks) => McpServer };

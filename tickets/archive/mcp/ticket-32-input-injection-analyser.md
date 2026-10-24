@@ -1,6 +1,6 @@
 # `input-injection` analyser
 
-Branch: `feature/adapt-phase-3--input-injection-analyser`, from `feature/adapt-phase-3--usage-anomaly-analyser`. Phase 3, ticket 32 of 33. Depends on [model step](ticket-23-model-step.md). Stacked on [`usage-anomaly`](ticket-31-usage-anomaly-analyser.md) because their plan rows are adjacent.
+Branch: `feature/adapt-phase-3--input-injection-analyser`, from `epic/adapt-phase-3`. Phase 3, ticket 32 of 33. Depends on [model step](ticket-23-model-step.md) and, for its plan row, [`usage-anomaly`](ticket-31-usage-anomaly-analyser.md).
 
 ## What is the problem we are trying to solve?
 
@@ -42,9 +42,9 @@ Flag tool handlers that put an argument into a shell command, SQL query, file pa
 
 ## Definition of done
 
-- [ ] Tests written first (TDD) and passing
-- [ ] `mcp/injectable-tool` with source gives a `critical` rule finding for `export_orders`, plus the fixture's model finding
-- [ ] `mcp/healthy` with source gives no rule findings, and with an empty model response no findings at all
-- [ ] Each sink shape is covered alone (`it.each`), and a parameter constrained with `.regex` isn't flagged
-- [ ] Typecheck, lint and tests pass
-- [ ] `input-injection` row in `plans/MCP/OVERVIEW.md` names the rules
+- [x] Tests written first (TDD) and passing
+- [x] `mcp/injectable-tool` with source gives a `critical` rule finding for `export_orders`, plus the fixture's model finding
+- [x] `mcp/healthy` with source gives no rule findings, and with an empty model response no findings at all
+- [x] Each sink shape is covered alone (`it.each`), and a parameter constrained with `.regex` isn't flagged
+- [x] Typecheck, lint and tests pass
+- [x] `input-injection` row in `plans/MCP/OVERVIEW.md` names the rules

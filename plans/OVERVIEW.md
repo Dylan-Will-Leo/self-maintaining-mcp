@@ -22,3 +22,4 @@ A team of AI agents that maintains, improves and optimises MCP servers and integ
 | Urgency | How soon a finding should be acted on: `critical`, `high`, `medium` or `low` |
 | Adapt report | The output of one adapt run: all findings for one server and time window |
 | Rug pull | A tool whose definition changes after users approved it |
+| Dead letter | A failed rules or model step of one analyser, kept with its reason, and for a model step its attempts and redacted output, so it can be inspected and rerun. `DeadLetter`, written to a `DeadLetterSink` |

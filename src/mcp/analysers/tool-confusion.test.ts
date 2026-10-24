@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { loadAdaptContextFixture } from '../../../test/fixtures.js';
-import { type AdaptContext, computeSignals, findingId, type UsageEvent } from '../index.js';
+import { createFakeModel, unusedModel } from '../../../test/fake-model.js';
+import { loadAdaptContextFixture, loadLlmFixture } from '../../../test/fixtures.js';
+import { type AdaptContext, computeSignals, createMemoryDeadLetterSink, findingId, runAdapt, type UsageEvent } from '../index.js';
 import { createToolConfusionAnalyser, type ToolConfusionThresholds } from './tool-confusion.js';
 
 const clock = () => new Date('2026-10-01T00:00:00.000Z');
@@ -8,7 +9,7 @@ const clock = () => new Date('2026-10-01T00:00:00.000Z');
 const contextWithLogs = (logs: string) => loadAdaptContextFixture({ mcp: 'healthy', config: 'healthy', logs });
 
 const analyse = (ctx: AdaptContext, thresholds?: ToolConfusionThresholds) =>
-  createToolConfusionAnalyser(thresholds).analyse(ctx, computeSignals(ctx.events), { clock });
+  createToolConfusionAnalyser(thresholds).analyse(ctx, computeSignals(ctx.events), { clock, model: unusedModel() });
 
 const anEvent = (overrides: Partial<UsageEvent> = {}): UsageEvent => ({
   ts: '2026-09-10T10:00:00.000Z',
@@ -90,5 +91,53 @@ describe('tool-confusion', () => {
     ['ConfusedRateBelow', { confusedRate: 0.29 }, 1],
   ])('analyse_custom%s_isRespected', async (_, thresholds, count) => {
     expect(await analyse(await contextWithLogs('confused-agent'), thresholds)).toHaveLength(count);
+  });
+});
+
+describe('tool-confusion model step', () => {
+  async function run(ctx: AdaptContext, response?: unknown) {
+    const model = createFakeModel(response === undefined ? {} : { 'tool-confusion': response });
+    const deadLetters = createMemoryDeadLetterSink();
+    const report = await runAdapt(ctx, { analysers: [createToolConfusionAnalyser()], clock, model, deadLetters });
+    const prompt = model.callsFor('tool-confusion')[0]?.messages.map((m) => m.text).join('\n') ?? '';
+    return { report, deadLetters: deadLetters.deadLetters, prompt };
+  }
+
+  it('runAdapt_confusedAgentWithValidResponse_keepsRuleFindingAndAddsModelFinding', async () => {
+    const ctx = await contextWithLogs('confused-agent');
+    const rules = await analyse(ctx);
+
+    const { report } = await run(ctx, await loadLlmFixture('tool-confusion', 'valid'));
+
+    const target = { kind: 'tool', name: 'get_order' } as const;
+    const modelId = findingId('tool-confusion', target, 'model');
+    expect(report.findings.filter((f) => f.method === 'rules')).toEqual(rules.map((f) => ({ ...f, method: 'rules', related: [modelId] })));
+    expect(report.findings.filter((f) => f.method === 'model')).toEqual([
+      expect.objectContaining({ id: modelId, target, title: "get_order's orderId format misleads agents", related: [findingId('tool-confusion', target)] }),
+    ]);
+  });
+
+  it('runAdapt_healthyWithEmptyResponse_givesNoFindings', async () => {
+    const { report, deadLetters } = await run(await contextWithLogs('healthy'));
+
+    expect(report.findings).toEqual([]);
+    expect(deadLetters).toEqual([]);
+  });
+
+  it('runAdapt_malformedResponse_keepsRuleFindingAndDeadLettersTheStep', async () => {
+    const ctx = await contextWithLogs('confused-agent');
+
+    const { report, deadLetters } = await run(ctx, await loadLlmFixture('tool-confusion', 'malformed'));
+
+    expect(report.findings.map((f) => f.method)).toEqual(['rules']);
+    expect(deadLetters).toEqual([expect.objectContaining({ analyser: 'tool-confusion' })]);
+  });
+
+  it('runAdapt_confusedAgent_promptHoldsToolDefinitionsSignalsAndRuleFindings', async () => {
+    const { prompt } = await run(await contextWithLogs('confused-agent'));
+
+    expect(prompt).toMatch(/<data name="tools">\n.*"name":"get_order"/);
+    expect(prompt).toMatch(/<data name="usage">\n.*"get_order":\{.*"toolErrors":\d+/);
+    expect(prompt).toMatch(/<data name="rule_findings">\n.*get_order/);
   });
 });
