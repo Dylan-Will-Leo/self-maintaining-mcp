@@ -1,9 +1,7 @@
-import type { AdaptReport } from './adapt-report.js';
+import type { AdaptReport, ReportDeadLetter } from './adapt-report.js';
 import type { Finding, Urgency } from './finding.js';
 
 const URGENCIES: readonly Urgency[] = ['critical', 'high', 'medium', 'low'];
-
-const DEAD_LETTERS_NOTE = 'These model steps failed, so the report is missing their model findings. Rule findings from those analysers are still listed above.';
 
 export function renderReport(report: AdaptReport): string {
   const sections = URGENCIES.flatMap((urgency) => {
@@ -11,13 +9,13 @@ export function renderReport(report: AdaptReport): string {
     return findings.length === 0 ? [] : [[`## ${capitalise(urgency)}`, ...findings.map(renderFinding)].join('\n\n')];
   });
   const skipped = report.skipped.map((s) => `- \`${s.analyser}\`: ${escapeHtml(s.reason)}`);
-  const deadLetters = report.deadLetters.map((d) => `- \`${d.analyser}\` \`${d.id}\`: ${escapeHtml(d.reason)}`);
+  const deadLetters = report.deadLetters.map(renderDeadLetter);
 
   return [
     [`# Adapt report: ${escapeHtml(report.server)}`, summary(report)].join('\n'),
     ...(sections.length === 0 ? ['No findings.'] : sections),
     ...(skipped.length === 0 ? [] : [['## Skipped', ...skipped].join('\n')]),
-    ...(deadLetters.length === 0 ? [] : [['## Dead letters', DEAD_LETTERS_NOTE, ...deadLetters].join('\n')]),
+    ...(deadLetters.length === 0 ? [] : [['## Dead letters', ...deadLetters].join('\n')]),
   ]
     .join('\n\n')
     .concat('\n');
@@ -47,6 +45,11 @@ function renderFinding(finding: Finding): string {
       ? []
       : [`Related: ${finding.related.map((id) => `\`${escapeHtml(id)}\``).join(', ')}`]),
   ].join('\n');
+}
+
+function renderDeadLetter({ analyser, method, id, reason }: ReportDeadLetter): string {
+  const missing = method === 'rules' ? 'rule findings are missing' : 'model findings are missing';
+  return `- \`${analyser}\` · ${method} · \`${escapeHtml(id)}\`: ${missing}. Reason: ${escapeHtml(reason)}`;
 }
 
 const capitalise = (word: string): string => word.charAt(0).toUpperCase() + word.slice(1);

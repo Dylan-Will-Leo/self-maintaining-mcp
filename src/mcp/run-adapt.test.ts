@@ -136,6 +136,16 @@ describe('runAdapt', () => {
     expect(analyse).not.toHaveBeenCalled();
     expect(report.findings).toEqual([]);
     expect(report.skipped).toEqual([{ analyser: 'unused-tools', reason: 'does not apply' }]);
+    expect(report.deadLetters).toEqual([]);
+  });
+
+  it('runAdapt_appliesToThrows_deadLettersAsRules', async () => {
+    const analyser = anAnalyser({ appliesTo: () => { throw new Error('no tools'); } });
+
+    const report = await runAdapt(await healthyContext(), { analysers: [analyser], clock, model: unusedModel(), deadLetters: createMemoryDeadLetterSink() });
+
+    expect(report.skipped).toEqual([]);
+    expect(report.deadLetters).toEqual([{ analyser: 'unused-tools', method: 'rules', id: expect.any(String), reason: 'no tools' }]);
   });
 
   it('runAdapt_withSource_passesSourceToSecurityAnalysersOnly', async () => {
@@ -171,14 +181,15 @@ describe('runAdapt', () => {
     ['ReturnsInvalidFinding', analyserWithFindings('rug-pull', aFinding({ analyser: 'rug-pull', category: 'security', confidence: 2 })), /^invalid finding/],
     ['ReturnsFindingUnderAnotherName', analyserWithFindings('rug-pull', aFinding({ analyser: 'unused-tools', category: 'security' })), /^finding from unused-tools/],
     ['ReturnsFindingWithAnotherCategory', anAnalyser({ name: 'rug-pull', category: 'security', analyse: () => Promise.resolve([aFinding({ analyser: 'rug-pull', category: 'optimisation' })]) }), /^finding with category optimisation/],
-  ])('runAdapt_analyserThat%s_isSkippedAndOthersKept', async (_, bad, reason) => {
+  ])('runAdapt_analyserThat%s_deadLettersAsRulesAndOthersKept', async (_, bad, reason) => {
     const good = analyserWithFindings('unused-tools', aFinding());
     const kept = analyserWithFindings('tool-performance', aFinding({ analyser: 'tool-performance', target: { kind: 'tool', name: 'list_orders' } }));
 
     const report = await runAdapt(await healthyContext(), { analysers: [good, bad, kept], clock, model: unusedModel(), deadLetters: createMemoryDeadLetterSink() });
 
     expect(report.findings.map((f) => f.analyser).sort()).toEqual(['tool-performance', 'unused-tools']);
-    expect(report.skipped).toEqual([{ analyser: 'rug-pull', reason: expect.stringMatching(reason) }]);
+    expect(report.deadLetters).toEqual([{ analyser: 'rug-pull', method: 'rules', id: expect.any(String), reason: expect.stringMatching(reason) }]);
+    expect(report.skipped).toEqual([]);
   });
 
   it('runAdapt_oneBadFinding_dropsAllFindingsOfThatAnalyser', async () => {
@@ -191,7 +202,7 @@ describe('runAdapt', () => {
     const report = await runAdapt(await healthyContext(), { analysers: [analyser], clock, model: unusedModel(), deadLetters: createMemoryDeadLetterSink() });
 
     expect(report.findings).toEqual([]);
-    expect(report.skipped).toEqual([{ analyser: 'unused-tools', reason: expect.stringMatching(/^invalid finding/) }]);
+    expect(report.deadLetters).toEqual([{ analyser: 'unused-tools', method: 'rules', id: expect.any(String), reason: expect.stringMatching(/^invalid finding/) }]);
   });
 
   it('runAdapt_findingsWithSameId_areMerged', async () => {
@@ -275,9 +286,13 @@ describe('runAdapt', () => {
     ]);
   });
 
-  it('runAdapt_withFindingsAndSkipped_returnsReportMatchingSchema', async () => {
+  it('runAdapt_withFindingsNotApplicableAndFailed_returnsReportMatchingSchema', async () => {
     const report = await runAdapt(await healthyContext(), {
-      analysers: [analyserWithFindings('unused-tools', aFinding()), anAnalyser({ name: 'rug-pull', appliesTo: () => false })],
+      analysers: [
+        analyserWithFindings('unused-tools', aFinding()),
+        anAnalyser({ name: 'rug-pull', appliesTo: () => false }),
+        anAnalyser({ name: 'tool-performance', analyse: () => Promise.reject(new Error('boom')) }),
+      ],
       clock,
       model: unusedModel(),
       deadLetters: createMemoryDeadLetterSink(),

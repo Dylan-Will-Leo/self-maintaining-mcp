@@ -197,6 +197,18 @@ describe('runAdapt end to end', () => {
     expect(deadLetters).toEqual([]);
   });
 
+  it('runAdapt_healthy_deadLettersNothingAndSkipsOnlyWhatDoesNotApply', async () => {
+    const { report } = await run(healthy);
+
+    expect(report.deadLetters).toEqual([]);
+    expect(report.skipped).toEqual([
+      { analyser: 'expired-permissions', reason: 'does not apply' },
+      { analyser: 'secret-exposure', reason: 'does not apply' },
+      { analyser: 'input-injection', reason: 'does not apply' },
+    ]);
+    expect(renderReport(report)).not.toContain('## Dead letters');
+  });
+
   it('runAdapt_healthyWithSource_makesOneModelCallPerAnalyserWithAModelStepAndFindsNothing', async () => {
     const { report, model, deadLetters } = await run({ ...healthy, withSource: true });
 
@@ -214,7 +226,7 @@ describe('runAdapt end to end', () => {
 
     expect(triples(report)).toEqual(triples(valid.report).filter(([analyser, method]) => !(analyser === name && method === 'model')));
     expect(deadLetters.map((d) => d.analyser)).toEqual([name]);
-    expect(report.deadLetters).toEqual([{ analyser: name, id: deadLetters[0]?.id, reason: deadLetters[0]?.reason }]);
+    expect(report.deadLetters).toEqual([{ analyser: name, method: 'model', id: deadLetters[0]?.id, reason: deadLetters[0]?.reason }]);
   });
 
   it('runAdapt_withSource_noNonSecurityPromptContainsSource', async () => {
@@ -288,8 +300,7 @@ describe('runAdapt end to end', () => {
       - \`input-injection\`: does not apply
 
       ## Dead letters
-      These model steps failed, so the report is missing their model findings. Rule findings from those analysers are still listed above.
-      - \`chaining-patterns\` \`78497d60a84df570\`: invalid output: target delete_order → get_order → list_orders is not one of the allowed targets
+      - \`chaining-patterns\` · model · \`b66cf017a43dd8da\`: model findings are missing. Reason: invalid output: target delete_order → get_order → list_orders is not one of the allowed targets
       "
     `);
   });

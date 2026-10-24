@@ -12,8 +12,11 @@ import {
 
 const FAKE_KEY = 'sk-or-fake-0000000000000000';
 
-const aDeadLetterInput = (overrides: Partial<DeadLetterInput> = {}): DeadLetterInput => ({
+type ModelDeadLetterInput = Extract<DeadLetterInput, { method: 'model' }>;
+
+const aDeadLetterInput = (overrides: Partial<ModelDeadLetterInput> = {}): ModelDeadLetterInput => ({
   analyser: 'tool-naming',
+  method: 'model',
   server: 'orders',
   window: { from: '2026-09-01T00:00:00Z', to: '2026-09-30T23:59:59Z' },
   generatedAt: '2026-10-01T00:00:00.000Z',
@@ -29,6 +32,28 @@ describe('createDeadLetter', () => {
 
     expect(deadLetter).toEqual({ id: expect.stringMatching(/^[0-9a-f]{16}$/), ...aDeadLetterInput() });
     expect(DeadLetterSchema.parse(deadLetter)).toEqual(deadLetter);
+  });
+
+  it('createDeadLetter_rulesFailure_hasNoAttemptsOrOutputAndMatchesSchema', () => {
+    const { analyser, server, window, generatedAt } = aDeadLetterInput();
+
+    const deadLetter = createDeadLetter({ analyser, method: 'rules', server, window, generatedAt, reason: 'boom' });
+
+    expect(deadLetter).toEqual({ id: expect.stringMatching(/^[0-9a-f]{16}$/), analyser, method: 'rules', server, window, generatedAt, reason: 'boom' });
+    expect(DeadLetterSchema.parse(deadLetter)).toEqual(deadLetter);
+  });
+
+  it('createDeadLetter_rulesFailureWithAttempts_isRejectedBySchema', () => {
+    const { analyser, server, window, generatedAt } = aDeadLetterInput();
+    const deadLetter = createDeadLetter({ analyser, method: 'rules', server, window, generatedAt, reason: 'boom' });
+
+    expect(DeadLetterSchema.safeParse({ ...deadLetter, attempts: 1 }).success).toBe(false);
+  });
+
+  it('createDeadLetter_sameStepOtherMethod_changesId', () => {
+    const { analyser, server, window, generatedAt, reason } = aDeadLetterInput();
+
+    expect(createDeadLetter({ analyser, method: 'rules', server, window, generatedAt, reason }).id).not.toBe(createDeadLetter(aDeadLetterInput()).id);
   });
 
   it.each([
@@ -62,9 +87,9 @@ describe('createDeadLetter', () => {
   });
 
   it('createDeadLetter_noOutput_hasNoOutputField', () => {
-    const { analyser, server, window, generatedAt, reason, attempts } = aDeadLetterInput();
+    const { analyser, method, server, window, generatedAt, reason, attempts } = aDeadLetterInput();
 
-    expect(createDeadLetter({ analyser, server, window, generatedAt, reason, attempts })).not.toHaveProperty('output');
+    expect(createDeadLetter({ analyser, method, server, window, generatedAt, reason, attempts })).not.toHaveProperty('output');
   });
 });
 

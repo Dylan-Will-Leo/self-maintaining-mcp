@@ -132,11 +132,14 @@ describe('renderReport', () => {
     `);
   });
 
-  it('renderReport_withDeadLetters_listsThemAfterSkipped', () => {
+  it('renderReport_withDeadLetters_listsEachMethodAndWhatIsMissingAfterSkipped', () => {
     const report: AdaptReport = {
       ...reportWith(aFinding()),
       skipped: [{ analyser: 'mcp-oauth', reason: 'does not apply' }],
-      deadLetters: [{ analyser: 'tool-naming', id: '0123456789abcdef', reason: 'invalid output: target <x> is not one of the allowed targets' }],
+      deadLetters: [
+        { analyser: 'tool-naming', method: 'rules', id: 'fedcba9876543210', reason: 'boom' },
+        { analyser: 'tool-naming', method: 'model', id: '0123456789abcdef', reason: 'invalid output: target <x> is not one of the allowed targets' },
+      ],
     };
 
     expect(renderReport(report).split('## Skipped')[1]).toMatchInlineSnapshot(`
@@ -144,14 +147,17 @@ describe('renderReport', () => {
       - \`mcp-oauth\`: does not apply
 
       ## Dead letters
-      These model steps failed, so the report is missing their model findings. Rule findings from those analysers are still listed above.
-      - \`tool-naming\` \`0123456789abcdef\`: invalid output: target &lt;x&gt; is not one of the allowed targets
+      - \`tool-naming\` · rules · \`fedcba9876543210\`: rule findings are missing. Reason: boom
+      - \`tool-naming\` · model · \`0123456789abcdef\`: model findings are missing. Reason: invalid output: target &lt;x&gt; is not one of the allowed targets
       "
     `);
   });
 
-  it('renderReport_noDeadLetters_hasNoDeadLettersSection', () => {
-    expect(renderReport(reportWith(aFinding()))).not.toContain('## Dead letters');
+  it('renderReport_nothingSkippedOrDeadLettered_hasNeitherSection', () => {
+    const markdown = renderReport(reportWith(aFinding()));
+
+    expect(markdown).not.toContain('## Skipped');
+    expect(markdown).not.toContain('## Dead letters');
   });
 
   it('renderReport_findingsInSomeUrgencies_omitsEmptySectionsAndCountsOnlyPresentOnes', () => {
