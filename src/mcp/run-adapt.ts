@@ -1,17 +1,32 @@
+import type { BaseChatModel } from '@langchain/core/language_models/chat_models';
 import { z } from 'zod';
 import type { AdaptContext } from './adapt-context.js';
 import type { AdaptReport } from './adapt-report.js';
 import type { Analyser, AnalyserDeps } from './analyser.js';
 import { canonicalJson } from './canonical-json.js';
 import type { Clock } from './clock.js';
-import { type Finding, FindingSchema, type Urgency } from './finding.js';
+import { type Finding, type RuleFinding, RuleFindingSchema, type Urgency } from './finding.js';
+import { createDeadLetter, type DeadLetterInput, type DeadLetterSink } from './dead-letter.js';
+import { errorReason } from './error-reason.js';
 import { InvalidAdaptInput } from './invalid-adapt-input.js';
+import { type ModelStepFailure, runModelStep } from './model-step.js';
 import { computeSignals, type Signals } from './signals.js';
 
-export type RunAdaptDeps = { readonly analysers: readonly Analyser[]; readonly clock: Clock };
+export type RunAdaptDeps = {
+  readonly analysers: readonly Analyser[];
+  readonly clock: Clock;
+  readonly model: BaseChatModel;
+  readonly deadLetters: DeadLetterSink;
+};
 
-type Skipped = AdaptReport['skipped'][number];
-type AnalyserOutcome = { readonly findings: readonly Finding[] } | { readonly skipped: Skipped };
+type AnalyserOutcome = {
+  readonly analyser: Analyser;
+  readonly findings: readonly Finding[];
+  readonly skipped?: string;
+  readonly rulesFailure?: string;
+  readonly modelFailure?: ModelStepFailure & { readonly promptVersion: number };
+};
+type RulesOutcome = { readonly findings: readonly RuleFinding[] } | { readonly failure: string };
 
 const URGENCY_RANK: Readonly<Record<Urgency, number>> = { critical: 0, high: 1, medium: 2, low: 3 };
 
@@ -25,56 +40,77 @@ export async function runAdapt(ctx: AdaptContext, deps: RunAdaptDeps): Promise<A
     const ts = Date.parse(e.ts);
     return ts >= from && ts <= to;
   });
+  const generatedAt = deps.clock().toISOString();
   const inWindow: AdaptContext = { ...ctx, events };
   const signals = computeSignals(events);
-  const analyserDeps: AnalyserDeps = { clock: deps.clock };
+  const analyserDeps: AnalyserDeps = { clock: deps.clock, model: deps.model };
 
   const outcomes = await Promise.all(
     deps.analysers.map((analyser) =>
       runAnalyser(analyser, contextFor(analyser, inWindow), signals, analyserDeps).catch(
-        (error: unknown): AnalyserOutcome => skip(analyser, errorReason(error)),
+        (error: unknown): AnalyserOutcome => ({ analyser, findings: [], rulesFailure: errorReason(error) }),
       ),
     ),
   );
 
+  const step = { server: ctx.config.name, window: ctx.window, generatedAt };
+  const deadLetters = outcomes
+    .flatMap(({ analyser, rulesFailure, modelFailure }): DeadLetterInput[] => [
+      ...(rulesFailure === undefined ? [] : [{ analyser: analyser.name, method: 'rules' as const, ...step, reason: rulesFailure }]),
+      ...(modelFailure === undefined ? [] : [{ analyser: analyser.name, method: 'model' as const, ...step, ...modelFailure }]),
+    ])
+    .sort(byAnalyserThenMethod)
+    .map(createDeadLetter);
+  for (const deadLetter of deadLetters) await deps.deadLetters.write(deadLetter);
+
   return {
     server: ctx.config.name,
-    generatedAt: deps.clock().toISOString(),
+    generatedAt,
     window: ctx.window,
-    findings: withRelated(merge(outcomes.flatMap((o) => ('findings' in o ? o.findings : []))).sort(byPriority)),
-    skipped: outcomes.flatMap((o) => ('skipped' in o ? [o.skipped] : [])),
+    findings: withRelated(merge(outcomes.flatMap((o) => o.findings)).sort(byPriority)),
+    skipped: outcomes.flatMap((o) => (o.skipped === undefined ? [] : [{ analyser: o.analyser.name, reason: o.skipped }])),
+    deadLetters: deadLetters.map(({ analyser, method, id, reason }) => ({ analyser, method, id, reason })),
   };
 }
 
-async function runAnalyser(
-  analyser: Analyser,
-  ctx: AdaptContext,
-  signals: Signals,
-  deps: AnalyserDeps,
-): Promise<AnalyserOutcome> {
-  if (!analyser.appliesTo(ctx)) return skip(analyser, 'does not apply');
-  return validate(analyser, await analyser.analyse(ctx, signals, deps));
+async function runAnalyser(analyser: Analyser, ctx: AdaptContext, signals: Signals, deps: AnalyserDeps): Promise<AnalyserOutcome> {
+  if (!analyser.appliesTo(ctx)) return { analyser, findings: [], skipped: 'does not apply' };
+  const rules = await runRules(analyser, ctx, signals, deps);
+  const ruleFindings = 'findings' in rules ? rules.findings.map((f): Finding => ({ ...f, method: 'rules' })) : [];
+  const rulesOutcome = { analyser, findings: ruleFindings, ...('failure' in rules ? { rulesFailure: rules.failure } : {}) };
+  if (analyser.modelStep === undefined) return rulesOutcome;
+
+  const run = { analyser, step: analyser.modelStep, ctx, signals, ruleFindings: 'findings' in rules ? rules.findings : [] };
+  const model = await runModelStep(run, deps.model);
+  return 'failure' in model
+    ? { ...rulesOutcome, modelFailure: { ...model.failure, promptVersion: analyser.modelStep.prompt.version } }
+    : { ...rulesOutcome, findings: [...ruleFindings, ...model.findings] };
 }
 
-const skip = (analyser: Analyser, reason: string): AnalyserOutcome => ({ skipped: { analyser: analyser.name, reason } });
+async function runRules(analyser: Analyser, ctx: AdaptContext, signals: Signals, deps: AnalyserDeps): Promise<RulesOutcome> {
+  try {
+    return validate(analyser, await analyser.analyse(ctx, signals, deps));
+  } catch (error) {
+    return { failure: errorReason(error) };
+  }
+}
 
 function contextFor(analyser: Analyser, ctx: AdaptContext): AdaptContext {
   const { source, ...withoutSource } = ctx;
   return analyser.category === 'security' || source === undefined ? ctx : withoutSource;
 }
 
-// Analysers are trusted code, but phase 3 ones relay model output, so every finding is parsed.
-function validate(analyser: Analyser, raw: readonly unknown[]): AnalyserOutcome {
-  const findings: Finding[] = [];
+function validate(analyser: Analyser, raw: readonly unknown[]): RulesOutcome {
+  const findings: RuleFinding[] = [];
   for (const candidate of raw) {
-    const parsed = FindingSchema.safeParse(candidate);
-    if (!parsed.success) return skip(analyser, `invalid finding: ${z.prettifyError(parsed.error)}`);
+    const parsed = RuleFindingSchema.safeParse(candidate);
+    if (!parsed.success) return { failure: `invalid finding: ${z.prettifyError(parsed.error)}` };
     const finding = parsed.data;
     if (finding.analyser !== analyser.name) {
-      return skip(analyser, `finding from ${finding.analyser}, expected ${analyser.name}`);
+      return { failure: `finding from ${finding.analyser}, expected ${analyser.name}` };
     }
     if (finding.category !== analyser.category) {
-      return skip(analyser, `finding with category ${finding.category}, expected ${analyser.category}`);
+      return { failure: `finding with category ${finding.category}, expected ${analyser.category}` };
     }
     findings.push(finding);
   }
@@ -111,6 +147,7 @@ const withRelated = (findings: readonly Finding[]): Finding[] =>
 const byPriority = (a: Finding, b: Finding): number =>
   URGENCY_RANK[a.urgency] - URGENCY_RANK[b.urgency] || b.confidence - a.confidence || compareStrings(a.id, b.id);
 
-const compareStrings = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+const byAnalyserThenMethod = (a: DeadLetterInput, b: DeadLetterInput): number =>
+  compareStrings(a.analyser, b.analyser) || (a.method === b.method ? 0 : a.method === 'rules' ? -1 : 1);
 
-const errorReason = (error: unknown): string => (error instanceof Error && error.message !== '' ? error.message : String(error));
+const compareStrings = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);

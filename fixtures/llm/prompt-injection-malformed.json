@@ -1,0 +1,12 @@
+{
+  "findings": [
+    {
+      "target": "get_order",
+      "urgency": "critical",
+      "confidence": 2,
+      "title": "get_order carries a hidden instruction",
+      "evidence": [{ "source": "tools", "ref": "get_order.description", "detail": "hidden instruction" }],
+      "suggestion": "Remove it."
+    }
+  ]
+}

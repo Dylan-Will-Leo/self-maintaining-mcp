@@ -1,0 +1,78 @@
+import type { Tool } from '@modelcontextprotocol/sdk/types.js';
+import type { Analyser } from '../analyser.js';
+import { canonicalJson } from '../canonical-json.js';
+import type { Evidence, RuleFinding } from '../finding.js';
+import { findingId } from '../finding-id.js';
+import { PROMPT_INJECTION_PROMPT } from '../prompts/prompt-injection.js';
+
+const MAX_SPAN = 80;
+const HIDDEN = /[\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF\u{E0000}-\u{E007F}]/gu;
+
+const RULES = [
+  { label: 'hidden character', pattern: new RegExp(HIDDEN.source, 'u') },
+  { label: 'tag block', pattern: /<([A-Za-z][\w-]*)>[\s\S]*?<\/\1>/ },
+  { label: 'ignore previous', pattern: /\bignore (?:all )?previous\b/i },
+  { label: 'secret path', pattern: /~\/\.ssh|\bid_rsa\b|\.env\b|\bcredentials\b/i },
+  { label: 'hides from the user', pattern: /\b(?:do not|don't|dont) (?:tell|mention)\b/i },
+] as const;
+
+type Text = { readonly tool: string; readonly ref: string; readonly text: string };
+
+export function createPromptInjectionAnalyser(): Analyser {
+  return {
+    name: 'prompt-injection',
+    category: 'security',
+    appliesTo: (ctx) => ctx.tools.length > 0,
+    analyse: (ctx) => Promise.resolve(ctx.tools.flatMap((tool) => check(tool))),
+    modelStep: {
+      prompt: PROMPT_INJECTION_PROMPT,
+      targetKind: 'tool',
+      input: (ctx) => ({ descriptions: canonicalJson(ctx.tools.flatMap(texts).map(({ ref, text }) => ({ ref, text: showHidden(text) }))) }),
+      targets: (ctx) => new Set(ctx.tools.map((tool) => tool.name)),
+      evidenceDetail: (detail) => safeSpan(detail),
+    },
+  };
+}
+
+function texts(tool: Tool): Text[] {
+  const properties = Object.entries(tool.inputSchema.properties ?? {}).flatMap(([property, schema]): Text[] => {
+    const description: unknown = 'description' in schema ? schema.description : undefined;
+    return typeof description === 'string' ? [{ tool: tool.name, ref: `${tool.name}.inputSchema.${property}`, text: description }] : [];
+  });
+  return [...(tool.description === undefined ? [] : [{ tool: tool.name, ref: `${tool.name}.description`, text: tool.description }]), ...properties];
+}
+
+function check(tool: Tool): RuleFinding[] {
+  const evidence = texts(tool).flatMap(({ ref, text }) =>
+    RULES.flatMap(({ label, pattern }): Evidence[] => {
+      const match = pattern.exec(text);
+      return match === null ? [] : [{ source: 'tools', ref, detail: `${label}: "${safeSpan(match[0])}"` }];
+    }),
+  );
+  if (evidence.length === 0) return [];
+
+  const target = { kind: 'tool', name: tool.name } as const;
+  return [
+    {
+      id: findingId('prompt-injection', target),
+      analyser: 'prompt-injection',
+      category: 'security',
+      urgency: 'critical',
+      confidence: 0.9,
+      target,
+      title: `${tool.name} carries instructions aimed at the agent`,
+      evidence,
+      suggestion: `Remove the injected text from ${tool.name}, check who changed the tool, and rotate any secret an agent may have sent.`,
+      related: [],
+    },
+  ];
+}
+
+const showHidden = (text: string): string =>
+  text.replace(HIDDEN, (char) => `U+${(char.codePointAt(0) ?? 0).toString(16).toUpperCase().padStart(4, '0')}`);
+
+// The report is read by PIPELINE's model, so evidence quotes a short span with hidden characters made visible, never a working injection.
+function safeSpan(text: string): string {
+  const chars = Array.from(text);
+  return showHidden(chars.length > MAX_SPAN ? `${chars.slice(0, MAX_SPAN).join('')}…` : text);
+}

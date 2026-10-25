@@ -16,6 +16,7 @@ const aFinding = (overrides: FindingOverrides = {}): Finding => {
     title: '`delete_order` is never called.',
     evidence: [{ source: 'logs', ref: 'delete_order', detail: '0 calls in 30 days' }],
     suggestion: 'Remove `delete_order`.',
+    method: 'rules',
     related: [],
     ...overrides,
   };
@@ -27,6 +28,7 @@ const reportWith = (...findings: Finding[]): AdaptReport => ({
   window: { from: '2026-09-01T00:00:00.000Z', to: '2026-09-30T23:59:59.999Z' },
   findings,
   skipped: [],
+  deadLetters: [],
 });
 
 describe('renderReport', () => {
@@ -128,6 +130,34 @@ describe('renderReport', () => {
       - \`mcp-oauth\`: does not apply
       "
     `);
+  });
+
+  it('renderReport_withDeadLetters_listsEachMethodAndWhatIsMissingAfterSkipped', () => {
+    const report: AdaptReport = {
+      ...reportWith(aFinding()),
+      skipped: [{ analyser: 'mcp-oauth', reason: 'does not apply' }],
+      deadLetters: [
+        { analyser: 'tool-naming', method: 'rules', id: 'fedcba9876543210', reason: 'boom' },
+        { analyser: 'tool-naming', method: 'model', id: '0123456789abcdef', reason: 'invalid output: target <x> is not one of the allowed targets' },
+      ],
+    };
+
+    expect(renderReport(report).split('## Skipped')[1]).toMatchInlineSnapshot(`
+      "
+      - \`mcp-oauth\`: does not apply
+
+      ## Dead letters
+      - \`tool-naming\` · rules · \`fedcba9876543210\`: rule findings are missing. Reason: boom
+      - \`tool-naming\` · model · \`0123456789abcdef\`: model findings are missing. Reason: invalid output: target &lt;x&gt; is not one of the allowed targets
+      "
+    `);
+  });
+
+  it('renderReport_nothingSkippedOrDeadLettered_hasNeitherSection', () => {
+    const markdown = renderReport(reportWith(aFinding()));
+
+    expect(markdown).not.toContain('## Skipped');
+    expect(markdown).not.toContain('## Dead letters');
   });
 
   it('renderReport_findingsInSomeUrgencies_omitsEmptySectionsAndCountsOnlyPresentOnes', () => {

@@ -1,12 +1,12 @@
 import type { Analyser } from '../analyser.js';
-import type { Finding } from '../finding.js';
+import type { RuleFinding } from '../finding.js';
 import { findingId } from '../finding-id.js';
 
 export type ApiKeysThresholds = { readonly maxKeyAgeDays?: number };
 
 type Weakness = {
   readonly field: 'keysInQuery' | 'maxKeyAgeDays';
-  readonly urgency: Finding['urgency'];
+  readonly urgency: RuleFinding['urgency'];
   readonly title: string;
   readonly detail: string;
   readonly suggestion: string;
@@ -47,7 +47,7 @@ export function createApiKeysAnalyser({ maxKeyAgeDays = 365 }: ApiKeysThresholds
   };
 }
 
-function toFinding({ field, urgency, title, detail, suggestion }: Weakness): Finding {
+function toFinding({ field, urgency, title, detail, suggestion }: Weakness): RuleFinding {
   const target = { kind: 'config', name: `auth.${field}` } as const;
   return {
     id: findingId('api-keys', target),

@@ -1,7 +1,7 @@
 import type { Tool } from '@modelcontextprotocol/sdk/types.js';
 import type { Analyser } from '../analyser.js';
 import { canonicalJson } from '../canonical-json.js';
-import type { Evidence, Finding } from '../finding.js';
+import type { Evidence, RuleFinding } from '../finding.js';
 import { findingId } from '../finding-id.js';
 
 const COMPARED_FIELDS = ['title', 'description', 'inputSchema', 'outputSchema', 'annotations'] as const;
@@ -18,7 +18,7 @@ export function createRugPullAnalyser(): Analyser {
       const approved = new Map(snapshot.tools.map((tool) => [tool.name, tool]));
 
       // Tools in the snapshot but no longer live are ignored: a removed tool can't be abused.
-      const findings = ctx.tools.flatMap((tool): Finding[] => {
+      const findings = ctx.tools.flatMap((tool): RuleFinding[] => {
         const before = approved.get(tool.name);
         const target = { kind: 'tool', name: tool.name } as const;
         const base = {

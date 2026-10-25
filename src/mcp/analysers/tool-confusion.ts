@@ -1,7 +1,10 @@
 import type { Analyser } from '../analyser.js';
-import type { Evidence, Finding } from '../finding.js';
+import { canonicalJson } from '../canonical-json.js';
+import type { Evidence, RuleFinding } from '../finding.js';
 import { findingId } from '../finding-id.js';
+import { TOOL_CONFUSION_PROMPT } from '../prompts/tool-confusion.js';
 import type { Signals } from '../signals.js';
+import { calledTools, toolDefinitions } from './called-tools.js';
 import { listPhrase } from './list-phrase.js';
 
 export type ToolConfusionThresholds = {
@@ -25,7 +28,7 @@ export function createToolConfusionAnalyser({ minSessions = 5, confusedRate = 0.
     appliesTo: () => true,
     analyse: (ctx, signals) => {
       const confusion = confusionByTool(signals);
-      const findings = ctx.tools.flatMap((tool): Finding[] => {
+      const findings = ctx.tools.flatMap((tool): RuleFinding[] => {
         const stats = confusion.get(tool.name);
         if (stats === undefined || stats.sessions < minSessions) return [];
         const rate = stats.confused / stats.sessions;
@@ -67,6 +70,31 @@ export function createToolConfusionAnalyser({ minSessions = 5, confusedRate = 0.
         ];
       });
       return Promise.resolve(findings);
+    },
+    modelStep: {
+      prompt: TOOL_CONFUSION_PROMPT,
+      targetKind: 'tool',
+      input: (ctx, signals) => {
+        const confusion = confusionByTool(signals);
+        const usage = Object.fromEntries(
+          calledTools(ctx, signals).map((tool) => {
+            const stats = confusion.get(tool.name);
+            return [
+              tool.name,
+              {
+                calls: signals.tools.get(tool.name)?.calls ?? 0,
+                toolErrors: signals.tools.get(tool.name)?.errorsByCode['tool_error'] ?? 0,
+                sessions: stats?.sessions ?? 0,
+                confusedSessions: stats?.confused ?? 0,
+                retriedSessions: stats?.retried ?? 0,
+                replacedBy: Object.fromEntries(stats?.replacedBy ?? []),
+              },
+            ];
+          }),
+        );
+        return { tools: toolDefinitions(calledTools(ctx, signals)), usage: canonicalJson({ tools: usage }) };
+      },
+      targets: (ctx, signals) => new Set(calledTools(ctx, signals).map((tool) => tool.name)),
     },
   };
 }

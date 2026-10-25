@@ -1,5 +1,5 @@
 import type { Analyser } from '../analyser.js';
-import type { Finding } from '../finding.js';
+import type { RuleFinding } from '../finding.js';
 import { findingId } from '../finding-id.js';
 
 const ALL_INTERFACES = new Set(['0.0.0.0', '::']);
@@ -37,7 +37,7 @@ export function createTransportExposureAnalyser(): Analyser {
   };
 }
 
-function toFinding({ field, title, detail, suggestion }: Exposure): Finding {
+function toFinding({ field, title, detail, suggestion }: Exposure): RuleFinding {
   const target = { kind: 'config', name: `http.${field}` } as const;
   return {
     id: findingId('transport-exposure', target),

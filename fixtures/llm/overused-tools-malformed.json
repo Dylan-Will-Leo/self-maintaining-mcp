@@ -1,0 +1,11 @@
+{
+  "findings": [
+    {
+      "target": "cancel_order",
+      "urgency": "medium",
+      "title": "cancel_order is called too often",
+      "evidence": [{ "source": "logs", "ref": "cancel_order", "detail": "many calls" }],
+      "suggestion": "Cache cancel_order."
+    }
+  ]
+}

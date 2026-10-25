@@ -1,6 +1,6 @@
 import type { Tool } from '@modelcontextprotocol/sdk/types.js';
 import type { Analyser } from '../analyser.js';
-import type { Evidence, Finding } from '../finding.js';
+import type { Evidence, RuleFinding } from '../finding.js';
 import { findingId } from '../finding-id.js';
 import { listPhrase } from './list-phrase.js';
 
@@ -22,7 +22,7 @@ export function createToolSchemaAnalyser(): Analyser {
   };
 }
 
-function check(tool: Tool): Finding | undefined {
+function check(tool: Tool): RuleFinding | undefined {
   const params = Object.entries(tool.inputSchema.properties ?? {});
   const undescribed = params.filter(([, schema]) => !hasDescription(schema)).map(([param]) => param);
   const untyped = params.filter(([, schema]) => !hasType(schema)).map(([param]) => param);

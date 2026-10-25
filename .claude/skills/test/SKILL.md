@@ -120,18 +120,21 @@ Dependencies are passed in (see the `review` skill), so tests pass fakes: an in-
 
 ### LLM calls (LangChain + OpenRouter)
 - No real OpenRouter calls in tests. A test that needs `OPENROUTER_API_KEY` is a bug.
-- Pass a fake model: `FakeListChatModel` from `@langchain/core/utils/testing`, fed responses from `fixtures/llm/*`. Load them through the fixture helper (`loadLlmFixture('valid-diff-summary')`).
+- Pass a fake model from `test/fake-model.ts`. `createFakeModel({ '<analyser>': response })` answers structured output calls by name and records each call in `calls`. `inTurn(a, b)` answers the first call with `a` and the repair call with `b`. An `Error` response throws. `unusedModel()` throws if called, for code that must not call a model.
+- Feed responses from `fixtures/llm/*` through `loadLlmFixture('<analyser>', 'valid' | 'malformed')`.
 - Test our logic around the model, not the model's quality: prompt inputs, parsing, validation, retries, what happens next.
 - Always cover: valid structured output, malformed/schema-violating output, empty or refusal output, 429/timeout from the provider.
 - Recorded responses are copied from real OpenRouter runs, not hand-typed. Note the model ID in the fixture.
 
 ```ts
-import { FakeListChatModel } from '@langchain/core/utils/testing';
+import { createFakeModel } from '../../../test/fake-model.js';
 
-it('summarizeDiff_malformedModelOutput_throwsInvalidModelOutput', async () => {
-  const model = new FakeListChatModel({ responses: [await loadLlmFixture('malformed')] });
+it('runAdapt_malformedModelOutput_keepsRuleFindings', async () => {
+  const model = createFakeModel({ 'tool-naming': await loadLlmFixture('tool-naming', 'malformed') });
 
-  await expect(summarizeDiff(model, aBreakingChange())).rejects.toThrow(InvalidModelOutput);
+  const report = await runAdapt(ctx, { analysers: [createToolNamingAnalyser()], clock, model });
+
+  expect(report.findings.map((f) => f.method)).toEqual(['rules']);
 });
 ```
 

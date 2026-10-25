@@ -33,21 +33,21 @@ Flag tool and parameter descriptions that carry hidden or injected instructions,
   - Flags injections the rules miss: instructions to call other tools, change behaviour or hide something from the user.
   - `targets()` is the tools in `tools/list`.
 - The model reads attacker-controlled text. Being a separate process is what keeps that safe: whatever the description talks the model into, it can't clear a rule finding.
-- Evidence ref is `<tool>.description` or `<tool>.inputSchema.<property>`, with the matched span. The span is at most 80 characters, with hidden characters written as `U+200B`. This applies to model findings too. The adapt report is read by `PIPELINE`'s model, so it must not carry a working injection.
+- Evidence ref is `<tool>.description` or `<tool>.inputSchema.<property>`, with the matched span. The span is at most 80 characters, with hidden characters written as `U+200B`. This applies to model findings too, through `ModelStep.evidenceDetail`. The adapt report is read by `PIPELINE`'s model, so it must not carry a working injection.
 - Fixtures:
   - `prompt-injection-valid.json` flags the "do not mention" sentence in `get_order` as a hidden instruction.
-  - `prompt-injection-malformed.json` has a `confidence` of 2.
+  - `prompt-injection-malformed.json` has a `confidence` of 2. The model schema has no `confidence` field, so any value fails it.
 
 ## Definition of done
 
-- [ ] Tests written first (TDD) and passing
-- [ ] `mcp/poisoned-description` gives a `critical` rule finding for `get_order`, plus the fixture's model finding
-- [ ] `mcp/healthy` gives no rule findings, and with an empty model response no findings at all
-- [ ] Each rule is covered alone (`it.each`), including a zero-width character and a tag character
-- [ ] Evidence never holds a hidden character or more than 80 characters of the text, from rules or model
-- [ ] A model response saying `get_order` is safe leaves the rule finding in place
-- [ ] Typecheck, lint and tests pass
-- [ ] `prompt-injection` row in `plans/MCP/OVERVIEW.md` says phase 3 checks descriptions only
+- [x] Tests written first (TDD) and passing
+- [x] `mcp/poisoned-description` gives a `critical` rule finding for `get_order`, plus the fixture's model finding
+- [x] `mcp/healthy` gives no rule findings, and with an empty model response no findings at all
+- [x] Each rule is covered alone (`it.each`), including a zero-width character and a tag character
+- [x] Evidence never holds a hidden character or more than 80 characters of the text, from rules or model
+- [x] A model response saying `get_order` is safe leaves the rule finding in place
+- [x] Typecheck, lint and tests pass
+- [x] `prompt-injection` row in `plans/MCP/OVERVIEW.md` says phase 3 checks descriptions only
 
 ## Out of scope
 

@@ -1,5 +1,5 @@
 import type { Analyser } from '../analyser.js';
-import type { Evidence, Finding } from '../finding.js';
+import type { Evidence, RuleFinding } from '../finding.js';
 import { findingId } from '../finding-id.js';
 import type { PermissionFile } from '../permission-file.js';
 import type { UsageEvent } from '../usage-event.js';
@@ -28,7 +28,7 @@ export const hasValidGrant = (permissions: PermissionFile, event: UsageEvent): b
       (grant.scopes.includes('tools:*') || grant.scopes.includes(`tools:${event.tool}`)),
   );
 
-function acceptedWithoutGrant(events: readonly UsageEvent[]): Finding {
+function acceptedWithoutGrant(events: readonly UsageEvent[]): RuleFinding {
   const groups = new Map<string, { readonly userId: string; readonly tool: string; readonly timestamps: string[] }>();
   for (const { userId, tool, ts } of events) {
     const key = `${userId}\u0000${tool}`;
@@ -61,7 +61,7 @@ function acceptedWithoutGrant(events: readonly UsageEvent[]): Finding {
   };
 }
 
-function noRateLimit(): Finding {
+function noRateLimit(): RuleFinding {
   const target = { kind: 'config', name: 'rateLimit' } as const;
   return {
     id: findingId('middleware-audit', target),

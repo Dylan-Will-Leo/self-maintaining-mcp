@@ -1,5 +1,5 @@
 import type { Analyser } from '../analyser.js';
-import type { Evidence, Finding } from '../finding.js';
+import type { Evidence, RuleFinding } from '../finding.js';
 import { findingId } from '../finding-id.js';
 import type { ToolStats } from '../signals.js';
 
@@ -16,7 +16,7 @@ export function createToolPerformanceAnalyser({
   p95Ms = 2000,
   failureRate = 0.05,
 }: ToolPerformanceThresholds = {}): Analyser {
-  const check = (name: string, stats: ToolStats): Finding | undefined => {
+  const check = (name: string, stats: ToolStats): RuleFinding | undefined => {
     if (stats.calls < minCalls) return undefined;
     // tool_error and unknown_tool are agent mistakes, not server failures.
     const timeouts = stats.errorsByCode['timeout'] ?? 0;

@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest';
+import { unusedModel } from '../../../test/fake-model.js';
 import { loadAdaptContextFixture } from '../../../test/fixtures.js';
-import { type AdaptContext, computeSignals, findingId, runAdapt } from '../index.js';
+import { type AdaptContext, computeSignals, createMemoryDeadLetterSink, findingId, runAdapt } from '../index.js';
 import { createSecretExposureAnalyser } from './secret-exposure.js';
 
 const clock = () => new Date('2026-10-01T00:00:00.000Z');
 
 const contextWithSource = (mcp: string) => loadAdaptContextFixture({ mcp, config: 'healthy', logs: 'healthy', withSource: true });
 
-const analyse = (ctx: AdaptContext) => createSecretExposureAnalyser().analyse(ctx, computeSignals(ctx.events), { clock });
+const analyse = (ctx: AdaptContext) => createSecretExposureAnalyser().analyse(ctx, computeSignals(ctx.events), { clock, model: unusedModel() });
 
 const withLines = async (...lines: string[]): Promise<AdaptContext> => ({
   ...(await contextWithSource('healthy')),
@@ -37,7 +38,7 @@ describe('secret-exposure', () => {
   });
 
   it('runAdapt_leakedSecret_reportNeverContainsTheValue', async () => {
-    const report = await runAdapt(await contextWithSource('leaked-secret'), { analysers: [createSecretExposureAnalyser()], clock });
+    const report = await runAdapt(await contextWithSource('leaked-secret'), { analysers: [createSecretExposureAnalyser()], clock, model: unusedModel(), deadLetters: createMemoryDeadLetterSink() });
 
     expect(report.findings).toHaveLength(1);
     expect(JSON.stringify(report)).not.toContain('fake-key-do-not-use-0000');
@@ -69,7 +70,7 @@ describe('secret-exposure', () => {
   it('runAdapt_withoutSource_skipsAnalyser', async () => {
     const ctx = await loadAdaptContextFixture({ mcp: 'healthy', config: 'healthy', logs: 'healthy' });
 
-    const report = await runAdapt(ctx, { analysers: [createSecretExposureAnalyser()], clock });
+    const report = await runAdapt(ctx, { analysers: [createSecretExposureAnalyser()], clock, model: unusedModel(), deadLetters: createMemoryDeadLetterSink() });
 
     expect(report.skipped).toEqual([{ analyser: 'secret-exposure', reason: 'does not apply' }]);
   });

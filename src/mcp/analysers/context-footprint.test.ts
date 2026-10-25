@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { unusedModel } from '../../../test/fake-model.js';
 import { loadAdaptContextFixture } from '../../../test/fixtures.js';
 import { type AdaptContext, computeSignals, findingId } from '../index.js';
 import { type ContextFootprintThresholds, createContextFootprintAnalyser } from './context-footprint.js';
@@ -8,7 +9,7 @@ const clock = () => new Date('2026-10-01T00:00:00.000Z');
 const contextWithMcp = (mcp: string) => loadAdaptContextFixture({ mcp, config: 'healthy', logs: 'healthy' });
 
 const analyse = (ctx: AdaptContext, thresholds?: ContextFootprintThresholds) =>
-  createContextFootprintAnalyser(thresholds).analyse(ctx, computeSignals(ctx.events), { clock });
+  createContextFootprintAnalyser(thresholds).analyse(ctx, computeSignals(ctx.events), { clock, model: unusedModel() });
 
 const details = (findings: Awaited<ReturnType<typeof analyse>>) => findings.map((f) => [f.target.name, f.evidence.map((e) => e.detail)]);
 

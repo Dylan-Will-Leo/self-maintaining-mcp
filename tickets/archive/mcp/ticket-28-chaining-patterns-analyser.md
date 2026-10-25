@@ -20,12 +20,12 @@ Flag tool chains that recur across sessions, and suggest one tool to replace eac
 - Rules over `signals.sessions`, one finding per chain:
   - A chain is three consecutive calls to three distinct tools. Two-tool chains are noise: `list_orders` → `get_order` is in 53% of `logs/healthy` sessions.
   - A session counts a chain once.
-  - A chain is flagged when it is in at least `chainRate` of sessions, default `0.3`, and at least `minSessions`, default `10`.
-  - Of chains over the same three tools, keep only the most common. `get_order` → `create_refund` → `list_orders` is a rotation of the same chain.
+  - A chain is flagged when it is in at least `chainRate` of sessions, default `0.4`, and at least `minSessions`, default `10`.
+  - Of chains over the same three tools, keep only the most common, and on a tie the one that starts earlier in its sessions. `get_order` → `create_refund` → `list_orders` is a rotation of the same chain.
   - Target `{ kind: 'server', name: 'list_orders → get_order → create_refund' }`, `urgency` `medium`, `confidence` `0.8`.
-  - Evidence `logs`, ref the chain: `28 of 40 sessions (70%, threshold 30%)`.
+  - Evidence `logs`, ref the chain: `28 of 40 sessions (70%, threshold 40%)`.
   - Suggestion: one task-shaped tool that replaces the chain, keeping the chained tools for other uses.
-- Measured: the top chain is in 10% of sessions in `logs/healthy` and 70% in `logs/chained-calls`.
+- Measured: the top chain is in at most 15% of sessions in every other `logs/` fixture, and 70% in `logs/chained-calls`. `logs/chained-calls` also has `create_refund` → `list_orders` → `delete_order` in exactly 30%, from the delete its script appends, so `0.4` leaves a margin both ways.
 - Model step:
   - Gets the top chains per session, with their tools' definitions and the rule findings.
   - Names and describes the task-shaped tool, and flags chains the rules miss, such as a chain with a repeated tool.
@@ -36,10 +36,10 @@ Flag tool chains that recur across sessions, and suggest one tool to replace eac
 
 ## Definition of done
 
-- [ ] Tests written first (TDD) and passing
-- [ ] `logs/chained-calls` gives a rule finding and a model finding for `list_orders → get_order → create_refund`
-- [ ] Every other `logs/` fixture gives no rule findings, and with an empty model response no findings at all
-- [ ] A rotation of a chain doesn't give a second rule finding
-- [ ] Custom thresholds are respected (`it.each`)
-- [ ] Typecheck, lint and tests pass
-- [ ] `chaining-patterns` row in `plans/MCP/OVERVIEW.md` names the chain rule
+- [x] Tests written first (TDD) and passing
+- [x] `logs/chained-calls` gives a rule finding and a model finding for `list_orders → get_order → create_refund`
+- [x] Every other `logs/` fixture gives no rule findings, and with an empty model response no findings at all
+- [x] A rotation of a chain doesn't give a second rule finding
+- [x] Custom thresholds are respected (`it.each`)
+- [x] Typecheck, lint and tests pass
+- [x] `chaining-patterns` row in `plans/MCP/OVERVIEW.md` names the chain rule

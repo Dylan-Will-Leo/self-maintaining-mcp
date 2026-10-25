@@ -25,9 +25,9 @@ Add a model step to both analysers. Their rule findings stay exactly as in phase
 
 ## Definition of done
 
-- [ ] Tests written first (TDD) and passing
-- [ ] `logs/overused-tool` and `logs/confused-agent` give their phase 2 rule findings unchanged, plus the fixture's model finding
-- [ ] `logs/healthy` gives no findings with an empty model response
-- [ ] The malformed fixtures keep the rule findings, and the model step fails
-- [ ] Typecheck, lint and tests pass
-- [ ] `overused-tools` and `tool-confusion` rows in `plans/MCP/OVERVIEW.md` describe the model step
+- [x] Tests written first (TDD) and passing
+- [x] `logs/overused-tool` and `logs/confused-agent` give their phase 2 rule findings unchanged, plus the fixture's model finding
+- [x] `logs/healthy` gives no findings with an empty model response
+- [x] The malformed fixtures keep the rule findings, and the model step fails
+- [x] Typecheck, lint and tests pass
+- [x] `overused-tools` and `tool-confusion` rows in `plans/MCP/OVERVIEW.md` describe the model step
