@@ -41,6 +41,7 @@ The API area watches the APIs our MCP servers wrap. The spec agent compares a ne
 - The orchestrator loads and validates all inputs into one `SpecContext`, then computes the shared `SpecDelta`: matched, added and removed operations, and for each matched operation the differences in parameters, request body, responses and security. Analysers read the delta and don't re-diff the specs. The delta plays the role `Signals` plays in `MCP`.
 - **Operations are matched by `operationId`**, falling back to the operation key (method and path) when either side has no `operationId`. Path parameter names are ignored: `GET /orders/{id}` matches `GET /orders/{orderId}`.
 - **Direction decides what breaks.** Narrowing what the API accepts (a new required parameter, a removed request enum value) or what it returns (a removed response field) is breaking. Widening is not.
+- **Response enums are the exception.** An added response enum value is breaking: MCP servers mirror enums in their own schemas (`ORDER_STATUSES` in `mcp/healthy`), so a value they don't know fails validation. A removed response enum value is not breaking, but the server's enum and tool descriptions should drop it.
 - Each finding on an operation names the tools bound to it in its evidence. A breaking change on an unbound operation is still reported, at lower urgency.
 - Orchestration works as in `MCP`: `appliesTo` and `skipped`, hybrid analysers running rules and a model step as separate processes, model output validated with one repair call and dead-lettered on failure, and deterministic merge. See [MCP design](../MCP/OVERVIEW.md#design).
 
@@ -64,7 +65,7 @@ Each analyser is one subagent of the orchestrator. Method: `Rules`, `LLM`, or bo
 |---|---|---|---|
 | `removed-operations` | Operations in the spec snapshot but not in the new spec | Rules | 1 |
 | `breaking-requests` | Parameters or request body fields removed, newly required, changed type, or with an enum value removed | Rules | 1 |
-| `breaking-responses` | Response fields removed or changed type, response statuses removed, enum values removed | Rules | 1 |
+| `breaking-responses` | Response fields removed or changed type, response statuses removed, response enum values added | Rules | 1 |
 | `auth-changes` | Security requirements or schemes changed on an operation, or `servers` URLs changed | Rules | 1 |
 | `deprecated-operations` | Operations newly marked `deprecated`, with any sunset date from `x-sunset` | Rules | 1 |
 | `renamed-operations` | A removed and an added operation that are the same operation renamed. Rules pair candidates by method and path shape in phase 1, the model step confirms and words the suggestion in phase 2 | Rules + LLM | 1 |
@@ -76,7 +77,7 @@ Each analyser is one subagent of the orchestrator. Method: `Rules`, `LLM`, or bo
 | Analyser | Looks for | Method | Phase |
 |---|---|---|---|
 | `new-operations` | Operations added since the spec snapshot. Rules list them in phase 1, the model step suggests a new task-shaped tool or an existing tool to extend in phase 2 | Rules + LLM | 1 |
-| `new-fields` | New optional parameters, request fields or response fields on bound operations that a tool could expose. Rules in phase 1, the model step judges which are worth exposing in phase 2 | Rules + LLM | 1 |
+| `new-fields` | New optional parameters, request fields, response fields or request enum values on bound operations that a tool could expose, and removed response enum values a tool should drop. Rules in phase 1, the model step judges which are worth exposing in phase 2 | Rules + LLM | 1 |
 
 ## Urgency
 
@@ -87,7 +88,7 @@ Same levels as [MCP urgency](../MCP/OVERVIEW.md#urgency), applied to spec change
 | `critical` | A bound operation is removed, renamed, or breaks its requests, responses or auth: tool calls fail now |
 | `high` | A breaking change the changelog announces but the spec doesn't show, or a bound operation deprecated with a sunset within 30 days |
 | `medium` | A bound operation deprecated with no near sunset, a breaking change on an unbound operation, spec drift |
-| `low` | New operations and new fields |
+| `low` | New operations, new fields and request enum values, and removed response enum values |
 
 ## Types
 
@@ -266,5 +267,4 @@ fixtures/
 ## Open questions
 
 - Is `src/shared/` the right home for the finding types, given `CLAUDE.md` allows imports only through an area's public entry point? Or does `API` import them from `src/mcp/index.ts`? — decide before step 1.
-- Is a new response enum value breaking? Agents and generated clients that switch on every value fail on it. Not breaking for now. — decide with `PIPELINE`, before step 5.
 - Does `PIPELINE` replace `api-snapshot.yaml` itself, or does a person approve it first, as with `tool-snapshot.yaml`? — decide with `PIPELINE`.
