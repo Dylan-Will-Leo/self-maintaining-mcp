@@ -17,7 +17,7 @@ Turn validated reports into ordered work items, each routed to a specialist, plu
 ## Technical approach
 
 - `src/code-factory/routing.ts`: `ROUTES`, one table from analyser name to a `SpecialistName` or `'needs-person'`, matching the specialists table in the [plan](../../plans/CODE-FACTORY/OVERVIEW.md#specialists). It covers the `MCP` analysers now. `API` analysers join in tickets 12 and 13.
-- `src/code-factory/intake.ts` exports `buildWorkItems(reports, options)`:
+- `src/code-factory/intake.ts` exports `buildWorkItems(reports)`:
   - It parses each report with `AdaptReportSchema`, and throws `InvalidReport` naming the report and the zod path.
   - Findings on one target that route to the same specialist become one `WorkItem`, rule and model findings together. Its `id` hashes the sorted finding ids. Its `urgency` is the highest of its findings.
   - Work items are sorted by urgency, then id, so a run is deterministic.
