@@ -1,49 +1,74 @@
 # API
 
-The API area watches the APIs our MCP servers wrap. The spec agent compares a new API spec with the spec snapshot, then reports findings: what changed, which MCP tools it affects, what to do and how urgent it is. Findings have the same shape as `MCP` findings, so `CODE-FACTORY` consumes both the same way.
+The API area watches the APIs our MCP servers wrap. The company hiring us owns the API, so we read it from the inside: collectors gather the spec at its source, probe the sandbox and production, and read the gateway logs. The spec agent's analysers turn those observations into findings: what changed, which MCP tools it affects, what to do and how urgent it is. Findings have the same shape as `MCP` findings, so `PIPELINE` consumes both the same way.
 
 ## Goal
 
-- One spec agent run turns the spec snapshot, a new API spec and the tool bindings into a spec report.
+- Every change to the API reaches the spec agent, whether or not the spec says so: from the spec in CI, from probes, or from gateway logs.
+- One spec agent run turns the spec snapshot, the observations and the tool bindings into a spec report.
 - Every breaking change on a bound operation is reported as a finding with the tools it affects. None is missed.
 - Every new operation is reported, with a suggestion for how the MCP server should expose it.
 - Each finding is actionable alone: a target, evidence, a suggestion and an urgency.
-- An unchanged spec produces zero findings.
+- **Collectors never cost the company money or rate limit.** Probes use a dedicated probe key the gateway exempts, production probes only use safe methods within a daily budget, and every probe request is tagged.
+- No observation stores response values, credentials or caller identities. Only shapes, statuses, headers and counts.
+- An unchanged API produces zero findings.
 
 ## Scope
 
-- In: loading and validating OpenAPI 3.0 and 3.1 specs, tool bindings, the spec agent (orchestrator and analysers), the spec report, fixtures for all of them.
-- Out: changing MCP server code — the spec agent only flags issues and suggests changes. Writing the change belongs to [`CODE-FACTORY`](../CODE-FACTORY/OVERVIEW.md), which consumes the spec report alongside the adapt report.
+- In: collectors (spec at source, sandbox probe, production probe, gateway logs), the observation log, loading and validating OpenAPI 3.0 and 3.1 specs, tool bindings, the spec agent (orchestrator and analysers), the spec report, fixtures for all of them.
+- Out: changing MCP server code — the spec agent only flags issues and suggests changes. Writing the change belongs to `PIPELINE`, which consumes the spec report alongside the adapt report.
+- Out: changing the API — we read it and probe it, never change it. The MCP server adapts to the API, never the other way round.
+- Out: probing APIs the company doesn't own — collectors rely on the company's sandbox, probe key and logs.
+- Out: discovering endpoints by guessing paths — new endpoints come from the spec, probes of known operations, and gateway logs.
 - Out: Swagger 2.0 and non-OpenAPI specs (GraphQL, gRPC) — no server needs them yet.
-- Out: changing the API — we only read its spec. The MCP server adapts to the API, never the other way round.
 - Out: how agents use the MCP server — belongs to `MCP`.
 
 ## Design
 
 ```
-  api-snapshot.yaml   new openapi.yaml   api-bindings.yaml   tools/list
-     (before)            (after)                              + changelog, recorded responses (optional)
-         └──────────────────┴───────────────┴──────────────────┘
+ company API repo (CI) ──► spec collector ───────┐
+ spec URL (ETag poll) ───► spec collector ───────┤
+ sandbox / staging ──────► sandbox probe ────────┼──► observation log (JSONL)
+ production (safe only) ─► production probe ─────┤            │
+ gateway access logs ────► gateway collector ────┘            │
+                                                              ▼
+   api-snapshot.yaml + observations + api-bindings.yaml + tools/list
                                    │
                                    ▼
-                     orchestrator ── computes the spec delta once
-                    ┌──────────────┼──────────────┐
-                analyser       analyser         ...   (run in parallel)
-                    └──────────────┼──────────────┘
-                                   ▼
-                merge, dedupe, rank ──► spec report (JSON + Markdown)
-                                   │
-                  adapt report ────┴──► CODE-FACTORY
+             orchestrator ── computes the spec delta and observation signals once
+            ┌──────────────┼──────────────┐
+        analyser       analyser         ...   (run in parallel)
+            └──────────────┼──────────────┘
+                           ▼
+        merge, dedupe, rank ──► spec report (JSON + Markdown)
+                           │
+          adapt report ────┴──► PIPELINE
 ```
 
-- The spec agent runs when a new spec arrives, on a schedule or on demand. It never calls the API.
-- `before` is the spec snapshot: `api-snapshot.yaml` next to `server.yaml`, the last spec the MCP server was updated against. If the new spec is canonically equal to it, the orchestrator returns an empty spec report without running any analyser.
-- The orchestrator loads and validates all inputs into one `SpecContext`, then computes the shared `SpecDelta`: matched, added and removed operations, and for each matched operation the differences in parameters, request body, responses and security. Analysers read the delta and don't re-diff the specs. The delta plays the role `Signals` plays in `MCP`.
-- **Operations are matched by `operationId`**, falling back to the operation key (method and path) when either side has no `operationId`. Path parameter names are ignored: `GET /orders/{id}` matches `GET /orders/{orderId}`.
+- **Collectors are the only part that touches the API.** Analysers read observations and never make a request, so every analyser test runs on fixtures.
+- Collectors run on a schedule or, for the spec collector, from the company's CI on every API change. Each collector is enabled per server in `api.yaml` and fails alone: one broken collector never stops the others.
+- `before` is the spec snapshot: `api-snapshot.yaml` next to `server.yaml`, the last spec the MCP server was updated against. `after` is the newest spec observation.
+- The orchestrator loads and validates all inputs into one `SpecContext`, then computes the shared `SpecDelta` (spec against spec) and `ObservationSignals` (probes and traffic against the newest spec). Analysers read both and never re-diff the specs or re-scan the observation log. They play the role `Signals` plays in `MCP`.
+- If the spec delta is empty and no observation disagrees with the newest spec, the orchestrator returns an empty spec report without running any analyser.
+- **Operations are matched by `operationId` first**, then the rest by operation key (method and path), so an operation renamed in place is matched, not removed and added. Path parameter names are ignored: `GET /orders/{id}` matches `GET /orders/{orderId}`.
 - **Direction decides what breaks.** Narrowing what the API accepts (a new required parameter, a removed request enum value) or what it returns (a removed response field) is breaking. Widening is not.
 - **Response enums are the exception.** An added response enum value is breaking: MCP servers mirror enums in their own schemas (`ORDER_STATUSES` in `mcp/healthy`), so a value they don't know fails validation. A removed response enum value is not breaking, but the server's enum and tool descriptions should drop it.
 - Each finding on an operation names the tools bound to it in its evidence. A breaking change on an unbound operation is still reported, at lower urgency.
 - Orchestration works as in `MCP`: `appliesTo` and `skipped`, hybrid analysers running rules and a model step as separate processes, model output validated with one repair call and dead-lettered on failure, and deterministic merge. See [MCP design](../MCP/OVERVIEW.md#design).
+
+## Collectors
+
+| Collector | Reads | Observes | Cost to the company | Phase |
+|---|---|---|---|---|
+| `spec-source` | The spec file in the company's API repo, from a CI step on every PR and deploy. Falls back to polling the published spec URL with `If-None-Match` | A new spec, with the commit or ETag it came from | None: no API calls. A poll is usually a `304` | 0 |
+| `sandbox-probe` | The sandbox or staging base URL, with the probe key | Every operation called once with values from the spec's examples, writes included: status, response shape, `Deprecation` and `Sunset` headers | None: sandbox, exempt probe key | 0 |
+| `production-probe` | The production base URL, with the probe key | Allowed safe operations (`GET`, `HEAD`) only, with conditional requests: status, response shape, headers | A few calls a day within `dailyBudget`, exempt from billing and rate limits | 0 |
+| `gateway-logs` | The company's gateway access logs, exported as JSONL | Traffic per method, path and status per hour, including paths not in the spec | None: logs they already keep | 0 |
+
+- **The probe key** is a dedicated credential the company issues for us: read and write in the sandbox, read only in production, exempt from billing and rate limits at their gateway. Both probes use it; it isn't a collector itself. `api.yaml` names the environment variable that holds it, never the value.
+- Every probe request carries `X-Probe: self-maintaining-mcp`, so the company can filter probes out of analytics, and the gateway collector drops tagged traffic.
+- Response shapes keep field names and types, never values. Gateway traffic keeps method, templated path, status, counts and latency; query strings, IPs and caller identities are dropped.
+- Probes never guess paths. They only call operations in the newest spec.
 
 ## Shared with MCP
 
@@ -69,8 +94,9 @@ Each analyser is one subagent of the orchestrator. Method: `Rules`, `LLM`, or bo
 | `auth-changes` | Security requirements or schemes changed on an operation, or `servers` URLs changed | Rules | 1 |
 | `deprecated-operations` | Operations newly marked `deprecated`, with any sunset date from `x-sunset` | Rules | 1 |
 | `renamed-operations` | A removed and an added operation that are the same operation renamed. Rules pair candidates by method and path shape in phase 1, the model step confirms and words the suggestion in phase 2 | Rules + LLM | 1 |
+| `spec-drift` | Probe responses whose status or shape the newest spec doesn't describe: missing fields, extra fields, changed types, undocumented statuses | Rules | 2 |
+| `deprecation-headers` | `Deprecation` or `Sunset` headers on probe responses for operations the spec doesn't mark deprecated | Rules | 2 |
 | `changelog-review` | Applies only when a changelog is given. Breaking behaviour the spec doesn't show: new rate limits, changed defaults, changed meaning of a field | LLM | 2 |
-| `spec-drift` | Applies only when recorded responses are given. Responses that no longer match the new spec | Rules | 3 |
 
 ### Coverage
 
@@ -78,23 +104,24 @@ Each analyser is one subagent of the orchestrator. Method: `Rules`, `LLM`, or bo
 |---|---|---|---|
 | `new-operations` | Operations added since the spec snapshot. Rules list them in phase 1, the model step suggests a new task-shaped tool or an existing tool to extend in phase 2 | Rules + LLM | 1 |
 | `new-fields` | New optional parameters, request fields, response fields or request enum values on bound operations that a tool could expose, and removed response enum values a tool should drop. Rules in phase 1, the model step judges which are worth exposing in phase 2 | Rules + LLM | 1 |
+| `undocumented-operations` | Gateway traffic or probe results for method and path pairs no spec operation matches: endpoints live before they're documented | Rules + LLM | 2 |
 
 ## Urgency
 
-Same levels as [MCP urgency](../MCP/OVERVIEW.md#urgency), applied to spec changes:
+Same levels as [MCP urgency](../MCP/OVERVIEW.md#urgency), applied to API changes:
 
 | Urgency | Meaning |
 |---|---|
 | `critical` | A bound operation is removed, renamed, or breaks its requests, responses or auth: tool calls fail now |
-| `high` | A breaking change the changelog announces but the spec doesn't show, or a bound operation deprecated with a sunset within 30 days |
-| `medium` | A bound operation deprecated with no near sunset, a breaking change on an unbound operation, spec drift |
-| `low` | New operations, new fields and request enum values, and removed response enum values |
+| `high` | A breaking change the spec doesn't show (spec drift on a bound operation, a changelog announcement), or a bound operation deprecated with a sunset within 30 days |
+| `medium` | A bound operation deprecated with no near sunset, a breaking change on an unbound operation |
+| `low` | New operations, undocumented operations, new fields and request enum values, and removed response enum values |
 
 ## Types
 
 ```ts
 type FindingCategory = 'optimisation' | 'security' | 'compatibility' | 'coverage'; // shared, extended
-// shared Finding: target.kind gains 'operation', Evidence.source gains 'spec' | 'changelog' | 'responses'
+// shared Finding: target.kind gains 'operation', Evidence.source gains 'spec' | 'probe' | 'traffic' | 'changelog'
 
 type HttpMethod = 'get' | 'put' | 'post' | 'delete' | 'patch' | 'head' | 'options' | 'trace';
 
@@ -113,18 +140,76 @@ type ApiSpec = {
   operations: Operation[];
 };
 
+type ApiSourceConfig = {      // api.yaml, next to server.yaml
+  probeTag: string;           // sent as X-Probe on every probe request
+  spec?: { url?: string };    // polled when CI doesn't push specs
+  sandbox?: { baseUrl: string; probeKeyEnv: string; maxCallsPerRun: number };
+  production?: { baseUrl: string; probeKeyEnv: string; operations: string[]; dailyBudget: number };
+  gateway?: { fields: GatewayFieldMap };  // where each field sits in one log line
+};
+type GatewayFieldMap = { ts: string; method: string; path: string; status: string; durationMs: string }; // dotted paths
+
+type ResponseShape =
+  | { type: 'object'; properties: Record<string, ResponseShape> }
+  | { type: 'array'; items?: ResponseShape }   // items unset for an empty array
+  | { type: 'string' | 'integer' | 'number' | 'boolean' | 'null' };
+
+type SpecObservation = {
+  kind: 'spec';
+  collector: 'spec-source';
+  collectedAt: string;
+  origin: 'ci' | 'url';
+  ref: string;                // commit SHA or ETag
+  spec: string;               // the spec text, as committed
+};
+type ProbeObservation = {
+  kind: 'probe';
+  collector: 'sandbox-probe' | 'production-probe';
+  collectedAt: string;
+  operation: string;          // operationId, else operation key
+  status: number;             // 304 when a conditional request found nothing new
+  durationMs: number;
+  headers: { contentType?: string; deprecation?: string; sunset?: string };
+  shape?: ResponseShape;      // unset for 304, 204 and non-JSON bodies
+};
+type TrafficObservation = {
+  kind: 'traffic';
+  collector: 'gateway-logs';
+  hour: string;               // ISO 8601, start of the hour
+  method: HttpMethod;
+  path: string;               // matched spec path, else the raw path with id-like segments replaced by {}
+  operation?: string;         // unset when no spec operation matches
+  status: number;
+  count: number;
+  p95Ms: number;
+};
+type Observation = SpecObservation | ProbeObservation | TrafficObservation;
+
+type CollectorName = 'spec-source' | 'sandbox-probe' | 'production-probe' | 'gateway-logs';
+type CollectorDeps = {
+  clock: Clock;
+  fetch: typeof fetch;
+  probeKeys: ReadonlyMap<string, string>; // probeKeyEnv name to value, read at the entry point
+  observations: Observation[];            // the log so far: last ETags, today's budget, last gateway hour
+  spec?: ApiSpec;                         // newest spec observation, loaded
+};
+type Collector = {
+  name: CollectorName;
+  appliesTo(config: ApiSourceConfig): boolean;
+  collect(config: ApiSourceConfig, deps: CollectorDeps): Promise<Observation[]>;
+};
+
 type ToolBinding = { tool: string; operations: string[] }; // operationId or operation key
 type ToolBindings = { bindings: ToolBinding[] };           // api-bindings.yaml
 
-type RecordedResponse = { operation: string; status: number; body: unknown };
-
 type SpecContext = {
+  server: string;
   before: ApiSpec;            // spec snapshot
-  after: ApiSpec;
+  after: ApiSpec;             // newest spec observation
+  observations: Observation[];
   bindings: ToolBindings;
   tools: Tool[];              // from tools/list, MCP SDK type
   changelog?: string;
-  responses?: RecordedResponse[];
 };
 
 type FieldChange = {
@@ -159,6 +244,8 @@ type SpecReport = {
 };
 ```
 
+`ObservationSignals` is defined with the first phase 2 analyser.
+
 Example finding, as rendered in the Markdown report:
 
 ```md
@@ -170,6 +257,49 @@ Suggestion: add a required `reason` parameter to `create_refund` and pass it thr
 ```
 
 ## Contracts
+
+### Source config
+`api.yaml` next to `server.yaml`, validated by `ApiSourceConfigSchema`. Says which collectors run for one server and where they read from. Holds no secrets: probe keys are named by environment variable and read at the entry point.
+
+```yaml
+probeTag: self-maintaining-mcp
+spec:
+  url: https://api.orders.example.test/openapi.yaml
+sandbox:
+  baseUrl: https://sandbox.orders.example.test/v1
+  probeKeyEnv: ORDERS_SANDBOX_PROBE_KEY
+  maxCallsPerRun: 50
+production:
+  baseUrl: https://api.orders.example.test/v1
+  probeKeyEnv: ORDERS_PROBE_KEY
+  operations: [getOrder, listOrders]
+  dailyBudget: 20
+gateway:
+  fields: { ts: timestamp, method: request.method, path: request.uri, status: response.status, durationMs: latencies.request }
+```
+
+### Observation log
+JSONL, one `Observation` per line, validated by `ObservationSchema`. Written by `runCollectors`, read by `runSpecAgent`.
+
+### `runCollectors`
+Runs the enabled collectors for one server and writes their observations to the observation log.
+
+| | |
+|---|---|
+| Input | `(config: ApiSourceConfig, deps: CollectorDeps & { collectors: Collector[]; sink: ObservationSink })` |
+| Output | `Promise<{ collected: Record<CollectorName, number>; failed: { collector: CollectorName; reason: string }[] }>` |
+| Errors | None. A collector that throws lands in `failed` and the others still run |
+| Side effects | HTTP requests from the probe and spec URL collectors, tagged with `probeTag`; reads the gateway log file; writes observations to `sink` |
+
+### `collect-spec`
+The CLI the company's CI runs on every PR and deploy to their API repo.
+
+| | |
+|---|---|
+| Input | `npx self-maintaining-mcp collect-spec --spec <path> --ref <sha> --out <observations.jsonl>` |
+| Output | One `SpecObservation` appended to `--out`, exit code `0` |
+| Errors | Exit code `1` with the `InvalidSpec` reason when the spec doesn't load |
+| Side effects | Appends to `--out`. Never calls the API |
 
 ### `loadSpec`
 Parses and validates one OpenAPI spec and resolves its `$ref`s.
@@ -226,12 +356,14 @@ Renders a spec report as Markdown, findings grouped by urgency, in the same form
 
 ## Fixtures
 
-Each analyser needs one problem fixture and must stay silent on `api/v1` diffed with itself. Every `v2-*` spec is a copy of `v1` with one change.
+Each analyser needs one problem fixture and must stay silent on `api/v1` diffed with itself. Every `v2-*` spec is a copy of `v1` with one change. Collector tests never touch the network: probes get a fake `fetch` that serves a fixture API.
 
 ```
 fixtures/
   api/v1/                        # baseline orders API: getOrder, listOrders, createRefund, deleteOrder
-                                 #   openapi.yaml, api-bindings.yaml for mcp/healthy, recorded responses
+                                 #   openapi.yaml, api-bindings.yaml for mcp/healthy, api.yaml,
+                                 #   responses/<operationId>.json: recorded sandbox responses
+  api/v1-drifted/                # same spec, but recorded getOrder responses lack customer
   api/v2-removed-endpoint/       # deleteOrder removed
   api/v2-required-field/         # createRefund body requires reason
   api/v2-removed-response-field/ # customer removed from getOrder 200
@@ -244,27 +376,32 @@ fixtures/
   api/v2-new-field/              # optional currency filter on listOrders
   api/v2-unbound-change/         # breaking change on an operation no tool binds
   api/v2-changelog-only/         # spec unchanged except info.version, changelog.md lowers the rate limit
-  api/v2-drifted-responses/      # spec unchanged, recorded getOrder responses lack customer
   api/invalid/                   # broken $ref, duplicate operationId, Swagger 2.0
+  gateway/healthy.jsonl          # a day of access logs for api/v1 traffic, probe traffic included
+  gateway/undocumented-path.jsonl # adds calls to GET /orders/{}/history, which api/v1 doesn't have
   llm/<analyser>-valid.json
   llm/<analyser>-malformed.json
 ```
 
 - `api/v1` describes the same `orders` API that `mcp/healthy` serves, so `api-bindings.yaml` binds its four tools.
-- Recorded responses are realistic, with obviously fake values, per the `test` skill.
+- Recorded responses and gateway logs are realistic, with obviously fake values, per the `test` skill.
 - LLM fixtures follow the same demo-response exception as `MCP`.
 
 ## Steps
 
-1. Move the shared finding types and helpers to `src/shared/`, with `MCP` importing them from there — `MCP` tests pass unchanged.
-2. Add `@apidevtools/swagger-parser` and build `api/v1`, `api/invalid` and `loadSpec` — `v1` loads, each `invalid` spec fails with `InvalidSpec`.
-3. Define `ToolBindingsSchema` and `api/v1/api-bindings.yaml` — every binding resolves against `v1` and `mcp/healthy`.
-4. Build the problem `api/v2-*` fixtures, in parallel with step 3.
-5. Build `runSpecAgent`, `SpecDelta`, `renderSpecReport` and the phase 1 analysers, as epic `epic/spec-agent` — `v1` against itself yields zero findings and each phase 1 fixture yields exactly its finding.
-6. Add the phase 2 model steps and `changelog-review`, reusing the shared model step — a failed model step is dead-lettered and its rule findings stay.
-7. Build `spec-drift`, and fetch new specs from a URL or repo path in `server.yaml` on a schedule (phase 3) — an unchanged spec yields an empty report.
+Phase 0 builds the collectors, as epic `epic/api-phase-0`. Phase 1 builds the spec agent over the spec delta. Phase 2 adds the analysers that read probe and traffic observations, and the model steps.
+
+1. Define `ApiSourceConfigSchema`, `ObservationSchema` and the observation log — [ticket](../../tickets/api/ticket-01-source-config-and-observation-log.md).
+2. Build `loadSpec` with `api/v1` and `api/invalid`, which the collectors need to read specs — [ticket](../../tickets/api/ticket-02-load-spec.md).
+3. Build the fake API that serves `api/v1` recorded responses to probe tests — [ticket](../../tickets/api/ticket-03-fake-api.md).
+4. Build the collectors — tickets: [`spec-source`](../../tickets/api/ticket-04-spec-source-collector.md), [response shapes](../../tickets/api/ticket-05-response-shape.md), [`sandbox-probe`](../../tickets/api/ticket-06-sandbox-probe-collector.md), [`production-probe`](../../tickets/api/ticket-07-production-probe-collector.md), [`gateway-logs`](../../tickets/api/ticket-08-gateway-logs-collector.md).
+5. Build `runCollectors` and check phase 0 end to end — every collector writes valid observations for `api/v1`, no probe exceeds its budget or sends an untagged request, and no observation holds a response value — [ticket](../../tickets/api/ticket-09-run-collectors.md).
+6. Phase 1: move the shared finding types to `src/shared/`, add tool bindings and the problem `api/v2-*` fixtures, and build `runSpecAgent`, `SpecDelta`, `renderSpecReport` and the phase 1 analysers — `v1` against itself yields zero findings and each phase 1 fixture yields exactly its findings.
+7. Phase 2: add `ObservationSignals`, the observation analysers, `changelog-review` and the model steps, reusing the shared model step — `api/v1` with `gateway/healthy` yields zero findings, and a failed model step is dead-lettered and its rule findings stay.
 
 ## Open questions
 
-- Is `src/shared/` the right home for the finding types, given `CLAUDE.md` allows imports only through an area's public entry point? Or does `API` import them from `src/mcp/index.ts`? — decide before step 1.
-- Does `CODE-FACTORY` replace `api-snapshot.yaml` itself, or does a person approve it first, as with `tool-snapshot.yaml`? — decide with `CODE-FACTORY`.
+- Is `src/shared/` the right home for the finding types, given `CLAUDE.md` allows imports only through an area's public entry point? Or does `API` import them from `src/mcp/index.ts`? — decide before phase 1.
+- How do observations from the company's CI and gateway reach us: a file in their artifact store, a push to an endpoint we host, or a shared bucket? Phase 0 writes to a local file. — decide with the first company.
+- Which gateways do we support first? `GatewayFieldMap` covers any JSONL log; Kong, AWS API Gateway and nginx JSON formats get presets once a company uses them. — decide with the first company.
+- Does `PIPELINE` replace `api-snapshot.yaml` itself, or does a person approve it first, as with `tool-snapshot.yaml`? — decide with `PIPELINE`.

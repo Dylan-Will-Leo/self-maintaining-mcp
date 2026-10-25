@@ -26,9 +26,9 @@ A team of AI agents that maintains, improves and optimises MCP servers and integ
 | Spec snapshot | `api-snapshot.yaml`: the last API spec an MCP server was updated against |
 | Operation key | Method and path that identify an operation when it has no `operationId`, such as `GET /orders/{}` |
 | Tool binding | One entry in `api-bindings.yaml`: an MCP tool and the operations it calls |
-| Spec agent | The agent that compares a new API spec with the spec snapshot and reports findings. An orchestrator plus analysers. `runSpecAgent` in code |
+| Spec agent | The agent that compares the newest observations of an API with the spec snapshot and reports findings. An orchestrator plus analysers. `runSpecAgent` in code |
 | Spec delta | The differences between two API specs, computed once and shared by all spec agent analysers |
-| Spec report | The output of one spec agent run: all findings for one MCP server and one spec change |
+| Spec report | The output of one spec agent run: all findings for one MCP server |
 | Dead letter | A failed rules or model step of one analyser, kept with its reason, and for a model step its attempts and redacted output, so it can be inspected and rerun. `DeadLetter`, written to a `DeadLetterSink` |
 | Code factory | The team of agents that turns adapt reports and spec reports into one reviewed PR on an MCP server's repo: orchestrator, specialists, tester and reviewer. `runCodeFactory` in code |
 | Work item | Related findings on one target, routed to one specialist and committed as one commit. `WorkItem` |
@@ -37,3 +37,13 @@ A team of AI agents that maintains, improves and optimises MCP servers and integ
 | Lesson | A short rule an agent learned from traces and PR feedback, kept in `memory/agents/<agent>/lessons.md` with the traces it came from. `Lesson` |
 | Server memory | What the code factory knows about one MCP server's repo, in `memory/servers/<server>/`, listed in its `INDEX.md` |
 | Trace | One recorded agent step in a code factory run: versions, tool calls, results and, later, the PR outcome. `Trace` |
+| Collector | A part of the API area that reads the API or its surroundings and writes observations: `spec-source`, `sandbox-probe`, `production-probe`, `gateway-logs` |
+| Observation | One thing a collector saw: a spec, a probe response or an hour of gateway traffic. `Observation` |
+| Observation log | JSONL file of observations, read by the spec agent |
+| Probe key | The dedicated credential a company issues for our probes, exempt from billing and rate limits |
+| Source config | `api.yaml`: which collectors run for one MCP server and where they read from |
+| Collector | A part of the API area that reads the API or its surroundings and writes observations: `spec-source`, `sandbox-probe`, `production-probe`, `gateway-logs` |
+| Observation | One thing a collector saw: a spec, a probe response or an hour of gateway traffic. `Observation` |
+| Observation log | JSONL file of observations, read by the spec agent |
+| Probe key | The dedicated credential a company issues for our probes, exempt from billing and rate limits |
+| Source config | `api.yaml`: which collectors run for one MCP server and where they read from |
