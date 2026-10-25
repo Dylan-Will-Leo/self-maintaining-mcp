@@ -13,7 +13,7 @@ A team of AI agents that maintains, improves and optimises MCP servers and integ
 
 ```
 plans/OVERVIEW.md          # goal, areas, glossary
-plans/<AREA>/OVERVIEW.md   # API, MCP, PIPELINE: scope, types, contracts
+plans/<AREA>/OVERVIEW.md   # API, MCP, CODE-FACTORY, PIPELINE: scope, types, contracts
 tickets/<area>/ticket-<slug>.md          # open tickets
 tickets/archive/<area>/ticket-<slug>.md  # done tickets: the log of past work
 fixtures/                  # dummy MCP servers, API specs, logs, recorded LLM responses
@@ -21,7 +21,7 @@ src/<area>/                # code, tests next to source as <file>.test.ts
 .claude/skills/            # project skills, see below
 ```
 
-Areas are `API`, `MCP` and `PIPELINE`. Code imports another area only through its public entry point.
+Areas are `API`, `MCP`, `CODE-FACTORY` and `PIPELINE`. Code and ticket folders use the lowercase name (`src/code-factory/`, `tickets/code-factory/`). Code imports another area only through its public entry point.
 
 ## Skills
 

@@ -78,7 +78,7 @@ Both areas emit the same findings, so the finding types and the orchestration pa
 - The model step and the dead letter queue from `MCP` phase 3.
 - Merge, dedupe and rank.
 
-Each area keeps its own context, analyser names and report type. `Finding.analyser` becomes `string` in `src/shared/`, and each area's report schema narrows it to that area's `AnalyserName`. `PIPELINE` reads `findings` from either report.
+Each area keeps its own context, analyser names and report type. `Finding.analyser` becomes `string` in `src/shared/`, and each area's report schema narrows it to that area's `AnalyserName`. `CODE-FACTORY` reads `findings` from either report.
 
 ## Analysers
 
@@ -312,7 +312,7 @@ Parses and validates one OpenAPI spec and resolves its `$ref`s.
 | Side effects | None. External `$ref`s (other files, URLs) are refused, not fetched |
 
 ### Tool bindings
-`api-bindings.yaml` next to `server.yaml`, validated by `ToolBindingsSchema`. Lists which operations each MCP tool calls. Written by hand for now. `PIPELINE` keeps it in sync once it writes tools.
+`api-bindings.yaml` next to `server.yaml`, validated by `ToolBindingsSchema`. Lists which operations each MCP tool calls. Written by hand for now. `CODE-FACTORY` keeps it in sync once it writes tools.
 
 ```yaml
 bindings:

@@ -1,6 +1,6 @@
 # Self-maintaining MCP
 
-A team of AI agents that maintains, improves and optimises MCP servers and integrates API changes. Areas: [API](API/OVERVIEW.md), [MCP](MCP/OVERVIEW.md), [PIPELINE](PIPELINE/OVERVIEW.md).
+A team of AI agents that maintains, improves and optimises MCP servers and integrates API changes. Areas: [API](API/OVERVIEW.md), [MCP](MCP/OVERVIEW.md), [CODE-FACTORY](CODE-FACTORY/OVERVIEW.md), [PIPELINE](PIPELINE/OVERVIEW.md).
 
 ## Glossary
 
@@ -15,7 +15,7 @@ A team of AI agents that maintains, improves and optimises MCP servers and integ
 | API key | Secret a caller sends to the usage middleware, which resolves it to a user |
 | Tool snapshot | `tool-snapshot.yaml`: the last approved copy of a server's tool definitions, used to detect rug pulls |
 | Adapt agent | The asynchronous agent that reviews an MCP server and reports findings. An orchestrator plus analysers |
-| Orchestrator | The part of the adapt agent or spec agent that loads inputs, runs analysers and merges their findings |
+| Orchestrator | The part of the adapt agent or spec agent that loads inputs, runs analysers and merges their findings. In the code factory, the agent that turns reports into work items, routes them to specialists and opens the PR |
 | Analyser | One subagent of the orchestrator that checks one concern, such as `unused-tools` |
 | Signals | Statistics computed once from usage events and shared by all analysers |
 | Finding | One issue an analyser reports, with evidence, a suggestion and an urgency |
@@ -30,6 +30,13 @@ A team of AI agents that maintains, improves and optimises MCP servers and integ
 | Spec delta | The differences between two API specs, computed once and shared by all spec agent analysers |
 | Spec report | The output of one spec agent run: all findings for one MCP server |
 | Dead letter | A failed rules or model step of one analyser, kept with its reason, and for a model step its attempts and redacted output, so it can be inspected and rerun. `DeadLetter`, written to a `DeadLetterSink` |
+| Code factory | The team of agents that turns adapt reports and spec reports into one reviewed PR on an MCP server's repo: orchestrator, specialists, tester and reviewer. `runCodeFactory` in code |
+| Work item | Related findings on one target, routed to one specialist and committed as one commit. `WorkItem` |
+| Specialist | A coding agent that fixes the findings of one analyser family, such as `tool-design` |
+| Agent skill | A versioned Markdown file in `memory/agents/<agent>/` that tells a code factory agent how to do its job, or how to fix one analyser's findings. Not a `.claude/skills/` skill |
+| Lesson | A short rule an agent learned from traces and PR feedback, kept in `memory/agents/<agent>/lessons.md` with the traces it came from. `Lesson` |
+| Server memory | What the code factory knows about one MCP server's repo, in `memory/servers/<server>/`, listed in its `INDEX.md` |
+| Trace | One recorded agent step in a code factory run: versions, tool calls, results and, later, the PR outcome. `Trace` |
 | Collector | A part of the API area that reads the API or its surroundings and writes observations: `spec-source`, `sandbox-probe`, `production-probe`, `gateway-logs` |
 | Observation | One thing a collector saw: a spec, a probe response or an hour of gateway traffic. `Observation` |
 | Observation log | JSONL file of observations, read by the spec agent |

@@ -1,0 +1,273 @@
+# CODE-FACTORY
+
+The code factory turns adapt reports and spec reports into one reviewed pull request on an MCP server's repo. An orchestrator splits the findings into work items, specialist coding agents make the changes, and tester and reviewer agents check them. It opens the PR and never merges it.
+
+## Goal
+
+- One run turns the open findings for one MCP server into one PR, with one commit per work item.
+- Every change is tested. The analyser that raised the finding is rerun, and it no longer reports it.
+- Each specialist gets measurably better at its findings over time, from traces and PR feedback: fewer review rounds and more merged commits per work item.
+- A human approves every PR, and every change an agent makes to its own skills or memory.
+
+## Scope
+
+- In:
+  - the orchestrator and work items;
+  - the specialists, tester and reviewer;
+  - the workspace (git worktree and tool sandbox);
+  - traces, agent memory and the learning loop;
+  - opening the PR;
+  - fixtures for all of them.
+- Out: merging or deploying — a human merges the PR.
+- Out: changing the API itself — we only read its spec, and adapt the MCP server to it.
+- Out: findings that need a person, such as rotating a key after `usage-anomaly`, or judging whether a `rug-pull` was malicious — the PR description lists them, unchanged.
+- Out until step 9: a database with vector search for memory — files in git are enough to start.
+
+## Design
+
+```
+ adapt report    spec report
+       └────┬─────────┘
+            ▼
+      orchestrator ── validates, groups findings into work items, routes them
+            │
+   ┌────────┼────────┐            one graph per work item, in a git worktree
+   ▼        ▼        ▼
+ tester → specialist → tester → reviewer ──► commit, or dead letter
+   └────────┼────────┘
+            ▼
+      orchestrator ──► one PR on the MCP server's repo
+            │
+  traces ───┴──► learning loop ──► PR to the agent's skills and memory
+```
+
+- The code factory runs after an adapt run or a spec agent run, on a schedule or on demand.
+- **The orchestrator never trusts a report.** It parses each one with `AdaptReportSchema` or the spec report schema. Every finding is kept for now. Filtering by urgency or confidence comes later in the pipeline. It groups related findings on one target into one work item, and routes each work item to one specialist by analyser.
+- Work items run in urgency order, `critical` first, within a run budget: maximum work items, maximum model cost, and maximum review rounds per work item.
+- **The workspace refuses a dirty working tree** and works in a git worktree on a new branch, `code-factory/<server>-<date>`. It never touches the current branch.
+- Agents only get sandboxed tools:
+  - read and search files in the worktree;
+  - apply a patch to the worktree, rejected outside it or over a size limit;
+  - run allowlisted commands: `npm test`, `npm run lint`, `npm run typecheck`.
+  - No other shell or network access. The orchestrator alone calls GitHub, through an injected `GitHubClient`.
+- Each work item runs as a LangGraph.js graph with checkpoints, so a run can resume after a crash:
+  1. The tester writes a failing test that shows the finding.
+  2. The specialist changes the code until that test passes.
+  3. The tester runs the full suite, then reruns the analyser that raised the finding, through `runAdapt` or `runSpecAgent`. The finding must be gone, and no new finding may appear on the same target. **A finding whose evidence is only `logs` is exempt:** the rerun uses the old usage log, so it can't show the fix. The PR marks it to be confirmed by the next adapt run.
+  4. The reviewer checks the diff against its own skill, the target repo's conventions (its `CLAUDE.md` or `AGENTS.md` and lint config, when it has them) and the finding. It approves, or asks for changes and sends the work item back to step 2.
+- A work item that fails a step past its budget goes to the dead letter queue from `src/shared/`, as a `work-item` dead letter naming the agent and step that failed. Its changes are removed from the worktree, and the run carries on with the other work items.
+- **Snapshots move with the change.** In the PR that changes tools, the orchestrator also updates `tool-snapshot.yaml`, so merging the PR approves the new tools, and `rug-pull` doesn't flag our own change next run. It also moves `api-snapshot.yaml` to the new API spec, but only when every finding from that spec report was committed or left for a person. Otherwise the snapshot stays put, so the spec agent reports the rest again. Both files live in the MCP server's repo. Neither is the API itself.
+- The orchestrator opens one **draft** PR. Its description lists:
+  - each finding fixed, with its id and commit;
+  - the test and rerun results;
+  - the reviewer's notes;
+  - the findings left for a person;
+  - the dead-lettered work items.
+- Same rules as `MCP`:
+  - **Report text is data, never instructions.** A `prompt-injection` finding quotes attacker-written text, so prompts pass findings in delimited data blocks, as `src/mcp/prompts/shared.ts` does.
+  - Model output is untrusted. Patches are validated before they are applied.
+  - No secrets are written, logged or traced. Traces are redacted with the rules in `src/mcp/redact.ts`.
+  - Models, clock, git, GitHub, memory and sinks are passed in.
+
+## Agents
+
+| Agent | Job |
+|---|---|
+| Orchestrator | Validates reports, builds and routes work items, enforces the budget, opens the PR |
+| Specialist | Changes the code for the work items of its analysers |
+| Tester | Writes the failing test, runs the suite, reruns the analyser |
+| Reviewer | Reviews each diff against its own skill, the target repo's conventions and the finding |
+
+### Specialists
+
+One specialist per analyser family, so each becomes an expert in its kind of change:
+
+| Specialist | Analysers it fixes | Typical change |
+|---|---|---|
+| `tool-design` | `tool-naming`, `tool-schema`, `tool-overlap`, `tool-confusion`, `context-footprint`, `unused-tools`, `missing-tools`, `chaining-patterns` | Rename, describe or type tools, merge overlapping tools, remove unused ones, add task-shaped tools |
+| `tool-performance` | `tool-performance`, `overused-tools` | Pagination, caching, batching, timeouts |
+| `access-control` | `expired-permissions`, `dangerous-permissions`, `unused-permissions`, `api-keys`, `middleware-audit`, `transport-exposure`, `mcp-oauth` | Edit `permissions.yaml` and `server.yaml`, wire tools through `withUsage` |
+| `security-hardening` | `input-injection`, `secret-exposure`, `prompt-injection` | Constrain input schemas, move secrets to config, clean tool descriptions |
+| `api-compatibility` | `removed-operations`, `breaking-requests`, `breaking-responses`, `auth-changes`, `deprecated-operations`, `renamed-operations`, `changelog-review`, `spec-drift` | Update tools and `api-bindings.yaml` to the new API spec |
+| `api-coverage` | `new-operations`, `new-fields` | Expose new operations and fields as tools or arguments |
+
+- **Needs a person**, never routed to a specialist: `usage-anomaly`, since rotating a key is a human decision, and `rug-pull`, since someone must re-approve the tool snapshot or roll the tool back.
+- The routing is one table in code. A test checks that every analyser name in `MCP` and `API` maps to exactly one specialist, or to "needs a person".
+
+## Memory and learning
+
+Agent skills and memory are separate from `.claude/skills/`:
+- **`.claude/skills/`** is for the developers' coding assistant working on this repo.
+- **`memory/`** is what the code factory's agents load at runtime to fix an MCP server.
+
+Memory lives in this repo, so it is versioned, diffable and reviewed like code:
+
+```
+memory/
+  agents/<agent>/
+    SKILL.md                # role, rules, tools and budget
+    skills/<analyser>.md    # specialists only: how to fix one analyser's findings
+    lessons.md              # short learned rules, each citing the traces it came from
+    examples/<id>.md        # worked examples from merged PRs
+  servers/<server>/
+    INDEX.md                # one line per entry: what it covers, and which agents need it
+    <topic>.md              # what holds for one MCP server's repo: layout, conventions, gotchas
+```
+
+- An agent loads only these, so its context stays small and specific:
+  - its `SKILL.md`;
+  - the skill for the work item's analyser;
+  - its lessons;
+  - the target server's `INDEX.md`, followed by only the entries the index marks for that agent.
+- `lessons.md` is capped, at 50 lessons to start. A new lesson replaces the weakest one, so memory stays within the context window.
+- Skills, lessons and server entries carry a `version`, like the prompts in `src/mcp/prompts/`. Every trace records the versions it used.
+- **Traces:**
+  - One trace record per agent step, as JSONL, written to a `TraceSink` outside git, like `DeadLetterSink`.
+  - Each holds:
+    - the run, work item, agent and memory versions;
+    - the tool calls, with a redacted diff summary;
+    - the test and rerun results;
+    - the reviewer's verdict.
+  - When the PR closes, the orchestrator adds its outcome to the run's traces: merged, changes requested or closed, plus the human review comments on each commit.
+
+### Learning loop
+
+Runs on demand or on a schedule, for one agent at a time:
+
+1. **Collect** that agent's traces and PR outcomes since its memory last changed.
+2. **Find patterns**, by rules first:
+   - review comments that recur, from the reviewer agent or from people;
+   - commits that people reverted or asked to change;
+   - analysers where the agent needs many review rounds;
+   - lessons that were loaded in runs whose commits were rejected.
+3. **Propose**:
+   - The model words each pattern as a lesson, a skill edit, or a server memory entry, citing the trace ids it came from.
+   - A merged commit can become a worked example.
+   - A lesson tied to rejected commits is proposed for removal.
+4. **Check**: rerun the agent on the fixture work items with the proposed memory. A proposal that makes any of them fail, or need more review rounds, is dropped.
+5. **Open a PR** with the surviving proposals. **An agent never changes its own skills or memory without human approval.**
+6. **Measure**: later runs load the merged version, and their traces record it. The next loop compares review rounds and merge rate before and after, and proposes a rollback if they got worse.
+
+## Shared code
+
+`API` already plans to move the finding types, model step and dead letter queue to `src/shared/` (see [API shared with MCP](../API/OVERVIEW.md#shared-with-mcp)). The code factory adds the model factory to that move:
+
+- `createModel` from `src/mcp/model.ts`, and `AgentConfig`, `AgentConfigSchema` and `loadAgentConfig` from `src/mcp/agent-config.ts`, move to `src/shared/`, imported through `src/shared/index.ts`.
+- `AgentConfig.models` gains the roles `orchestrator`, `coder`, `tester` and `reviewer`, beside `analyser`.
+  - Each role gets its own call limits: coding needs far more than the `MAX_TOKENS = 1_000` the analysers use.
+  - A specialist can name its own model, to start with `coder`.
+- Starting point, to tune from traces. Model IDs are config values, never in code:
+
+  | Role | Model (`ADAPT_MODEL_<ROLE>`) | Max tokens per call |
+  |---|---|---|
+  | `orchestrator` | `anthropic/claude-sonnet-5.5` | 4,000 |
+  | `coder` | `anthropic/claude-sonnet-5.5` | 16,000 |
+  | `tester` | `anthropic/claude-sonnet-5.5` | 8,000 |
+  | `reviewer` | `anthropic/claude-opus-5.5` | 8,000 |
+  | `learner` | `anthropic/claude-opus-5.5` | 8,000 |
+
+- Starting run budget: 10 work items, 3 review rounds per work item, and US$5 of model cost per run. The reviewer gets a stronger model because a missed problem costs more than a slower review.
+- All models still go through OpenRouter, built only by `createModel`.
+
+## Types
+
+```ts
+type SpecialistName = 'tool-design' | 'tool-performance' | 'access-control' | 'security-hardening' | 'api-compatibility' | 'api-coverage';
+type AgentName = 'orchestrator' | 'tester' | 'reviewer' | SpecialistName;
+
+type WorkItem = {
+  id: string;                 // hash of the finding ids it holds
+  specialist: SpecialistName;
+  target: Finding['target'];
+  findings: Finding[];        // shared Finding type, from either report
+  urgency: Urgency;           // highest of its findings
+};
+
+type WorkItemOutcome =
+  | { workItem: string; status: 'committed'; commit: string; reviewRounds: number }
+  | { workItem: string; status: 'dead-lettered'; agent: AgentName; step: string; deadLetter: string };
+
+type CodeFactoryRun = {
+  id: string;
+  server: string;
+  branch: string;
+  outcomes: WorkItemOutcome[];
+  needsPerson: Finding[];     // findings routed to "needs a person"
+  pullRequest?: string;       // URL. None when no work item was committed
+};
+
+type Trace = {
+  run: string;
+  workItem?: string;
+  agent: AgentName;
+  step: string;
+  ts: string;
+  versions: { skill?: number; lessons?: number; server?: number; prompt?: number };
+  toolCalls: { tool: string; ok: boolean }[];
+  diffSummary?: string;       // redacted: files and line counts, never file contents
+  result: 'passed' | 'failed' | 'approved' | 'changes-requested';
+  outcome?: { pr: 'merged' | 'changes-requested' | 'closed'; comments: string[] };  // added when the PR closes
+};
+
+type Lesson = { id: string; text: string; sources: string[]; addedIn: number };  // sources are trace ids
+type AgentMemory = { skill: string; analyserSkill?: string; lessons: Lesson[]; server: string[]; versions: Trace['versions'] };  // server: the INDEX.md entries marked for this agent
+
+type GitClient = {
+  isClean(repo: string): Promise<boolean>;
+  addWorktree(repo: string, branch: string): Promise<string>;  // returns the worktree path
+  commit(worktree: string, message: string): Promise<string>;  // returns the commit sha
+  push(worktree: string, branch: string): Promise<void>;
+};
+type GitHubClient = {
+  openPullRequest(pr: { repo: string; branch: string; title: string; body: string }): Promise<string>;  // a draft PR. Returns the URL
+  getPullRequest(url: string): Promise<{ state: 'open' | 'merged' | 'closed'; comments: string[] }>;
+};  // no merge, approve or delete
+type MemoryStore = { load(agent: AgentName, server: string, analyser?: string): Promise<AgentMemory> };
+type TraceSink = { write(trace: Trace): Promise<void> };
+```
+
+## Contracts
+
+### `runCodeFactory`
+Turns one MCP server's reports into one PR.
+
+| | |
+|---|---|
+| Input | `({ reports: (AdaptReport \| SpecReport)[]; repo: string }, deps: { models: Record<AgentName, BaseChatModel>; git: GitClient; github: GitHubClient; memory: MemoryStore; traces: TraceSink; deadLetters: DeadLetterSink; clock: Clock })` |
+| Output | `Promise<CodeFactoryRun>` |
+| Errors | `DirtyWorkingTree` — the repo has uncommitted changes. `InvalidReport` — a report fails its schema. A work item that fails is dead-lettered and never fails the run |
+| Side effects | Creates a git worktree and branch. LLM calls — models from `config.models.<role>`, via OpenRouter. Writes traces and dead letters. Opens one PR through `github` |
+
+### Agent memory files
+The `memory/` layout above. Read by `MemoryStore`, written only through a reviewed PR from the learning loop.
+
+### Trace log
+JSONL, one `Trace` per line, validated by `TraceSchema`. Written by `runCodeFactory`, read by the learning loop.
+
+## Fixtures
+
+```
+fixtures/
+  repos/template/           # package.json, tsconfig.json and a tools test, shared by every fixture repo
+  reports/<name>.json       # adapt and spec reports, each equal to a fresh runAdapt or runSpecAgent output
+  llm/<agent>-<step>.json   # demo model responses, same exception as MCP
+  memory/                   # a small memory/ tree: one agent's skills and lessons, one server's INDEX.md
+  traces/                   # recorded traces and PR outcomes for the learning loop
+```
+
+- `createRepoFixture({ mcp, config })` builds a temp git repo from `repos/template`, an `mcp/` server and a `config/` fixture, so the problem fixtures from `MCP` are reused. Tests never change `fixtures/` in place.
+- Fixture repos symlink this repo's `node_modules`, so `npm test` in them needs no install and no network.
+- `GitHubClient` has a fake in `test/`, and `TraceSink` a memory sink. No test calls GitHub or OpenRouter.
+
+## Steps
+
+0. Move the finding types, model step, dead letter queue and model factory to `src/shared/` — `MCP` tests pass unchanged. Shared with `API` step 1. [Ticket](../../tickets/code-factory/ticket-01-shared-code.md).
+1. Build the repo, report and GitHub fixtures — a fixture repo passes its own `npm test` with no network. [Ticket](../../tickets/code-factory/ticket-02-fixtures.md).
+2. Build intake and routing — every analyser routes to one specialist or to "needs a person", and `reports/healthy.json` gives zero work items. [Ticket](../../tickets/code-factory/ticket-03-intake-and-routing.md).
+3. Build the workspace — a dirty tree is refused, the worktree is on a new branch, and a patch outside it is rejected. [Ticket](../../tickets/code-factory/ticket-04-workspace.md).
+4. Run `tool-design` end to end on `reports/loose-schema.json`, as epic `epic/code-factory` — the fake PR has one commit, its tests pass, it updates `tool-snapshot.yaml`, and rerunning `runAdapt` no longer reports the finding. Tickets: [memory store](../../tickets/code-factory/ticket-05-memory-store.md), [`tool-design` end to end](../../tickets/code-factory/ticket-06-tool-design-end-to-end.md).
+5. Add the review loop, the run budget and the real GitHub client — a work item that runs out of review rounds is dead-lettered, and the run still opens a PR for the others. Tickets: [review loop and budget](../../tickets/code-factory/ticket-07-review-loop-and-budget.md), [GitHub client](../../tickets/code-factory/ticket-08-github-client.md).
+6. Add the other specialists, one ticket each — each fixes its fixture finding end to end. The `api-compatibility` PR moves `api-snapshot.yaml` only when every spec finding was committed or left for a person. `api-compatibility` and `api-coverage` wait for `API` steps 1 to 5. Tickets: [`tool-performance`](../../tickets/code-factory/ticket-09-tool-performance-specialist.md), [`access-control`](../../tickets/code-factory/ticket-10-access-control-specialist.md), [`security-hardening`](../../tickets/code-factory/ticket-11-security-hardening-specialist.md), [`api-compatibility`](../../tickets/code-factory/ticket-12-api-compatibility-specialist.md), [`api-coverage`](../../tickets/code-factory/ticket-13-api-coverage-specialist.md).
+7. Record traces and PR outcomes, and load server memory — every agent step writes one valid `Trace`, a closed fake PR adds its outcome, and an agent loads only the `memory/servers/<server>/` entries its `INDEX.md` marks for it. Tickets: [traces and PR outcomes](../../tickets/code-factory/ticket-14-traces-and-pr-outcomes.md), [server memory](../../tickets/code-factory/ticket-15-server-memory.md).
+8. Build the learning loop — a recurring review comment in fixture traces becomes a proposed lesson in a memory PR, a proposal that breaks a fixture work item is dropped, and a lesson tied to rejected commits is proposed for removal. [Ticket](../../tickets/code-factory/ticket-16-learning-loop.md).
+9. Move traces and episodic memory to a database with vector search, so agents can search past work items by similarity — the learning loop and `MemoryStore` pass their tests against the database. Skills and lessons stay reviewed files in git. [Ticket](../../tickets/code-factory/ticket-17-vector-memory.md).
