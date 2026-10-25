@@ -33,6 +33,7 @@ A team of AI agents that maintains, improves and optimises MCP servers and integ
 | Code factory | The team of agents that turns adapt reports and spec reports into one reviewed PR on an MCP server's repo: orchestrator, specialists, tester and reviewer. `runCodeFactory` in code |
 | Work item | Related findings on one target, routed to one specialist and committed as one commit. `WorkItem` |
 | Specialist | A coding agent that fixes the findings of one analyser family, such as `tool-design` |
-| Agent skill | A versioned Markdown file in `agents/<agent>/` that tells an agent how to do its job, or how to fix one analyser's findings |
-| Lesson | A short rule an agent learned from traces and PR feedback, kept in `agents/<agent>/memory/lessons.md` with the traces it came from. `Lesson` |
+| Agent skill | A versioned Markdown file in `memory/agents/<agent>/` that tells a code factory agent how to do its job, or how to fix one analyser's findings. Not a `.claude/skills/` skill |
+| Lesson | A short rule an agent learned from traces and PR feedback, kept in `memory/agents/<agent>/lessons.md` with the traces it came from. `Lesson` |
+| Server memory | What the code factory knows about one MCP server's repo, in `memory/servers/<server>/`, listed in its `INDEX.md` |
 | Trace | One recorded agent step in a code factory run: versions, tool calls, results and, later, the PR outcome. `Trace` |
