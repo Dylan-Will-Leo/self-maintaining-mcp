@@ -21,7 +21,7 @@ A specialist that exposes new operations as task-shaped tools or extends existin
   - Prefer extending an existing tool to adding one.
   - A new tool follows the `tool-design` playbooks: verb_noun name, a description, typed parameters, `readOnlyHint` on reads.
   - Add the tool binding to `api-bindings.yaml`.
-- These are `low`, so the default `minUrgency` keeps them. A server can raise it to skip coverage work.
+- These are `low`, so they run after every higher-urgency work item, within the run budget.
 - Report fixtures: `api/v2-added-endpoint` (`cancelOrder`), `api/v2-new-field` (`currency` filter on `listOrders`), and `api/v2-enum-changes` for the removed response value.
 
 ## Definition of done

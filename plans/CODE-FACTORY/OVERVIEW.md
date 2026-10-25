@@ -42,7 +42,7 @@ The code factory turns adapt reports and spec reports into one reviewed pull req
 ```
 
 - The code factory runs after an adapt run or a spec agent run, on a schedule or on demand.
-- **The orchestrator never trusts a report.** It parses each one with `AdaptReportSchema` or the spec report schema. It drops findings below a minimum urgency and confidence. It groups related findings on one target into one work item, and routes each work item to one specialist by analyser.
+- **The orchestrator never trusts a report.** It parses each one with `AdaptReportSchema` or the spec report schema. Every finding is kept for now. Filtering by urgency or confidence comes later in the pipeline. It groups related findings on one target into one work item, and routes each work item to one specialist by analyser.
 - Work items run in urgency order, `critical` first, within a run budget: maximum work items, maximum model cost, and maximum review rounds per work item.
 - **The workspace refuses a dirty working tree** and works in a git worktree on a new branch, `code-factory/<server>-<date>`. It never touches the current branch.
 - Agents only get sandboxed tools:

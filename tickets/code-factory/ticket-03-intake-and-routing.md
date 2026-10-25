@@ -19,7 +19,6 @@ Turn validated reports into ordered work items, each routed to a specialist, plu
 - `src/code-factory/routing.ts`: `ROUTES`, one table from analyser name to a `SpecialistName` or `'needs-person'`, matching the specialists table in the [plan](../../plans/CODE-FACTORY/OVERVIEW.md#specialists). It covers the `MCP` analysers now. `API` analysers join in tickets 12 and 13.
 - `src/code-factory/intake.ts` exports `buildWorkItems(reports, options)`:
   - It parses each report with `AdaptReportSchema`, and throws `InvalidReport` naming the report and the zod path.
-  - It drops findings below `minUrgency` (default `low`) or `minConfidence` (default `0.5`).
   - Findings on one target that route to the same specialist become one `WorkItem`, rule and model findings together. Its `id` hashes the sorted finding ids. Its `urgency` is the highest of its findings.
   - Work items are sorted by urgency, then id, so a run is deterministic.
   - It returns `{ workItems, needsPerson, deadLetters }`. `deadLetters` are the report's own, listed in the PR as findings that may be missing.
@@ -32,7 +31,10 @@ Turn validated reports into ordered work items, each routed to a specialist, plu
 - [ ] `reports/healthy.json` gives zero work items and nothing for a person
 - [ ] `reports/loose-schema.json` gives one `tool-design` work item on `list_orders`, and the `rug-pull` finding under `needsPerson`
 - [ ] Two findings on one target merge into one work item, and two targets give two (`it.each`)
-- [ ] `minUrgency` and `minConfidence` drop findings (`it.each`)
 - [ ] An invalid report throws `InvalidReport` with the zod path
 - [ ] Typecheck, lint and tests pass
 - [ ] `WorkItem` and the routing rule in `plans/CODE-FACTORY/OVERVIEW.md` match what was built
+
+## Out of scope
+
+- Dropping findings by urgency or confidence: every finding becomes a work item for now. Filtering comes later in the pipeline.
