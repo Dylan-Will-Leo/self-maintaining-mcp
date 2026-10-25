@@ -12,7 +12,7 @@ The MCP area runs and maintains the MCP servers we host. A usage middleware auth
 ## Scope
 
 - In: usage middleware, adapt agent (orchestrator and analysers), adapt report, fixtures for all of them.
-- Out: changing code or config — the adapt agent only flags issues and suggests changes. Writing the change belongs to `PIPELINE`, which consumes the adapt report.
+- Out: changing code or config — the adapt agent only flags issues and suggests changes. Writing the change belongs to [`CODE-FACTORY`](../CODE-FACTORY/OVERVIEW.md), which consumes the adapt report.
 - Out: `tool-shadowing` (tool names colliding with other servers a client uses) — needs a list of those servers, later ticket.
 - Out: upstream API spec changes — belongs to `API`.
 - Out: blocking attacks at request time — the adapt agent runs asynchronously over logs. The middleware only enforces permissions.

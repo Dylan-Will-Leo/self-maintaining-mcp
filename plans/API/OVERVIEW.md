@@ -1,6 +1,6 @@
 # API
 
-The API area watches the APIs our MCP servers wrap. The spec agent compares a new API spec with the spec snapshot, then reports findings: what changed, which MCP tools it affects, what to do and how urgent it is. Findings have the same shape as `MCP` findings, so `PIPELINE` consumes both the same way.
+The API area watches the APIs our MCP servers wrap. The spec agent compares a new API spec with the spec snapshot, then reports findings: what changed, which MCP tools it affects, what to do and how urgent it is. Findings have the same shape as `MCP` findings, so `CODE-FACTORY` consumes both the same way.
 
 ## Goal
 
@@ -13,7 +13,7 @@ The API area watches the APIs our MCP servers wrap. The spec agent compares a ne
 ## Scope
 
 - In: loading and validating OpenAPI 3.0 and 3.1 specs, tool bindings, the spec agent (orchestrator and analysers), the spec report, fixtures for all of them.
-- Out: changing MCP server code — the spec agent only flags issues and suggests changes. Writing the change belongs to `PIPELINE`, which consumes the spec report alongside the adapt report.
+- Out: changing MCP server code — the spec agent only flags issues and suggests changes. Writing the change belongs to [`CODE-FACTORY`](../CODE-FACTORY/OVERVIEW.md), which consumes the spec report alongside the adapt report.
 - Out: Swagger 2.0 and non-OpenAPI specs (GraphQL, gRPC) — no server needs them yet.
 - Out: changing the API — we only read its spec. The MCP server adapts to the API, never the other way round.
 - Out: how agents use the MCP server — belongs to `MCP`.
@@ -33,7 +33,7 @@ The API area watches the APIs our MCP servers wrap. The spec agent compares a ne
                                    ▼
                 merge, dedupe, rank ──► spec report (JSON + Markdown)
                                    │
-                  adapt report ────┴──► PIPELINE
+                  adapt report ────┴──► CODE-FACTORY
 ```
 
 - The spec agent runs when a new spec arrives, on a schedule or on demand. It never calls the API.
@@ -53,7 +53,7 @@ Both areas emit the same findings, so the finding types and the orchestration pa
 - The model step and the dead letter queue from `MCP` phase 3.
 - Merge, dedupe and rank.
 
-Each area keeps its own context, analyser names and report type. `Finding.analyser` becomes `string` in `src/shared/`, and each area's report schema narrows it to that area's `AnalyserName`. `PIPELINE` reads `findings` from either report.
+Each area keeps its own context, analyser names and report type. `Finding.analyser` becomes `string` in `src/shared/`, and each area's report schema narrows it to that area's `AnalyserName`. `CODE-FACTORY` reads `findings` from either report.
 
 ## Analysers
 
@@ -182,7 +182,7 @@ Parses and validates one OpenAPI spec and resolves its `$ref`s.
 | Side effects | None. External `$ref`s (other files, URLs) are refused, not fetched |
 
 ### Tool bindings
-`api-bindings.yaml` next to `server.yaml`, validated by `ToolBindingsSchema`. Lists which operations each MCP tool calls. Written by hand for now. `PIPELINE` keeps it in sync once it writes tools.
+`api-bindings.yaml` next to `server.yaml`, validated by `ToolBindingsSchema`. Lists which operations each MCP tool calls. Written by hand for now. `CODE-FACTORY` keeps it in sync once it writes tools.
 
 ```yaml
 bindings:
@@ -267,4 +267,4 @@ fixtures/
 ## Open questions
 
 - Is `src/shared/` the right home for the finding types, given `CLAUDE.md` allows imports only through an area's public entry point? Or does `API` import them from `src/mcp/index.ts`? — decide before step 1.
-- Does `PIPELINE` replace `api-snapshot.yaml` itself, or does a person approve it first, as with `tool-snapshot.yaml`? — decide with `PIPELINE`.
+- Does `CODE-FACTORY` replace `api-snapshot.yaml` itself, or does a person approve it first, as with `tool-snapshot.yaml`? — decide with `CODE-FACTORY`.
