@@ -53,11 +53,11 @@ The code factory turns adapt reports and spec reports into one reviewed pull req
 - Each work item runs as a LangGraph.js graph with checkpoints, so a run can resume after a crash:
   1. The tester writes a failing test that shows the finding.
   2. The specialist changes the code until that test passes.
-  3. The tester runs the full suite, then reruns the analyser that raised the finding, through `runAdapt` or `runSpecAgent`. The finding must be gone, and no new finding may appear on the same target.
+  3. The tester runs the full suite, then reruns the analyser that raised the finding, through `runAdapt` or `runSpecAgent`. The finding must be gone, and no new finding may appear on the same target. **A finding whose evidence is only `logs` is exempt:** the rerun uses the old usage log, so it can't show the fix. The PR marks it to be confirmed by the next adapt run.
   4. The reviewer checks the diff against its own skill, the target repo's conventions (its `CLAUDE.md` or `AGENTS.md` and lint config, when it has them) and the finding. It approves, or asks for changes and sends the work item back to step 2.
-- A work item that fails a step past its budget goes to the dead letter queue from `src/shared/`, tagged with the agent and step that failed. The run carries on with the other work items.
+- A work item that fails a step past its budget goes to the dead letter queue from `src/shared/`, as a `work-item` dead letter naming the agent and step that failed. Its changes are removed from the worktree, and the run carries on with the other work items.
 - **Snapshots move with the change.** In the PR that changes tools, the orchestrator also updates `tool-snapshot.yaml`, so merging the PR approves the new tools, and `rug-pull` doesn't flag our own change next run. It also moves `api-snapshot.yaml` to the new API spec, but only when every finding from that spec report was committed or left for a person. Otherwise the snapshot stays put, so the spec agent reports the rest again. Both files live in the MCP server's repo. Neither is the API itself.
-- The orchestrator opens one PR. Its description lists:
+- The orchestrator opens one **draft** PR. Its description lists:
   - each finding fixed, with its id and commit;
   - the test and rerun results;
   - the reviewer's notes;
@@ -164,7 +164,7 @@ Runs on demand or on a schedule, for one agent at a time:
   | `coder` | `anthropic/claude-sonnet-5.5` | 16,000 |
   | `tester` | `anthropic/claude-sonnet-5.5` | 8,000 |
   | `reviewer` | `anthropic/claude-opus-5.5` | 8,000 |
-  | learning loop | `anthropic/claude-opus-5.5` | 8,000 |
+  | `learner` | `anthropic/claude-opus-5.5` | 8,000 |
 
 - Starting run budget: 10 work items, 3 review rounds per work item, and US$5 of model cost per run. The reviewer gets a stronger model because a missed problem costs more than a slower review.
 - All models still go through OpenRouter, built only by `createModel`.
@@ -218,7 +218,10 @@ type GitClient = {
   commit(worktree: string, message: string): Promise<string>;  // returns the commit sha
   push(worktree: string, branch: string): Promise<void>;
 };
-type GitHubClient = { openPullRequest(pr: { repo: string; branch: string; title: string; body: string }): Promise<string> };  // returns the URL
+type GitHubClient = {
+  openPullRequest(pr: { repo: string; branch: string; title: string; body: string }): Promise<string>;  // a draft PR. Returns the URL
+  getPullRequest(url: string): Promise<{ state: 'open' | 'merged' | 'closed'; comments: string[] }>;
+};  // no merge, approve or delete
 type MemoryStore = { load(agent: AgentName, server: string, analyser?: string): Promise<AgentMemory> };
 type TraceSink = { write(trace: Trace): Promise<void> };
 ```
@@ -245,26 +248,26 @@ JSONL, one `Trace` per line, validated by `TraceSchema`. Written by `runCodeFact
 
 ```
 fixtures/
-  repos/orders-server/      # git template of mcp/healthy with server.yaml and permissions.yaml
-  reports/loose-schema.json # adapt report with one tool-schema finding on list_orders
-  reports/healthy.json      # adapt report with no findings
+  repos/template/           # package.json, tsconfig.json and a tools test, shared by every fixture repo
+  reports/<name>.json       # adapt and spec reports, each equal to a fresh runAdapt or runSpecAgent output
   llm/<agent>-<step>.json   # demo model responses, same exception as MCP
   memory/                   # a small memory/ tree: one agent's skills and lessons, one server's INDEX.md
   traces/                   # recorded traces and PR outcomes for the learning loop
 ```
 
-- Tests copy `repos/orders-server` into a temp git repo per test. They never change it in place.
-- `GitHubClient` and `TraceSink` have fakes in `test/`. No test calls GitHub or OpenRouter.
+- `createRepoFixture({ mcp, config })` builds a temp git repo from `repos/template`, an `mcp/` server and a `config/` fixture, so the problem fixtures from `MCP` are reused. Tests never change `fixtures/` in place.
+- Fixture repos symlink this repo's `node_modules`, so `npm test` in them needs no install and no network.
+- `GitHubClient` has a fake in `test/`, and `TraceSink` a memory sink. No test calls GitHub or OpenRouter.
 
 ## Steps
 
-0. Move the finding types, model step, dead letter queue and model factory to `src/shared/` — `MCP` tests pass unchanged. Shared with `API` step 1.
-1. Build `repos/orders-server`, the report fixtures, and fakes for `GitHubClient` and `TraceSink` — the repo fixture passes its own `npm test`.
-2. Build intake and routing — every analyser routes to one specialist or to "needs a person", and `reports/healthy.json` gives zero work items.
-3. Build the workspace — a dirty tree is refused, the worktree is on a new branch, and a patch outside it is rejected.
-4. Run `tool-design` end to end on `reports/loose-schema.json`, as epic `epic/code-factory` — the fake PR has one commit, its tests pass, it updates `tool-snapshot.yaml`, and rerunning `runAdapt` no longer reports the finding.
-5. Add the review loop and the run budget — a work item that runs out of review rounds is dead-lettered, and the run still opens a PR for the others.
-6. Add the other specialists, one ticket each — each fixes its fixture finding end to end. The `api-compatibility` PR moves `api-snapshot.yaml` only when every spec finding was committed or left for a person.
-7. Record traces and PR outcomes, and load server memory — every agent step writes one valid `Trace`, a closed fake PR adds its outcome, and an agent loads only the `memory/servers/<server>/` entries its `INDEX.md` marks for it.
-8. Build the learning loop — a recurring review comment in fixture traces becomes a proposed lesson in a memory PR, a proposal that breaks a fixture work item is dropped, and a lesson tied to rejected commits is proposed for removal.
-9. Move traces and episodic memory to a database with vector search, so agents can search past work items by similarity — the learning loop and `MemoryStore` pass their tests against the database. Skills and lessons stay reviewed files in git.
+0. Move the finding types, model step, dead letter queue and model factory to `src/shared/` — `MCP` tests pass unchanged. Shared with `API` step 1. [Ticket](../../tickets/code-factory/ticket-01-shared-code.md).
+1. Build the repo, report and GitHub fixtures — a fixture repo passes its own `npm test` with no network. [Ticket](../../tickets/code-factory/ticket-02-fixtures.md).
+2. Build intake and routing — every analyser routes to one specialist or to "needs a person", and `reports/healthy.json` gives zero work items. [Ticket](../../tickets/code-factory/ticket-03-intake-and-routing.md).
+3. Build the workspace — a dirty tree is refused, the worktree is on a new branch, and a patch outside it is rejected. [Ticket](../../tickets/code-factory/ticket-04-workspace.md).
+4. Run `tool-design` end to end on `reports/loose-schema.json`, as epic `epic/code-factory` — the fake PR has one commit, its tests pass, it updates `tool-snapshot.yaml`, and rerunning `runAdapt` no longer reports the finding. Tickets: [memory store](../../tickets/code-factory/ticket-05-memory-store.md), [`tool-design` end to end](../../tickets/code-factory/ticket-06-tool-design-end-to-end.md).
+5. Add the review loop, the run budget and the real GitHub client — a work item that runs out of review rounds is dead-lettered, and the run still opens a PR for the others. Tickets: [review loop and budget](../../tickets/code-factory/ticket-07-review-loop-and-budget.md), [GitHub client](../../tickets/code-factory/ticket-08-github-client.md).
+6. Add the other specialists, one ticket each — each fixes its fixture finding end to end. The `api-compatibility` PR moves `api-snapshot.yaml` only when every spec finding was committed or left for a person. `api-compatibility` and `api-coverage` wait for `API` steps 1 to 5. Tickets: [`tool-performance`](../../tickets/code-factory/ticket-09-tool-performance-specialist.md), [`access-control`](../../tickets/code-factory/ticket-10-access-control-specialist.md), [`security-hardening`](../../tickets/code-factory/ticket-11-security-hardening-specialist.md), [`api-compatibility`](../../tickets/code-factory/ticket-12-api-compatibility-specialist.md), [`api-coverage`](../../tickets/code-factory/ticket-13-api-coverage-specialist.md).
+7. Record traces and PR outcomes, and load server memory — every agent step writes one valid `Trace`, a closed fake PR adds its outcome, and an agent loads only the `memory/servers/<server>/` entries its `INDEX.md` marks for it. Tickets: [traces and PR outcomes](../../tickets/code-factory/ticket-14-traces-and-pr-outcomes.md), [server memory](../../tickets/code-factory/ticket-15-server-memory.md).
+8. Build the learning loop — a recurring review comment in fixture traces becomes a proposed lesson in a memory PR, a proposal that breaks a fixture work item is dropped, and a lesson tied to rejected commits is proposed for removal. [Ticket](../../tickets/code-factory/ticket-16-learning-loop.md).
+9. Move traces and episodic memory to a database with vector search, so agents can search past work items by similarity — the learning loop and `MemoryStore` pass their tests against the database. Skills and lessons stay reviewed files in git. [Ticket](../../tickets/code-factory/ticket-17-vector-memory.md).
