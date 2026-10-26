@@ -248,21 +248,21 @@ JSONL, one `Trace` per line, validated by `TraceSchema`. Written by `runCodeFact
 
 ```
 fixtures/
-  repos/template/           # package.json, tsconfig.json and a tools test, shared by every fixture repo
-  reports/<name>.json       # adapt and spec reports, each equal to a fresh runAdapt or runSpecAgent output
+  repos/template/           # package.json, tsconfig.json, eslint.config.js and a tools test, shared by every fixture repo
+  reports/<name>.json       # adapt and spec reports, each equal to a fresh runAdapt or runSpecAgent output. npm run fixtures:reports
   llm/<agent>-<step>.json   # demo model responses, same exception as MCP
   memory/                   # a small memory/ tree: one agent's skills and lessons, one server's INDEX.md
   traces/                   # recorded traces and PR outcomes for the learning loop
 ```
 
 - `createRepoFixture({ mcp, config })` builds a temp git repo from `repos/template`, an `mcp/` server and a `config/` fixture, so the problem fixtures from `MCP` are reused. Tests never change `fixtures/` in place.
-- Fixture repos symlink this repo's `node_modules`, so `npm test` in them needs no install and no network.
-- `GitHubClient` has a fake in `test/`, and `TraceSink` a memory sink. No test calls GitHub or OpenRouter.
+- Fixture repos symlink this repo's `node_modules`, so `npm test`, `npm run lint` and `npm run typecheck` in them need no install and no network. This repo's lint and typecheck skip `fixtures/repos/`, since the template only compiles once a server is copied in.
+- `GitHubClient`, from `src/code-factory/github-client.ts`, has a fake in `test/fake-github.ts` that records each PR. `TraceSink` has a memory sink. No test calls GitHub or OpenRouter.
 
 ## Steps
 
 0. Move the finding types, model step, dead letter queue and model factory to `src/shared/` — `MCP` tests pass unchanged. Shared with `API` step 1. [Ticket](../../tickets/archive/code-factory/ticket-01-shared-code.md).
-1. Build the repo, report and GitHub fixtures — a fixture repo passes its own `npm test` with no network. [Ticket](../../tickets/code-factory/ticket-02-fixtures.md).
+1. Build the repo, report and GitHub fixtures — a fixture repo passes its own `npm test` with no network. [Ticket](../../tickets/archive/code-factory/ticket-02-fixtures.md).
 2. Build intake and routing — every analyser routes to one specialist or to "needs a person", and `reports/healthy.json` gives zero work items. [Ticket](../../tickets/code-factory/ticket-03-intake-and-routing.md).
 3. Build the workspace — a dirty tree is refused, the worktree is on a new branch, and a patch outside it is rejected. [Ticket](../../tickets/code-factory/ticket-04-workspace.md).
 4. Run `tool-design` end to end on `reports/loose-schema.json`, as epic `epic/code-factory` — the fake PR has one commit, its tests pass, it updates `tool-snapshot.yaml`, and rerunning `runAdapt` no longer reports the finding. Tickets: [memory store](../../tickets/code-factory/ticket-05-memory-store.md), [`tool-design` end to end](../../tickets/code-factory/ticket-06-tool-design-end-to-end.md).

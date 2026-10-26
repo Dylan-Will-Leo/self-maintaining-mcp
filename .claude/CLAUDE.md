@@ -57,6 +57,7 @@ Use the project skill for the task instead of improvising. Each skill holds the 
 | All tests | `npm test` |
 | One test file | `npx vitest run src/mcp/diff-tools.test.ts` |
 | Regenerate log fixtures | `npm run fixtures:logs` |
+| Regenerate report fixtures | `npm run fixtures:reports` |
 
 CI (`.github/workflows/ci.yml`) runs these on Ubuntu, Windows and macOS for every PR and push to `main`. The `ci` job is the required check.
 

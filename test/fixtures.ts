@@ -1,15 +1,23 @@
-import { readFile } from 'node:fs/promises';
+import { execFile } from 'node:child_process';
+import { cp, mkdir, mkdtemp, readdir, readFile, rm, symlink } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { isDeepStrictEqual } from 'node:util';
+import { isDeepStrictEqual, promisify } from 'node:util';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { parse } from 'yaml';
 import type { z } from 'zod';
 import type { FixtureHooks } from '../fixtures/mcp/fixture-hooks.js';
+import { createFakeModel } from './fake-model.js';
 import {
   type AdaptContext,
+  type AdaptReport,
+  AdaptReportSchema,
   type AnalyserName,
+  createMemoryDeadLetterSink,
+  defaultAnalysers,
   parseAdaptInput,
   parseUsageLog,
   type PermissionFile,
@@ -20,6 +28,7 @@ import {
   type ToolSnapshot,
   ToolSnapshotSchema,
   type UsageEvent,
+  runAdapt,
 } from '../src/mcp/index.js';
 
 const FIXTURES_DIR = fileURLToPath(new URL('../fixtures/', import.meta.url));
@@ -159,4 +168,50 @@ export async function loadAdaptContextFixture({ mcp, config, logs, withSource = 
     events,
     ...(source === undefined ? {} : { source }),
   };
+}
+
+export const REPORT_FIXTURES = ['healthy', 'loose-schema'] as const;
+
+export type ReportFixture = (typeof REPORT_FIXTURES)[number];
+
+const REPORT_CLOCK = () => new Date('2026-10-01T00:00:00.000Z');
+
+export const reportFixturePath = (name: ReportFixture): string => fixturePath(`reports/${name}.json`);
+
+export async function runAdaptOnReportFixture(name: ReportFixture): Promise<AdaptReport> {
+  const ctx = await loadAdaptContextFixture({ mcp: name, config: 'healthy', logs: 'healthy' });
+  return runAdapt(ctx, { analysers: defaultAnalysers(), clock: REPORT_CLOCK, model: createFakeModel(), deadLetters: createMemoryDeadLetterSink() });
+}
+
+export async function loadReportFixture(name: ReportFixture): Promise<AdaptReport> {
+  return parseAdaptInput(AdaptReportSchema, JSON.parse(await readFile(reportFixturePath(name), 'utf8')), `reports/${name}.json`);
+}
+
+export type RepoFixture = { readonly path: string; readonly cleanup: () => Promise<void> };
+
+const runFile = promisify(execFile);
+
+const REPO_ROOT = fileURLToPath(new URL('../', import.meta.url));
+
+const FIXTURE_AUTHOR = ['-c', 'user.name=Fixture Author', '-c', 'user.email=fixture@example.com'];
+
+export async function createRepoFixture({ mcp, config }: { readonly mcp: string; readonly config: string }): Promise<RepoFixture> {
+  const path = await mkdtemp(join(tmpdir(), `repo-${mcp}-`));
+  const cleanup = () => rm(path, { recursive: true, force: true });
+  try {
+    await cp(fixturePath('repos/template'), path, { recursive: true });
+    await mkdir(join(path, 'src'));
+    await cp(fixturePath(`mcp/${mcp}/server.ts`), join(path, 'src/server.ts'));
+    await cp(fixturePath('mcp/fixture-hooks.ts'), join(path, 'fixture-hooks.ts'));
+    const configDir = fixturePath(`config/${config}`);
+    await Promise.all((await readdir(configDir)).map((file) => cp(join(configDir, file), join(path, file))));
+    await symlink(join(REPO_ROOT, 'node_modules'), join(path, 'node_modules'), 'junction');
+    await runFile('git', ['init', '--quiet', '--initial-branch=main'], { cwd: path });
+    await runFile('git', ['add', '--all'], { cwd: path });
+    await runFile('git', [...FIXTURE_AUTHOR, 'commit', '--quiet', '--no-gpg-sign', '--message', 'Initial commit'], { cwd: path });
+    return { path, cleanup };
+  } catch (error) {
+    await cleanup();
+    throw error;
+  }
 }

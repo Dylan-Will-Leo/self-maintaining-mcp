@@ -1,0 +1,83 @@
+{
+  "server": "orders",
+  "generatedAt": "2026-10-01T00:00:00.000Z",
+  "window": {
+    "from": "2026-09-01T00:00:00Z",
+    "to": "2026-09-30T23:59:59Z"
+  },
+  "findings": [
+    {
+      "id": "8ac9ff283749f5e1",
+      "analyser": "rug-pull",
+      "category": "security",
+      "urgency": "critical",
+      "confidence": 1,
+      "target": {
+        "kind": "tool",
+        "name": "list_orders"
+      },
+      "title": "list_orders changed since the tool snapshot approved 2026-08-15T00:00:00Z",
+      "evidence": [
+        {
+          "source": "tools",
+          "ref": "list_orders.inputSchema",
+          "detail": "changed since the snapshot"
+        },
+        {
+          "source": "tools",
+          "ref": "list_orders.annotations",
+          "detail": "changed since the snapshot"
+        }
+      ],
+      "suggestion": "Review the change to list_orders, then re-approve the tool snapshot or roll the tool back.",
+      "related": [
+        "3ab4863a3b93ac58"
+      ],
+      "method": "rules"
+    },
+    {
+      "id": "3ab4863a3b93ac58",
+      "analyser": "tool-schema",
+      "category": "optimisation",
+      "urgency": "low",
+      "confidence": 0.9,
+      "target": {
+        "kind": "tool",
+        "name": "list_orders"
+      },
+      "title": "list_orders has 2 schema problems",
+      "evidence": [
+        {
+          "source": "tools",
+          "ref": "list_orders.inputSchema.properties.status",
+          "detail": "list_orders.status has no type"
+        },
+        {
+          "source": "tools",
+          "ref": "list_orders.annotations",
+          "detail": "list_orders has no readOnlyHint"
+        }
+      ],
+      "suggestion": "Give status a type. Mark list_orders readOnlyHint: true.",
+      "related": [
+        "8ac9ff283749f5e1"
+      ],
+      "method": "rules"
+    }
+  ],
+  "skipped": [
+    {
+      "analyser": "expired-permissions",
+      "reason": "does not apply"
+    },
+    {
+      "analyser": "secret-exposure",
+      "reason": "does not apply"
+    },
+    {
+      "analyser": "input-injection",
+      "reason": "does not apply"
+    }
+  ],
+  "deadLetters": []
+}
