@@ -20,3 +20,6 @@ export {
   parseObservationLog,
 } from './observation-log.js';
 export { type ApiSourceConfig, ApiSourceConfigSchema, type GatewayFieldMap } from './source-config.js';
+export { type ApiSpec, type Operation, operationKey } from './api-spec.js';
+export { InvalidSpec } from './invalid-spec.js';
+export { loadSpec } from './load-spec.js';

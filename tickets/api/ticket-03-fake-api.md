@@ -1,6 +1,6 @@
 # Fake API for probe tests
 
-Branch: `feature/api-phase-0--fake-api`, from `epic/api-phase-0`. Phase 0, ticket 3 of 9. Depends on [load spec](ticket-02-load-spec.md).
+Branch: `feature/api-phase-0--fake-api`, from `epic/api-phase-0`. Phase 0, ticket 3 of 9. Depends on [load spec](../archive/api/ticket-02-load-spec.md).
 
 ## What is the problem we are trying to solve?
 
