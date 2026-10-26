@@ -14,11 +14,11 @@ Every tunable rule is hard-coded where it is used, across about 20 files:
 | Urgency and confidence | `urgency: 'critical'`, `confidence: 0.9`, in every finding | Inline, per analyser |
 | Model and report limits | `MODEL_CONFIDENCE = 0.7`, `TIMEOUT_MS`, `MAX_TOKENS`, `MAX_OUTPUT_LENGTH = 4_000`, `MAX_SPAN = 80` | `model.ts`, `model-step.ts`, `dead-letter.ts`, `prompt-injection.ts` |
 
-Changing one means finding it in the code, and nobody can see all the current values in one place. Some already disagree with the plan: `chainRate` is `0.3` in ticket 28 and `0.4` in the code. The improvement loop must also tune values per server, which can't happen while they live in source.
+Changing one means finding it in the code, and nobody can see all the current values in one place. The improvement loop must also tune values per server, which can't happen while they live in source.
 
 ## Who is impacted?
 
-Whoever tunes the adapt agent for precision, the phase 4 improvement loop, and MCP server maintainers who want different thresholds for their server.
+Whoever tunes the adapt agent for precision, the improvement loop (phase 5), and MCP server maintainers who want different thresholds for their server.
 
 ## What is the proposed solution?
 
@@ -71,19 +71,19 @@ One YAML file holds every tunable value of every analyser, with the current valu
 
 ## Definition of done
 
-- [ ] Tests written first (TDD) and passing
-- [ ] `config/adapt.yaml` holds every value in the table above, and no analyser, `model.ts`, `model-step.ts` or `dead-letter.ts` keeps a default threshold, cut-off, list, urgency or confidence of its own
-- [ ] Every existing test passes against `config/adapt.yaml` with no expected value changed, showing the defaults are the current behaviour
-- [ ] An override file changes one threshold and leaves the rest at their defaults
-- [ ] Invalid settings are rejected with the key path: an unknown key, a rate over 1, a pattern that doesn't compile (`it.each`)
-- [ ] An override can add a `keyShapes` entry but not remove a built-in one
-- [ ] `enabled: false` puts the analyser in `skipped` with the reason `disabled in adapt.yaml`, and runs nothing
-- [ ] Typecheck, lint and tests pass
-- [ ] `AdaptSettings` added to `## Types` and the design section of `plans/MCP/OVERVIEW.md`, and the plan rows' numbers point at `config/adapt.yaml` instead of repeating them
-- [ ] The review skill gets a rule: tunable values live in `config/adapt.yaml`, not in analyser code
+- [x] Tests written first (TDD) and passing
+- [x] `config/adapt.yaml` holds every value in the table above, and no analyser, `model.ts`, `model-step.ts` or `dead-letter.ts` keeps a default threshold, cut-off, list, urgency or confidence of its own
+- [x] Every existing test passes against `config/adapt.yaml` with no expected value changed, showing the defaults are the current behaviour
+- [x] An override file changes one threshold and leaves the rest at their defaults
+- [x] Invalid settings are rejected with the key path: an unknown key, a rate over 1, a pattern that doesn't compile (`it.each`)
+- [x] An override can add a `keyShapes` entry but not remove a built-in one
+- [x] `enabled: false` puts the analyser in `skipped` with the reason `disabled in adapt.yaml`, and runs nothing
+- [x] Typecheck, lint and tests pass
+- [x] `AdaptSettings` added to `## Types` and the design section of `plans/MCP/OVERVIEW.md`, and the plan rows' numbers point at `config/adapt.yaml` instead of repeating them
+- [x] The review skill gets a rule: tunable values live in `config/adapt.yaml`, not in analyser code
 
 ## Out of scope
 
-- Writing overrides automatically: the improvement loop does that in phase 4.
+- Writing overrides automatically: the improvement loop does that in phase 5.
 - Hot reload while a server runs: the adapt agent runs on a schedule and reads settings once per run.
 - Prompt text: ticket 35, one prompt per analyser, on `epic/adapt-phase-3`, moves prompts into their own files, and they stay code.

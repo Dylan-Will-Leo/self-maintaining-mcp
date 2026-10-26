@@ -42,27 +42,31 @@ agent ──► usage middleware ──► MCP server
 - Each analyser declares `appliesTo(ctx)`. The orchestrator skips analysers that don't apply (for example `mcp-oauth` on a stdio server) and lists them in `skipped`. **Every failure goes to one dead letter queue**, tagged `rules` or `model`: rules or `appliesTo` that throw or return an invalid finding, and failed model steps. A hybrid analyser can have one of each, and neither hides the other's findings.
 - **Hybrid analysers run rules and a model step as two separate processes**, on every run. Each gives its own findings, marked `method: 'rules'` or `'model'`. They are used together and never cancel each other out: the model sees the rule findings but can't change or remove them.
 - **Model-only analysers** (`tool-naming`, `tool-overlap`, `missing-tools`) have no rules. `analyse` returns no findings, and the model step runs on every run and judges everything.
-- Model output is untrusted. It is validated against one shared schema and the analyser's allowed targets, with one repair call on failure. Output that still fails, or a model call that throws, goes to the dead letter queue as a `model` dead letter, written to `deps.deadLetters` and listed in the report's `deadLetters`. The output is redacted with the `secret-exposure` rules from `src/mcp/redact.ts` and cut to 4,000 characters. The prompt isn't stored, since it holds logs and source. The rule findings stay in the report, and the run never fails.
-- Thresholds are defaults, measured on the fixtures. They get tuned per server later, by the improvement loop.
+- Model output is untrusted. It is validated against one shared schema and the analyser's allowed targets, with one repair call on failure. Output that still fails, or a model call that throws, goes to the dead letter queue as a `model` dead letter, written to `deps.deadLetters` and listed in the report's `deadLetters`. The output is redacted with the `secret-exposure` rules from `src/mcp/redact.ts` and cut to `report.deadLetterOutputChars` characters. The prompt isn't stored, since it holds logs and source. The rule findings stay in the report, and the run never fails.
+- **Every tunable value lives in [`config/adapt.yaml`](../../config/adapt.yaml)**: each analyser's thresholds, word and pattern lists, urgencies and confidences, plus the model and report limits. The defaults are measured on the fixtures.
+  - A server overrides any value in an `adapt.yaml` next to its `server.yaml`. `parseAdaptSettings(defaults, override)` deep-merges the override onto the defaults and validates the result. Only an entry point reads the files.
+  - Lists in an override replace the defaults, except security lists, which only grow: `prompt-injection` `rules`, `transport-exposure` `allInterfaces`, `secret-exposure` `secretNames` and `keyShapes`, and `input-injection` `sinks`. A server switches an analyser off with `enabled: false` instead, and the report lists it in `skipped`.
+  - Each analyser factory takes its section, such as `createOverusedToolsAnalyser(settings.analysers['overused-tools'])`, and `defaultAnalysers(settings)` builds them all. `rug-pull` and `prompt-injection` also take `settings.report`.
+  - Stays in code, because it defines a check rather than tunes it: `DAY_MS`, the chain `SEPARATOR` and `CHAIN_LENGTH`, `COMPARED_FIELDS`, `TYPE_KEYWORDS`, `ANY_ORIGIN`, the `input-injection` file path sink and `CONSTRAINED` schema check, the `HIDDEN` characters shown as `U+XXXX`, the source-parsing patterns and the OpenRouter base URL.
 - Merge is deterministic: findings with the same `id` (analyser, method and target) collapse into one, findings on the same target are linked through `related`, and the report is sorted by urgency then confidence.
 
 ## Analysers
 
-Each analyser is one subagent of the orchestrator. Method: `Rules`, `LLM`, or both.
+Each analyser is one subagent of the orchestrator. Method: `Rules`, `LLM`, or both. Names in backticks such as `share` are keys in the analyser's section of `config/adapt.yaml`.
 
 ### Optimisation
 
 | Analyser | Looks for | Method | Phase |
 |---|---|---|---|
 | `unused-tools` | Tools with no calls in the window. Denied calls count as calls | Rules | 1 |
-| `overused-tools` | Tools taking over 75% of calls, or repeating arguments already sent in the same session. Suggests caching, batching or pagination. Rules in phase 2. Phase 3 model step: gets the called tools' definitions and each one's call share, repeats and repeat rate, and says what to cache, batch or paginate | Rules + LLM | 2 |
+| `overused-tools` | Tools taking over `share` of calls, or repeating arguments already sent in the same session. Suggests caching, batching or pagination. Rules in phase 2. Phase 3 model step: gets the called tools' definitions and each one's call share, repeats and repeat rate, and says what to cache, batch or paginate | Rules + LLM | 2 |
 | `tool-naming` | Vague, inconsistent or misleading names and descriptions. The model gets every tool's name, description and input schema, and suggests a clearer name or description. No rules | LLM | 3 |
-| `tool-schema` | Parameters without descriptions or types, read tools (`get_`, `list_`, `search_`, `find_`, `fetch_`) without `readOnlyHint`. Free-text fields that should be enums need argument values, which `UsageEvent` doesn't store. Missing `required` is a judgement left to `tool-naming` | Rules | 2 |
+| `tool-schema` | Parameters without descriptions or types, read tools (named with a prefix in `readVerbs`, such as `get_`) without `readOnlyHint`. Free-text fields that should be enums need argument values, which `UsageEvent` doesn't store. Missing `required` is a judgement left to `tool-naming` | Rules | 2 |
 | `tool-overlap` | Near-duplicate tools an agent can't tell apart. The model gets every tool's name, description, input schema and annotations, targets the tool to drop and suggests merging it into the one to keep. No rules | LLM | 3 |
 | `tool-confusion` | Agents getting a tool wrong: a `tool_error` followed in the same session by a retry with changed arguments, or by a different tool. Timeouts, protocol errors and unknown tools belong to other analysers. Rules in phase 2. Phase 3 model step: gets the called tools' definitions and each one's `tool_error` count, confused and retried sessions and replacement tools, and says which parameter or description misleads agents | Rules + LLM | 2 |
 | `tool-performance` | High p95 latency, timeouts, error rate by tool | Rules | 1 |
-| `context-footprint` | One tool's definition over 2,000 bytes, the tool list over 8,000 bytes, or a tool's p95 output over 10,000 bytes, as canonical JSON. Suggests trimming descriptions or paginating | Rules | 2 |
-| `chaining-patterns` | Call sequences that recur across sessions. Rule: three consecutive calls to three distinct tools in at least 40% of sessions and 10 sessions, counted once per session, keeping the most common rotation. The model gets every 3-call chain seen in 2 or more sessions and the chained tools' definitions, and names the task-shaped tool to replace the chain | Rules + LLM | 3 |
+| `context-footprint` | One tool's definition over `maxToolBytes`, the tool list over `maxToolListBytes`, or a tool's p95 output over `maxOutputBytes`, as canonical JSON. Suggests trimming descriptions or paginating | Rules | 2 |
+| `chaining-patterns` | Call sequences that recur across sessions. Rule: three consecutive calls to three distinct tools in at least `chainRate` of sessions and `minSessions` sessions, counted once per session, keeping the most common rotation. The model gets every 3-call chain seen in `minModelSessions` or more sessions and the chained tools' definitions, and names the task-shaped tool to replace the chain | Rules + LLM | 3 |
 | `missing-tools` | Calls to tools that aren't in `tools/list`. The model gets every unknown tool name with its `unknown_tool` call count and users, and the current tool definitions, and suggests the tool to add or the existing tool agents meant. No rules and no minimum call count. Phase 3 covers unknown tools only: sessions that end in failure and long chains working around a gap are left to `tool-confusion` and `chaining-patterns` | LLM | 3 |
 
 ### Security
@@ -73,13 +77,13 @@ Each analyser is one subagent of the orchestrator. Method: `Rules`, `LLM`, or bo
 | `dangerous-permissions` | Wildcard scopes, destructive tools granted broadly, admin scopes on users who only read | Rules | 1 |
 | `unused-permissions` | Grants never exercised in the window, grants for tools that no longer exist | Rules | 1 |
 | `middleware-audit` | Calls accepted with no unexpired grant for the tool, including `anonymous` ones, and no rate limit. **Bypass checks use their own grant logic, not `permission-file.ts`**, so a bug in the shared rule can't hide itself. `UsageEventSchema` already rules out events without `userId` and raw arguments in logs | Rules | 2 |
-| `api-keys` | Keys accepted in the query string, keys with no maximum age or one over 365 days. One key shared by several users needs a key ID on `UsageEvent`, later ticket | Rules | 2 |
+| `api-keys` | Keys accepted in the query string, keys with no maximum age or one over `maxKeyAgeDays`. One key shared by several users needs a key ID on `UsageEvent`, later ticket | Rules | 2 |
 | `mcp-oauth` | Applies only when `auth.kind` is `oauth`. Gaps against the MCP authorization spec, one finding per `auth.oauth` field: no audience check and token passthrough (`critical`), PKCE not `S256` and redirect URIs with `*`, not a URL or `http` on a non-loopback host (`high`), access tokens valid over 3,600 s and no protected resource metadata (`medium`) | Rules | 4 |
 | `rug-pull` | Tool names, descriptions or schemas changed since the tool snapshot | Rules | 1 |
-| `prompt-injection` | Instructions hidden in tool and parameter descriptions: hidden Unicode, `<IMPORTANT>`-style tag blocks, "ignore previous", secret paths, "do not tell" the user. The model gets every description, with hidden characters shown as `U+XXXX`, and flags injections the rules miss. Evidence quotes at most 80 characters. Phase 3 checks descriptions only: tool outputs need more than `outputBytes` on `UsageEvent` | Rules + LLM | 3 |
-| `transport-exposure` | Applies only to `http` servers. Bound to `0.0.0.0` or `::`, no `Origin` allow-list or `*` in it (DNS rebinding). Session ID used as authentication is phase 5 | Rules | 2 |
-| `secret-exposure` | Secrets hard-coded in source: a literal of 16 or more characters named like a key, secret, token or password, or shaped like a known key (`sk-`, `sk_live_`, `ghp_`, `AKIA`). Evidence never repeats the secret. Config holds no secrets, and logs store only `argsHash` and `outputBytes` | Rules | 2 |
-| `usage-anomaly` | Per-user spikes, scraping patterns, calls from a user to tools they've never used before. Rule: an hour with at least 10 times the user's median calls per hour and at least 50 calls, one evidence line per spike hour. The model gets each user's hourly counts and per-tool calls with first call, and flags scraping and new tools | Rules + LLM | 3 |
+| `prompt-injection` | Instructions hidden in tool and parameter descriptions: hidden Unicode, `<IMPORTANT>`-style tag blocks, "ignore previous", secret paths, "do not tell" the user. The model gets every description, with hidden characters shown as `U+XXXX`, and flags injections the rules miss. Evidence quotes at most `report.quotedSpanChars` characters. Phase 3 checks descriptions only: tool outputs need more than `outputBytes` on `UsageEvent` | Rules + LLM | 3 |
+| `transport-exposure` | Applies only to `http` servers. Bound to an address in `allInterfaces` (`0.0.0.0` or `::`), no `Origin` allow-list or `*` in it (DNS rebinding). Session ID used as authentication is phase 5 | Rules | 2 |
+| `secret-exposure` | Secrets hard-coded in source: a literal of `minSecretLength` or more characters named like one of `secretNames`, or shaped like a known key in `keyShapes`. Evidence never repeats the secret. Config holds no secrets, and logs store only `argsHash` and `outputBytes` | Rules | 2 |
+| `usage-anomaly` | Per-user spikes, scraping patterns, calls from a user to tools they've never used before. Rule: an hour with at least `spikeFactor` times the user's median calls per hour and at least `minSpikeCalls` calls, one evidence line per spike hour. The model gets each user's hourly counts and per-tool calls with first call, and flags scraping and new tools | Rules + LLM | 3 |
 | `input-injection` | Tool arguments passed in source to a shell, SQL, file path or URL without validation (command injection, path traversal, SSRF). Rule: inside a `registerTool` handler, a template literal interpolates a handler argument and is shaped like a shell command (command word, `\|`, `&&` or `;`), SQL (`SELECT`, `INSERT`, `UPDATE`, `DELETE`), a URL (`http(s)://`) or a file path (`/` or an extension next to the argument), and the argument's zod schema has no `.regex`, `.enum` or `.max` and isn't `z.enum`, a number or a boolean. The model gets each handler's numbered source and follows arguments through other functions and variables | Rules + LLM | 3 |
 
 ## Urgency
@@ -131,6 +135,13 @@ type OAuthConfig = {
   accessTokenTtlSeconds: number;
 };
 
+type AdaptSettings = {      // config/adapt.yaml, merged with a server's override by parseAdaptSettings
+  analysers: Partial<Record<AnalyserName, { enabled: boolean } & Record<string, unknown>>>;  // one section per built analyser: its thresholds, lists, urgencies and confidences
+  model: { timeoutMs: number; maxRetries: number; maxTokens: number; temperature: number; findingConfidence: number };
+  report: { deadLetterOutputChars: number; quotedSpanChars: number };
+};
+type AnalyserSettings<N> = AdaptSettings['analysers'][N];  // what an analyser factory takes
+
 type AgentConfig = { openRouterApiKey: string; models: { analyser: string } }; // from OPENROUTER_API_KEY and ADAPT_MODEL_ANALYSER
 
 type ToolSnapshot = { approvedAt: string; tools: Tool[] }; // tool-snapshot.yaml
@@ -176,7 +187,7 @@ type Finding = {
   category: FindingCategory;
   method: 'rules' | 'model';
   urgency: Urgency;
-  confidence: number;         // 0 to 1. Model findings get 0.7, so a rule finding ranks first at the same urgency
+  confidence: number;         // 0 to 1. Model findings get model.findingConfidence, below the rule defaults, so a rule finding ranks first at the same urgency
   target: { kind: 'tool' | 'grant' | 'config' | 'middleware' | 'server'; name: string };
   title: string;              // one line
   evidence: Evidence[];
@@ -207,7 +218,7 @@ type DeadLetter = {
       method: 'model';
       attempts: number;       // model calls made: 0 if the step failed before calling, 1, or 2 with the repair call
       promptVersion: number;  // version of the analyser prompt that failed
-      output?: string;        // raw model output, redacted, at most 4,000 characters. None when the call threw
+      output?: string;        // raw model output, redacted, at most report.deadLetterOutputChars characters. None when the call threw
     }
 );
 ```
@@ -244,13 +255,13 @@ Runs the enabled analysers over one adapt context and returns the merged adapt r
 
 | | |
 |---|---|
-| Input | `(ctx: AdaptContext, deps: { analysers: Analyser[]; clock: Clock; model: BaseChatModel; deadLetters: DeadLetterSink })` |
+| Input | `(ctx: AdaptContext, deps: { settings: AdaptSettings; analysers: Analyser[]; clock: Clock; model: BaseChatModel; deadLetters: DeadLetterSink })` |
 | Output | `Promise<AdaptReport>` |
-| Errors | `InvalidAdaptInput` — `window.from` isn't before `window.to`. An analyser that doesn't apply lands in `skipped`. Rules or `appliesTo` that throw, or return an invalid finding, become a `rules` dead letter. A model step whose output is still invalid after one repair call, or whose call throws, becomes a `model` dead letter, and the analyser's rule findings stay. None of these fail the run. A `DeadLetterSink` that throws fails the run |
-| Side effects | One LLM call per analyser with a `modelStep`, plus at most one repair call — model built by `createModel(config, 'analyser')` from `config.models.analyser`, via OpenRouter. Writes one dead letter per failed rules or model step to `deadLetters` (`createJsonlDeadLetterSink(path)` or `createMemoryDeadLetterSink()`) |
+| Errors | `InvalidAdaptInput` — `window.from` isn't before `window.to`. An analyser that doesn't apply lands in `skipped` with the reason `does not apply`, and one with `enabled: false` with `disabled in adapt.yaml`, without running. Rules or `appliesTo` that throw, or return an invalid finding, become a `rules` dead letter. A model step whose output is still invalid after one repair call, or whose call throws, becomes a `model` dead letter, and the analyser's rule findings stay. None of these fail the run. A `DeadLetterSink` that throws fails the run |
+| Side effects | One LLM call per analyser with a `modelStep`, plus at most one repair call — model built by `createModel(config, 'analyser', settings.model)` from `config.models.analyser`, via OpenRouter. Writes one dead letter per failed rules or model step to `deadLetters` (`createJsonlDeadLetterSink(path)` or `createMemoryDeadLetterSink()`) |
 
 ### `Analyser`
-The interface every analyser implements. Adding an analyser means adding one file under `src/mcp/analysers/` and its fixtures.
+The interface every analyser implements. Adding an analyser means adding one file under `src/mcp/analysers/`, its section in `config/adapt.yaml` and its fixtures.
 
 ```ts
 type AnalyserDeps = { clock: Clock; model: BaseChatModel };
@@ -343,7 +354,7 @@ Phase 0 unblocks everything and runs first, as epic `epic/adapt-fixtures`. Withi
 12. Phase 5, deferred from phase 4 and not ticketed yet. Each needs a decision first. **The MCP area isn't finished until all five are built or dropped.**
     - Session ID used as authentication (`transport-exposure`): check it through a `server.yaml` field such as `http.sessionAuth`, or through a hosting entry point in source.
     - `tool-shadowing`: needs a list of the other servers a client uses, such as a maintained `neighbours.yaml`, or drop it.
-    - Improvement loop: tunes thresholds and prompts per server. Decide its owner (`MCP` or `PIPELINE`), its input (maintainer feedback on findings, dead letters) and its output (proposed overrides as a PR, or applied automatically). Needs a plan section before tickets, and ticket 36 first.
+    - Improvement loop: tunes thresholds and prompts per server. Decide its owner (`MCP` or `PIPELINE`), its input (maintainer feedback on findings, dead letters) and its output (proposed overrides as a PR, or applied automatically). Needs a plan section before tickets. It writes overrides to a server's `adapt.yaml`, which [ticket 36](../../tickets/archive/mcp/ticket-36-central-analyser-settings.md) added.
     - Dead letter replay: an adapt CLI with a command that reruns one dead letter, or part of the improvement loop.
     - Per-run cost reporting: a `cost` block on `AdaptReport` from OpenRouter usage data, or a separate log of model calls.
 

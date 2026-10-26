@@ -1,7 +1,10 @@
 import { ChatOpenAI } from '@langchain/openai';
 import { describe, expect, it } from 'vitest';
+import { loadAdaptSettingsFixture } from '../../test/fixtures.js';
 import type { AgentConfig } from './agent-config.js';
 import { createModel } from './model.js';
+
+const settings = await loadAdaptSettingsFixture();
 
 const anAgentConfig = (): AgentConfig => ({
   openRouterApiKey: 'sk-or-fake-0000',
@@ -10,7 +13,7 @@ const anAgentConfig = (): AgentConfig => ({
 
 describe('createModel', () => {
   it('createModel_analyserRole_buildsOpenRouterModelFromConfig', () => {
-    const model = createModel(anAgentConfig(), 'analyser');
+    const model = createModel(anAgentConfig(), 'analyser', settings.model);
 
     if (!(model instanceof ChatOpenAI)) {
       expect.fail('createModel did not return a ChatOpenAI');

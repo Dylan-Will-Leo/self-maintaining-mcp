@@ -9,8 +9,10 @@ import type { z } from 'zod';
 import type { FixtureHooks } from '../fixtures/mcp/fixture-hooks.js';
 import {
   type AdaptContext,
+  type AdaptSettings,
   type AnalyserName,
   parseAdaptInput,
+  parseAdaptSettings,
   parseUsageLog,
   type PermissionFile,
   PermissionFileSchema,
@@ -23,6 +25,7 @@ import {
 } from '../src/mcp/index.js';
 
 const FIXTURES_DIR = fileURLToPath(new URL('../fixtures/', import.meta.url));
+const ADAPT_SETTINGS_PATH = fileURLToPath(new URL('../config/adapt.yaml', import.meta.url));
 
 const fixturePath = (relativePath: string) => `${FIXTURES_DIR}${relativePath}`;
 
@@ -44,6 +47,15 @@ export async function loadConfigFixture(name: string): Promise<ConfigFixture> {
     loadYaml(ToolSnapshotSchema, `config/${name}/tool-snapshot.yaml`),
   ]);
   return { config, permissions, toolSnapshot };
+}
+
+export const readAdaptSettingsDefaults = (): Promise<string> => readFile(ADAPT_SETTINGS_PATH, 'utf8');
+
+let adaptSettings: Promise<AdaptSettings> | undefined;
+
+export function loadAdaptSettingsFixture(): Promise<AdaptSettings> {
+  adaptSettings ??= readAdaptSettingsDefaults().then((defaults) => parseAdaptSettings(defaults));
+  return adaptSettings;
 }
 
 export async function loadUsageLogFixture(name: string): Promise<UsageEvent[]> {

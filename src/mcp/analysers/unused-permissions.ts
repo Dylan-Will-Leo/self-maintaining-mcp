@@ -1,3 +1,4 @@
+import type { AnalyserSettings } from '../adapt-settings.js';
 import type { Analyser } from '../analyser.js';
 import type { Evidence, RuleFinding } from '../finding.js';
 import { findingId } from '../finding-id.js';
@@ -5,9 +6,13 @@ import { scopedTool } from '../permission-file.js';
 import { listPhrase } from './list-phrase.js';
 import { windowDays, windowRef } from './window.js';
 
-export type UnusedPermissionsOptions = { readonly minWindowDays?: number };
-
-export function createUnusedPermissionsAnalyser({ minWindowDays = 7 }: UnusedPermissionsOptions = {}): Analyser {
+export function createUnusedPermissionsAnalyser({
+  minWindowDays,
+  unusedUrgency,
+  unusedConfidence,
+  missingToolUrgency,
+  missingToolConfidence,
+}: AnalyserSettings<'unused-permissions'>): Analyser {
   return {
     name: 'unused-permissions',
     category: 'security',
@@ -36,8 +41,8 @@ export function createUnusedPermissionsAnalyser({ minWindowDays = 7 }: UnusedPer
             id: findingId('unused-permissions', target),
             analyser: 'unused-permissions',
             category: 'security',
-            urgency: isUnused ? 'medium' : 'low',
-            confidence: isUnused ? 0.9 : 1,
+            urgency: isUnused ? unusedUrgency : missingToolUrgency,
+            confidence: isUnused ? unusedConfidence : missingToolConfidence,
             target,
             title: isUnused
               ? `Grant for ${grant.userId} was not used in ${days} days`

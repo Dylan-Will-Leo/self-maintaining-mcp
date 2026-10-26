@@ -1,13 +1,13 @@
+import type { AnalyserSettings } from '../adapt-settings.js';
 import type { Analyser } from '../analyser.js';
 import type { RuleFinding } from '../finding.js';
 import { findingId } from '../finding-id.js';
 
-const ALL_INTERFACES = new Set(['0.0.0.0', '::']);
 const ANY_ORIGIN = '*';
 
 type Exposure = { readonly field: 'host' | 'allowedOrigins'; readonly title: string; readonly detail: string; readonly suggestion: string };
 
-export function createTransportExposureAnalyser(): Analyser {
+export function createTransportExposureAnalyser({ allInterfaces, urgency, confidence }: AnalyserSettings<'transport-exposure'>): Analyser {
   return {
     name: 'transport-exposure',
     category: 'security',
@@ -16,7 +16,7 @@ export function createTransportExposureAnalyser(): Analyser {
       const { http } = ctx.config;
       if (http === undefined) return Promise.resolve([]);
       const exposures: Exposure[] = [];
-      if (ALL_INTERFACES.has(http.host)) {
+      if (allInterfaces.includes(http.host)) {
         exposures.push({
           field: 'host',
           title: `HTTP server is bound to ${http.host}, every network interface`,
@@ -32,19 +32,19 @@ export function createTransportExposureAnalyser(): Analyser {
           suggestion: 'List the exact origins of the agents that call the server, to block DNS rebinding.',
         });
       }
-      return Promise.resolve(exposures.map(toFinding));
+      return Promise.resolve(exposures.map((exposure) => toFinding(exposure, urgency, confidence)));
     },
   };
 }
 
-function toFinding({ field, title, detail, suggestion }: Exposure): RuleFinding {
+function toFinding({ field, title, detail, suggestion }: Exposure, urgency: RuleFinding['urgency'], confidence: number): RuleFinding {
   const target = { kind: 'config', name: `http.${field}` } as const;
   return {
     id: findingId('transport-exposure', target),
     analyser: 'transport-exposure',
     category: 'security',
-    urgency: 'high',
-    confidence: 1,
+    urgency,
+    confidence,
     target,
     title,
     evidence: [{ source: 'config', ref: `server.yaml http.${field}`, detail }],

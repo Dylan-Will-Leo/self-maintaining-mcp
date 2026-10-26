@@ -10,8 +10,6 @@ import { findingId } from './finding-id.js';
 import { asData, REPAIR_PROMPT, RULE_FINDINGS_KEY } from './prompts/shared.js';
 import type { Signals } from './signals.js';
 
-const MODEL_CONFIDENCE = 0.7;
-
 export const ModelFindingsSchema = z.strictObject({
   findings: z.array(
     z.strictObject({
@@ -40,7 +38,7 @@ export type ModelStepRun = {
   readonly ruleFindings: readonly RuleFinding[];
 };
 
-export async function runModelStep(run: ModelStepRun, model: BaseChatModel): Promise<ModelStepOutcome> {
+export async function runModelStep(run: ModelStepRun, model: BaseChatModel, confidence: number): Promise<ModelStepOutcome> {
   const { analyser, step, ctx, signals, ruleFindings } = run;
   const structured = model.withStructuredOutput(ModelFindingsSchema, { name: analyser.name, method: 'functionCalling' });
   let attempts = 0;
@@ -54,12 +52,12 @@ export async function runModelStep(run: ModelStepRun, model: BaseChatModel): Pro
     const targets = step.targets(ctx, signals);
     const messages = await step.prompt.template.formatMessages(promptInput(step.input(ctx, signals, ruleFindings), ruleFindings));
     const first = await attempt(messages, targets);
-    if (!('invalid' in first)) return { findings: first.findings.findings.map((f) => toFinding(analyser, step, f)) };
+    if (!('invalid' in first)) return { findings: first.findings.findings.map((f) => toFinding(analyser, step, f, confidence)) };
 
     const repair = await REPAIR_PROMPT.formatMessages({ error: first.invalid, output: asData(first.output) });
     const final = await attempt([...messages, ...repair], targets);
     if ('invalid' in final) return { failure: { reason: `invalid output: ${final.invalid}`, attempts, output: final.output } };
-    return { findings: final.findings.findings.map((f) => toFinding(analyser, step, f)) };
+    return { findings: final.findings.findings.map((f) => toFinding(analyser, step, f, confidence)) };
   } catch (error) {
     return { failure: { reason: errorReason(error), attempts } };
   }
@@ -99,7 +97,7 @@ function isSourceLine(ref: string, ctx: AdaptContext): boolean {
   return line === undefined || (line >= 1 && line <= file.content.split('\n').length);
 }
 
-function toFinding(analyser: Analyser, step: ModelStep, finding: ModelFindings['findings'][number]): Finding {
+function toFinding(analyser: Analyser, step: ModelStep, finding: ModelFindings['findings'][number], confidence: number): Finding {
   const target = { kind: step.targetKind, name: finding.target };
   return {
     id: findingId(analyser.name, target, 'model'),
@@ -107,7 +105,7 @@ function toFinding(analyser: Analyser, step: ModelStep, finding: ModelFindings['
     category: analyser.category,
     method: 'model',
     urgency: finding.urgency,
-    confidence: MODEL_CONFIDENCE,
+    confidence,
     target,
     title: finding.title,
     evidence: step.evidenceDetail === undefined ? finding.evidence : finding.evidence.map((e) => ({ ...e, detail: step.evidenceDetail?.(e.detail) ?? e.detail })),

@@ -1,6 +1,7 @@
 import type { BaseChatModel } from '@langchain/core/language_models/chat_models';
 import { z } from 'zod';
 import type { AdaptContext } from './adapt-context.js';
+import type { AdaptSettings } from './adapt-settings.js';
 import type { AdaptReport } from './adapt-report.js';
 import type { Analyser, AnalyserDeps } from './analyser.js';
 import { canonicalJson } from './canonical-json.js';
@@ -13,6 +14,7 @@ import { type ModelStepFailure, runModelStep } from './model-step.js';
 import { computeSignals, type Signals } from './signals.js';
 
 export type RunAdaptDeps = {
+  readonly settings: AdaptSettings;
   readonly analysers: readonly Analyser[];
   readonly clock: Clock;
   readonly model: BaseChatModel;
@@ -44,12 +46,15 @@ export async function runAdapt(ctx: AdaptContext, deps: RunAdaptDeps): Promise<A
   const inWindow: AdaptContext = { ...ctx, events };
   const signals = computeSignals(events);
   const analyserDeps: AnalyserDeps = { clock: deps.clock, model: deps.model };
+  const sections = new Map<string, { readonly enabled: boolean }>(Object.entries(deps.settings.analysers));
 
   const outcomes = await Promise.all(
     deps.analysers.map((analyser) =>
-      runAnalyser(analyser, contextFor(analyser, inWindow), signals, analyserDeps).catch(
-        (error: unknown): AnalyserOutcome => ({ analyser, findings: [], rulesFailure: errorReason(error) }),
-      ),
+      sections.get(analyser.name)?.enabled === false
+        ? Promise.resolve<AnalyserOutcome>({ analyser, findings: [], skipped: 'disabled in adapt.yaml' })
+        : runAnalyser(analyser, contextFor(analyser, inWindow), signals, analyserDeps, deps.settings.model.findingConfidence).catch(
+            (error: unknown): AnalyserOutcome => ({ analyser, findings: [], rulesFailure: errorReason(error) }),
+          ),
     ),
   );
 
@@ -60,7 +65,7 @@ export async function runAdapt(ctx: AdaptContext, deps: RunAdaptDeps): Promise<A
       ...(modelFailure === undefined ? [] : [{ analyser: analyser.name, method: 'model' as const, ...step, ...modelFailure }]),
     ])
     .sort(byAnalyserThenMethod)
-    .map(createDeadLetter);
+    .map((input) => createDeadLetter(input, deps.settings));
   for (const deadLetter of deadLetters) await deps.deadLetters.write(deadLetter);
 
   return {
@@ -73,7 +78,13 @@ export async function runAdapt(ctx: AdaptContext, deps: RunAdaptDeps): Promise<A
   };
 }
 
-async function runAnalyser(analyser: Analyser, ctx: AdaptContext, signals: Signals, deps: AnalyserDeps): Promise<AnalyserOutcome> {
+async function runAnalyser(
+  analyser: Analyser,
+  ctx: AdaptContext,
+  signals: Signals,
+  deps: AnalyserDeps,
+  modelConfidence: number,
+): Promise<AnalyserOutcome> {
   if (!analyser.appliesTo(ctx)) return { analyser, findings: [], skipped: 'does not apply' };
   const rules = await runRules(analyser, ctx, signals, deps);
   const ruleFindings = 'findings' in rules ? rules.findings.map((f): Finding => ({ ...f, method: 'rules' })) : [];
@@ -81,7 +92,7 @@ async function runAnalyser(analyser: Analyser, ctx: AdaptContext, signals: Signa
   if (analyser.modelStep === undefined) return rulesOutcome;
 
   const run = { analyser, step: analyser.modelStep, ctx, signals, ruleFindings: 'findings' in rules ? rules.findings : [] };
-  const model = await runModelStep(run, deps.model);
+  const model = await runModelStep(run, deps.model, modelConfidence);
   return 'failure' in model
     ? { ...rulesOutcome, modelFailure: { ...model.failure, promptVersion: analyser.modelStep.prompt.version } }
     : { ...rulesOutcome, findings: [...ruleFindings, ...model.findings] };

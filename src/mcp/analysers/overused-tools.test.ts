@@ -1,15 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { createFakeModel, unusedModel } from '../../../test/fake-model.js';
-import { loadAdaptContextFixture, loadLlmFixture } from '../../../test/fixtures.js';
-import { type AdaptContext, computeSignals, createMemoryDeadLetterSink, findingId, runAdapt } from '../index.js';
-import { createOverusedToolsAnalyser, type OverusedToolsThresholds } from './overused-tools.js';
+import { loadAdaptContextFixture, loadLlmFixture, loadAdaptSettingsFixture } from '../../../test/fixtures.js';
+import { type AdaptContext, type AnalyserSettings, computeSignals, createMemoryDeadLetterSink, findingId, runAdapt } from '../index.js';
+import { createOverusedToolsAnalyser } from './overused-tools.js';
+
+const settings = await loadAdaptSettingsFixture();
 
 const clock = () => new Date('2026-10-01T00:00:00.000Z');
 
 const contextWithLogs = (logs: string) => loadAdaptContextFixture({ mcp: 'healthy', config: 'healthy', logs });
 
-const analyse = (ctx: AdaptContext, thresholds?: OverusedToolsThresholds) =>
-  createOverusedToolsAnalyser(thresholds).analyse(ctx, computeSignals(ctx.events), { clock, model: unusedModel() });
+const analyse = (ctx: AdaptContext, thresholds?: Partial<AnalyserSettings<'overused-tools'>>) =>
+  createOverusedToolsAnalyser({ ...settings.analysers['overused-tools'], ...thresholds }).analyse(ctx, computeSignals(ctx.events), { clock, model: unusedModel() });
 
 const SHARE_DETAIL = '80% of 200 calls (threshold 75%)';
 const REPEAT_DETAIL = '80 of 160 calls repeat arguments already sent in the same session (50%, threshold 20%)';
@@ -59,7 +61,7 @@ describe('overused-tools', () => {
     );
   });
 
-  it.each<[string, OverusedToolsThresholds, readonly string[]]>([
+  it.each<[string, Partial<AnalyserSettings<'overused-tools'>>, readonly string[]]>([
     ['Share', { share: 0.85 }, [REPEAT_DETAIL]],
     ['RepeatRate', { repeatRate: 0.6 }, ['80% of 200 calls (threshold 75%)']],
     ['ShareJustBelow', { share: 0.79, repeatRate: 0.6 }, ['80% of 200 calls (threshold 79%)']],
@@ -75,7 +77,7 @@ describe('overused-tools model step', () => {
   async function run(ctx: AdaptContext, response?: unknown) {
     const model = createFakeModel(response === undefined ? {} : { 'overused-tools': response });
     const deadLetters = createMemoryDeadLetterSink();
-    const report = await runAdapt(ctx, { analysers: [createOverusedToolsAnalyser()], clock, model, deadLetters });
+    const report = await runAdapt(ctx, { settings, analysers: [createOverusedToolsAnalyser(settings.analysers['overused-tools'])], clock, model, deadLetters });
     const prompt = model.callsFor('overused-tools')[0]?.messages.map((m) => m.text).join('\n') ?? '';
     return { report, deadLetters: deadLetters.deadLetters, prompt };
   }
