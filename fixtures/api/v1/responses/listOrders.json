@@ -1,0 +1,11 @@
+{
+  "status": 200,
+  "headers": { "content-type": "application/json" },
+  "body": {
+    "orders": [
+      { "orderId": "ord_1001", "status": "open", "totalCents": 4999, "customer": "Fake Customer A" },
+      { "orderId": "ord_1002", "status": "shipped", "totalCents": 12000, "customer": "Fake Customer B" }
+    ],
+    "nextCursor": "2"
+  }
+}

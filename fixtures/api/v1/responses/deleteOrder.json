@@ -1,0 +1,5 @@
+{
+  "status": 200,
+  "headers": { "content-type": "application/json" },
+  "body": { "deletedOrderId": "ord_1001" }
+}

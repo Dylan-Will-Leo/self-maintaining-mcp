@@ -20,6 +20,8 @@ One line per fixture. Load them through `test/fixtures.ts`, never by path.
 | `config/exposed-transport` | `host: 0.0.0.0` and no allowed origins |
 | `config/no-rate-limit` | No `rateLimit` |
 | `api/v1/openapi.yaml` | Baseline `orders` API spec, OpenAPI 3.1: the four operations `mcp/healthy` serves, with an `example` on every parameter and request body, `X-Api-Key` auth, production and sandbox servers |
+| `api/v1/responses/<operationId>.json` | One recorded response per `api/v1` operation, `{ status, headers, body }` with fake values, each matching its response schema. Served by `test/fake-api.ts` |
+| `api/v1-drifted` | Copy of `api/v1` whose `getOrder` response lacks `customer`: the API drifted, the spec didn't |
 | `api/invalid/<reason>.yaml` | One spec per `loadSpec` refusal: `not-yaml`, `swagger-2`, `broken-ref`, `external-ref`, `duplicate-operation-id` |
 | `api/v1/api.yaml` | Source config for the `orders` API: every collector enabled against `*.test` hosts, probe keys named by environment variable |
 | `logs/healthy` | About 200 calls by `alice` and `support-bot` across all four tools: all `ok`, p95 under 300 ms, no repeated arguments in a session |
