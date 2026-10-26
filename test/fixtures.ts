@@ -7,6 +7,7 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { parse } from 'yaml';
 import type { z } from 'zod';
 import type { FixtureHooks } from '../fixtures/mcp/fixture-hooks.js';
+import { type ApiSourceConfig, ApiSourceConfigSchema, parseApiInput } from '../src/api/index.js';
 import {
   type AdaptContext,
   type AnalyserName,
@@ -48,6 +49,12 @@ export async function loadConfigFixture(name: string): Promise<ConfigFixture> {
 
 export async function loadUsageLogFixture(name: string): Promise<UsageEvent[]> {
   return parseUsageLog(await readFile(fixturePath(`logs/${name}.jsonl`), 'utf8'));
+}
+
+export async function loadSourceConfigFixture(name: string): Promise<ApiSourceConfig> {
+  const relativePath = `api/${name}/api.yaml`;
+  const text = await readFile(fixturePath(relativePath), 'utf8');
+  return parseApiInput(ApiSourceConfigSchema, parse(text), relativePath);
 }
 
 export type LlmFixtureKind = 'valid' | 'malformed';

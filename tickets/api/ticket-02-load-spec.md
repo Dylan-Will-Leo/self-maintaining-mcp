@@ -1,6 +1,6 @@
 # Load an API spec: `loadSpec`
 
-Branch: `feature/api-phase-0--load-spec`, from `epic/api-phase-0`. Phase 0, ticket 2 of 9. Depends on [source config and observation log](ticket-01-source-config-and-observation-log.md).
+Branch: `feature/api-phase-0--load-spec`, from `epic/api-phase-0`. Phase 0, ticket 2 of 9. Depends on [source config and observation log](../archive/api/ticket-01-source-config-and-observation-log.md).
 
 ## What is the problem we are trying to solve?
 
