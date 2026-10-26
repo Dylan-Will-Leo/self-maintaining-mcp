@@ -22,7 +22,7 @@ Move the code every area needs into `src/shared/`, and give the model factory on
   - `model-step.ts`, `dead-letter.ts`;
   - `model.ts`, `agent-config.ts`.
 - `src/mcp/` imports them from `src/shared/index.ts`. `src/mcp/index.ts` re-exports what it exports today, so nothing outside `src/mcp/` changes.
-- `Finding.analyser` becomes `string` in `src/shared/`. `AdaptReportSchema` narrows it back to `AnalyserNameSchema`, as [API shared with MCP](../../plans/API/OVERVIEW.md#shared-with-mcp) says.
+- `Finding.analyser` becomes `string` in `src/shared/`. `AdaptReportSchema` narrows it back to `AnalyserNameSchema`, as [API shared with MCP](../../../plans/API/OVERVIEW.md#shared-with-mcp) says.
 - `AgentConfig.models` gains `orchestrator`, `coder`, `tester` and `reviewer`, beside `analyser`:
   - Each role is optional and read from `ADAPT_MODEL_<ROLE>`.
   - `createModel(config, role)` throws `InvalidAgentConfig` naming the variable when the role's model isn't set. So an adapt run needs only `ADAPT_MODEL_ANALYSER`.
@@ -30,10 +30,10 @@ Move the code every area needs into `src/shared/`, and give the model factory on
 
 ## Definition of done
 
-- [ ] Tests written first (TDD) and passing
-- [ ] Every moved file's tests pass from `src/shared/`. `MCP` tests pass with only import paths changed
-- [ ] Nothing under `src/` imports `src/mcp/` internals except `src/mcp/` itself
-- [ ] `createModel` uses each role's `maxTokens`, and throws `InvalidAgentConfig` for a role whose model isn't set (`it.each` over the roles)
-- [ ] `loadAgentConfig` still needs only `OPENROUTER_API_KEY` and `ADAPT_MODEL_ANALYSER`
-- [ ] Typecheck, lint and tests pass
-- [ ] `plans/MCP/OVERVIEW.md`, `plans/API/OVERVIEW.md` and `plans/CODE-FACTORY/OVERVIEW.md` point at `src/shared/` for the moved types
+- [x] Tests written first (TDD) and passing
+- [x] Every moved file's tests pass from `src/shared/`. `MCP` tests pass with only import paths changed
+- [x] Nothing under `src/` imports `src/mcp/` internals except `src/mcp/` itself
+- [x] `createModel` uses each role's `maxTokens`, and throws `InvalidAgentConfig` for a role whose model isn't set (`it.each` over the roles)
+- [x] `loadAgentConfig` still needs only `OPENROUTER_API_KEY` and `ADAPT_MODEL_ANALYSER`
+- [x] Typecheck, lint and tests pass
+- [x] `plans/MCP/OVERVIEW.md`, `plans/API/OVERVIEW.md` and `plans/CODE-FACTORY/OVERVIEW.md` point at `src/shared/` for the moved types

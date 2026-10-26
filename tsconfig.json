@@ -15,5 +15,6 @@
     "resolveJsonModule": true,
     "noEmit": true
   },
-  "include": ["src", "test", "fixtures", "vitest.config.ts", "eslint.config.js"]
+  "include": ["src", "test", "fixtures", "vitest.config.ts", "eslint.config.js"],
+  "exclude": ["fixtures/repos"]
 }

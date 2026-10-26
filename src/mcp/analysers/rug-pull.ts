@@ -1,8 +1,7 @@
 import type { Tool } from '@modelcontextprotocol/sdk/types.js';
+import { canonicalJson, type Evidence, findingId } from '../../shared/index.js';
 import type { Analyser } from '../analyser.js';
-import { canonicalJson } from '../canonical-json.js';
-import type { Evidence, RuleFinding } from '../finding.js';
-import { findingId } from '../finding-id.js';
+import type { RuleFinding } from '../finding.js';
 
 const COMPARED_FIELDS = ['title', 'description', 'inputSchema', 'outputSchema', 'annotations'] as const;
 const DESCRIPTION_PREVIEW_CHARS = 80;

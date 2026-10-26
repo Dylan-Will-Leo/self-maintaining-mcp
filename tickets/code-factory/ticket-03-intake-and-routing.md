@@ -1,6 +1,6 @@
 # Intake and routing
 
-Branch: `feature/code-factory--intake-and-routing`, from `epic/code-factory`. Ticket 3 of 17. Depends on [fixtures](ticket-02-fixtures.md).
+Branch: `feature/code-factory--intake-and-routing`, from `epic/code-factory`. Ticket 3 of 17. Depends on [fixtures](../archive/code-factory/ticket-02-fixtures.md).
 
 ## What is the problem we are trying to solve?
 

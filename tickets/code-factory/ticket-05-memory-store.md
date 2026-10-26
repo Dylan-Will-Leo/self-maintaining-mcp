@@ -1,6 +1,6 @@
 # Memory store and first agent skills
 
-Branch: `feature/code-factory--memory-store`, from `epic/code-factory`. Ticket 5 of 17. Depends on [shared code](ticket-01-shared-code.md).
+Branch: `feature/code-factory--memory-store`, from `epic/code-factory`. Ticket 5 of 17. Depends on [shared code](../archive/code-factory/ticket-01-shared-code.md).
 
 ## What is the problem we are trying to solve?
 

@@ -27,6 +27,11 @@ One line per fixture. Load them through `test/fixtures.ts`, never by path.
 | `logs/chained-calls` | `list_orders` → `get_order` → `create_refund` in most sessions. `alice` still calls `delete_order`, as in `healthy` |
 | `logs/unknown-tool` | Repeated calls to `cancel_order`, which doesn't exist |
 | `logs/usage-spike` | `support-bot` makes 50 times its usual hourly calls on 2026-09-20 at 14:00 |
+| `repos/template` | Every fixture repo besides its server: `package.json` with `test`, `lint` and `typecheck`, `tsconfig.json`, `eslint.config.js`, `.gitignore`, and `test/server.test.ts`, which checks every tool has a description. `createRepoFixture({ mcp, config })` adds `src/server.ts` and the config YAML, and commits it in a temp git repo |
+| `reports/healthy` | Adapt report for `mcp/healthy`, `config/healthy` and `logs/healthy`: no findings |
+| `reports/loose-schema` | Adapt report for `mcp/loose-schema`, `config/healthy` and `logs/healthy`: a `rug-pull` and a `tool-schema` finding, both on `list_orders` |
 | `llm/<analyser>-valid`, `llm/<analyser>-malformed` | Demo model responses for one analyser's model step, as `ModelFindingsSchema` output: `valid` passes it, `malformed` fails it or names a target the analyser doesn't allow. Hand-written until the analysers settle |
 
 Logs are recorded, not hand-typed: `fixtures/logs/scripts/<name>.ts` holds each scenario. Regenerate every log with `npm run fixtures:logs` after changing `UsageEvent`, `withUsage` or a scenario.
+
+Reports are recorded by `fixtures/reports/scripts/record.ts`, which runs `runAdapt` with the fake model. Regenerate them with `npm run fixtures:reports` after changing an analyser or the report.

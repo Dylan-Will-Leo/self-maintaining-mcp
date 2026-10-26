@@ -1,5 +1,6 @@
+import type { Urgency } from '../shared/index.js';
 import type { AdaptReport, ReportDeadLetter } from './adapt-report.js';
-import type { Finding, Urgency } from './finding.js';
+import type { Finding } from './finding.js';
 
 const URGENCIES: readonly Urgency[] = ['critical', 'high', 'medium', 'low'];
 

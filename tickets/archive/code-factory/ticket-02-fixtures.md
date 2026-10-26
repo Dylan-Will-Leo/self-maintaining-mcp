@@ -29,15 +29,15 @@ Build temp git repos from the `mcp/` and `config/` fixtures we already have, com
 - `fixtures/reports/loose-schema.json` and `fixtures/reports/healthy.json`: adapt reports for `mcp/loose-schema` and `mcp/healthy` with `config/healthy` and `logs/healthy`.
   - A test checks each still equals what `runAdapt` produces with the fake model, so they can't drift.
   - `loose-schema` holds a `tool-schema` finding on `list_orders` and a `rug-pull` finding.
-- `test/fake-github.ts`: `createFakeGitHub()` implements `GitHubClient` from the [plan](../../plans/CODE-FACTORY/OVERVIEW.md#types), and records each PR it is asked to open.
+- `test/fake-github.ts`: `createFakeGitHub()` implements `GitHubClient` from the [plan](../../../plans/CODE-FACTORY/OVERVIEW.md#types), and records each PR it is asked to open.
 - Add the fixtures to `fixtures/README.md`, one row each.
 
 ## Definition of done
 
-- [ ] Tests written first (TDD) and passing
-- [ ] A repo built from `mcp/healthy` and `config/healthy` passes its own `npm test`, `npm run lint` and `npm run typecheck`, with no network
-- [ ] A repo built from `mcp/loose-schema` has a clean working tree and one commit
-- [ ] `reports/healthy.json` and `reports/loose-schema.json` equal fresh `runAdapt` output
-- [ ] The fake GitHub records the repo, branch, title and body of each PR
-- [ ] Typecheck, lint and tests pass
-- [ ] `fixtures/README.md` and the fixtures section of `plans/CODE-FACTORY/OVERVIEW.md` updated
+- [x] Tests written first (TDD) and passing
+- [x] A repo built from `mcp/healthy` and `config/healthy` passes its own `npm test`, `npm run lint` and `npm run typecheck`, with no network
+- [x] A repo built from `mcp/loose-schema` has a clean working tree and one commit
+- [x] `reports/healthy.json` and `reports/loose-schema.json` equal fresh `runAdapt` output
+- [x] The fake GitHub records the repo, branch, title and body of each PR
+- [x] Typecheck, lint and tests pass
+- [x] `fixtures/README.md` and the fixtures section of `plans/CODE-FACTORY/OVERVIEW.md` updated

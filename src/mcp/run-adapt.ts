@@ -1,15 +1,12 @@
 import type { BaseChatModel } from '@langchain/core/language_models/chat_models';
 import { z } from 'zod';
+import { canonicalJson, type Clock, createDeadLetter, type DeadLetterInput, type DeadLetterSink, errorReason, type ModelStepFailure, type Urgency } from '../shared/index.js';
 import type { AdaptContext } from './adapt-context.js';
 import type { AdaptReport } from './adapt-report.js';
 import type { Analyser, AnalyserDeps } from './analyser.js';
-import { canonicalJson } from './canonical-json.js';
-import type { Clock } from './clock.js';
-import { type Finding, type RuleFinding, RuleFindingSchema, type Urgency } from './finding.js';
-import { createDeadLetter, type DeadLetterInput, type DeadLetterSink } from './dead-letter.js';
-import { errorReason } from './error-reason.js';
+import { type AnalyserName, type Finding, type RuleFinding, RuleFindingSchema } from './finding.js';
 import { InvalidAdaptInput } from './invalid-adapt-input.js';
-import { type ModelStepFailure, runModelStep } from './model-step.js';
+import { runModelStep } from './model-step.js';
 import { computeSignals, type Signals } from './signals.js';
 
 export type RunAdaptDeps = {
@@ -55,12 +52,12 @@ export async function runAdapt(ctx: AdaptContext, deps: RunAdaptDeps): Promise<A
 
   const step = { server: ctx.config.name, window: ctx.window, generatedAt };
   const deadLetters = outcomes
-    .flatMap(({ analyser, rulesFailure, modelFailure }): DeadLetterInput[] => [
+    .flatMap(({ analyser, rulesFailure, modelFailure }): (DeadLetterInput & { readonly analyser: AnalyserName })[] => [
       ...(rulesFailure === undefined ? [] : [{ analyser: analyser.name, method: 'rules' as const, ...step, reason: rulesFailure }]),
       ...(modelFailure === undefined ? [] : [{ analyser: analyser.name, method: 'model' as const, ...step, ...modelFailure }]),
     ])
     .sort(byAnalyserThenMethod)
-    .map(createDeadLetter);
+    .map((input) => ({ ...createDeadLetter(input), analyser: input.analyser }));
   for (const deadLetter of deadLetters) await deps.deadLetters.write(deadLetter);
 
   return {

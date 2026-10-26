@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { AnalyserNameSchema, FindingMethodSchema, FindingSchema } from './finding.js';
-import { TimestampSchema } from './timestamp.js';
+import { FindingMethodSchema, TimestampSchema } from '../shared/index.js';
+import { AnalyserNameSchema, FindingSchema } from './finding.js';
 
 const ReportDeadLetterSchema = z
   .strictObject({ analyser: AnalyserNameSchema, method: FindingMethodSchema, id: z.string().min(1), reason: z.string().min(1) })

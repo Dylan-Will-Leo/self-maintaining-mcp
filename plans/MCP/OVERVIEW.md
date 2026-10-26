@@ -42,7 +42,7 @@ agent ──► usage middleware ──► MCP server
 - Each analyser declares `appliesTo(ctx)`. The orchestrator skips analysers that don't apply (for example `mcp-oauth` on a stdio server) and lists them in `skipped`. **Every failure goes to one dead letter queue**, tagged `rules` or `model`: rules or `appliesTo` that throw or return an invalid finding, and failed model steps. A hybrid analyser can have one of each, and neither hides the other's findings.
 - **Hybrid analysers run rules and a model step as two separate processes**, on every run. Each gives its own findings, marked `method: 'rules'` or `'model'`. They are used together and never cancel each other out: the model sees the rule findings but can't change or remove them.
 - **Model-only analysers** (`tool-naming`, `tool-overlap`, `missing-tools`) have no rules. `analyse` returns no findings, and the model step runs on every run and judges everything.
-- Model output is untrusted. It is validated against one shared schema and the analyser's allowed targets, with one repair call on failure. Output that still fails, or a model call that throws, goes to the dead letter queue as a `model` dead letter, written to `deps.deadLetters` and listed in the report's `deadLetters`. The output is redacted with the `secret-exposure` rules from `src/mcp/redact.ts` and cut to 4,000 characters. The prompt isn't stored, since it holds logs and source. The rule findings stay in the report, and the run never fails.
+- Model output is untrusted. It is validated against one shared schema and the analyser's allowed targets, with one repair call on failure. Output that still fails, or a model call that throws, goes to the dead letter queue as a `model` dead letter, written to `deps.deadLetters` and listed in the report's `deadLetters`. The output is redacted with the `secret-exposure` rules from `src/shared/redact.ts` and cut to 4,000 characters. The prompt isn't stored, since it holds logs and source. The rule findings stay in the report, and the run never fails.
 - Thresholds are defaults, measured on the fixtures. They get tuned per server later, by the improvement loop.
 - Merge is deterministic: findings with the same `id` (analyser, method and target) collapse into one, findings on the same target are linked through `related`, and the report is sorted by urgency then confidence.
 
@@ -93,6 +93,8 @@ Each analyser is one subagent of the orchestrator. Method: `Rules`, `LLM`, or bo
 
 ## Types
 
+`Urgency`, `FindingCategory`, `Evidence`, `Finding`, `RuleFinding`, `DeadLetter` and `AgentConfig` live in `src/shared/`, where `analyser` is a `string`. `src/mcp/finding.ts` narrows `Finding.analyser` to `AnalyserName`.
+
 ```ts
 type Urgency = 'critical' | 'high' | 'medium' | 'low';
 type FindingCategory = 'optimisation' | 'security';
@@ -131,7 +133,10 @@ type OAuthConfig = {
   accessTokenTtlSeconds: number;
 };
 
-type AgentConfig = { openRouterApiKey: string; models: { analyser: string } }; // from OPENROUTER_API_KEY and ADAPT_MODEL_ANALYSER
+type AgentConfig = {
+  openRouterApiKey: string;  // OPENROUTER_API_KEY
+  models: { analyser: string; orchestrator?: string; coder?: string; tester?: string; reviewer?: string };  // ADAPT_MODEL_<ROLE>. Only analyser is required
+};
 
 type ToolSnapshot = { approvedAt: string; tools: Tool[] }; // tool-snapshot.yaml
 type SourceFile = { path: string; content: string };
@@ -196,7 +201,7 @@ type AdaptReport = {
 
 type DeadLetter = {
   id: string;                 // hash of analyser, method, server, window and generatedAt
-  analyser: AnalyserName;
+  analyser: string;           // an AnalyserName in MCP dead letters
   server: string;
   window: { from: string; to: string };
   generatedAt: string;

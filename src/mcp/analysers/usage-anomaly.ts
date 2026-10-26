@@ -1,7 +1,6 @@
+import { canonicalJson, type Evidence, findingId } from '../../shared/index.js';
 import type { Analyser } from '../analyser.js';
-import { canonicalJson } from '../canonical-json.js';
-import type { Evidence, RuleFinding } from '../finding.js';
-import { findingId } from '../finding-id.js';
+import type { RuleFinding } from '../finding.js';
 import { USAGE_ANOMALY_PROMPT } from '../prompts/usage-anomaly.js';
 import type { UsageEvent } from '../usage-event.js';
 
