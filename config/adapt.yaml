@@ -1,7 +1,12 @@
 # Adapt agent settings: every tunable value of every analyser, the model and the report.
-# A server overrides any of them in an adapt.yaml next to its server.yaml. Lists in an
-# override replace these, except the security lists marked "only grows", which an
-# override can add to but never shrink. Set enabled: false to switch an analyser off.
+# Owned by whoever runs the adapt agent. Never edited by the code factory or a model.
+#
+# A server's adapt.yaml override, kept outside the server's repo, may:
+# - change any value of an optimisation analyser, or switch it off with enabled: false
+# - only make a security analyser stricter: lower the thresholds marked "only lowers",
+#   raise its urgencies and confidences, and add to the lists marked "only grows"
+# It may not touch the patterns marked "defaults only", or the model and report sections.
+# Every overridden value is listed in the report under "Settings overrides".
 
 analysers:
   unused-tools:
@@ -59,7 +64,7 @@ analysers:
     onlyReadsUrgency: medium
     confidence: 1
   unused-permissions:
-    minWindowDays: 7
+    minWindowDays: 7             # only lowers
     unusedUrgency: medium
     unusedConfidence: 0.9
     missingToolUrgency: low
@@ -69,7 +74,7 @@ analysers:
     noRateLimitUrgency: high
     confidence: 1
   api-keys:
-    maxKeyAgeDays: 365
+    maxKeyAgeDays: 365           # only lowers
     keysInQueryUrgency: high
     keyAgeUrgency: medium
     confidence: 1
@@ -78,7 +83,7 @@ analysers:
     changedToolUrgency: critical
     confidence: 1
   prompt-injection:
-    rules:                       # only grows
+    rules:                       # defaults only
       - label: hidden character
         pattern: '[​-‏‪-‮⁠-⁤⁦-⁩﻿\u{E0000}-\u{E007F}]'
         flags: u
@@ -93,7 +98,7 @@ analysers:
     urgency: high
     confidence: 1
   secret-exposure:
-    minSecretLength: 16
+    minSecretLength: 16          # only lowers
     secretNames: [key, secret, token, password]   # only grows
     keyShapes:                   # only grows
       - { prefix: sk_live_, label: an sk_live_ key }
@@ -103,12 +108,12 @@ analysers:
     urgency: critical
     confidence: 0.9
   usage-anomaly:
-    spikeFactor: 10
-    minSpikeCalls: 50
+    spikeFactor: 10              # only lowers
+    minSpikeCalls: 50            # only lowers
     urgency: high
     confidence: 0.9
   input-injection:
-    sinks:                       # only grows. The file path sink depends on the argument, so it stays in code
+    sinks:                       # defaults only. The file path sink depends on the argument, so it stays in code
       - label: shell command
         pattern: '^\s*(?:tar|zip|unzip|gzip|rm|cp|mv|cat|ls|curl|wget|sh|bash|git|node|python3?|echo|find|grep|sed|awk|chmod|chown|mkdir|touch|psql|mysql)\b|\||&&|;'
       - { label: SQL query, pattern: '\b(?:SELECT|INSERT|UPDATE|DELETE)\b' }

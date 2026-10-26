@@ -97,6 +97,7 @@ describe('runAdapt', () => {
       findings: [],
       skipped: [],
       deadLetters: [],
+      overrides: [],
     });
     expect(AdaptReportSchema.parse(report)).toEqual(report);
   });
@@ -139,6 +140,15 @@ describe('runAdapt', () => {
     expect(report.findings).toEqual([]);
     expect(report.skipped).toEqual([{ analyser: 'unused-tools', reason: 'does not apply' }]);
     expect(report.deadLetters).toEqual([]);
+  });
+
+  it('runAdapt_settingsWithOverrides_listsThemInTheReport', async () => {
+    const overrides = [{ key: 'analysers.overused-tools.minCalls', defaultValue: '50', value: '10' }];
+
+    const report = await runAdapt(await healthyContext(), { settings: { ...settings, overrides }, analysers: [], clock, model: unusedModel(), deadLetters: createMemoryDeadLetterSink() });
+
+    expect(report.overrides).toEqual(overrides);
+    expect(AdaptReportSchema.parse(report)).toEqual(report);
   });
 
   it('runAdapt_analyserDisabled_isSkippedWithoutRunning', async () => {

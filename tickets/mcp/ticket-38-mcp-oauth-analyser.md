@@ -49,7 +49,7 @@ Flag OAuth settings in `server.yaml` that break the MCP authorization spec, one 
   - Token lifetime: issue access tokens for an hour or less and use refresh tokens.
   - Metadata: serve protected resource metadata listing `authorizationServers`, and point to it from `WWW-Authenticate` on `401`.
 - Register it in `src/mcp/analysers/index.ts` as `phase4Analysers()`. `defaultAnalysers()` picks it up in ticket 39.
-- `maxAccessTokenTtlSeconds`, each urgency and the confidence go in a new `analysers.mcp-oauth` section of `config/adapt.yaml` and `AdaptSettingsSchema`, not in the analyser.
+- `maxAccessTokenTtlSeconds`, each urgency and the confidence go in a new `analysers.mcp-oauth` section of `config/adapt.yaml` and `AdaptSettingsSchema`, not in the analyser. `mcp-oauth` is a security analyser: add it to `SECURITY_SETTINGS`, `maxAccessTokenTtlSeconds` to the strictness table as `lower`, and its urgency keys as `more urgent`.
 
 ## Definition of done
 

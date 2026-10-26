@@ -63,7 +63,14 @@ One YAML file holds every tunable value of every analyser, with the current valu
   - `AdaptSettingsSchema`: zod, strict, one schema per analyser section. It rejects unknown keys, out-of-range values (rates in 0 to 1, positive counts) and patterns that don't compile.
   - `parseAdaptSettings(defaults: string, override?: string): AdaptSettings` parses both YAML texts and deep-merges the override onto the defaults. Lists replace, they don't append, except security pattern lists (below).
   - Only an entry point reads the files, as with `loadAgentConfig`.
-- **Security pattern lists can only grow.** For `secret-exposure` `keyShapes` and `prompt-injection` rules, an override adds patterns and can't remove the built-in ones, so a server can't switch off detection by config. A server that wants an analyser off uses `enabled: false`, which lands it in `skipped` with the reason `disabled in adapt.yaml`. That keeps a switched-off analyser visible in every report.
+- **The adapt agent audits the server, so the server can't weaken the audit.** A hostile or careless override could otherwise silence a check without it showing as skipped (`minSecretLength: 10000`), push critical findings down (`urgency: low`), or get text into the report that PIPELINE's model reads (an instruction in a key shape label, or `quotedSpanChars: 100000` so a whole injected description is quoted). So:
+  - **Security sections only get stricter.** `SECURITY_SETTINGS` names the security analysers. In their sections an override may only lower the thresholds marked `only lowers`, raise urgencies and confidences, and add to `allInterfaces`, `secretNames` and `keyShapes`. Anything else is rejected with the key path, including `enabled: false` and any key missing from the strictness table, so a new key fails closed.
+  - **No regexes in overrides.** `prompt-injection` `rules` and `input-injection` `sinks` can only change in `config/adapt.yaml`, so no unreviewed pattern, or the catastrophic backtracking it can cause, reaches a run.
+  - **`model` and `report` can't be overridden.**
+  - **Bounded values.** Labels are at most 40 plain characters, key prefixes and secret names are plain tokens, patterns are at most 500 characters, `quotedSpanChars` is at most 200, `deadLetterOutputChars` at most 20,000, and the model limits have maximums.
+  - **Every override is reported.** `parseAdaptSettings` returns `overrides: { key, defaultValue, value }[]`, `runAdapt` copies it to `AdaptReport.overrides`, and `renderReport` lists it first under `## Settings overrides`.
+  - **Ownership.** `config/adapt.yaml` and server overrides belong to whoever runs the adapt agent and live outside the server's repo. The code factory and models never write them, and the improvement loop only proposes overrides as a PR.
+- An optimisation analyser's values can all be overridden, and its lists replace the defaults. A server that wants one off uses `enabled: false`, which lands it in `skipped` with the reason `disabled in adapt.yaml`, so a switched-off analyser stays visible in every report.
 - Factories take their section, with no defaults of their own: `createOverusedToolsAnalyser(settings.analysers['overused-tools'])`. `defaultAnalysers(settings)` builds them all. `createModel` and `createDeadLetter` take their limits from `settings.model` and `settings.report`.
 - Stays in code, because it isn't tunable: `DAY_MS`, the chain `SEPARATOR`, `COMPARED_FIELDS`, JSON Schema `TYPE_KEYWORDS`, and the OpenRouter base URL, which the review skill requires in the model factory.
 - Tests load `config/adapt.yaml` once through `loadAdaptSettingsFixture()` in `test/fixtures.ts`. Tests that check a threshold pass a modified copy of that section.
@@ -78,8 +85,13 @@ One YAML file holds every tunable value of every analyser, with the current valu
 - [x] Invalid settings are rejected with the key path: an unknown key, a rate over 1, a pattern that doesn't compile (`it.each`)
 - [x] An override can add a `keyShapes` entry but not remove a built-in one
 - [x] `enabled: false` puts the analyser in `skipped` with the reason `disabled in adapt.yaml`, and runs nothing
+- [x] An override that loosens a security analyser is rejected with the key path: a raised threshold, a lowered urgency or confidence, `enabled: false`, a pattern in `rules` or `sinks` (`it.each`)
+- [x] An override of `model` or `report` is rejected
+- [x] A label carrying markup, a key prefix with spaces and an over-limit quote or dead letter length are rejected (`it.each`)
+- [x] Every overridden value is in `AdaptReport.overrides` and rendered first under `## Settings overrides`, and a report without overrides has no such section
+- [x] A test checks `SECURITY_SETTINGS` lists every security analyser
 - [x] Typecheck, lint and tests pass
-- [x] `AdaptSettings` added to `## Types` and the design section of `plans/MCP/OVERVIEW.md`, and the plan rows' numbers point at `config/adapt.yaml` instead of repeating them
+- [x] `AdaptSettings` and `SettingsOverride` added to `## Types` and the design section of `plans/MCP/OVERVIEW.md`, with the ownership rule, and the plan rows' numbers point at `config/adapt.yaml` instead of repeating them
 - [x] The review skill gets a rule: tunable values live in `config/adapt.yaml`, not in analyser code
 
 ## Out of scope

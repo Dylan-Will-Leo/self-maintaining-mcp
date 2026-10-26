@@ -75,6 +75,7 @@ export async function runAdapt(ctx: AdaptContext, deps: RunAdaptDeps): Promise<A
     findings: withRelated(merge(outcomes.flatMap((o) => o.findings)).sort(byPriority)),
     skipped: outcomes.flatMap((o) => (o.skipped === undefined ? [] : [{ analyser: o.analyser.name, reason: o.skipped }])),
     deadLetters: deadLetters.map(({ analyser, method, id, reason }) => ({ analyser, method, id, reason })),
+    overrides: deps.settings.overrides,
   };
 }
 

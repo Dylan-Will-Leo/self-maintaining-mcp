@@ -44,8 +44,13 @@ agent ──► usage middleware ──► MCP server
 - **Model-only analysers** (`tool-naming`, `tool-overlap`, `missing-tools`) have no rules. `analyse` returns no findings, and the model step runs on every run and judges everything.
 - Model output is untrusted. It is validated against one shared schema and the analyser's allowed targets, with one repair call on failure. Output that still fails, or a model call that throws, goes to the dead letter queue as a `model` dead letter, written to `deps.deadLetters` and listed in the report's `deadLetters`. The output is redacted with the `secret-exposure` rules from `src/mcp/redact.ts` and cut to `report.deadLetterOutputChars` characters. The prompt isn't stored, since it holds logs and source. The rule findings stay in the report, and the run never fails.
 - **Every tunable value lives in [`config/adapt.yaml`](../../config/adapt.yaml)**: each analyser's thresholds, word and pattern lists, urgencies and confidences, plus the model and report limits. The defaults are measured on the fixtures.
-  - A server overrides any value in an `adapt.yaml` next to its `server.yaml`. `parseAdaptSettings(defaults, override)` deep-merges the override onto the defaults and validates the result. Only an entry point reads the files.
-  - Lists in an override replace the defaults, except security lists, which only grow: `prompt-injection` `rules`, `transport-exposure` `allInterfaces`, `secret-exposure` `secretNames` and `keyShapes`, and `input-injection` `sinks`. A server switches an analyser off with `enabled: false` instead, and the report lists it in `skipped`.
+  - **`config/adapt.yaml` and every server override belong to whoever runs the adapt agent**, never to the audited server: overrides are kept outside the server's repo. The code factory and any model never write either file. The improvement loop may only propose an override as a PR for a person to review.
+  - A server's override is an `adapt.yaml`. `parseAdaptSettings(defaults, override)` deep-merges it onto the defaults and validates the result. Only an entry point reads the files.
+  - **An override can only make a security analyser stricter**, since the adapt agent audits the server. In the security sections (`SECURITY_SETTINGS`) it may lower the thresholds marked `only lowers`, raise urgencies and confidences, and add to `transport-exposure` `allInterfaces` and `secret-exposure` `secretNames` and `keyShapes`. Any other change is rejected, including `enabled: false` and a key the strictness table doesn't list.
+  - An override can't touch the regex lists (`prompt-injection` `rules`, `input-injection` `sinks`) or the `model` and `report` sections. Only `config/adapt.yaml` can add a pattern, which keeps unreviewed regexes, and the backtracking they can cause, out of the run.
+  - An optimisation analyser's values can all be overridden, and a list replaces the default. `enabled: false` switches it off, and the report lists it in `skipped`.
+  - Values are bounded: labels are short plain text, since they are quoted in evidence that PIPELINE's model reads, and the quote, dead letter and model limits have maximums.
+  - **Every overridden value is listed in the report**, as `overrides` and under `## Settings overrides`. PIPELINE treats a report with an override of a security analyser as needing human review.
   - Each analyser factory takes its section, such as `createOverusedToolsAnalyser(settings.analysers['overused-tools'])`, and `defaultAnalysers(settings)` builds them all. `rug-pull` and `prompt-injection` also take `settings.report`.
   - Stays in code, because it defines a check rather than tunes it: `DAY_MS`, the chain `SEPARATOR` and `CHAIN_LENGTH`, `COMPARED_FIELDS`, `TYPE_KEYWORDS`, `ANY_ORIGIN`, the `input-injection` file path sink and `CONSTRAINED` schema check, the `HIDDEN` characters shown as `U+XXXX`, the source-parsing patterns and the OpenRouter base URL.
 - Merge is deterministic: findings with the same `id` (analyser, method and target) collapse into one, findings on the same target are linked through `related`, and the report is sorted by urgency then confidence.
@@ -139,7 +144,9 @@ type AdaptSettings = {      // config/adapt.yaml, merged with a server's overrid
   analysers: Partial<Record<AnalyserName, { enabled: boolean } & Record<string, unknown>>>;  // one section per built analyser: its thresholds, lists, urgencies and confidences
   model: { timeoutMs: number; maxRetries: number; maxTokens: number; temperature: number; findingConfidence: number };
   report: { deadLetterOutputChars: number; quotedSpanChars: number };
+  overrides: SettingsOverride[];  // set by parseAdaptSettings, empty without an override
 };
+type SettingsOverride = { key: string; defaultValue: string; value: string };  // key such as analysers.overused-tools.minCalls, values as canonical JSON
 type AnalyserSettings<N> = AdaptSettings['analysers'][N];  // what an analyser factory takes
 
 type AgentConfig = { openRouterApiKey: string; models: { analyser: string } }; // from OPENROUTER_API_KEY and ADAPT_MODEL_ANALYSER
@@ -203,6 +210,7 @@ type AdaptReport = {
   findings: Finding[];
   skipped: { analyser: AnalyserName; reason: string }[];  // analysers not meant to run: appliesTo returned false
   deadLetters: { analyser: AnalyserName; method: FindingMethod; id: string; reason: string }[];  // every failure, sorted by analyser, rules before model
+  overrides: SettingsOverride[];  // every value a server's adapt.yaml changed
 };
 
 type DeadLetter = {
@@ -286,7 +294,7 @@ type ModelStep = {
 - Invalid output is a schema error, a target not in `targets()`, or a `source` ref that isn't a file, or a line in a file, in `ctx.source`.
 
 ### `renderReport`
-Renders an adapt report as Markdown, findings grouped by urgency, then `## Skipped` and `## Dead letters` when there are any. Each dead letter shows its method and id, and says whether rule or model findings are missing.
+Renders an adapt report as Markdown: `## Settings overrides` first when there are any, then findings grouped by urgency, then `## Skipped` and `## Dead letters` when there are any. Each dead letter shows its method and id, and says whether rule or model findings are missing.
 
 | | |
 |---|---|
