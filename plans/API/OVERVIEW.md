@@ -298,7 +298,7 @@ The CLI the company's CI runs on every PR and deploy to their API repo.
 |---|---|
 | Input | `npx self-maintaining-mcp collect-spec --spec <path> --ref <sha> --out <observations.jsonl>` |
 | Output | One `SpecObservation` appended to `--out`, exit code `0` |
-| Errors | Exit code `1` with the `InvalidSpec` reason when the spec doesn't load |
+| Errors | Exit code `1` with the `InvalidSpec` reason when the spec doesn't load, or naming the path when `--spec` can't be read or `--out` can't be written. Exit code `2` with usage for missing or unknown flags |
 | Side effects | Appends to `--out`. Never calls the API |
 
 ### `loadSpec`
@@ -394,7 +394,7 @@ Phase 0 builds the collectors, as epic `epic/api-phase-0`. Phase 1 builds the sp
 1. Define `ApiSourceConfigSchema`, `ObservationSchema` and the observation log — [ticket](../../tickets/archive/api/ticket-01-source-config-and-observation-log.md).
 2. Build `loadSpec` with `api/v1` and `api/invalid`, which the collectors need to read specs — [ticket](../../tickets/archive/api/ticket-02-load-spec.md).
 3. Build the fake API that serves `api/v1` recorded responses to probe tests — [ticket](../../tickets/archive/api/ticket-03-fake-api.md).
-4. Build the collectors — tickets: [`spec-source`](../../tickets/api/ticket-04-spec-source-collector.md), [response shapes](../../tickets/api/ticket-05-response-shape.md), [`sandbox-probe`](../../tickets/api/ticket-06-sandbox-probe-collector.md), [`production-probe`](../../tickets/api/ticket-07-production-probe-collector.md), [`gateway-logs`](../../tickets/api/ticket-08-gateway-logs-collector.md).
+4. Build the collectors — tickets: [`spec-source`](../../tickets/archive/api/ticket-04-spec-source-collector.md), [response shapes](../../tickets/api/ticket-05-response-shape.md), [`sandbox-probe`](../../tickets/api/ticket-06-sandbox-probe-collector.md), [`production-probe`](../../tickets/api/ticket-07-production-probe-collector.md), [`gateway-logs`](../../tickets/api/ticket-08-gateway-logs-collector.md).
 5. Build `runCollectors` and check phase 0 end to end — every collector writes valid observations for `api/v1`, no probe exceeds its budget or sends an untagged request, and no observation holds a response value — [ticket](../../tickets/api/ticket-09-run-collectors.md).
 6. Phase 1: move the shared finding types to `src/shared/`, add tool bindings and the problem `api/v2-*` fixtures, and build `runSpecAgent`, `SpecDelta`, `renderSpecReport` and the phase 1 analysers — `v1` against itself yields zero findings and each phase 1 fixture yields exactly its findings.
 7. Phase 2: add `ObservationSignals`, the observation analysers, `changelog-review` and the model steps, reusing the shared model step — `api/v1` with `gateway/healthy` yields zero findings, and a failed model step is dead-lettered and its rule findings stay.
@@ -402,6 +402,7 @@ Phase 0 builds the collectors, as epic `epic/api-phase-0`. Phase 1 builds the sp
 ## Open questions
 
 - Is `src/shared/` the right home for the finding types, given `CLAUDE.md` allows imports only through an area's public entry point? Or does `API` import them from `src/mcp/index.ts`? — decide before phase 1.
+- `templates/github/collect-spec.yml` runs `npx self-maintaining-mcp`, which needs the package published. Publish to npm, or ship a GitHub Action? — decide with the first company.
 - How do observations from the company's CI and gateway reach us: a file in their artifact store, a push to an endpoint we host, or a shared bucket? Phase 0 writes to a local file. — decide with the first company.
 - Which gateways do we support first? `GatewayFieldMap` covers any JSONL log; Kong, AWS API Gateway and nginx JSON formats get presets once a company uses them. — decide with the first company.
 - Does `PIPELINE` replace `api-snapshot.yaml` itself, or does a person approve it first, as with `tool-snapshot.yaml`? — decide with `PIPELINE`.

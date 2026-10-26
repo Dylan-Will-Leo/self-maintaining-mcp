@@ -23,3 +23,7 @@ export { type ApiSourceConfig, ApiSourceConfigSchema, type GatewayFieldMap } fro
 export { type ApiSpec, type Operation, operationKey } from './api-spec.js';
 export { InvalidSpec } from './invalid-spec.js';
 export { loadSpec } from './load-spec.js';
+export { collectSpec, type CollectSpecDeps } from './cli/collect-spec.js';
+export type { Clock } from './clock.js';
+export type { Collector, CollectorDeps } from './collector.js';
+export { createSpecSourceCollector } from './collectors/spec-source.js';
