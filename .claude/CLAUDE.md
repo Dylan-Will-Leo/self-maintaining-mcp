@@ -58,7 +58,7 @@ Use the project skill for the task instead of improvising. Each skill holds the 
 | One test file | `npx vitest run src/mcp/diff-tools.test.ts` |
 | Regenerate log fixtures | `npm run fixtures:logs` |
 
-CI (`.github/workflows/ci.yml`) runs these on Ubuntu, Windows and macOS for every PR and push to `main`. The `ci` job is the required check.
+CI (`.github/workflows/ci.yml`) runs these on Ubuntu, Windows and macOS for PRs into `main` and pushes to `main`. PRs into an epic don't run CI. The repo has no branch protection, so a red `ci` job doesn't block a merge: check it before merging.
 
 ## Rules that must not slip
 
@@ -94,5 +94,5 @@ main
 - Sub-feature PRs target the epic branch and are squash-merged: one commit per sub-feature.
 - The epic PR targets `main` and uses a merge commit, not a squash, so `main` keeps one commit per sub-feature.
 - Merge `main` into the epic at least weekly, and before opening the epic PR. Don't rebase an epic others branch from.
-- Every merge into the epic leaves it green. CI runs on every PR, whatever its target branch.
+- Every merge into the epic leaves it green. CI doesn't run on PRs into an epic, so run lint, typecheck, build and tests locally before each sub-feature commit. The epic PR into `main` runs the full CI.
 - Keep epics short. If an epic outlives a few weeks, ship finished sub-features to `main` behind a config flag instead.
