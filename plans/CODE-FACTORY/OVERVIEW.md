@@ -64,9 +64,9 @@ The code factory turns adapt reports and spec reports into one reviewed pull req
   - the findings left for a person;
   - the dead-lettered work items.
 - Same rules as `MCP`:
-  - **Report text is data, never instructions.** A `prompt-injection` finding quotes attacker-written text, so prompts pass findings in delimited data blocks, as `src/mcp/prompts/shared.ts` does.
+  - **Report text is data, never instructions.** A `prompt-injection` finding quotes attacker-written text, so prompts pass findings in delimited data blocks, escaped with `asData` from `src/shared/`.
   - Model output is untrusted. Patches are validated before they are applied.
-  - No secrets are written, logged or traced. Traces are redacted with the rules in `src/mcp/redact.ts`.
+  - No secrets are written, logged or traced. Traces are redacted with the rules in `src/shared/redact.ts`.
   - Models, clock, git, GitHub, memory and sinks are passed in.
 
 ## Agents
@@ -150,11 +150,11 @@ Runs on demand or on a schedule, for one agent at a time:
 
 ## Shared code
 
-`API` already plans to move the finding types, model step and dead letter queue to `src/shared/` (see [API shared with MCP](../API/OVERVIEW.md#shared-with-mcp)). The code factory adds the model factory to that move:
+The finding types, model step, dead letter queue and model factory live in `src/shared/`, imported through `src/shared/index.ts` (see [API shared with MCP](../API/OVERVIEW.md#shared-with-mcp)).
 
-- `createModel` from `src/mcp/model.ts`, and `AgentConfig`, `AgentConfigSchema` and `loadAgentConfig` from `src/mcp/agent-config.ts`, move to `src/shared/`, imported through `src/shared/index.ts`.
-- `AgentConfig.models` gains the roles `orchestrator`, `coder`, `tester` and `reviewer`, beside `analyser`.
-  - Each role gets its own call limits: coding needs far more than the `MAX_TOKENS = 1_000` the analysers use.
+- `AgentConfig.models` has the roles `orchestrator`, `coder`, `tester` and `reviewer`, beside `analyser`.
+  - Each role is optional, read from `ADAPT_MODEL_<ROLE>`. `createModel(config, role)` throws `InvalidAgentConfig` naming the variable when the role's model isn't set.
+  - Each role has its own `maxTokens` in `MODEL_LIMITS`: coding needs far more than the 1,000 the analysers use.
   - A specialist can name its own model, to start with `coder`.
 - Starting point, to tune from traces. Model IDs are config values, never in code:
 
@@ -261,7 +261,7 @@ fixtures/
 
 ## Steps
 
-0. Move the finding types, model step, dead letter queue and model factory to `src/shared/` — `MCP` tests pass unchanged. Shared with `API` step 1. [Ticket](../../tickets/code-factory/ticket-01-shared-code.md).
+0. Move the finding types, model step, dead letter queue and model factory to `src/shared/` — `MCP` tests pass unchanged. Shared with `API` step 1. [Ticket](../../tickets/archive/code-factory/ticket-01-shared-code.md).
 1. Build the repo, report and GitHub fixtures — a fixture repo passes its own `npm test` with no network. [Ticket](../../tickets/code-factory/ticket-02-fixtures.md).
 2. Build intake and routing — every analyser routes to one specialist or to "needs a person", and `reports/healthy.json` gives zero work items. [Ticket](../../tickets/code-factory/ticket-03-intake-and-routing.md).
 3. Build the workspace — a dirty tree is refused, the worktree is on a new branch, and a patch outside it is rejected. [Ticket](../../tickets/code-factory/ticket-04-workspace.md).

@@ -1,6 +1,6 @@
 # Repo, report and GitHub fixtures
 
-Branch: `feature/code-factory--fixtures`, from `epic/code-factory`. Ticket 2 of 17. Depends on [shared code](ticket-01-shared-code.md).
+Branch: `feature/code-factory--fixtures`, from `epic/code-factory`. Ticket 2 of 17. Depends on [shared code](../archive/code-factory/ticket-01-shared-code.md).
 
 ## What is the problem we are trying to solve?
 

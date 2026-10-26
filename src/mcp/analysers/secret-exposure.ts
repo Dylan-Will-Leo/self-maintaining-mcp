@@ -1,7 +1,6 @@
+import { type Evidence, findingId, isKeyShaped, KEY_SHAPES, MIN_SECRET_LENGTH, redact, SECRET_NAME } from '../../shared/index.js';
 import type { Analyser } from '../analyser.js';
-import type { Evidence, RuleFinding } from '../finding.js';
-import { findingId } from '../finding-id.js';
-import { isKeyShaped, KEY_SHAPES, MIN_SECRET_LENGTH, redact, SECRET_NAME } from '../redact.js';
+import type { RuleFinding } from '../finding.js';
 import type { SourceFile } from '../source-file.js';
 
 const NAMED_LITERAL = new RegExp(`([A-Za-z_$][\\w$]*)\\s*[:=]\\s*(['"\`])([^'"\`]{${MIN_SECRET_LENGTH},})\\2`, 'g');

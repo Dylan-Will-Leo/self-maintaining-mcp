@@ -1,5 +1,5 @@
+import { canonicalJson } from '../../shared/index.js';
 import type { Analyser } from '../analyser.js';
-import { canonicalJson } from '../canonical-json.js';
 import { TOOL_OVERLAP_PROMPT } from '../prompts/tool-overlap.js';
 
 export function createToolOverlapAnalyser(): Analyser {

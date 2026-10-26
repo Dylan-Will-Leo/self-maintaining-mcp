@@ -1,7 +1,6 @@
 import { createHash } from 'node:crypto';
 import { appendFile } from 'node:fs/promises';
 import { z } from 'zod';
-import { AnalyserNameSchema } from './finding.js';
 import { redactSecrets } from './redact.js';
 import { TimestampSchema } from './timestamp.js';
 
@@ -9,7 +8,7 @@ const MAX_OUTPUT_LENGTH = 4_000;
 
 const failedStep = {
   id: z.string().min(1),
-  analyser: AnalyserNameSchema,
+  analyser: z.string().min(1),
   server: z.string().min(1),
   window: z.strictObject({ from: TimestampSchema, to: TimestampSchema }).readonly(),
   generatedAt: TimestampSchema,

@@ -72,13 +72,14 @@ The API area watches the APIs our MCP servers wrap. The company hiring us owns t
 
 ## Shared with MCP
 
-Both areas emit the same findings, so the finding types and the orchestration parts that don't depend on the inputs move out of `src/mcp/` into `src/shared/`, imported through `src/shared/index.ts`:
+Both areas emit the same findings, so the finding types and the orchestration parts that don't depend on the inputs live in `src/shared/`, imported through `src/shared/index.ts`:
 
-- `Finding`, `Evidence`, `Urgency`, `FindingCategory` and their schemas, `findingId`, canonical JSON, `Clock`.
-- The model step and the dead letter queue from `MCP` phase 3.
-- Merge, dedupe and rank.
+- `Finding`, `Evidence`, `Urgency`, `FindingCategory` and their schemas, `findingId`, canonical JSON, `Clock`, `TimestampSchema` and the redaction rules.
+- The model step's call and repair loop, `requestModelFindings`, and the dead letter queue. Each area builds the prompt and checks its own allowed targets.
+- The model factory, `createModel` and `AgentConfig`.
+- Merge, dedupe and rank still live in `runAdapt`. They move to `src/shared/` with phase 1.
 
-Each area keeps its own context, analyser names and report type. `Finding.analyser` becomes `string` in `src/shared/`, and each area's report schema narrows it to that area's `AnalyserName`. `CODE-FACTORY` reads `findings` from either report.
+Each area keeps its own context, analyser names and report type. `Finding.analyser` is `string` in `src/shared/`. Each area narrows it with `findingSchema(AnalyserNameSchema)` and `ruleFindingSchema(AnalyserNameSchema)`, as `src/mcp/finding.ts` does. `CODE-FACTORY` reads `findings` from either report.
 
 ## Analysers
 
@@ -396,12 +397,11 @@ Phase 0 builds the collectors, as epic `epic/api-phase-0`. Phase 1 builds the sp
 3. Build the fake API that serves `api/v1` recorded responses to probe tests — [ticket](../../tickets/api/ticket-03-fake-api.md).
 4. Build the collectors — tickets: [`spec-source`](../../tickets/api/ticket-04-spec-source-collector.md), [response shapes](../../tickets/api/ticket-05-response-shape.md), [`sandbox-probe`](../../tickets/api/ticket-06-sandbox-probe-collector.md), [`production-probe`](../../tickets/api/ticket-07-production-probe-collector.md), [`gateway-logs`](../../tickets/api/ticket-08-gateway-logs-collector.md).
 5. Build `runCollectors` and check phase 0 end to end — every collector writes valid observations for `api/v1`, no probe exceeds its budget or sends an untagged request, and no observation holds a response value — [ticket](../../tickets/api/ticket-09-run-collectors.md).
-6. Phase 1: move the shared finding types to `src/shared/`, add tool bindings and the problem `api/v2-*` fixtures, and build `runSpecAgent`, `SpecDelta`, `renderSpecReport` and the phase 1 analysers — `v1` against itself yields zero findings and each phase 1 fixture yields exactly its findings.
+6. Phase 1: move merge, dedupe and rank to `src/shared/`, add tool bindings and the problem `api/v2-*` fixtures, and build `runSpecAgent`, `SpecDelta`, `renderSpecReport` and the phase 1 analysers — `v1` against itself yields zero findings and each phase 1 fixture yields exactly its findings.
 7. Phase 2: add `ObservationSignals`, the observation analysers, `changelog-review` and the model steps, reusing the shared model step — `api/v1` with `gateway/healthy` yields zero findings, and a failed model step is dead-lettered and its rule findings stay.
 
 ## Open questions
 
-- Is `src/shared/` the right home for the finding types, given `CLAUDE.md` allows imports only through an area's public entry point? Or does `API` import them from `src/mcp/index.ts`? — decide before phase 1.
 - How do observations from the company's CI and gateway reach us: a file in their artifact store, a push to an endpoint we host, or a shared bucket? Phase 0 writes to a local file. — decide with the first company.
 - Which gateways do we support first? `GatewayFieldMap` covers any JSONL log; Kong, AWS API Gateway and nginx JSON formats get presets once a company uses them. — decide with the first company.
 - Does `PIPELINE` replace `api-snapshot.yaml` itself, or does a person approve it first, as with `tool-snapshot.yaml`? — decide with `PIPELINE`.
