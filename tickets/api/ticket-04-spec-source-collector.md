@@ -1,6 +1,6 @@
 # `spec-source` collector
 
-Branch: `feature/api-phase-0--spec-source`, from `epic/api-phase-0`. Phase 0, ticket 4 of 9. Depends on [load spec](ticket-02-load-spec.md) and [fake API](ticket-03-fake-api.md).
+Branch: `feature/api-phase-0--spec-source`, from `epic/api-phase-0`. Phase 0, ticket 4 of 9. Depends on [load spec](../archive/api/ticket-02-load-spec.md) and [fake API](ticket-03-fake-api.md).
 
 ## What is the problem we are trying to solve?
 

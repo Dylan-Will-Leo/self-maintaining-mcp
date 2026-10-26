@@ -308,7 +308,7 @@ Parses and validates one OpenAPI spec and resolves its `$ref`s.
 |---|---|
 | Input | `(text: string)` — YAML or JSON |
 | Output | `Promise<ApiSpec>` |
-| Errors | `InvalidSpec` — not YAML or JSON, not OpenAPI 3.0 or 3.1, fails schema validation, a `$ref` that doesn't resolve, or a duplicate `operationId` |
+| Errors | `InvalidSpec` — not a YAML or JSON object, not OpenAPI 3.0 or 3.1, an external `$ref`, fails schema validation, a `$ref` that doesn't resolve, a duplicate `operationId`, or two operations with the same operation key |
 | Side effects | None. External `$ref`s (other files, URLs) are refused, not fetched |
 
 ### Tool bindings
@@ -392,7 +392,7 @@ fixtures/
 Phase 0 builds the collectors, as epic `epic/api-phase-0`. Phase 1 builds the spec agent over the spec delta. Phase 2 adds the analysers that read probe and traffic observations, and the model steps.
 
 1. Define `ApiSourceConfigSchema`, `ObservationSchema` and the observation log — [ticket](../../tickets/archive/api/ticket-01-source-config-and-observation-log.md).
-2. Build `loadSpec` with `api/v1` and `api/invalid`, which the collectors need to read specs — [ticket](../../tickets/api/ticket-02-load-spec.md).
+2. Build `loadSpec` with `api/v1` and `api/invalid`, which the collectors need to read specs — [ticket](../../tickets/archive/api/ticket-02-load-spec.md).
 3. Build the fake API that serves `api/v1` recorded responses to probe tests — [ticket](../../tickets/api/ticket-03-fake-api.md).
 4. Build the collectors — tickets: [`spec-source`](../../tickets/api/ticket-04-spec-source-collector.md), [response shapes](../../tickets/api/ticket-05-response-shape.md), [`sandbox-probe`](../../tickets/api/ticket-06-sandbox-probe-collector.md), [`production-probe`](../../tickets/api/ticket-07-production-probe-collector.md), [`gateway-logs`](../../tickets/api/ticket-08-gateway-logs-collector.md).
 5. Build `runCollectors` and check phase 0 end to end — every collector writes valid observations for `api/v1`, no probe exceeds its budget or sends an untagged request, and no observation holds a response value — [ticket](../../tickets/api/ticket-09-run-collectors.md).

@@ -1,6 +1,6 @@
 # `gateway-logs` collector
 
-Branch: `feature/api-phase-0--gateway-logs`, from `epic/api-phase-0`. Phase 0, ticket 8 of 9. Depends on [load spec](ticket-02-load-spec.md).
+Branch: `feature/api-phase-0--gateway-logs`, from `epic/api-phase-0`. Phase 0, ticket 8 of 9. Depends on [load spec](../archive/api/ticket-02-load-spec.md).
 
 ## What is the problem we are trying to solve?
 

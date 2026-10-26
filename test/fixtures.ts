@@ -57,6 +57,14 @@ export async function loadSourceConfigFixture(name: string): Promise<ApiSourceCo
   return parseApiInput(ApiSourceConfigSchema, parse(text), relativePath);
 }
 
+export async function loadApiFixture(name: string): Promise<string> {
+  return readFile(fixturePath(`api/${name}/openapi.yaml`), 'utf8');
+}
+
+export async function loadInvalidApiFixture(name: string): Promise<string> {
+  return readFile(fixturePath(`api/invalid/${name}.yaml`), 'utf8');
+}
+
 export type LlmFixtureKind = 'valid' | 'malformed';
 
 export async function loadLlmFixture(analyser: AnalyserName, kind: LlmFixtureKind): Promise<unknown> {
