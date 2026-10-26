@@ -1,0 +1,19 @@
+probeTag: self-maintaining-mcp
+spec:
+  url: https://api.orders.example.test/openapi.yaml
+sandbox:
+  baseUrl: https://sandbox.orders.example.test/v1
+  probeKeyEnv: ORDERS_SANDBOX_PROBE_KEY
+  maxCallsPerRun: 50
+production:
+  baseUrl: https://api.orders.example.test/v1
+  probeKeyEnv: ORDERS_PROBE_KEY
+  operations: [getOrder, listOrders]
+  dailyBudget: 20
+gateway:
+  fields:
+    ts: timestamp
+    method: request.method
+    path: request.uri
+    status: response.status
+    durationMs: latencies.request

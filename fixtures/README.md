@@ -19,6 +19,7 @@ One line per fixture. Load them through `test/fixtures.ts`, never by path.
 | `config/weak-api-keys` | `keysInQuery: true` and no `maxKeyAgeDays` |
 | `config/exposed-transport` | `host: 0.0.0.0` and no allowed origins |
 | `config/no-rate-limit` | No `rateLimit` |
+| `api/v1/api.yaml` | Source config for the `orders` API: every collector enabled against `*.test` hosts, probe keys named by environment variable |
 | `logs/healthy` | About 200 calls by `alice` and `support-bot` across all four tools: all `ok`, p95 under 300 ms, no repeated arguments in a session |
 | `logs/unused-tool` | `delete_order` never called |
 | `logs/overused-tool` | `get_order` is 80% of calls, repeated with the same arguments in each session. `alice` still calls `delete_order`, as in `healthy` |

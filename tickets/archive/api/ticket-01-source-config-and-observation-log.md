@@ -13,7 +13,7 @@ Collectors need to know where to read from for each server, and need one place a
 
 ## What is the proposed solution?
 
-Add `api.yaml` and the observation log as specified in [API contracts](../../plans/API/OVERVIEW.md#source-config), with the types from [API types](../../plans/API/OVERVIEW.md#types).
+Add `api.yaml` and the observation log as specified in [API contracts](../../../plans/API/OVERVIEW.md#source-config), with the types from [API types](../../../plans/API/OVERVIEW.md#types).
 
 ## Technical approach
 
@@ -38,9 +38,9 @@ Add `api.yaml` and the observation log as specified in [API contracts](../../pla
 
 ## Definition of done
 
-- [ ] Tests written first (TDD) and passing
-- [ ] `api/v1/api.yaml` parses, and a config with a `probeKey` value, a missing `probeTag` or an `http` production URL each fails with `InvalidApiInput`
-- [ ] Each observation kind round-trips through the JSONL sink and `parseObservationLog`
-- [ ] A response shape with a value in it fails `ObservationSchema`
-- [ ] `fixtures/README.md` lists `api/v1/api.yaml`
-- [ ] Typecheck, lint and tests pass
+- [x] Tests written first (TDD) and passing
+- [x] `api/v1/api.yaml` parses, and a config with a `probeKey` value, a missing `probeTag` or an `http` production URL each fails with `InvalidApiInput`
+- [x] Each observation kind round-trips through the JSONL sink and `parseObservationLog`
+- [x] A response shape with a value in it fails `ObservationSchema`
+- [x] `fixtures/README.md` lists `api/v1/api.yaml`
+- [x] Typecheck, lint and tests pass
