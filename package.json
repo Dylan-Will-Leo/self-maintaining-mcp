@@ -14,7 +14,8 @@
     "typecheck": "tsc --noEmit",
     "build": "tsc -p tsconfig.build.json",
     "test": "vitest run",
-    "fixtures:logs": "tsx fixtures/logs/scripts/record.ts"
+    "fixtures:logs": "tsx fixtures/logs/scripts/record.ts",
+    "fixtures:gateway": "tsx fixtures/gateway/scripts/record.ts"
   },
   "dependencies": {
     "@apidevtools/swagger-parser": "13.1.0",

@@ -24,6 +24,7 @@ const GatewayFieldMapSchema = z
     path: FieldPathSchema,
     status: FieldPathSchema,
     durationMs: FieldPathSchema,
+    probe: FieldPathSchema.optional(),
   })
   .readonly();
 

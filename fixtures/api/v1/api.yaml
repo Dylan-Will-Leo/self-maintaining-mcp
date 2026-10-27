@@ -17,3 +17,4 @@ gateway:
     path: request.uri
     status: response.status
     durationMs: latencies.request
+    probe: request.headers.x-probe
