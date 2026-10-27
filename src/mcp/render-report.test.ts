@@ -29,6 +29,7 @@ const reportWith = (...findings: Finding[]): AdaptReport => ({
   findings,
   skipped: [],
   deadLetters: [],
+  overrides: [],
 });
 
 describe('renderReport', () => {
@@ -151,6 +152,31 @@ describe('renderReport', () => {
       - \`tool-naming\` · model · \`0123456789abcdef\`: model findings are missing. Reason: invalid output: target &lt;x&gt; is not one of the allowed targets
       "
     `);
+  });
+
+  it('renderReport_withSettingsOverrides_listsThemBeforeTheFindings', () => {
+    const report: AdaptReport = {
+      ...reportWith(aFinding()),
+      overrides: [
+        { key: 'analysers.overused-tools.minCalls', defaultValue: '50', value: '10' },
+        { key: 'analysers.secret-exposure.keyShapes', defaultValue: '[{"label":"an sk- key","prefix":"sk-"}]', value: '[{"label":"an sk- key","prefix":"sk-"},{"label":"a <b> key","prefix":"xoxb-"}]' },
+      ],
+    };
+
+    expect(renderReport(report).split('## Low')[0]).toMatchInlineSnapshot(`
+      "# Adapt report: orders
+      2026-09-01 to 2026-09-30 · generated 2026-10-01T00:00:00.000Z · 1 finding (1 low)
+
+      ## Settings overrides
+      - \`analysers.overused-tools.minCalls\`: \`50\` → \`10\`
+      - \`analysers.secret-exposure.keyShapes\`: \`[{"label":"an sk- key","prefix":"sk-"}]\` → \`[{"label":"an sk- key","prefix":"sk-"},{"label":"a &lt;b&gt; key","prefix":"xoxb-"}]\`
+
+      "
+    `);
+  });
+
+  it('renderReport_noSettingsOverrides_hasNoOverridesSection', () => {
+    expect(renderReport(reportWith(aFinding()))).not.toContain('## Settings overrides');
   });
 
   it('renderReport_nothingSkippedOrDeadLettered_hasNeitherSection', () => {

@@ -1,15 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { unusedModel } from '../../../test/fake-model.js';
-import { loadAdaptContextFixture } from '../../../test/fixtures.js';
-import { type AdaptContext, computeSignals, findingId, type UsageEvent } from '../index.js';
-import { createToolPerformanceAnalyser, type ToolPerformanceThresholds } from './tool-performance.js';
+import { loadAdaptContextFixture, loadAdaptSettingsFixture } from '../../../test/fixtures.js';
+import { type AdaptContext, type AnalyserSettings, computeSignals, findingId, type UsageEvent } from '../index.js';
+import { createToolPerformanceAnalyser } from './tool-performance.js';
+
+const settings = await loadAdaptSettingsFixture();
 
 const clock = () => new Date('2026-10-01T00:00:00.000Z');
 
 const contextWithLogs = (logs: string) => loadAdaptContextFixture({ mcp: 'healthy', config: 'healthy', logs });
 
-const analyse = (ctx: AdaptContext, thresholds?: ToolPerformanceThresholds) =>
-  createToolPerformanceAnalyser(thresholds).analyse(ctx, computeSignals(ctx.events), { clock, model: unusedModel() });
+const analyse = (ctx: AdaptContext, thresholds?: Partial<AnalyserSettings<'tool-performance'>>) =>
+  createToolPerformanceAnalyser({ ...settings.analysers['tool-performance'], ...thresholds }).analyse(ctx, computeSignals(ctx.events), { clock, model: unusedModel() });
 
 const anEvent = (overrides: Partial<UsageEvent> = {}): UsageEvent => ({
   ts: '2026-09-10T10:00:00.000Z',
@@ -94,7 +96,7 @@ describe('tool-performance', () => {
     ['FailureRate', { failureRate: 0.18 }, ['p95 8000 ms over 137 calls (threshold 2000 ms)']],
     ['P95MsJustBelow', { p95Ms: 7999, failureRate: 0.2 }, ['p95 8000 ms over 137 calls (threshold 7999 ms)']],
     ['MinCalls', { minCalls: 138 }, []],
-  ])('analyse_custom%s_isRespected', async (_, thresholds: ToolPerformanceThresholds, details) => {
+  ])('analyse_custom%s_isRespected', async (_, thresholds: Partial<AnalyserSettings<'tool-performance'>>, details) => {
     const findings = await analyse(await contextWithLogs('slow-tool'), thresholds);
 
     expect(findings.flatMap((f) => f.evidence.map((e) => e.detail))).toEqual(details);

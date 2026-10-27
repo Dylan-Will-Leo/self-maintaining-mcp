@@ -1,13 +1,13 @@
 import type { Tool } from '@modelcontextprotocol/sdk/types.js';
+import type { AnalyserSettings } from '../adapt-settings.js';
 import type { Analyser } from '../analyser.js';
 import type { Evidence, RuleFinding } from '../finding.js';
 import { findingId } from '../finding-id.js';
 import { listPhrase } from './list-phrase.js';
 
-const READ_VERBS = ['get_', 'list_', 'search_', 'find_', 'fetch_'] as const;
 const TYPE_KEYWORDS = ['type', 'enum', 'const', 'anyOf', 'oneOf'] as const;
 
-export function createToolSchemaAnalyser(): Analyser {
+export function createToolSchemaAnalyser(settings: AnalyserSettings<'tool-schema'>): Analyser {
   return {
     name: 'tool-schema',
     category: 'optimisation',
@@ -15,18 +15,18 @@ export function createToolSchemaAnalyser(): Analyser {
     analyse: (ctx) =>
       Promise.resolve(
         ctx.tools.flatMap((tool) => {
-          const finding = check(tool);
+          const finding = check(tool, settings);
           return finding === undefined ? [] : [finding];
         }),
       ),
   };
 }
 
-function check(tool: Tool): RuleFinding | undefined {
+function check(tool: Tool, { readVerbs, urgency, confidence }: AnalyserSettings<'tool-schema'>): RuleFinding | undefined {
   const params = Object.entries(tool.inputSchema.properties ?? {});
   const undescribed = params.filter(([, schema]) => !hasDescription(schema)).map(([param]) => param);
   const untyped = params.filter(([, schema]) => !hasType(schema)).map(([param]) => param);
-  const isMissingReadOnlyHint = READ_VERBS.some((verb) => tool.name.startsWith(verb)) && tool.annotations?.readOnlyHint !== true;
+  const isMissingReadOnlyHint = readVerbs.some((verb) => tool.name.startsWith(verb)) && tool.annotations?.readOnlyHint !== true;
 
   const paramRef = (param: string) => `${tool.name}.inputSchema.properties.${param}`;
   const evidence: Evidence[] = [
@@ -43,8 +43,8 @@ function check(tool: Tool): RuleFinding | undefined {
     id: findingId('tool-schema', target),
     analyser: 'tool-schema',
     category: 'optimisation',
-    urgency: 'low',
-    confidence: 0.9,
+    urgency,
+    confidence,
     target,
     title: `${tool.name} has ${evidence.length} schema problem${evidence.length === 1 ? '' : 's'}`,
     evidence,

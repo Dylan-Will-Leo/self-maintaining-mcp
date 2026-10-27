@@ -1,21 +1,18 @@
+import type { AnalyserSettings } from '../adapt-settings.js';
 import type { Analyser } from '../analyser.js';
 import type { Evidence, RuleFinding } from '../finding.js';
 import { findingId } from '../finding-id.js';
 import type { ToolStats } from '../signals.js';
 
-export type ToolPerformanceThresholds = {
-  readonly minCalls?: number;
-  readonly p95Ms?: number;
-  readonly failureRate?: number;
-};
-
-const HIGH_FAILURE_RATE = 0.5;
-
 export function createToolPerformanceAnalyser({
-  minCalls = 20,
-  p95Ms = 2000,
-  failureRate = 0.05,
-}: ToolPerformanceThresholds = {}): Analyser {
+  minCalls,
+  p95Ms,
+  failureRate,
+  highFailureRate,
+  urgency,
+  highFailureUrgency,
+  confidence,
+}: AnalyserSettings<'tool-performance'>): Analyser {
   const check = (name: string, stats: ToolStats): RuleFinding | undefined => {
     if (stats.calls < minCalls) return undefined;
     // tool_error and unknown_tool are agent mistakes, not server failures.
@@ -44,8 +41,8 @@ export function createToolPerformanceAnalyser({
       id: findingId('tool-performance', target),
       analyser: 'tool-performance',
       category: 'optimisation',
-      urgency: rate > HIGH_FAILURE_RATE ? 'high' : 'medium',
-      confidence: 0.9,
+      urgency: rate > highFailureRate ? highFailureUrgency : urgency,
+      confidence,
       target,
       title: `${name} is ${[...(isSlow ? ['slow'] : []), ...(isFailing ? ['failing'] : [])].join(' and ')}`,
       evidence,

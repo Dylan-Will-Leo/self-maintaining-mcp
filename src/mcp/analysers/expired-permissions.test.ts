@@ -1,14 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { unusedModel } from '../../../test/fake-model.js';
-import { loadAdaptContextFixture } from '../../../test/fixtures.js';
+import { loadAdaptContextFixture, loadAdaptSettingsFixture } from '../../../test/fixtures.js';
 import { type AdaptContext, computeSignals, findingId } from '../index.js';
 import { createExpiredPermissionsAnalyser } from './expired-permissions.js';
+
+const settings = await loadAdaptSettingsFixture();
 
 const clock = () => new Date('2026-10-01T00:00:00.000Z');
 
 const contextWithConfig = (config: string) => loadAdaptContextFixture({ mcp: 'healthy', config, logs: 'healthy' });
 
-const analyse = (ctx: AdaptContext) => createExpiredPermissionsAnalyser().analyse(ctx, computeSignals(ctx.events), { clock, model: unusedModel() });
+const analyse = (ctx: AdaptContext) => createExpiredPermissionsAnalyser(settings.analysers['expired-permissions']).analyse(ctx, computeSignals(ctx.events), { clock, model: unusedModel() });
 
 describe('expired-permissions', () => {
   it('analyse_expiredGrant_isMedium', async () => {
@@ -71,6 +73,6 @@ describe('expired-permissions', () => {
     ['healthy', false],
     ['expired-grant', true],
   ])('appliesTo_%sConfig_returns%s', async (config, expected) => {
-    expect(createExpiredPermissionsAnalyser().appliesTo(await contextWithConfig(config))).toBe(expected);
+    expect(createExpiredPermissionsAnalyser(settings.analysers['expired-permissions']).appliesTo(await contextWithConfig(config))).toBe(expected);
   });
 });

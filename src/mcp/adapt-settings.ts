@@ -1,0 +1,280 @@
+import { isDeepStrictEqual } from 'node:util';
+import { parse } from 'yaml';
+import { z } from 'zod';
+import { canonicalJson } from './canonical-json.js';
+import { errorReason } from './error-reason.js';
+import { type Urgency, UrgencySchema } from './finding.js';
+import { InvalidAdaptInput, parseAdaptInput } from './invalid-adapt-input.js';
+
+const rate = z.number().min(0).max(1);
+const count = z.int().positive();
+const positive = z.number().positive();
+
+// Labels are quoted in finding evidence, which PIPELINE's model reads, so they stay short plain text.
+const label = z.string().regex(/^[A-Za-z0-9 _.,'()-]{1,40}$/, 'must be 1 to 40 letters, digits, spaces or _.,\'()-');
+
+const compiles = (pattern: string, flags: string | undefined): boolean => {
+  try {
+    new RegExp(pattern, flags);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+// No g or y flag: a stateful regex would skip matches when reused across tool descriptions.
+const PatternRuleSchema = z
+  .strictObject({ label, pattern: z.string().min(1).max(500), flags: z.string().regex(/^[imsu]*$/).optional() })
+  .refine(({ pattern, flags }) => compiles(pattern, flags), { message: 'pattern does not compile', path: ['pattern'] })
+  .transform(({ label, pattern, flags }) => ({ label, pattern: new RegExp(pattern, flags) }))
+  .readonly();
+
+const section = <S extends z.ZodRawShape>(shape: S) => z.strictObject({ enabled: z.boolean().default(true), ...shape }).readonly();
+
+export const AdaptSettingsSchema = z
+  .strictObject({
+    analysers: z
+      .strictObject({
+        'unused-tools': section({
+          minWindowDays: positive,
+          confidentWindowDays: positive,
+          urgency: UrgencySchema,
+          confidence: rate,
+          shortWindowConfidence: rate,
+        }),
+        'overused-tools': section({ minCalls: count, share: rate, repeatRate: rate, urgency: UrgencySchema, confidence: rate }),
+        'tool-naming': section({}),
+        'tool-schema': section({
+          readVerbs: z.array(z.string().regex(/^[A-Za-z0-9_-]{1,40}$/)).readonly(),
+          urgency: UrgencySchema,
+          confidence: rate,
+        }),
+        'tool-overlap': section({}),
+        'tool-confusion': section({
+          minSessions: count,
+          confusedRate: rate,
+          highToolErrorRate: rate,
+          urgency: UrgencySchema,
+          highToolErrorUrgency: UrgencySchema,
+          confidence: rate,
+        }),
+        'tool-performance': section({
+          minCalls: count,
+          p95Ms: positive,
+          failureRate: rate,
+          highFailureRate: rate,
+          urgency: UrgencySchema,
+          highFailureUrgency: UrgencySchema,
+          confidence: rate,
+        }),
+        'context-footprint': section({
+          maxToolBytes: count,
+          maxToolListBytes: count,
+          maxOutputBytes: count,
+          minCalls: count,
+          urgency: UrgencySchema,
+          confidence: rate,
+        }),
+        'chaining-patterns': section({ chainRate: rate, minSessions: count, minModelSessions: count, urgency: UrgencySchema, confidence: rate }),
+        'missing-tools': section({}),
+        'expired-permissions': section({ urgency: UrgencySchema, confidence: rate }),
+        'dangerous-permissions': section({ wildcardUrgency: UrgencySchema, onlyReadsUrgency: UrgencySchema, confidence: rate }),
+        'unused-permissions': section({
+          minWindowDays: positive,
+          unusedUrgency: UrgencySchema,
+          unusedConfidence: rate,
+          missingToolUrgency: UrgencySchema,
+          missingToolConfidence: rate,
+        }),
+        'middleware-audit': section({ noGrantUrgency: UrgencySchema, noRateLimitUrgency: UrgencySchema, confidence: rate }),
+        'api-keys': section({ maxKeyAgeDays: count, keysInQueryUrgency: UrgencySchema, keyAgeUrgency: UrgencySchema, confidence: rate }),
+        'rug-pull': section({ newToolUrgency: UrgencySchema, changedToolUrgency: UrgencySchema, confidence: rate }),
+        'prompt-injection': section({ rules: z.array(PatternRuleSchema).readonly(), urgency: UrgencySchema, confidence: rate }),
+        'transport-exposure': section({
+          allInterfaces: z.array(z.string().regex(/^[0-9A-Fa-f:.]{2,45}$/, 'must be an IP address')).readonly(),
+          urgency: UrgencySchema,
+          confidence: rate,
+        }),
+        'secret-exposure': section({
+          minSecretLength: count,
+          secretNames: z.array(z.string().regex(/^[A-Za-z]{2,20}$/, 'must be 2 to 20 letters')).readonly(),
+          keyShapes: z
+            .array(z.strictObject({ prefix: z.string().regex(/^[A-Za-z0-9_-]{2,20}$/, 'must be 2 to 20 letters, digits, _ or -'), label }).readonly())
+            .readonly(),
+          urgency: UrgencySchema,
+          confidence: rate,
+        }),
+        'usage-anomaly': section({ spikeFactor: positive, minSpikeCalls: count, urgency: UrgencySchema, confidence: rate }),
+        'input-injection': section({ sinks: z.array(PatternRuleSchema).readonly(), urgency: UrgencySchema, confidence: rate }),
+      })
+      .readonly(),
+    model: z
+      .strictObject({
+        timeoutMs: count.max(300_000),
+        maxRetries: z.int().nonnegative().max(5),
+        maxTokens: count.max(16_000),
+        temperature: z.number().min(0).max(1),
+        findingConfidence: rate,
+      })
+      .readonly(),
+    report: z.strictObject({ deadLetterOutputChars: count.max(20_000), quotedSpanChars: count.max(200) }).readonly(),
+  })
+  .readonly();
+
+export const SettingsOverrideSchema = z
+  .strictObject({ key: z.string().min(1), defaultValue: z.string(), value: z.string() })
+  .readonly();
+
+export type SettingsOverride = z.infer<typeof SettingsOverrideSchema>;
+export type AdaptSettings = z.infer<typeof AdaptSettingsSchema> & { readonly overrides: readonly SettingsOverride[] };
+export type AnalyserSettings<N extends keyof AdaptSettings['analysers']> = AdaptSettings['analysers'][N];
+export type PatternRule = z.infer<typeof PatternRuleSchema>;
+
+type AnalyserSection = keyof AdaptSettings['analysers'];
+
+export const SECURITY_SETTINGS = [
+  'expired-permissions',
+  'dangerous-permissions',
+  'unused-permissions',
+  'middleware-audit',
+  'api-keys',
+  'rug-pull',
+  'prompt-injection',
+  'transport-exposure',
+  'secret-exposure',
+  'usage-anomaly',
+  'input-injection',
+] as const satisfies readonly AnalyserSection[];
+
+// The adapt agent audits the server, so a server's override may only make security checks stricter.
+// A security key missing from this table can't be overridden at all.
+type Direction = 'lower' | 'higher' | 'more urgent' | 'grows';
+
+const STRICTER: ReadonlyMap<string, Direction> = new Map(
+  Object.entries({
+    minWindowDays: 'lower',
+    maxKeyAgeDays: 'lower',
+    minSecretLength: 'lower',
+    spikeFactor: 'lower',
+    minSpikeCalls: 'lower',
+    confidence: 'higher',
+    unusedConfidence: 'higher',
+    missingToolConfidence: 'higher',
+    urgency: 'more urgent',
+    wildcardUrgency: 'more urgent',
+    onlyReadsUrgency: 'more urgent',
+    unusedUrgency: 'more urgent',
+    missingToolUrgency: 'more urgent',
+    noGrantUrgency: 'more urgent',
+    noRateLimitUrgency: 'more urgent',
+    keysInQueryUrgency: 'more urgent',
+    keyAgeUrgency: 'more urgent',
+    newToolUrgency: 'more urgent',
+    changedToolUrgency: 'more urgent',
+    allInterfaces: 'grows',
+    secretNames: 'grows',
+    keyShapes: 'grows',
+  } as const),
+);
+
+const GROW_ONLY_LISTS = ['allInterfaces', 'secretNames', 'keyShapes'] as const;
+const DEFAULTS_ONLY_LISTS = ['rules', 'sinks'] as const;
+const DEFAULTS_ONLY_SECTIONS = ['model', 'report'] as const;
+
+const DEFAULTS_SOURCE = 'adapt.yaml defaults';
+const OVERRIDE_SOURCE = 'adapt.yaml override';
+
+export function parseAdaptSettings(defaults: string, override?: string): AdaptSettings {
+  const rawDefaults = parseYaml(defaults, DEFAULTS_SOURCE);
+  const base = parseAdaptInput(AdaptSettingsSchema, rawDefaults, DEFAULTS_SOURCE);
+  const rawOverride = override === undefined ? undefined : parseYaml(override, OVERRIDE_SOURCE);
+  if (rawOverride === undefined || rawOverride === null) return { ...base, overrides: [] };
+
+  rejectDefaultsOnly(rawOverride);
+  const merged = parseAdaptInput(AdaptSettingsSchema, merge(rawDefaults, rawOverride, []), OVERRIDE_SOURCE);
+  const overrides = Object.entries(base.analysers).flatMap(([name, before]) => changedKeys(name, before, merged));
+  for (const change of overrides) rejectLooser(change);
+  return {
+    ...merged,
+    overrides: overrides.map(({ name, key, before, after }) => ({
+      key: `analysers.${name}.${key}`,
+      defaultValue: canonicalJson(before),
+      value: canonicalJson(after),
+    })),
+  };
+}
+
+function parseYaml(text: string, source: string): unknown {
+  try {
+    return parse(text);
+  } catch (error) {
+    throw new InvalidAdaptInput(source, errorReason(error), { cause: error });
+  }
+}
+
+const invalidOverride = (path: string, detail: string) => new InvalidAdaptInput(OVERRIDE_SOURCE, `${path}: ${detail}`);
+
+function rejectDefaultsOnly(override: unknown): void {
+  if (!isRecord(override)) return;
+  for (const name of DEFAULTS_ONLY_SECTIONS) {
+    if (name in override) throw invalidOverride(name, 'can only be set in config/adapt.yaml');
+  }
+  const analysers = override['analysers'];
+  if (!isRecord(analysers)) return;
+  for (const [name, overrideSection] of Object.entries(analysers)) {
+    for (const key of DEFAULTS_ONLY_LISTS) {
+      if (isRecord(overrideSection) && key in overrideSection) {
+        throw invalidOverride(`analysers["${name}"].${key}`, 'patterns can only be added in config/adapt.yaml');
+      }
+    }
+  }
+}
+
+type Change = { readonly name: string; readonly key: string; readonly before: unknown; readonly after: unknown };
+
+function changedKeys(name: string, before: object, merged: z.infer<typeof AdaptSettingsSchema>): Change[] {
+  const after = new Map<string, unknown>(Object.entries(new Map<string, object>(Object.entries(merged.analysers)).get(name) ?? {}));
+  const fields: [string, unknown][] = Object.entries(before);
+  return fields.flatMap(([key, value]) => (isDeepStrictEqual(value, after.get(key)) ? [] : [{ name, key, before: value, after: after.get(key) }]));
+}
+
+function rejectLooser({ name, key, before, after }: Change): void {
+  if (!(SECURITY_SETTINGS as readonly string[]).includes(name)) return;
+  const path = `analysers["${name}"].${key}`;
+  if (key === 'enabled') throw invalidOverride(path, 'a security analyser can only be disabled in config/adapt.yaml');
+  const direction = STRICTER.get(key);
+  const isStricter =
+    direction === 'grows' ||
+    (direction === 'lower' && typeof before === 'number' && typeof after === 'number' && after < before) ||
+    (direction === 'higher' && typeof before === 'number' && typeof after === 'number' && after > before) ||
+    (direction === 'more urgent' && isUrgency(before) && isUrgency(after) && urgencyRank(after) < urgencyRank(before));
+  if (isStricter) return;
+  const detail =
+    direction === undefined ? "can't be overridden" : `can only be ${direction === 'lower' ? 'lowered' : 'raised'} from ${String(before)}`;
+  throw invalidOverride(path, detail);
+}
+
+const isUrgency = (value: unknown): value is Urgency => UrgencySchema.safeParse(value).success;
+
+const urgencyRank = (urgency: Urgency): number => UrgencySchema.options.indexOf(urgency);
+
+function merge(defaults: unknown, override: unknown, path: readonly string[]): unknown {
+  if (override === undefined) return defaults;
+  if (isRecord(defaults) && isRecord(override)) {
+    const merged: Record<string, unknown> = { ...defaults };
+    for (const [key, value] of Object.entries(override)) merged[key] = merge(defaults[key], value, [...path, key]);
+    return merged;
+  }
+  if (isList(defaults) && isList(override) && isGrowOnly(path)) {
+    const seen = new Set(defaults.map((item) => canonicalJson(item)));
+    return [...defaults, ...override.filter((item) => !seen.has(canonicalJson(item)))];
+  }
+  return override;
+}
+
+const isGrowOnly = (path: readonly string[]): boolean =>
+  path.length === 3 && (SECURITY_SETTINGS as readonly string[]).includes(path[1] ?? '') && (GROW_ONLY_LISTS as readonly string[]).includes(path[2] ?? '');
+
+const isList = (value: unknown): value is readonly unknown[] => Array.isArray(value);
+
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);

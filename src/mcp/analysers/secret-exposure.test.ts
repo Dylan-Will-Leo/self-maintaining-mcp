@@ -1,14 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { unusedModel } from '../../../test/fake-model.js';
-import { loadAdaptContextFixture } from '../../../test/fixtures.js';
+import { loadAdaptContextFixture, loadAdaptSettingsFixture } from '../../../test/fixtures.js';
 import { type AdaptContext, computeSignals, createMemoryDeadLetterSink, findingId, runAdapt } from '../index.js';
 import { createSecretExposureAnalyser } from './secret-exposure.js';
+
+const settings = await loadAdaptSettingsFixture();
 
 const clock = () => new Date('2026-10-01T00:00:00.000Z');
 
 const contextWithSource = (mcp: string) => loadAdaptContextFixture({ mcp, config: 'healthy', logs: 'healthy', withSource: true });
 
-const analyse = (ctx: AdaptContext) => createSecretExposureAnalyser().analyse(ctx, computeSignals(ctx.events), { clock, model: unusedModel() });
+const analyse = (ctx: AdaptContext) => createSecretExposureAnalyser(settings.analysers['secret-exposure']).analyse(ctx, computeSignals(ctx.events), { clock, model: unusedModel() });
 
 const withLines = async (...lines: string[]): Promise<AdaptContext> => ({
   ...(await contextWithSource('healthy')),
@@ -38,7 +40,7 @@ describe('secret-exposure', () => {
   });
 
   it('runAdapt_leakedSecret_reportNeverContainsTheValue', async () => {
-    const report = await runAdapt(await contextWithSource('leaked-secret'), { analysers: [createSecretExposureAnalyser()], clock, model: unusedModel(), deadLetters: createMemoryDeadLetterSink() });
+    const report = await runAdapt(await contextWithSource('leaked-secret'), { settings, analysers: [createSecretExposureAnalyser(settings.analysers['secret-exposure'])], clock, model: unusedModel(), deadLetters: createMemoryDeadLetterSink() });
 
     expect(report.findings).toHaveLength(1);
     expect(JSON.stringify(report)).not.toContain('fake-key-do-not-use-0000');
@@ -67,10 +69,21 @@ describe('secret-exposure', () => {
     expect(findings.flatMap((f) => f.evidence)).toEqual([{ source: 'source', ref: 'src/server.ts:2', detail }]);
   });
 
+  it('analyse_keyShapeAddedInSettings_isFlagged', async () => {
+    const section = settings.analysers['secret-exposure'];
+    const withSlack = { ...section, keyShapes: [...section.keyShapes, { prefix: 'xoxb-', label: 'a Slack bot token' }] };
+    const ctx = await withLines(`const bot = connect('xoxb-${'e'.repeat(20)}');`);
+
+    expect(await analyse(ctx)).toEqual([]);
+    expect(
+      (await createSecretExposureAnalyser(withSlack).analyse(ctx, computeSignals(ctx.events), { clock, model: unusedModel() })).flatMap((f) => f.evidence),
+    ).toEqual([{ source: 'source', ref: 'src/server.ts:1', detail: `'xo…ee' (25 characters) looks like a Slack bot token` }]);
+  });
+
   it('runAdapt_withoutSource_skipsAnalyser', async () => {
     const ctx = await loadAdaptContextFixture({ mcp: 'healthy', config: 'healthy', logs: 'healthy' });
 
-    const report = await runAdapt(ctx, { analysers: [createSecretExposureAnalyser()], clock, model: unusedModel(), deadLetters: createMemoryDeadLetterSink() });
+    const report = await runAdapt(ctx, { settings, analysers: [createSecretExposureAnalyser(settings.analysers['secret-exposure'])], clock, model: unusedModel(), deadLetters: createMemoryDeadLetterSink() });
 
     expect(report.skipped).toEqual([{ analyser: 'secret-exposure', reason: 'does not apply' }]);
   });

@@ -1,3 +1,4 @@
+import type { AnalyserSettings } from '../adapt-settings.js';
 import type { Analyser } from '../analyser.js';
 import { canonicalJson } from '../canonical-json.js';
 import type { Evidence, RuleFinding } from '../finding.js';
@@ -5,14 +6,10 @@ import { findingId } from '../finding-id.js';
 import { USAGE_ANOMALY_PROMPT } from '../prompts/usage-anomaly.js';
 import type { UsageEvent } from '../usage-event.js';
 
-export type UsageAnomalyThresholds = {
-  readonly spikeFactor?: number;
-  readonly minSpikeCalls?: number;
-};
-
 type Spike = { readonly hour: string; readonly calls: number };
 
-export function createUsageAnomalyAnalyser({ spikeFactor = 10, minSpikeCalls = 50 }: UsageAnomalyThresholds = {}): Analyser {
+export function createUsageAnomalyAnalyser(settings: AnalyserSettings<'usage-anomaly'>): Analyser {
+  const { spikeFactor, minSpikeCalls } = settings;
   return {
     name: 'usage-anomaly',
     category: 'security',
@@ -24,7 +21,7 @@ export function createUsageAnomalyAnalyser({ spikeFactor = 10, minSpikeCalls = 5
           const spikes = [...perHour]
             .filter(([, calls]) => calls >= minSpikeCalls && calls >= spikeFactor * baseline)
             .map(([hour, calls]): Spike => ({ hour, calls }));
-          return spikes.length === 0 ? [] : [toFinding(userId, spikes, baseline)];
+          return spikes.length === 0 ? [] : [toFinding(userId, spikes, baseline, settings)];
         }),
       ),
     modelStep: {
@@ -59,15 +56,15 @@ function usageByUser(events: readonly UsageEvent[]) {
   });
 }
 
-function toFinding(userId: string, spikes: readonly Spike[], baseline: number): RuleFinding {
+function toFinding(userId: string, spikes: readonly Spike[], baseline: number, { urgency, confidence }: AnalyserSettings<'usage-anomaly'>): RuleFinding {
   const target = { kind: 'grant', name: userId } as const;
   const peak = spikes.reduce((a, b) => (b.calls > a.calls ? b : a));
   return {
     id: findingId('usage-anomaly', target),
     analyser: 'usage-anomaly',
     category: 'security',
-    urgency: 'high',
-    confidence: 0.9,
+    urgency,
+    confidence,
     target,
     title: `${userId} made ${peak.calls} calls in one hour, ${factor(peak.calls, baseline)}x its median`,
     evidence: spikes.map(
