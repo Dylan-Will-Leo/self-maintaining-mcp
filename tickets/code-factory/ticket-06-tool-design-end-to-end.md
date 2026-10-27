@@ -1,6 +1,6 @@
 # `tool-design` end to end
 
-Branch: `feature/code-factory--tool-design-end-to-end`, from `epic/code-factory`. Ticket 6 of 17. Depends on tickets [3](../archive/code-factory/ticket-03-intake-and-routing.md), [4](ticket-04-workspace.md) and [5](ticket-05-memory-store.md).
+Branch: `feature/code-factory--tool-design-end-to-end`, from `epic/code-factory`. Ticket 6 of 17. Depends on tickets [3](../archive/code-factory/ticket-03-intake-and-routing.md), [4](../archive/code-factory/ticket-04-workspace.md) and [5](ticket-05-memory-store.md).
 
 ## What is the problem we are trying to solve?
 
@@ -28,7 +28,7 @@ MCP server maintainers, who get a tested PR instead of a report to act on.
 - Every structured model output is validated with zod. Prompts pass findings and file contents as `<data>` blocks with the shared data rules.
 - `src/code-factory/run-code-factory.ts`, from the plan's contract:
   1. intake;
-  2. workspace;
+  2. `openWorkspace`, which throws `DirtyWorkingTree` on a dirty repo;
   3. one graph per work item, one at a time in the run's worktree, then one commit per approved work item, with the finding ids in the message;
   4. regenerate `tool-snapshot.yaml` from the new tool list, with `approvedAt` from the clock;
   5. push, then `github.openPullRequest` with the body from `renderPullRequest(run)`.
