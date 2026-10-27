@@ -1,6 +1,6 @@
 # Workspace and sandboxed tools
 
-Branch: `feature/code-factory--workspace`, from `epic/code-factory`. Ticket 4 of 17. Depends on [fixtures](../archive/code-factory/ticket-02-fixtures.md).
+Branch: `feature/code-factory--workspace`, from `epic/code-factory`. Ticket 4 of 17. Depends on [fixtures](ticket-02-fixtures.md).
 
 ## What is the problem we are trying to solve?
 
@@ -40,12 +40,12 @@ A git workspace that refuses a dirty working tree and works on a new branch in a
 
 ## Definition of done
 
-- [ ] Tests written first (TDD) and passing
-- [ ] A repo with an uncommitted change throws `DirtyWorkingTree`, and the repo is unchanged
-- [ ] The worktree is on a new branch, and the original branch and working tree are unchanged after a run
-- [ ] `read_file` and `apply_patch` reject `../`, absolute paths, symlinks out of the worktree and `.git/` (`it.each`)
-- [ ] `apply_patch` rejects a patch over the line limit, and a patch that doesn't apply leaves the worktree unchanged
-- [ ] `run_command` rejects anything outside the allowlist, including `npm test; rm -rf ~`
-- [ ] `reset` removes edited, added and untracked files, and keeps earlier commits
-- [ ] Typecheck, lint and tests pass
-- [ ] The workspace bullets in `plans/CODE-FACTORY/OVERVIEW.md` match what was built
+- [x] Tests written first (TDD) and passing
+- [x] A repo with an uncommitted change throws `DirtyWorkingTree`, and the repo is unchanged
+- [x] The worktree is on a new branch, and the original branch and working tree are unchanged after a run
+- [x] `read_file` and `apply_patch` reject `../`, absolute paths, symlinks out of the worktree and `.git/` (`it.each`)
+- [x] `apply_patch` rejects a patch over the line limit, and a patch that doesn't apply leaves the worktree unchanged
+- [x] `run_command` rejects anything outside the allowlist, including `npm test; rm -rf ~`
+- [x] `reset` removes edited, added and untracked files, and keeps earlier commits
+- [x] Typecheck, lint and tests pass
+- [x] The workspace bullets in `plans/CODE-FACTORY/OVERVIEW.md` match what was built

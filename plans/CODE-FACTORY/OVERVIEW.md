@@ -45,13 +45,13 @@ The code factory turns adapt reports and spec reports into one reviewed pull req
 - **The orchestrator is plain code, not a model.** It validates, routes, orders and commits by fixed rules, and it holds no memory. Report text can quote attacker-written text, so no model decides what reaches a coding agent.
 - **The orchestrator never trusts a report.** It parses each one with `AdaptReportSchema` or the spec report schema. Every finding is kept for now. Filtering by urgency or confidence comes later in the pipeline. `buildWorkItems` routes each finding to a specialist by analyser. The findings on one target that route to the same specialist, rule and model findings together, become one work item. Its urgency is the highest of its findings.
 - Work items run in urgency order, `critical` first, then by id, within a run budget: maximum work items, maximum model cost, and maximum review rounds per work item.
-- **The workspace refuses a dirty working tree** and works in a git worktree on a new branch, `code-factory/<server>-<date>`. It never touches the current branch.
+- **The workspace refuses a dirty working tree** and works in a git worktree on a new branch, `code-factory/<server>-<date>`. It never touches the current branch. `openWorkspace` throws `DirtyWorkingTree` before anything else runs, then adds the worktree in a temp dir.
 - **One worktree per run.** Work items run one at a time and commit in order on its branch, so each starts from the commits before it. Two work items on one target don't conflict: the second builds on the first.
 - **Every commit passes the full suite on its own**, so a later work item never has to fix an earlier one.
-- Agents only get sandboxed tools:
-  - read and search files in the worktree;
-  - apply a patch to the worktree, rejected outside it or over a size limit;
-  - run allowlisted commands: `npm test`, `npm run lint`, `npm run typecheck`.
+- Agents only get the sandboxed tools from `createWorkspaceTools(worktree, run)`. A rejected call throws `ToolRejected`:
+  - `read_file` and `search`: only paths inside the worktree, after resolving `..` and symlinks, and never `.git/`.
+  - `apply_patch`: a unified diff, applied atomically with `git apply`. Rejected when `git apply --numstat` lists a path outside the worktree or in `.git/`, when it changes over 400 lines, or when it creates a symlink or binary file.
+  - `run_command`: only `npm test`, `npm run lint` and `npm run typecheck`, with a 5-minute timeout. Returns the exit code, or that it timed out, and the last 200 lines of output.
   - No other shell or network access. The orchestrator alone calls GitHub, through an injected `GitHubClient`.
 - Each work item runs as a LangGraph.js graph with checkpoints. After a crash, the run resets the worktree to its last commit and resumes the work item in progress from its checkpoint:
   1. The tester writes a failing test that shows the finding.
@@ -230,7 +230,7 @@ type Trace = {
 type Lesson = { id: string; text: string; sources: string[]; addedIn: number };  // sources are trace ids
 type AgentMemory = { skill: string; analyserSkill?: string; lessons: Lesson[]; server: string[]; versions: Trace['versions'] };  // server: the INDEX.md entries marked for this agent
 
-type GitClient = {
+type GitClient = {          // createGitClient(run): run is an injected execFile
   isClean(repo: string): Promise<boolean>;
   addWorktree(repo: string, branch: string): Promise<string>;  // returns the worktree path
   commit(worktree: string, message: string): Promise<string>;  // returns the commit sha
@@ -293,7 +293,7 @@ fixtures/
 0. Move the finding types, model step, dead letter queue and model factory to `src/shared/` — `MCP` tests pass unchanged. Shared with `API` step 1. [Ticket](../../tickets/archive/code-factory/ticket-01-shared-code.md).
 1. Build the repo, report and GitHub fixtures — a fixture repo passes its own `npm test` with no network. [Ticket](../../tickets/archive/code-factory/ticket-02-fixtures.md).
 2. Build intake and routing — every analyser routes to one specialist or to "needs a person", and `reports/healthy.json` gives zero work items. [Ticket](../../tickets/archive/code-factory/ticket-03-intake-and-routing.md).
-3. Build the workspace — a dirty tree is refused, the worktree is on a new branch, and a patch outside it is rejected. [Ticket](../../tickets/code-factory/ticket-04-workspace.md).
+3. Build the workspace — a dirty tree is refused, the worktree is on a new branch, and a patch outside it is rejected. [Ticket](../../tickets/archive/code-factory/ticket-04-workspace.md).
 4. Run `tool-design` end to end on `reports/loose-schema.json`, as epic `epic/code-factory` — the fake PR has one commit, its tests pass, it updates `tool-snapshot.yaml`, and rerunning `runAdapt` no longer reports the finding. Tickets: [memory store](../../tickets/code-factory/ticket-05-memory-store.md), [`tool-design` end to end](../../tickets/code-factory/ticket-06-tool-design-end-to-end.md).
 5. Add the review loop, the run budget and the real GitHub client — a work item that runs out of review rounds is dead-lettered, and the run still opens a PR for the others. Tickets: [review loop and budget](../../tickets/code-factory/ticket-07-review-loop-and-budget.md), [GitHub client](../../tickets/code-factory/ticket-08-github-client.md).
 6. Add the other specialists, one ticket each — each fixes its fixture finding end to end. The `api-compatibility` PR moves `api-snapshot.yaml` only when every spec finding was committed or left for a person. `api-compatibility` and `api-coverage` wait for `API` steps 1 to 5. Tickets: [`tool-performance`](../../tickets/code-factory/ticket-09-tool-performance-specialist.md), [`access-control`](../../tickets/code-factory/ticket-10-access-control-specialist.md), [`security-hardening`](../../tickets/code-factory/ticket-11-security-hardening-specialist.md), [`api-compatibility`](../../tickets/code-factory/ticket-12-api-compatibility-specialist.md), [`api-coverage`](../../tickets/code-factory/ticket-13-api-coverage-specialist.md).

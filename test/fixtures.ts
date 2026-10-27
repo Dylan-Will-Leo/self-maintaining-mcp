@@ -206,7 +206,11 @@ const runFile = promisify(execFile);
 
 const REPO_ROOT = fileURLToPath(new URL('../', import.meta.url));
 
-const FIXTURE_AUTHOR = ['-c', 'user.name=Fixture Author', '-c', 'user.email=fixture@example.com'];
+const FIXTURE_GIT_CONFIG = [
+  ['user.name', 'Fixture Author'],
+  ['user.email', 'fixture@example.com'],
+  ['commit.gpgsign', 'false'],
+] as const;
 
 export async function createRepoFixture({ mcp, config }: { readonly mcp: string; readonly config: string }): Promise<RepoFixture> {
   const path = await mkdtemp(join(tmpdir(), `repo-${mcp}-`));
@@ -220,8 +224,9 @@ export async function createRepoFixture({ mcp, config }: { readonly mcp: string;
     await Promise.all((await readdir(configDir)).map((file) => cp(join(configDir, file), join(path, file))));
     await symlink(join(REPO_ROOT, 'node_modules'), join(path, 'node_modules'), 'junction');
     await runFile('git', ['init', '--quiet', '--initial-branch=main'], { cwd: path });
+    for (const [key, value] of FIXTURE_GIT_CONFIG) await runFile('git', ['config', key, value], { cwd: path });
     await runFile('git', ['add', '--all'], { cwd: path });
-    await runFile('git', [...FIXTURE_AUTHOR, 'commit', '--quiet', '--no-gpg-sign', '--message', 'Initial commit'], { cwd: path });
+    await runFile('git', ['commit', '--quiet', '--message', 'Initial commit'], { cwd: path });
     return { path, cleanup };
   } catch (error) {
     await cleanup();
