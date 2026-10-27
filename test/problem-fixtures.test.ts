@@ -23,6 +23,8 @@ const CONFIG_FIXTURES = [
   ['weak-api-keys', ['server.auth']],
   ['exposed-transport', ['server.http']],
   ['no-rate-limit', ['server.rateLimit']],
+  ['oauth-healthy', ['server.auth']],
+  ['oauth-weak', ['server.auth']],
 ] as const;
 
 const sourceLinesAddedToHealthy = async (name: string) => {

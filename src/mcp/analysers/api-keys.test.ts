@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { unusedModel } from '../../../test/fake-model.js';
 import { loadAdaptContextFixture, loadAdaptSettingsFixture } from '../../../test/fixtures.js';
-import { type AdaptContext, type AnalyserSettings, computeSignals, findingId } from '../index.js';
+import { type AdaptContext, type AnalyserSettings, computeSignals, createMemoryDeadLetterSink, findingId, runAdapt } from '../index.js';
 import { createApiKeysAnalyser } from './api-keys.js';
 
 const settings = await loadAdaptSettingsFixture();
@@ -64,5 +64,11 @@ describe('api-keys', () => {
     const findings = await analyse(await withMaxKeyAgeDays(days), thresholds);
 
     expect(findings.flatMap((f) => f.evidence.map((e) => e.detail))).toEqual(details);
+  });
+
+  it('runAdapt_oauthConfig_skipsAnalyser', async () => {
+    const report = await runAdapt(await contextWithConfig('oauth-healthy'), { settings, analysers: [createApiKeysAnalyser(settings.analysers['api-keys'])], clock, model: unusedModel(), deadLetters: createMemoryDeadLetterSink() });
+
+    expect(report.skipped).toEqual([{ analyser: 'api-keys', reason: 'does not apply' }]);
   });
 });

@@ -44,13 +44,13 @@ MCP server maintainers whose server uses OAuth, and whoever builds `mcp-oauth`.
 
 ## Definition of done
 
-- [ ] Tests written first (TDD) and passing for new or changed behavior
-- [ ] `config/oauth-healthy` and `config/oauth-weak` load through `loadConfigFixture` and differ from `config/healthy` in `server.auth` only
-- [ ] `ServerConfigSchema` rejects, with the key path: `oauth` on a `stdio` server, an unknown `pkce` value, an empty `authorizationServers`, a non-URL `resource`, an unknown key under `auth.oauth` (`it.each`)
-- [ ] `api-keys` is skipped with reason `does not apply` on `config/oauth-healthy`, and its findings on `config/weak-api-keys` are unchanged
-- [ ] Every existing test passes with no expected value changed
-- [ ] Typecheck, lint and tests pass
-- [ ] `plans/MCP/OVERVIEW.md` `## Types` defines `OAuthConfig`, and the `ServerConfig` comment no longer says `api-key` only
+- [x] Tests written first (TDD) and passing for new or changed behavior
+- [x] `config/oauth-healthy` and `config/oauth-weak` load through `loadConfigFixture` and differ from `config/healthy` in `server.auth` only
+- [x] `ServerConfigSchema` rejects, with the key path: `oauth` on a `stdio` server, an unknown `pkce` value, an empty `authorizationServers`, a non-URL `resource`, an unknown key under `auth.oauth` (`it.each`)
+- [x] `api-keys` is skipped with reason `does not apply` on `config/oauth-healthy`, and its findings on `config/weak-api-keys` are unchanged
+- [x] Every existing test passes with no expected value changed
+- [x] Typecheck, lint and tests pass
+- [x] `plans/MCP/OVERVIEW.md` `## Types` defines `OAuthConfig`, and the `ServerConfig` comment no longer says `api-key` only
 
 ## Out of scope
 
