@@ -30,3 +30,4 @@ export { createSpecSourceCollector } from './collectors/spec-source.js';
 export { shapeOf } from './response-shape.js';
 export { createSandboxProbeCollector } from './collectors/sandbox-probe.js';
 export { createProductionProbeCollector } from './collectors/production-probe.js';
+export { createGatewayLogsCollector, type GatewayLogsDeps } from './collectors/gateway-logs.js';

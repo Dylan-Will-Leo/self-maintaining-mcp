@@ -77,6 +77,10 @@ export async function loadInvalidApiFixture(name: string): Promise<string> {
   return readFile(fixturePath(`api/invalid/${name}.yaml`), 'utf8');
 }
 
+export async function loadGatewayLogFixture(name: string): Promise<string> {
+  return readFile(fixturePath(`gateway/${name}.jsonl`), 'utf8');
+}
+
 export type LlmFixtureKind = 'valid' | 'malformed';
 
 export async function loadLlmFixture(analyser: AnalyserName, kind: LlmFixtureKind): Promise<unknown> {

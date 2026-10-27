@@ -83,7 +83,14 @@ describe('loadSourceConfigFixture', () => {
         dailyBudget: 20,
       },
       gateway: {
-        fields: { ts: 'timestamp', method: 'request.method', path: 'request.uri', status: 'response.status', durationMs: 'latencies.request' },
+        fields: {
+          ts: 'timestamp',
+          method: 'request.method',
+          path: 'request.uri',
+          status: 'response.status',
+          durationMs: 'latencies.request',
+          probe: 'request.headers.x-probe',
+        },
       },
     });
   });

@@ -63,7 +63,7 @@ The API area watches the APIs our MCP servers wrap. The company hiring us owns t
 | `spec-source` | The spec file in the company's API repo, from a CI step on every PR and deploy. Falls back to polling the published spec URL with `If-None-Match` | A new spec, with the commit or ETag it came from | None: no API calls. A poll is usually a `304` | 0 |
 | `sandbox-probe` | The sandbox or staging base URL, with the probe key | Every operation called once with values from the spec's examples, writes included: status, response shape, `Deprecation` and `Sunset` headers | None: sandbox, exempt probe key | 0 |
 | `production-probe` | The production base URL, with the probe key | Allowed safe operations (`GET`, `HEAD`) only, with conditional requests: status, response shape, headers | A few calls a day within `dailyBudget`, exempt from billing and rate limits | 0 |
-| `gateway-logs` | The company's gateway access logs, exported as JSONL | Traffic per method, path and status per hour, including paths not in the spec | None: logs they already keep | 0 |
+| `gateway-logs` | The company's gateway access logs, exported as JSONL | Traffic per method, path and status per complete UTC hour, including paths not in the spec, with id-like segments collapsed to `{}`. Probe traffic is dropped when the gateway logs `X-Probe`, so companies should log it and set `gateway.fields.probe` | None: logs they already keep | 0 |
 
 - **The probe key** is a dedicated credential the company issues for us: read and write in the sandbox, read only in production, exempt from billing and rate limits at their gateway. Both probes use it; it isn't a collector itself. `api.yaml` names the environment variable that holds it, never the value.
 - Every probe request carries `X-Probe: self-maintaining-mcp`, so the company can filter probes out of analytics, and the gateway collector drops tagged traffic.
@@ -147,7 +147,7 @@ type ApiSourceConfig = {      // api.yaml, next to server.yaml
   production?: { baseUrl: string; probeKeyEnv: string; operations: string[]; dailyBudget: number };
   gateway?: { fields: GatewayFieldMap };  // where each field sits in one log line
 };
-type GatewayFieldMap = { ts: string; method: string; path: string; status: string; durationMs: string }; // dotted paths
+type GatewayFieldMap = { ts: string; method: string; path: string; status: string; durationMs: string; probe?: string }; // dotted paths; probe: where the gateway logs X-Probe
 
 type ResponseShape =
   | { type: 'object'; properties: Record<string, ResponseShape> }
@@ -396,7 +396,7 @@ Phase 0 builds the collectors, as epic `epic/api-phase-0`. Phase 1 builds the sp
 1. Define `ApiSourceConfigSchema`, `ObservationSchema` and the observation log — [ticket](../../tickets/archive/api/ticket-01-source-config-and-observation-log.md).
 2. Build `loadSpec` with `api/v1` and `api/invalid`, which the collectors need to read specs — [ticket](../../tickets/archive/api/ticket-02-load-spec.md).
 3. Build the fake API that serves `api/v1` recorded responses to probe tests — [ticket](../../tickets/archive/api/ticket-03-fake-api.md).
-4. Build the collectors — tickets: [`spec-source`](../../tickets/archive/api/ticket-04-spec-source-collector.md), [response shapes](../../tickets/archive/api/ticket-05-response-shape.md), [`sandbox-probe`](../../tickets/archive/api/ticket-06-sandbox-probe-collector.md), [`production-probe`](../../tickets/archive/api/ticket-07-production-probe-collector.md), [`gateway-logs`](../../tickets/api/ticket-08-gateway-logs-collector.md).
+4. Build the collectors — tickets: [`spec-source`](../../tickets/archive/api/ticket-04-spec-source-collector.md), [response shapes](../../tickets/archive/api/ticket-05-response-shape.md), [`sandbox-probe`](../../tickets/archive/api/ticket-06-sandbox-probe-collector.md), [`production-probe`](../../tickets/archive/api/ticket-07-production-probe-collector.md), [`gateway-logs`](../../tickets/archive/api/ticket-08-gateway-logs-collector.md).
 5. Build `runCollectors` and check phase 0 end to end — every collector writes valid observations for `api/v1`, no probe exceeds its budget or sends an untagged request, and no observation holds a response value — [ticket](../../tickets/api/ticket-09-run-collectors.md).
 6. Phase 1: move the shared finding types to `src/shared/`, add tool bindings and the problem `api/v2-*` fixtures, and build `runSpecAgent`, `SpecDelta`, `renderSpecReport` and the phase 1 analysers — `v1` against itself yields zero findings and each phase 1 fixture yields exactly its findings.
 7. Phase 2: add `ObservationSignals`, the observation analysers, `changelog-review` and the model steps, reusing the shared model step — `api/v1` with `gateway/healthy` yields zero findings, and a failed model step is dead-lettered and its rule findings stay.
