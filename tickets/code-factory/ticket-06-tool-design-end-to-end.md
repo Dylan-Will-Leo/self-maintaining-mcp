@@ -1,6 +1,6 @@
 # `tool-design` end to end
 
-Branch: `feature/code-factory--tool-design-end-to-end`, from `epic/code-factory`. Ticket 6 of 17. Depends on tickets [3](ticket-03-intake-and-routing.md), [4](ticket-04-workspace.md) and [5](ticket-05-memory-store.md).
+Branch: `feature/code-factory--tool-design-end-to-end`, from `epic/code-factory`. Ticket 6 of 17. Depends on tickets [3](../archive/code-factory/ticket-03-intake-and-routing.md), [4](ticket-04-workspace.md) and [5](ticket-05-memory-store.md).
 
 ## What is the problem we are trying to solve?
 
@@ -29,9 +29,10 @@ MCP server maintainers, who get a tested PR instead of a report to act on.
 - `src/code-factory/run-code-factory.ts`, from the plan's contract:
   1. intake;
   2. workspace;
-  3. one graph per work item, then one commit per approved work item, with the finding ids in the message;
+  3. one graph per work item, one at a time in the run's worktree, then one commit per approved work item, with the finding ids in the message;
   4. regenerate `tool-snapshot.yaml` from the new tool list, with `approvedAt` from the clock;
   5. push, then `github.openPullRequest` with the body from `renderPullRequest(run)`.
+- `deps.models` covers the tester, reviewer and specialists only. Remove the unused `orchestrator` role from `AgentConfig`, `OPTIONAL_ROLES` and `MODEL_LIMITS` in `src/shared/`, and from their tests.
 - The PR body lists:
   - each finding fixed, with its id and commit;
   - test and rerun results;
@@ -50,6 +51,7 @@ MCP server maintainers, who get a tested PR instead of a report to act on.
 - [ ] The PR body lists the `tool-schema` finding as fixed and `rug-pull` as left for a person
 - [ ] `reports/healthy.json` opens no PR and leaves no branch
 - [ ] A `changes-requested` verdict dead-letters the work item, and no PR opens when nothing was committed
+- [ ] `AgentConfig` has no `orchestrator` role, and `ADAPT_MODEL_ORCHESTRATOR` is no longer read
 - [ ] Typecheck, lint and tests pass
 - [ ] The design and contract in `plans/CODE-FACTORY/OVERVIEW.md` match what was built, including the logs-only exemption
 

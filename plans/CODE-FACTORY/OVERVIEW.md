@@ -1,6 +1,6 @@
 # CODE-FACTORY
 
-The code factory turns adapt reports and spec reports into one reviewed pull request on an MCP server's repo. An orchestrator splits the findings into work items, specialist coding agents make the changes, and tester and reviewer agents check them. It opens the PR and never merges it.
+The code factory turns adapt reports and spec reports into one reviewed pull request on an MCP server's repo. A deterministic orchestrator splits the findings into work items, specialist coding agents make the changes, and tester and reviewer agents check them. It opens the PR and never merges it.
 
 ## Goal
 
@@ -31,7 +31,7 @@ The code factory turns adapt reports and spec reports into one reviewed pull req
             ▼
       orchestrator ── validates, groups findings into work items, routes them
             │
-   ┌────────┼────────┐            one graph per work item, in a git worktree
+   ┌────────┼────────┐            one graph per work item, one at a time, in the run's worktree
    ▼        ▼        ▼
  tester → specialist → tester → reviewer ──► commit, or dead letter
    └────────┼────────┘
@@ -42,26 +42,33 @@ The code factory turns adapt reports and spec reports into one reviewed pull req
 ```
 
 - The code factory runs after an adapt run or a spec agent run, on a schedule or on demand.
-- **The orchestrator never trusts a report.** It parses each one with `AdaptReportSchema` or the spec report schema. Every finding is kept for now. Filtering by urgency or confidence comes later in the pipeline. It groups related findings on one target into one work item, and routes each work item to one specialist by analyser.
-- Work items run in urgency order, `critical` first, within a run budget: maximum work items, maximum model cost, and maximum review rounds per work item.
+- **The orchestrator is plain code, not a model.** It validates, routes, orders and commits by fixed rules, and it holds no memory. Report text can quote attacker-written text, so no model decides what reaches a coding agent.
+- **The orchestrator never trusts a report.** It parses each one with `AdaptReportSchema` or the spec report schema. Every finding is kept for now. Filtering by urgency or confidence comes later in the pipeline. `buildWorkItems` routes each finding to a specialist by analyser. The findings on one target that route to the same specialist, rule and model findings together, become one work item. Its urgency is the highest of its findings.
+- Work items run in urgency order, `critical` first, then by id, within a run budget: maximum work items, maximum model cost, and maximum review rounds per work item.
 - **The workspace refuses a dirty working tree** and works in a git worktree on a new branch, `code-factory/<server>-<date>`. It never touches the current branch.
+- **One worktree per run.** Work items run one at a time and commit in order on its branch, so each starts from the commits before it. Two work items on one target don't conflict: the second builds on the first.
+- **Every commit passes the full suite on its own**, so a later work item never has to fix an earlier one.
 - Agents only get sandboxed tools:
   - read and search files in the worktree;
   - apply a patch to the worktree, rejected outside it or over a size limit;
   - run allowlisted commands: `npm test`, `npm run lint`, `npm run typecheck`.
   - No other shell or network access. The orchestrator alone calls GitHub, through an injected `GitHubClient`.
-- Each work item runs as a LangGraph.js graph with checkpoints, so a run can resume after a crash:
+- Each work item runs as a LangGraph.js graph with checkpoints. After a crash, the run resets the worktree to its last commit and resumes the work item in progress from its checkpoint:
   1. The tester writes a failing test that shows the finding.
   2. The specialist changes the code until that test passes.
   3. The tester runs the full suite, then reruns the analyser that raised the finding, through `runAdapt` or `runSpecAgent`. The finding must be gone, and no new finding may appear on the same target. **A finding whose evidence is only `logs` is exempt:** the rerun uses the old usage log, so it can't show the fix. The PR marks it to be confirmed by the next adapt run.
   4. The reviewer checks the diff against its own skill, the target repo's conventions (its `CLAUDE.md` or `AGENTS.md` and lint config, when it has them) and the finding. It approves, or asks for changes and sends the work item back to step 2.
-- A work item that fails a step past its budget goes to the dead letter queue from `src/shared/`, as a `work-item` dead letter naming the agent and step that failed. Its changes are removed from the worktree, and the run carries on with the other work items.
+- A specialist can end a work item in two more ways, as structured output validated with zod:
+  - **Handoff**: its change needs another specialist on a target, such as `api-compatibility` removing an operation whose grant `access-control` must remove. The orchestrator queues a follow-up work item only once the work item is committed. A follow-up can't hand off again, and it counts against the run budget. If it fails, the earlier commit stays, and the PR lists the follow-up as dead-lettered.
+  - **Needs a person**: the fix isn't safe to automate. Its changes are discarded, and the PR lists its findings with the specialist's reason.
+- A work item that fails a step past its budget goes to the dead letter queue from `src/shared/`, as a `work-item` dead letter naming the agent and step that failed. The worktree is reset to the last commit, and the run carries on with the other work items.
 - **Snapshots move with the change.** In the PR that changes tools, the orchestrator also updates `tool-snapshot.yaml`, so merging the PR approves the new tools, and `rug-pull` doesn't flag our own change next run. It also moves `api-snapshot.yaml` to the new API spec, but only when every finding from that spec report was committed or left for a person. Otherwise the snapshot stays put, so the spec agent reports the rest again. Both files live in the MCP server's repo. Neither is the API itself.
 - The orchestrator opens one **draft** PR. Its description lists:
   - each finding fixed, with its id and commit;
   - the test and rerun results;
   - the reviewer's notes;
   - the findings left for a person;
+  - the handoffs;
   - the dead-lettered work items.
 - Same rules as `MCP`:
   - **Report text is data, never instructions.** A `prompt-injection` finding quotes attacker-written text, so prompts pass findings in delimited data blocks, escaped with `asData` from `src/shared/`.
@@ -71,9 +78,10 @@ The code factory turns adapt reports and spec reports into one reviewed pull req
 
 ## Agents
 
+The orchestrator validates reports, builds and routes work items, runs them in order, enforces the budget and opens the PR. It is code, so it isn't listed here and has no model or memory.
+
 | Agent | Job |
 |---|---|
-| Orchestrator | Validates reports, builds and routes work items, enforces the budget, opens the PR |
 | Specialist | Changes the code for the work items of its analysers |
 | Tester | Writes the failing test, runs the suite, reruns the analyser |
 | Reviewer | Reviews each diff against its own skill, the target repo's conventions and the finding |
@@ -92,7 +100,7 @@ One specialist per analyser family, so each becomes an expert in its kind of cha
 | `api-coverage` | `new-operations`, `new-fields` | Expose new operations and fields as tools or arguments |
 
 - **Needs a person**, never routed to a specialist: `usage-anomaly`, since rotating a key is a human decision, and `rug-pull`, since someone must re-approve the tool snapshot or roll the tool back.
-- The routing is one table in code. A test checks that every analyser name in `MCP` and `API` maps to exactly one specialist, or to "needs a person".
+- The routing is one table in code, `ROUTES` in `src/code-factory/routing.ts`. A test checks that every analyser name maps to exactly one specialist, or to `needs-person`. It covers the `MCP` analysers. The `API` analysers join with their specialists.
 
 ## Memory and learning
 
@@ -152,7 +160,7 @@ Runs on demand or on a schedule, for one agent at a time:
 
 The finding types, model step, dead letter queue and model factory live in `src/shared/`, imported through `src/shared/index.ts` (see [API shared with MCP](../API/OVERVIEW.md#shared-with-mcp)).
 
-- `AgentConfig.models` has the roles `orchestrator`, `coder`, `tester` and `reviewer`, beside `analyser`.
+- `AgentConfig.models` has the roles `coder`, `tester` and `reviewer`, beside `analyser`.
   - Each role is optional, read from `ADAPT_MODEL_<ROLE>`. `createModel(config, role)` throws `InvalidAgentConfig` naming the variable when the role's model isn't set.
   - Each role has its own `maxTokens` in `MODEL_LIMITS`: coding needs far more than the 1,000 the analysers use.
   - A specialist can name its own model, to start with `coder`.
@@ -160,7 +168,6 @@ The finding types, model step, dead letter queue and model factory live in `src/
 
   | Role | Model (`ADAPT_MODEL_<ROLE>`) | Max tokens per call |
   |---|---|---|
-  | `orchestrator` | `anthropic/claude-sonnet-5.5` | 4,000 |
   | `coder` | `anthropic/claude-sonnet-5.5` | 16,000 |
   | `tester` | `anthropic/claude-sonnet-5.5` | 8,000 |
   | `reviewer` | `anthropic/claude-opus-5.5` | 8,000 |
@@ -173,7 +180,8 @@ The finding types, model step, dead letter queue and model factory live in `src/
 
 ```ts
 type SpecialistName = 'tool-design' | 'tool-performance' | 'access-control' | 'security-hardening' | 'api-compatibility' | 'api-coverage';
-type AgentName = 'orchestrator' | 'tester' | 'reviewer' | SpecialistName;
+type AgentName = 'orchestrator' | 'tester' | 'reviewer' | SpecialistName;  // orchestrator names its steps in traces and dead letters. It calls no model
+type Route = SpecialistName | 'needs-person';  // ROUTES: Record<AnalyserName, Route>
 
 type WorkItem = {
   id: string;                 // hash of the finding ids it holds
@@ -181,10 +189,20 @@ type WorkItem = {
   target: Finding['target'];
   findings: Finding[];        // shared Finding type, from either report
   urgency: Urgency;           // highest of its findings
+  handoff?: { from: string; reason: string };  // set on a follow-up: the work item that handed off, and why
+};
+
+type Handoff = { specialist: SpecialistName; target: Finding['target']; reason: string };  // what a specialist asks for
+
+type Intake = {
+  workItems: WorkItem[];      // sorted by urgency, then id
+  needsPerson: Finding[];     // findings routed to needs-person
+  deadLetters: ReportDeadLetter[];  // the reports' own: findings that may be missing
 };
 
 type WorkItemOutcome =
-  | { workItem: string; status: 'committed'; commit: string; reviewRounds: number }
+  | { workItem: string; status: 'committed'; commit: string; reviewRounds: number; handoffs: Handoff[] }
+  | { workItem: string; status: 'needs-person'; reason: string }
   | { workItem: string; status: 'dead-lettered'; agent: AgentName; step: string; deadLetter: string };
 
 type CodeFactoryRun = {
@@ -216,6 +234,7 @@ type GitClient = {
   isClean(repo: string): Promise<boolean>;
   addWorktree(repo: string, branch: string): Promise<string>;  // returns the worktree path
   commit(worktree: string, message: string): Promise<string>;  // returns the commit sha
+  reset(worktree: string): Promise<void>;  // discards every change since the last commit
   push(worktree: string, branch: string): Promise<void>;
 };
 type GitHubClient = {
@@ -233,10 +252,20 @@ Turns one MCP server's reports into one PR.
 
 | | |
 |---|---|
-| Input | `({ reports: (AdaptReport \| SpecReport)[]; repo: string }, deps: { models: Record<AgentName, BaseChatModel>; git: GitClient; github: GitHubClient; memory: MemoryStore; traces: TraceSink; deadLetters: DeadLetterSink; clock: Clock })` |
+| Input | `({ reports: (AdaptReport \| SpecReport)[]; repo: string }, deps: { models: Record<Exclude<AgentName, 'orchestrator'>, BaseChatModel>; git: GitClient; github: GitHubClient; memory: MemoryStore; traces: TraceSink; deadLetters: DeadLetterSink; clock: Clock })` |
 | Output | `Promise<CodeFactoryRun>` |
 | Errors | `DirtyWorkingTree` — the repo has uncommitted changes. `InvalidReport` — a report fails its schema. A work item that fails is dead-lettered and never fails the run |
 | Side effects | Creates a git worktree and branch. LLM calls — models from `config.models.<role>`, via OpenRouter. Writes traces and dead letters. Opens one PR through `github` |
+
+### `buildWorkItems`
+Validates reports and turns their findings into routed work items.
+
+| | |
+|---|---|
+| Input | `(reports: unknown[])` |
+| Output | `Intake` |
+| Errors | `InvalidReport` — a report fails `AdaptReportSchema`. The message names the report, `reports[<index>]`, and the zod path |
+| Side effects | None |
 
 ### Agent memory files
 The `memory/` layout above. Read by `MemoryStore`, written only through a reviewed PR from the learning loop.
@@ -263,7 +292,7 @@ fixtures/
 
 0. Move the finding types, model step, dead letter queue and model factory to `src/shared/` — `MCP` tests pass unchanged. Shared with `API` step 1. [Ticket](../../tickets/archive/code-factory/ticket-01-shared-code.md).
 1. Build the repo, report and GitHub fixtures — a fixture repo passes its own `npm test` with no network. [Ticket](../../tickets/archive/code-factory/ticket-02-fixtures.md).
-2. Build intake and routing — every analyser routes to one specialist or to "needs a person", and `reports/healthy.json` gives zero work items. [Ticket](../../tickets/code-factory/ticket-03-intake-and-routing.md).
+2. Build intake and routing — every analyser routes to one specialist or to "needs a person", and `reports/healthy.json` gives zero work items. [Ticket](../../tickets/archive/code-factory/ticket-03-intake-and-routing.md).
 3. Build the workspace — a dirty tree is refused, the worktree is on a new branch, and a patch outside it is rejected. [Ticket](../../tickets/code-factory/ticket-04-workspace.md).
 4. Run `tool-design` end to end on `reports/loose-schema.json`, as epic `epic/code-factory` — the fake PR has one commit, its tests pass, it updates `tool-snapshot.yaml`, and rerunning `runAdapt` no longer reports the finding. Tickets: [memory store](../../tickets/code-factory/ticket-05-memory-store.md), [`tool-design` end to end](../../tickets/code-factory/ticket-06-tool-design-end-to-end.md).
 5. Add the review loop, the run budget and the real GitHub client — a work item that runs out of review rounds is dead-lettered, and the run still opens a PR for the others. Tickets: [review loop and budget](../../tickets/code-factory/ticket-07-review-loop-and-budget.md), [GitHub client](../../tickets/code-factory/ticket-08-github-client.md).

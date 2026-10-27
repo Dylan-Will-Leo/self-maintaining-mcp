@@ -34,7 +34,7 @@ export {
 export { analyserPrompt, type AnalyserPrompt, type AnalyserPromptMode, type AnalyserPromptSpec } from './prompts/shared.js';
 export { type AdaptReport, AdaptReportSchema, type ReportDeadLetter } from './adapt-report.js';
 export type { Analyser, AnalyserDeps, ModelStep } from './analyser.js';
-export { type AnalyserName, type Finding, FindingSchema, type RuleFinding, RuleFindingSchema } from './finding.js';
+export { type AnalyserName, AnalyserNameSchema, type Finding, FindingSchema, type RuleFinding, RuleFindingSchema } from './finding.js';
 export { runAdapt, type RunAdaptDeps } from './run-adapt.js';
 export { renderReport } from './render-report.js';
 export { defaultAnalysers, phase1Analysers, phase2Analysers, phase3Analysers } from './analysers/index.js';

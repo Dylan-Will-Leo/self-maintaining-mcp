@@ -17,7 +17,7 @@ Add the `memory/` folder with the first agents' skills, and a store that loads o
 ## Technical approach
 
 - Seed `memory/agents/` for the agents ticket 6 needs:
-  - `orchestrator/SKILL.md`, `tester/SKILL.md`, `reviewer/SKILL.md`;
+  - `tester/SKILL.md`, `reviewer/SKILL.md`. The orchestrator is code and has no memory;
   - `tool-design/SKILL.md` and `tool-design/skills/tool-schema.md`.
   - Each agent gets an empty `lessons.md`.
 - Every file starts with frontmatter: `name`, `version` and `description`, validated by `MemoryFileSchema` (zod).
