@@ -31,3 +31,6 @@ export { shapeOf } from './response-shape.js';
 export { createSandboxProbeCollector } from './collectors/sandbox-probe.js';
 export { createProductionProbeCollector } from './collectors/production-probe.js';
 export { createGatewayLogsCollector, type GatewayLogsDeps } from './collectors/gateway-logs.js';
+export { type CollectorFailure, runCollectors, type RunCollectorsDeps, type RunCollectorsSummary } from './run-collectors.js';
+export { collect, type CollectDeps } from './cli/collect.js';
+export { type Phase0CollectorDeps, phase0Collectors } from './collectors/index.js';

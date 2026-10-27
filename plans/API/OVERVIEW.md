@@ -61,8 +61,8 @@ The API area watches the APIs our MCP servers wrap. The company hiring us owns t
 | Collector | Reads | Observes | Cost to the company | Phase |
 |---|---|---|---|---|
 | `spec-source` | The spec file in the company's API repo, from a CI step on every PR and deploy. Falls back to polling the published spec URL with `If-None-Match` | A new spec, with the commit or ETag it came from | None: no API calls. A poll is usually a `304` | 0 |
-| `sandbox-probe` | The sandbox or staging base URL, with the probe key | Every operation called once with values from the spec's examples, writes included: status, response shape, `Deprecation` and `Sunset` headers | None: sandbox, exempt probe key | 0 |
-| `production-probe` | The production base URL, with the probe key | Allowed safe operations (`GET`, `HEAD`) only, with conditional requests: status, response shape, headers | A few calls a day within `dailyBudget`, exempt from billing and rate limits | 0 |
+| `sandbox-probe` | The sandbox or staging base URL, with the probe key | Every operation called once with values from the spec's examples, writes included, safe methods first and deletes last, at most `maxCallsPerRun`: status, response shape, `Content-Type`, `Deprecation`, `Sunset` and `ETag` headers. Unreachable is status `0` | None: sandbox, exempt probe key | 0 |
+| `production-probe` | The production base URL, with the probe key | Allowed safe operations (`GET`, `HEAD`, checked against the spec) only, with `If-None-Match` from the last `ETag` in the log: status, response shape, headers. `dailyBudget` is counted from the log per UTC day | A few calls a day within `dailyBudget`, exempt from billing and rate limits | 0 |
 | `gateway-logs` | The company's gateway access logs, exported as JSONL | Traffic per method, path and status per complete UTC hour, including paths not in the spec, with id-like segments collapsed to `{}`. Probe traffic is dropped when the gateway logs `X-Probe`, so companies should log it and set `gateway.fields.probe` | None: logs they already keep | 0 |
 
 - **The probe key** is a dedicated credential the company issues for us: read and write in the sandbox, read only in production, exempt from billing and rate limits at their gateway. Both probes use it; it isn't a collector itself. `api.yaml` names the environment variable that holds it, never the value.
@@ -288,10 +288,20 @@ Runs the enabled collectors for one server and writes their observations to the 
 
 | | |
 |---|---|
-| Input | `(config: ApiSourceConfig, deps: CollectorDeps & { collectors: Collector[]; sink: ObservationSink })` |
+| Input | `(config: ApiSourceConfig, deps: Omit<CollectorDeps, 'spec'> & { collectors: Collector[]; sink: ObservationSink })`. `spec-source` runs first; the rest get the newest spec observation, loaded, as `spec` |
 | Output | `Promise<{ collected: Record<CollectorName, number>; skipped: (Skipped & { collector: CollectorName })[]; failed: { collector: CollectorName; reason: string }[] }>` |
-| Errors | None. A collector that throws lands in `failed` and the others still run |
+| Errors | A collector that throws lands in `failed` and the others still run. When the newest spec observation doesn't load, every collector but `spec-source` lands in `failed`. Only a `sink` write failure rejects |
 | Side effects | HTTP requests from the probe and spec URL collectors, tagged with `probeTag`; reads the gateway log file; writes observations to `sink` |
+
+### `collect`
+The CLI that runs collection for one server, on a schedule we own.
+
+| | |
+|---|---|
+| Input | `npx self-maintaining-mcp collect --config <api.yaml> --log <observations.jsonl> [--gateway-log <access.jsonl>]`, with each `probeKeyEnv` set in the environment |
+| Output | New observations appended to `--log`, the `runCollectors` summary as JSON on stdout. Exit code `0`, or `1` when a collector failed |
+| Errors | Exit code `1` naming the file when `--config` or `--log` can't be read or doesn't parse. A missing `--log` starts a new log. Exit code `2` with usage for missing or unknown flags |
+| Side effects | Those of `runCollectors`. The only code that reads `process.env` (through `src/bin.ts`) |
 
 ### `collect-spec`
 The CLI the company's CI runs on every PR and deploy to their API repo.
@@ -397,7 +407,7 @@ Phase 0 builds the collectors, as epic `epic/api-phase-0`. Phase 1 builds the sp
 2. Build `loadSpec` with `api/v1` and `api/invalid`, which the collectors need to read specs — [ticket](../../tickets/archive/api/ticket-02-load-spec.md).
 3. Build the fake API that serves `api/v1` recorded responses to probe tests — [ticket](../../tickets/archive/api/ticket-03-fake-api.md).
 4. Build the collectors — tickets: [`spec-source`](../../tickets/archive/api/ticket-04-spec-source-collector.md), [response shapes](../../tickets/archive/api/ticket-05-response-shape.md), [`sandbox-probe`](../../tickets/archive/api/ticket-06-sandbox-probe-collector.md), [`production-probe`](../../tickets/archive/api/ticket-07-production-probe-collector.md), [`gateway-logs`](../../tickets/archive/api/ticket-08-gateway-logs-collector.md).
-5. Build `runCollectors` and check phase 0 end to end — every collector writes valid observations for `api/v1`, no probe exceeds its budget or sends an untagged request, and no observation holds a response value — [ticket](../../tickets/api/ticket-09-run-collectors.md).
+5. Build `runCollectors` and check phase 0 end to end — every collector writes valid observations for `api/v1`, no probe exceeds its budget or sends an untagged request, and no observation holds a response value — [ticket](../../tickets/archive/api/ticket-09-run-collectors.md). Done: the collectors table matches what was built.
 6. Phase 1: move the shared finding types to `src/shared/`, add tool bindings and the problem `api/v2-*` fixtures, and build `runSpecAgent`, `SpecDelta`, `renderSpecReport` and the phase 1 analysers — `v1` against itself yields zero findings and each phase 1 fixture yields exactly its findings.
 7. Phase 2: add `ObservationSignals`, the observation analysers, `changelog-review` and the model steps, reusing the shared model step — `api/v1` with `gateway/healthy` yields zero findings, and a failed model step is dead-lettered and its rule findings stay.
 
