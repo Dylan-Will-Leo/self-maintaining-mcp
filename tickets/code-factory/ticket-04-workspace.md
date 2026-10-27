@@ -24,7 +24,9 @@ A git workspace that refuses a dirty working tree and works on a new branch in a
   - `run` is an injected `execFile`, so tests can check the exact git commands.
   - `isClean` uses `git status --porcelain`.
   - `addWorktree` makes branch `code-factory/<server>-<YYYY-MM-DD>` from the clock, in a temp dir.
+  - `reset` discards every change since the last commit, with `git reset --hard` and `git clean -fd`.
   - `commit` and `push` work against a local bare remote in tests. No network.
+- One worktree per run: every work item uses the same worktree and branch.
 - `runCodeFactory` throws `DirtyWorkingTree` before doing anything when `isClean` is false.
 - `src/code-factory/tools.ts` builds LangChain tools with zod schemas, bound to one worktree:
 
@@ -44,5 +46,6 @@ A git workspace that refuses a dirty working tree and works on a new branch in a
 - [ ] `read_file` and `apply_patch` reject `../`, absolute paths, symlinks out of the worktree and `.git/` (`it.each`)
 - [ ] `apply_patch` rejects a patch over the line limit, and a patch that doesn't apply leaves the worktree unchanged
 - [ ] `run_command` rejects anything outside the allowlist, including `npm test; rm -rf ~`
+- [ ] `reset` removes edited, added and untracked files, and keeps earlier commits
 - [ ] Typecheck, lint and tests pass
 - [ ] The workspace bullets in `plans/CODE-FACTORY/OVERVIEW.md` match what was built
