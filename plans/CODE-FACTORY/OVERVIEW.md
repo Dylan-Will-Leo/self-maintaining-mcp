@@ -115,7 +115,7 @@ memory/
   agents/<agent>/
     SKILL.md                # role, rules, tools and budget
     skills/<analyser>.md    # specialists only: how to fix one analyser's findings
-    lessons.md              # short learned rules, each citing the traces it came from
+    lessons.md              # short learned rules, each citing the traces it came from, as a lessons list in its frontmatter
     examples/<id>.md        # worked examples from merged PRs
   servers/<server>/
     INDEX.md                # one line per entry: what it covers, and which agents need it
@@ -128,7 +128,8 @@ memory/
   - its lessons;
   - the target server's `INDEX.md`, followed by only the entries the index marks for that agent.
 - `lessons.md` is capped, at 50 lessons to start. A new lesson replaces the weakest one, so memory stays within the context window.
-- Skills, lessons and server entries carry a `version`, like the prompts in `src/mcp/prompts/`. Every trace records the versions it used.
+- Every file starts with frontmatter: `name`, `version` and `description`. Skills, lessons and server entries are versioned like the prompts in `src/mcp/prompts/`, and every trace records the versions it used.
+- `createFileMemoryStore(root)` in `src/code-factory/memory-store.ts` reads them. It never writes.
 - **Traces:**
   - One trace record per agent step, as JSONL, written to a `TraceSink` outside git, like `DeadLetterSink`.
   - Each holds:
@@ -220,7 +221,7 @@ type Trace = {
   agent: AgentName;
   step: string;
   ts: string;
-  versions: { skill?: number; lessons?: number; server?: number; prompt?: number };
+  versions: { skill?: number; analyserSkill?: number; lessons?: number; server?: number; prompt?: number };
   toolCalls: { tool: string; ok: boolean }[];
   diffSummary?: string;       // redacted: files and line counts, never file contents
   result: 'passed' | 'failed' | 'approved' | 'changes-requested';
@@ -228,7 +229,9 @@ type Trace = {
 };
 
 type Lesson = { id: string; text: string; sources: string[]; addedIn: number };  // sources are trace ids
-type AgentMemory = { skill: string; analyserSkill?: string; lessons: Lesson[]; server: string[]; versions: Trace['versions'] };  // server: the INDEX.md entries marked for this agent
+type MemoryAgent = Exclude<AgentName, 'orchestrator'>;  // the orchestrator has no memory
+type MemoryVersions = { skill: number; analyserSkill?: number; lessons: number };
+type AgentMemory = { skill: string; analyserSkill?: string; lessons: Lesson[]; server: string[]; versions: MemoryVersions };  // skills without frontmatter. server: the INDEX.md entries marked for this agent
 
 type GitClient = {          // createGitClient(run): run is an injected execFile
   isClean(repo: string): Promise<boolean>;
@@ -241,7 +244,7 @@ type GitHubClient = {
   openPullRequest(pr: { repo: string; branch: string; title: string; body: string }): Promise<string>;  // a draft PR. Returns the URL
   getPullRequest(url: string): Promise<{ state: 'open' | 'merged' | 'closed'; comments: string[] }>;
 };  // no merge, approve or delete
-type MemoryStore = { load(agent: AgentName, server: string, analyser?: string): Promise<AgentMemory> };
+type MemoryStore = { load(agent: MemoryAgent, server: string, analyser?: AnalyserName): Promise<AgentMemory> };
 type TraceSink = { write(trace: Trace): Promise<void> };
 ```
 
@@ -270,6 +273,13 @@ Validates reports and turns their findings into routed work items.
 ### Agent memory files
 The `memory/` layout above. Read by `MemoryStore`, written only through a reviewed PR from the learning loop.
 
+| | |
+|---|---|
+| Input | Markdown files. Frontmatter validated by `MemoryFileSchema`: `name`, `version` and `description`. `lessons.md` adds `lessons: Lesson[]`, at most 50 |
+| Output | `AgentMemory`, from `MemoryStore.load`. No `analyserSkill` when the analyser has no skill file |
+| Errors | `InvalidMemoryFile` — a file has no frontmatter, or its frontmatter isn't YAML or fails its schema. The message names the file and the zod path |
+| Side effects | Reads files |
+
 ### Trace log
 JSONL, one `Trace` per line, validated by `TraceSchema`. Written by `runCodeFactory`, read by the learning loop.
 
@@ -294,7 +304,7 @@ fixtures/
 1. Build the repo, report and GitHub fixtures — a fixture repo passes its own `npm test` with no network. [Ticket](../../tickets/archive/code-factory/ticket-02-fixtures.md).
 2. Build intake and routing — every analyser routes to one specialist or to "needs a person", and `reports/healthy.json` gives zero work items. [Ticket](../../tickets/archive/code-factory/ticket-03-intake-and-routing.md).
 3. Build the workspace — a dirty tree is refused, the worktree is on a new branch, and a patch outside it is rejected. [Ticket](../../tickets/archive/code-factory/ticket-04-workspace.md).
-4. Run `tool-design` end to end on `reports/loose-schema.json`, as epic `epic/code-factory` — the fake PR has one commit, its tests pass, it updates `tool-snapshot.yaml`, and rerunning `runAdapt` no longer reports the finding. Tickets: [memory store](../../tickets/code-factory/ticket-05-memory-store.md), [`tool-design` end to end](../../tickets/code-factory/ticket-06-tool-design-end-to-end.md).
+4. Run `tool-design` end to end on `reports/loose-schema.json`, as epic `epic/code-factory` — the fake PR has one commit, its tests pass, it updates `tool-snapshot.yaml`, and rerunning `runAdapt` no longer reports the finding. Tickets: [memory store](../../tickets/archive/code-factory/ticket-05-memory-store.md), [`tool-design` end to end](../../tickets/code-factory/ticket-06-tool-design-end-to-end.md).
 5. Add the review loop, the run budget and the real GitHub client — a work item that runs out of review rounds is dead-lettered, and the run still opens a PR for the others. Tickets: [review loop and budget](../../tickets/code-factory/ticket-07-review-loop-and-budget.md), [GitHub client](../../tickets/code-factory/ticket-08-github-client.md).
 6. Add the other specialists, one ticket each — each fixes its fixture finding end to end. The `api-compatibility` PR moves `api-snapshot.yaml` only when every spec finding was committed or left for a person. `api-compatibility` and `api-coverage` wait for `API` steps 1 to 5. Tickets: [`tool-performance`](../../tickets/code-factory/ticket-09-tool-performance-specialist.md), [`access-control`](../../tickets/code-factory/ticket-10-access-control-specialist.md), [`security-hardening`](../../tickets/code-factory/ticket-11-security-hardening-specialist.md), [`api-compatibility`](../../tickets/code-factory/ticket-12-api-compatibility-specialist.md), [`api-coverage`](../../tickets/code-factory/ticket-13-api-coverage-specialist.md).
 7. Record traces and PR outcomes, and load server memory — every agent step writes one valid `Trace`, a closed fake PR adds its outcome, and an agent loads only the `memory/servers/<server>/` entries its `INDEX.md` marks for it. Tickets: [traces and PR outcomes](../../tickets/code-factory/ticket-14-traces-and-pr-outcomes.md), [server memory](../../tickets/code-factory/ticket-15-server-memory.md).

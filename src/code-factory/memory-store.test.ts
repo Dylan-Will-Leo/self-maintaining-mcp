@@ -1,0 +1,105 @@
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import { createFileMemoryStore, InvalidMemoryFile, parseMemoryFile } from './memory-store.js';
+
+const MEMORY = resolve(import.meta.dirname, '../../memory');
+
+const memoryFiles = (await readdir(join(MEMORY, 'agents'), { recursive: true }))
+  .filter((file) => file.endsWith('.md'))
+  .map((file) => `agents/${file.replaceAll('\\', '/')}`)
+  .toSorted();
+
+const frontmatter = (fields: string, body = '# Body\n'): string => `---\n${fields}\n---\n\n${body}`;
+
+describe('memory files', () => {
+  it.each(memoryFiles)('parseMemoryFile_%s_parses', async (file) => {
+    const text = await readFile(join(MEMORY, file), 'utf8');
+
+    expect(() => parseMemoryFile(file, text)).not.toThrow();
+  });
+});
+
+describe('createFileMemoryStore', () => {
+  const roots: string[] = [];
+
+  afterEach(async () => {
+    await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true })));
+  });
+
+  const aMemoryRoot = async (files: Record<string, string>): Promise<string> => {
+    const root = await mkdtemp(join(tmpdir(), 'memory-'));
+    roots.push(root);
+    for (const [file, text] of Object.entries(files)) {
+      await mkdir(dirname(join(root, file)), { recursive: true });
+      await writeFile(join(root, file), text);
+    }
+    return root;
+  };
+
+  const aSkill = frontmatter('name: tool-design\nversion: 2\ndescription: Fixes tool design findings', '# tool-design\n');
+  const someLessons = (lessons = 'lessons: []') => frontmatter(`name: tool-design lessons\nversion: 3\ndescription: Learned rules\n${lessons}`, '');
+
+  it('load_toolDesignWithToolSchema_returnsSkillPlaybookLessonsAndVersions', async () => {
+    const memory = await createFileMemoryStore(MEMORY).load('tool-design', 'orders', 'tool-schema');
+
+    expect(memory).toEqual({
+      skill: expect.stringContaining('# tool-design'),
+      analyserSkill: expect.stringContaining('# tool-schema'),
+      lessons: [],
+      server: [],
+      versions: { skill: 1, analyserSkill: 1, lessons: 1 },
+    });
+  });
+
+  it('load_analyserWithNoPlaybook_returnsNoAnalyserSkill', async () => {
+    const memory = await createFileMemoryStore(MEMORY).load('tool-design', 'orders', 'tool-naming');
+
+    expect(memory).toEqual({
+      skill: expect.stringContaining('# tool-design'),
+      lessons: [],
+      server: [],
+      versions: { skill: 1, lessons: 1 },
+    });
+  });
+
+  it('load_skillFile_returnsBodyWithoutFrontmatter', async () => {
+    const root = await aMemoryRoot({ 'agents/tool-design/SKILL.md': aSkill, 'agents/tool-design/lessons.md': someLessons() });
+
+    const memory = await createFileMemoryStore(root).load('tool-design', 'orders');
+
+    expect(memory).toEqual({ skill: '# tool-design\n', lessons: [], server: [], versions: { skill: 2, lessons: 3 } });
+  });
+
+  it('load_lessonsFileWithLessons_returnsLessons', async () => {
+    const lessons = 'lessons:\n  - id: l1\n    text: Keep descriptions to one line.\n    sources: [trace-1, trace-2]\n    addedIn: 3';
+    const root = await aMemoryRoot({ 'agents/tool-design/SKILL.md': aSkill, 'agents/tool-design/lessons.md': someLessons(lessons) });
+
+    const memory = await createFileMemoryStore(root).load('tool-design', 'orders');
+
+    expect(memory.lessons).toEqual([{ id: 'l1', text: 'Keep descriptions to one line.', sources: ['trace-1', 'trace-2'], addedIn: 3 }]);
+  });
+
+  it.each([
+    ['no frontmatter', '# tool-design\n', 'frontmatter'],
+    ['a version that is not a number', frontmatter('name: tool-design\nversion: one\ndescription: Fixes tool design findings'), 'version'],
+    ['no description', frontmatter('name: tool-design\nversion: 1'), 'description'],
+    ['frontmatter that is not YAML', frontmatter('name: [tool-design'), 'YAML'],
+  ])('load_skillWith %s_throwsInvalidMemoryFileNamingFileAndPath', async (_case, skill, detail) => {
+    const root = await aMemoryRoot({ 'agents/tool-design/SKILL.md': skill, 'agents/tool-design/lessons.md': someLessons() });
+
+    const load = createFileMemoryStore(root).load('tool-design', 'orders');
+
+    await expect(load).rejects.toThrow(InvalidMemoryFile);
+    await expect(load).rejects.toThrow(/agents\/tool-design\/SKILL\.md/);
+    await expect(load).rejects.toThrow(detail);
+  });
+
+  it('load_lessonWithNoSources_throwsInvalidMemoryFile', async () => {
+    const lessons = 'lessons:\n  - id: l1\n    text: Keep descriptions to one line.\n    addedIn: 3';
+    const root = await aMemoryRoot({ 'agents/tool-design/SKILL.md': aSkill, 'agents/tool-design/lessons.md': someLessons(lessons) });
+
+    await expect(createFileMemoryStore(root).load('tool-design', 'orders')).rejects.toThrow(/agents\/tool-design\/lessons\.md[\s\S]*sources/);
+  });
+});

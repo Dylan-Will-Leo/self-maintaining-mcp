@@ -6,6 +6,9 @@ export type SpecialistName = (typeof SPECIALIST_NAMES)[number];
 
 export type Route = SpecialistName | 'needs-person';
 
+// The orchestrator names its steps in traces and dead letters. It calls no model.
+export type AgentName = 'orchestrator' | 'tester' | 'reviewer' | SpecialistName;
+
 export const ROUTES: Readonly<Record<AnalyserName, Route>> = {
   'tool-naming': 'tool-design',
   'tool-schema': 'tool-design',
