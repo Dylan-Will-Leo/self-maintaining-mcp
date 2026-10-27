@@ -19,6 +19,8 @@ One line per fixture. Load them through `test/fixtures.ts`, never by path.
 | `config/weak-api-keys` | `keysInQuery: true` and no `maxKeyAgeDays` |
 | `config/exposed-transport` | `host: 0.0.0.0` and no allowed origins |
 | `config/no-rate-limit` | No `rateLimit` |
+| `config/oauth-healthy` | OAuth that meets the MCP authorization spec: metadata, audience check, no passthrough, PKCE `S256`, exact redirect URIs, 900 s access tokens |
+| `config/oauth-weak` | Every `mcp-oauth` weakness: no metadata, no audience check, token passthrough, PKCE `plain`, a wildcard and a remote `http` redirect URI, 86,400 s access tokens |
 | `logs/healthy` | About 200 calls by `alice` and `support-bot` across all four tools: all `ok`, p95 under 300 ms, no repeated arguments in a session |
 | `logs/unused-tool` | `delete_order` never called |
 | `logs/overused-tool` | `get_order` is 80% of calls, repeated with the same arguments in each session. `alice` still calls `delete_order`, as in `healthy` |

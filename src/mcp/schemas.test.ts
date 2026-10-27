@@ -33,6 +33,28 @@ const aServerConfig = () => ({
   rateLimit: { perUserPerMinute: 60 },
 });
 
+const anOAuthServerConfig = () => ({
+  ...aServerConfig(),
+  auth: {
+    kind: 'oauth',
+    oauth: {
+      resource: 'https://orders.example.test/mcp',
+      authorizationServers: ['https://auth.example.test'],
+      protectedResourceMetadata: true,
+      audienceCheck: true,
+      tokenPassthrough: false,
+      pkce: 'S256',
+      redirectUris: ['http://127.0.0.1/callback'],
+      accessTokenTtlSeconds: 900,
+    },
+  },
+});
+
+const withOAuth = (oauth: Record<string, unknown>) => {
+  const config = anOAuthServerConfig();
+  return { ...config, auth: { ...config.auth, oauth: { ...config.auth.oauth, ...oauth } } };
+};
+
 const aToolSnapshot = () => ({
   approvedAt: '2026-08-15T00:00:00Z',
   tools: [{ name: 'get_order', description: 'Get one order by id.', inputSchema: { type: 'object' } }],
@@ -61,6 +83,7 @@ const cases: Record<string, Case> = {
   UsageEventSchema: { schema: UsageEventSchema, valid: aUsageEvent },
   PermissionFileSchema: { schema: PermissionFileSchema, valid: aPermissionFile },
   ServerConfigSchema: { schema: ServerConfigSchema, valid: aServerConfig },
+  OAuthServerConfigSchema: { schema: ServerConfigSchema, valid: anOAuthServerConfig },
   ToolSnapshotSchema: { schema: ToolSnapshotSchema, valid: aToolSnapshot },
   FindingSchema: { schema: FindingSchema, valid: aFinding },
 };
@@ -99,5 +122,17 @@ describe('adapt input schemas', () => {
 
   it('parseAdaptInput_invalidInput_namesSourceInMessage', () => {
     expect(() => parseAdaptInput(UsageEventSchema, {}, 'logs/healthy.jsonl')).toThrow(/^logs\/healthy\.jsonl: /);
+  });
+
+  it.each<[string, unknown, readonly PropertyKey[]]>([
+    ['oauthOnStdio', { ...without(anOAuthServerConfig(), 'http'), transport: 'stdio' }, ['auth']],
+    ['unknownPkce', withOAuth({ pkce: 'S512' }), ['auth', 'oauth', 'pkce']],
+    ['emptyAuthorizationServers', withOAuth({ authorizationServers: [] }), ['auth', 'oauth', 'authorizationServers']],
+    ['nonUrlResource', withOAuth({ resource: 'orders' }), ['auth', 'oauth', 'resource']],
+    ['unknownOAuthKey', withOAuth({ clientSecret: 'fake-secret' }), ['auth', 'oauth']],
+  ])('parse_%s_rejectsWithKeyPath', (_, input, path) => {
+    const result = ServerConfigSchema.safeParse(input);
+
+    expect(result.error?.issues.map((issue) => issue.path)).toEqual([path]);
   });
 });

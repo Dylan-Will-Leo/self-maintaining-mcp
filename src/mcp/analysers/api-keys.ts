@@ -17,9 +17,12 @@ export function createApiKeysAnalyser({ maxKeyAgeDays, keysInQueryUrgency, keyAg
   return {
     name: 'api-keys',
     category: 'security',
-    appliesTo: () => true,
+    appliesTo: (ctx) => ctx.config.auth.kind === 'api-key',
     analyse: (ctx) => {
       const { auth } = ctx.config;
+      if (auth.kind !== 'api-key') {
+        return Promise.resolve([]);
+      }
       const weaknesses: Weakness[] = [];
       if (auth.keysInQuery) {
         weaknesses.push({
