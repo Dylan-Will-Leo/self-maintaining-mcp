@@ -78,7 +78,7 @@ describe('createSandboxProbeCollector', () => {
       operation: 'getOrder',
       status: 200,
       durationMs: 0,
-      headers: { contentType: 'application/json' },
+      headers: { contentType: 'application/json', etag: expect.stringMatching(/^"[0-9a-f]{16}"$/) },
       shape: ORDER_SHAPE,
     });
   });
@@ -173,6 +173,7 @@ describe('createSandboxProbeCollector', () => {
     expect(probes.find((p) => p.operation === 'getOrder')?.headers).toEqual({
       contentType: 'application/json',
       deprecation: '@1790812800',
+      etag: expect.stringMatching(/^"[0-9a-f]{16}"$/),
       sunset: 'Sat, 14 Nov 2026 00:00:00 GMT',
     });
   });

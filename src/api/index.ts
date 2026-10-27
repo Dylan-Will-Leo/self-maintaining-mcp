@@ -29,3 +29,4 @@ export { type Collector, type CollectorDeps, type CollectorResult, SKIP_REASONS,
 export { createSpecSourceCollector } from './collectors/spec-source.js';
 export { shapeOf } from './response-shape.js';
 export { createSandboxProbeCollector } from './collectors/sandbox-probe.js';
+export { createProductionProbeCollector } from './collectors/production-probe.js';

@@ -46,6 +46,7 @@ const ProbeObservationSchema = z.strictObject({
     .strictObject({
       contentType: z.string().min(1).optional(),
       deprecation: z.string().min(1).optional(),
+      etag: z.string().min(1).optional(),
       sunset: z.string().min(1).optional(),
     })
     .readonly(),

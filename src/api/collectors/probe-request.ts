@@ -118,6 +118,7 @@ function headersOf(response: Response): ProbeObservation['headers'] {
   const entries = [
     ['contentType', response.headers.get('content-type')],
     ['deprecation', response.headers.get('deprecation')],
+    ['etag', response.headers.get('etag')],
     ['sunset', response.headers.get('sunset')],
   ] as const;
   return Object.fromEntries(entries.filter(([, value]) => value !== null && value !== ''));
