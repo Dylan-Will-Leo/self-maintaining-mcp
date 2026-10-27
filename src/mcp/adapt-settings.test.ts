@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readAdaptSettingsDefaults } from '../../test/fixtures.js';
 import { parseAdaptSettings, SECURITY_SETTINGS } from './adapt-settings.js';
-import { defaultAnalysers } from './analysers/index.js';
+import { defaultAnalysers, phase4Analysers } from './analysers/index.js';
 import { InvalidAdaptInput } from './invalid-adapt-input.js';
 
 const defaultsText = await readAdaptSettingsDefaults();
@@ -75,6 +75,8 @@ describe('parseAdaptSettings', () => {
     ['a lower threshold', 'api-keys:\n    maxKeyAgeDays: 90', 'api-keys', { maxKeyAgeDays: 90 }],
     ['a higher urgency', 'api-keys:\n    keyAgeUrgency: high', 'api-keys', { keyAgeUrgency: 'high' }],
     ['a higher confidence', 'secret-exposure:\n    confidence: 1', 'secret-exposure', { confidence: 1 }],
+    ['a lower token lifetime', 'mcp-oauth:\n    maxAccessTokenTtlSeconds: 900', 'mcp-oauth', { maxAccessTokenTtlSeconds: 900 }],
+    ['a higher oauth urgency', 'mcp-oauth:\n    metadataUrgency: high', 'mcp-oauth', { metadataUrgency: 'high' }],
   ] as const)('parseAdaptSettings_securityOverrideWith%s_isApplied', (_, yaml, analyser, expected) => {
     const settings = parseAdaptSettings(defaultsText, `analysers:\n  ${yaml}\n`);
 
@@ -83,6 +85,8 @@ describe('parseAdaptSettings', () => {
 
   it.each([
     ['raises a security threshold', 'api-keys:\n    maxKeyAgeDays: 1000', 'analysers["api-keys"].maxKeyAgeDays: can only be lowered from 365'],
+    ['raises the token lifetime', 'mcp-oauth:\n    maxAccessTokenTtlSeconds: 86400', 'analysers["mcp-oauth"].maxAccessTokenTtlSeconds: can only be lowered from 3600'],
+    ['lowers an oauth urgency', 'mcp-oauth:\n    audienceUrgency: low', 'analysers["mcp-oauth"].audienceUrgency: can only be raised from critical'],
     ['raises the secret length', 'secret-exposure:\n    minSecretLength: 10000', 'analysers["secret-exposure"].minSecretLength: can only be lowered from 16'],
     ['raises the spike factor', 'usage-anomaly:\n    spikeFactor: 100000', 'analysers["usage-anomaly"].spikeFactor: can only be lowered from 10'],
     ['lowers a security urgency', 'prompt-injection:\n    urgency: low', 'analysers["prompt-injection"].urgency: can only be raised from critical'],
@@ -133,7 +137,7 @@ describe('parseAdaptSettings', () => {
 
 describe('SECURITY_SETTINGS', () => {
   it('SECURITY_SETTINGS_everySecurityAnalyser_isListed', () => {
-    const security = defaultAnalysers(defaults).filter((a) => a.category === 'security').map((a) => a.name);
+    const security = [...defaultAnalysers(defaults), ...phase4Analysers(defaults)].filter((a) => a.category === 'security').map((a) => a.name);
 
     expect([...SECURITY_SETTINGS].sort()).toEqual(security.sort());
   });
