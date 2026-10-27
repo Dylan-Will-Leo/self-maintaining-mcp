@@ -27,3 +27,4 @@ export { collectSpec, type CollectSpecDeps } from './cli/collect-spec.js';
 export type { Clock } from './clock.js';
 export type { Collector, CollectorDeps } from './collector.js';
 export { createSpecSourceCollector } from './collectors/spec-source.js';
+export { shapeOf } from './response-shape.js';

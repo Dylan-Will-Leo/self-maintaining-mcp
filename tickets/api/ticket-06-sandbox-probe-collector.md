@@ -1,6 +1,6 @@
 # `sandbox-probe` collector
 
-Branch: `feature/api-phase-0--sandbox-probe`, from `epic/api-phase-0`. Phase 0, ticket 6 of 9. Depends on [fake API](../archive/api/ticket-03-fake-api.md) and [response shapes](ticket-05-response-shape.md).
+Branch: `feature/api-phase-0--sandbox-probe`, from `epic/api-phase-0`. Phase 0, ticket 6 of 9. Depends on [fake API](../archive/api/ticket-03-fake-api.md) and [response shapes](../archive/api/ticket-05-response-shape.md).
 
 ## What is the problem we are trying to solve?
 
