@@ -59,4 +59,5 @@ export const defaultAnalysers = (settings: AdaptSettings): Analyser[] => [
   ...phase1Analysers(settings),
   ...phase2Analysers(settings),
   ...phase3Analysers(settings),
+  ...phase4Analysers(settings),
 ];

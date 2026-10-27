@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readAdaptSettingsDefaults } from '../../test/fixtures.js';
 import { parseAdaptSettings, SECURITY_SETTINGS } from './adapt-settings.js';
-import { defaultAnalysers, phase4Analysers } from './analysers/index.js';
+import { defaultAnalysers } from './analysers/index.js';
 import { InvalidAdaptInput } from './invalid-adapt-input.js';
 
 const defaultsText = await readAdaptSettingsDefaults();
@@ -137,7 +137,7 @@ describe('parseAdaptSettings', () => {
 
 describe('SECURITY_SETTINGS', () => {
   it('SECURITY_SETTINGS_everySecurityAnalyser_isListed', () => {
-    const security = [...defaultAnalysers(defaults), ...phase4Analysers(defaults)].filter((a) => a.category === 'security').map((a) => a.name);
+    const security = defaultAnalysers(defaults).filter((a) => a.category === 'security').map((a) => a.name);
 
     expect([...SECURITY_SETTINGS].sort()).toEqual(security.sort());
   });
