@@ -81,6 +81,7 @@ type Case = { schema: z.ZodType; valid: () => Record<string, unknown> };
 
 const cases: Record<string, Case> = {
   UsageEventSchema: { schema: UsageEventSchema, valid: aUsageEvent },
+  UsageEventWithOutputFlags: { schema: UsageEventSchema, valid: () => ({ ...aUsageEvent(), outputFlags: ['tag-block'] }) },
   PermissionFileSchema: { schema: PermissionFileSchema, valid: aPermissionFile },
   ServerConfigSchema: { schema: ServerConfigSchema, valid: aServerConfig },
   OAuthServerConfigSchema: { schema: ServerConfigSchema, valid: anOAuthServerConfig },
@@ -94,6 +95,8 @@ const invalid: [string, string, (valid: Record<string, unknown>) => unknown][] =
   ['UsageEventSchema', 'bad timestamp', (v) => ({ ...v, ts: '1 September 2026' })],
   ['UsageEventSchema', 'non-UTC timestamp', (v) => ({ ...v, ts: '2026-09-01T10:00:00+02:00' })],
   ['UsageEventSchema', 'negative duration', (v) => ({ ...v, durationMs: -1 })],
+  ['UsageEventSchema', 'empty output flags', (v) => ({ ...v, outputFlags: [] })],
+  ['UsageEventSchema', 'empty output flag id', (v) => ({ ...v, outputFlags: [''] })],
   ['PermissionFileSchema', 'missing field', () => ({ grants: [{ scopes: ['tools:get_order'] }] })],
   ['PermissionFileSchema', 'bad timestamp', () => ({ grants: [{ userId: 'alice', scopes: [], expires: 'soon' }] })],
   ['ServerConfigSchema', 'missing field', (v) => without(v, 'name')],

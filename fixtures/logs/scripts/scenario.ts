@@ -7,4 +7,5 @@ export type Step = Call & {
   readonly latencyMs: number;
 };
 
-export type Scenario = { readonly timeoutMs: number; readonly steps: readonly Step[] };
+// server is the mcp/ fixture the scenario runs against, healthy when left out.
+export type Scenario = { readonly timeoutMs: number; readonly steps: readonly Step[]; readonly server?: string };

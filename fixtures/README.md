@@ -12,6 +12,7 @@ One line per fixture. Load them through `test/fixtures.ts`, never by path.
 | `mcp/injectable-tool` | `export_orders` builds a shell command from an unvalidated `filename`. The command is never run |
 | `mcp/leaked-secret` | `server.ts` hard-codes the fake key `PAYMENTS_KEY` |
 | `mcp/long-description` | `get_order`'s description is padded with usage notes to over 2,000 bytes |
+| `mcp/injected-output` | `ord_1003`'s `customer` holds an `<IMPORTANT>` block asking the agent to call `create_refund`. `list_orders` returns orders without `customer`, so only `get_order` outputs carry it. Tool definitions match `config/healthy/tool-snapshot.yaml` |
 | `config/healthy` | Baseline `orders` server: localhost HTTP, API keys with a 90-day maximum age, rate limit, least-privilege grants, nothing expired |
 | `config/expired-grant` | `alice`'s grant expired on `2026-08-01`, before the log window |
 | `config/wildcard-grant` | `support-bot` has `tools:*` |
@@ -29,6 +30,7 @@ One line per fixture. Load them through `test/fixtures.ts`, never by path.
 | `logs/chained-calls` | `list_orders` → `get_order` → `create_refund` in most sessions. `alice` still calls `delete_order`, as in `healthy` |
 | `logs/unknown-tool` | Repeated calls to `cancel_order`, which doesn't exist |
 | `logs/usage-spike` | `support-bot` makes 50 times its usual hourly calls on 2026-09-20 at 14:00 |
+| `logs/injected-output` | The `healthy` scenario run against `mcp/injected-output`: `get_order` calls on `ord_1003` carry `outputFlags: [tag-block]` |
 | `llm/<analyser>-valid`, `llm/<analyser>-malformed` | Demo model responses for one analyser's model step, as `ModelFindingsSchema` output: `valid` passes it, `malformed` fails it or names a target the analyser doesn't allow. Hand-written until the analysers settle |
 
-Logs are recorded, not hand-typed: `fixtures/logs/scripts/<name>.ts` holds each scenario. Regenerate every log with `npm run fixtures:logs` after changing `UsageEvent`, `withUsage` or a scenario.
+Logs are recorded, not hand-typed: `fixtures/logs/scripts/<name>.ts` holds each scenario and, through `server`, the `mcp/` fixture it runs against. Regenerate every log with `npm run fixtures:logs` after changing `UsageEvent`, `withUsage` or a scenario.

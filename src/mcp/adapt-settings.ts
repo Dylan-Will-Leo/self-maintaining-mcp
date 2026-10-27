@@ -23,11 +23,24 @@ const compiles = (pattern: string, flags: string | undefined): boolean => {
 };
 
 // No g or y flag: a stateful regex would skip matches when reused across tool descriptions.
+const patternShape = { label, pattern: z.string().min(1).max(500), flags: z.string().regex(/^[imsu]*$/).optional() };
+const patternCompiles = ({ pattern, flags }: { readonly pattern: string; readonly flags?: string | undefined }) => compiles(pattern, flags);
+const PATTERN_DOES_NOT_COMPILE = { message: 'pattern does not compile', path: ['pattern'] };
+
 const PatternRuleSchema = z
-  .strictObject({ label, pattern: z.string().min(1).max(500), flags: z.string().regex(/^[imsu]*$/).optional() })
-  .refine(({ pattern, flags }) => compiles(pattern, flags), { message: 'pattern does not compile', path: ['pattern'] })
+  .strictObject(patternShape)
+  .refine(patternCompiles, PATTERN_DOES_NOT_COMPILE)
   .transform(({ label, pattern, flags }) => ({ label, pattern: new RegExp(pattern, flags) }))
   .readonly();
+
+// The id is recorded in usage logs as outputFlags, so it stays stable when a label changes.
+const InjectionRuleSchema = z
+  .strictObject({ id: z.string().regex(/^[a-z][a-z0-9-]{0,39}$/, 'must be 1 to 40 lowercase letters, digits or -'), ...patternShape })
+  .refine(patternCompiles, PATTERN_DOES_NOT_COMPILE)
+  .transform(({ id, label, pattern, flags }) => ({ id, label, pattern: new RegExp(pattern, flags) }))
+  .readonly();
+
+const uniqueIds = (rules: readonly { readonly id: string }[]) => new Set(rules.map((rule) => rule.id)).size === rules.length;
 
 const section = <S extends z.ZodRawShape>(shape: S) => z.strictObject({ enabled: z.boolean().default(true), ...shape }).readonly();
 
@@ -99,7 +112,11 @@ export const AdaptSettingsSchema = z
           confidence: rate,
         }),
         'rug-pull': section({ newToolUrgency: UrgencySchema, changedToolUrgency: UrgencySchema, confidence: rate }),
-        'prompt-injection': section({ rules: z.array(PatternRuleSchema).readonly(), urgency: UrgencySchema, confidence: rate }),
+        'prompt-injection': section({
+          rules: z.array(InjectionRuleSchema).readonly().refine(uniqueIds, 'rule ids must be unique'),
+          urgency: UrgencySchema,
+          confidence: rate,
+        }),
         'transport-exposure': section({
           allInterfaces: z.array(z.string().regex(/^[0-9A-Fa-f:.]{2,45}$/, 'must be an IP address')).readonly(),
           urgency: UrgencySchema,
@@ -139,6 +156,7 @@ export type SettingsOverride = z.infer<typeof SettingsOverrideSchema>;
 export type AdaptSettings = z.infer<typeof AdaptSettingsSchema> & { readonly overrides: readonly SettingsOverride[] };
 export type AnalyserSettings<N extends keyof AdaptSettings['analysers']> = AdaptSettings['analysers'][N];
 export type PatternRule = z.infer<typeof PatternRuleSchema>;
+export type InjectionRule = z.infer<typeof InjectionRuleSchema>;
 
 type AnalyserSection = keyof AdaptSettings['analysers'];
 
