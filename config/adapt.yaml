@@ -78,6 +78,15 @@ analysers:
     keysInQueryUrgency: high
     keyAgeUrgency: medium
     confidence: 1
+  mcp-oauth:
+    maxAccessTokenTtlSeconds: 3600 # only lowers
+    audienceUrgency: critical
+    passthroughUrgency: critical
+    pkceUrgency: high
+    redirectUriUrgency: high
+    tokenTtlUrgency: medium
+    metadataUrgency: medium
+    confidence: 1
   rug-pull:
     newToolUrgency: high
     changedToolUrgency: critical
