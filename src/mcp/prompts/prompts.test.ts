@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { loadAdaptContextFixture } from '../../../test/fixtures.js';
+import { loadAdaptContextFixture, loadAdaptSettingsFixture } from '../../../test/fixtures.js';
 import type { Analyser, ModelStep } from '../analyser.js';
 import { createChainingPatternsAnalyser } from '../analysers/chaining-patterns.js';
 import { createInputInjectionAnalyser } from '../analysers/input-injection.js';
@@ -13,18 +13,20 @@ import { createUsageAnomalyAnalyser } from '../analysers/usage-anomaly.js';
 import { computeSignals } from '../signals.js';
 import { DATA_RULES, OUTPUT_RULES, RULE_FINDINGS_KEY } from './shared.js';
 
+const settings = await loadAdaptSettingsFixture();
+
 type WithModelStep = Analyser & { readonly modelStep: ModelStep };
 
 const ANALYSERS: readonly WithModelStep[] = [
   createToolNamingAnalyser(),
   createToolOverlapAnalyser(),
-  createOverusedToolsAnalyser(),
-  createToolConfusionAnalyser(),
-  createChainingPatternsAnalyser(),
+  createOverusedToolsAnalyser(settings.analysers['overused-tools']),
+  createToolConfusionAnalyser(settings.analysers['tool-confusion']),
+  createChainingPatternsAnalyser(settings.analysers['chaining-patterns']),
   createMissingToolsAnalyser(),
-  createPromptInjectionAnalyser(),
-  createUsageAnomalyAnalyser(),
-  createInputInjectionAnalyser(),
+  createPromptInjectionAnalyser(settings.analysers['prompt-injection'], settings.report),
+  createUsageAnomalyAnalyser(settings.analysers['usage-anomaly']),
+  createInputInjectionAnalyser(settings.analysers['input-injection']),
 ].flatMap((analyser) => (analyser.modelStep === undefined ? [] : [{ ...analyser, modelStep: analyser.modelStep }]));
 
 const cases = ANALYSERS.map((analyser) => [analyser.name, analyser] as const);

@@ -1,12 +1,27 @@
-import { type Evidence, findingId, isKeyShaped, KEY_SHAPES, MIN_SECRET_LENGTH, redact, SECRET_NAME } from '../../shared/index.js';
+import { type Evidence, findingId, keyShapeOf, redact, secretNamePattern } from '../../shared/index.js';
+import type { AnalyserSettings } from '../adapt-settings.js';
 import type { Analyser } from '../analyser.js';
 import type { RuleFinding } from '../finding.js';
 import type { SourceFile } from '../source-file.js';
 
-const NAMED_LITERAL = new RegExp(`([A-Za-z_$][\\w$]*)\\s*[:=]\\s*(['"\`])([^'"\`]{${MIN_SECRET_LENGTH},})\\2`, 'g');
 const QUOTED_LITERAL = /(['"`])([^'"`]+)\1/g;
 
-export function createSecretExposureAnalyser(): Analyser {
+export function createSecretExposureAnalyser(settings: AnalyserSettings<'secret-exposure'>): Analyser {
+  const secretName = secretNamePattern(settings);
+  const namedLiteral = new RegExp(`([A-Za-z_$][\\w$]*)\\s*[:=]\\s*(['"\`])([^'"\`]{${settings.minSecretLength},})\\2`, 'g');
+
+  // The report is read by people and passed to the pipeline, so evidence never repeats the secret.
+  const secretIn = (line: string): string | undefined => {
+    for (const [, name = '', , value = ''] of line.matchAll(namedLiteral)) {
+      if (secretName.test(name)) return `${name} = ${redact(value)}`;
+    }
+    for (const [, , value = ''] of line.matchAll(QUOTED_LITERAL)) {
+      const shape = keyShapeOf(value, settings);
+      if (shape !== undefined) return `${redact(value)} looks like ${shape.label}`;
+    }
+    return undefined;
+  };
+
   return {
     name: 'secret-exposure',
     category: 'security',
@@ -14,14 +29,18 @@ export function createSecretExposureAnalyser(): Analyser {
     analyse: (ctx) =>
       Promise.resolve(
         (ctx.source ?? []).flatMap((file) => {
-          const finding = check(file);
+          const finding = check(file, secretIn, settings);
           return finding === undefined ? [] : [finding];
         }),
       ),
   };
 }
 
-function check(file: SourceFile): RuleFinding | undefined {
+function check(
+  file: SourceFile,
+  secretIn: (line: string) => string | undefined,
+  { urgency, confidence }: AnalyserSettings<'secret-exposure'>,
+): RuleFinding | undefined {
   const evidence = file.content.split(/\r?\n/).flatMap((line, i): Evidence[] => {
     const detail = secretIn(line);
     return detail === undefined ? [] : [{ source: 'source', ref: `${file.path}:${i + 1}`, detail }];
@@ -33,24 +52,12 @@ function check(file: SourceFile): RuleFinding | undefined {
     id: findingId('secret-exposure', target),
     analyser: 'secret-exposure',
     category: 'security',
-    urgency: 'critical',
-    confidence: 0.9,
+    urgency,
+    confidence,
     target,
     title: `${evidence.length} hard-coded secret${evidence.length === 1 ? '' : 's'} in ${file.path}`,
     evidence,
     suggestion: 'Move the secret to config passed in at startup, rotate it, and remove it from git history.',
     related: [],
   };
-}
-
-// The report is read by people and passed to the pipeline, so evidence never repeats the secret.
-function secretIn(line: string): string | undefined {
-  for (const [, name = '', , value = ''] of line.matchAll(NAMED_LITERAL)) {
-    if (SECRET_NAME.test(name)) return `${name} = ${redact(value)}`;
-  }
-  for (const [, , value = ''] of line.matchAll(QUOTED_LITERAL)) {
-    const shape = KEY_SHAPES.find(({ prefix }) => isKeyShaped(value, prefix));
-    if (shape !== undefined) return `${redact(value)} looks like ${shape.label}`;
-  }
-  return undefined;
 }

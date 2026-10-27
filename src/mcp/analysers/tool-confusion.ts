@@ -1,17 +1,11 @@
 import { canonicalJson, type Evidence, findingId } from '../../shared/index.js';
+import type { AnalyserSettings } from '../adapt-settings.js';
 import type { Analyser } from '../analyser.js';
 import type { RuleFinding } from '../finding.js';
 import { TOOL_CONFUSION_PROMPT } from '../prompts/tool-confusion.js';
 import type { Signals } from '../signals.js';
 import { calledTools, toolDefinitions } from './called-tools.js';
 import { listPhrase } from './list-phrase.js';
-
-export type ToolConfusionThresholds = {
-  readonly minSessions?: number;
-  readonly confusedRate?: number;
-};
-
-const HIGH_TOOL_ERROR_RATE = 0.5;
 
 type Confusion = {
   readonly sessions: number;
@@ -20,7 +14,14 @@ type Confusion = {
   readonly replacedBy: ReadonlyMap<string, number>;
 };
 
-export function createToolConfusionAnalyser({ minSessions = 5, confusedRate = 0.1 }: ToolConfusionThresholds = {}): Analyser {
+export function createToolConfusionAnalyser({
+  minSessions,
+  confusedRate,
+  highToolErrorRate,
+  urgency,
+  highToolErrorUrgency,
+  confidence,
+}: AnalyserSettings<'tool-confusion'>): Analyser {
   return {
     name: 'tool-confusion',
     category: 'optimisation',
@@ -55,8 +56,8 @@ export function createToolConfusionAnalyser({ minSessions = 5, confusedRate = 0.
             id: findingId('tool-confusion', target),
             analyser: 'tool-confusion',
             category: 'optimisation',
-            urgency: toolErrorRate > HIGH_TOOL_ERROR_RATE ? 'high' : 'medium',
-            confidence: 0.8,
+            urgency: toolErrorRate > highToolErrorRate ? highToolErrorUrgency : urgency,
+            confidence,
             target,
             title: `Agents get ${tool.name} wrong in ${stats.confused} of ${stats.sessions} sessions`,
             evidence,

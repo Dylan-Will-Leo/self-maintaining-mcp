@@ -1,17 +1,12 @@
 import { canonicalJson, type Evidence, findingId } from '../../shared/index.js';
+import type { AnalyserSettings } from '../adapt-settings.js';
 import type { Analyser } from '../analyser.js';
 import type { RuleFinding } from '../finding.js';
 import { OVERUSED_TOOLS_PROMPT } from '../prompts/overused-tools.js';
 import type { Signals } from '../signals.js';
 import { calledTools, toolDefinitions } from './called-tools.js';
 
-export type OverusedToolsThresholds = {
-  readonly minCalls?: number;
-  readonly share?: number;
-  readonly repeatRate?: number;
-};
-
-export function createOverusedToolsAnalyser({ minCalls = 50, share = 0.75, repeatRate = 0.2 }: OverusedToolsThresholds = {}): Analyser {
+export function createOverusedToolsAnalyser({ minCalls, share, repeatRate, urgency, confidence }: AnalyserSettings<'overused-tools'>): Analyser {
   return {
     name: 'overused-tools',
     category: 'optimisation',
@@ -48,8 +43,8 @@ export function createOverusedToolsAnalyser({ minCalls = 50, share = 0.75, repea
             id: findingId('overused-tools', target),
             analyser: 'overused-tools',
             category: 'optimisation',
-            urgency: 'medium',
-            confidence: 0.8,
+            urgency,
+            confidence,
             target,
             title: `${tool.name} ${[
               ...(isDominant ? [`takes ${percent(toolShare)} of calls`] : []),

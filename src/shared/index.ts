@@ -8,6 +8,7 @@ export {
   type DeadLetter,
   type DeadLetterInput,
   DeadLetterSchema,
+  type DeadLetterSettings,
   type DeadLetterSink,
   type MemoryDeadLetterSink,
 } from './dead-letter.js';
@@ -27,7 +28,7 @@ export {
   UrgencySchema,
 } from './finding.js';
 export { findingId } from './finding-id.js';
-export { createModel } from './model.js';
+export { createModel, type ModelSettings } from './model.js';
 export {
   asData,
   type ModelFinding,
@@ -37,5 +38,5 @@ export {
   type ModelStepResult,
   requestModelFindings,
 } from './model-step.js';
-export { isKeyShaped, KEY_SHAPES, MIN_SECRET_LENGTH, redact, SECRET_NAME } from './redact.js';
+export { keyShapeOf, redact, redactSecrets, type SecretRules, secretNamePattern } from './redact.js';
 export { TimestampSchema } from './timestamp.js';

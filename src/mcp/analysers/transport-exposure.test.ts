@@ -1,14 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { unusedModel } from '../../../test/fake-model.js';
-import { loadAdaptContextFixture } from '../../../test/fixtures.js';
+import { loadAdaptContextFixture, loadAdaptSettingsFixture } from '../../../test/fixtures.js';
 import { type AdaptContext, computeSignals, createMemoryDeadLetterSink, findingId, runAdapt, type ServerConfig } from '../index.js';
 import { createTransportExposureAnalyser } from './transport-exposure.js';
+
+const settings = await loadAdaptSettingsFixture();
 
 const clock = () => new Date('2026-10-01T00:00:00.000Z');
 
 const contextWithConfig = (config: string) => loadAdaptContextFixture({ mcp: 'healthy', config, logs: 'healthy' });
 
-const analyse = (ctx: AdaptContext) => createTransportExposureAnalyser().analyse(ctx, computeSignals(ctx.events), { clock, model: unusedModel() });
+const analyse = (ctx: AdaptContext) => createTransportExposureAnalyser(settings.analysers['transport-exposure']).analyse(ctx, computeSignals(ctx.events), { clock, model: unusedModel() });
 
 const withHttp = async (http: NonNullable<ServerConfig['http']>): Promise<AdaptContext> => {
   const ctx = await contextWithConfig('healthy');
@@ -66,7 +68,7 @@ describe('transport-exposure', () => {
     const ctx = await contextWithConfig('healthy');
     const stdio: ServerConfig = { name: ctx.config.name, transport: 'stdio', auth: ctx.config.auth };
 
-    const report = await runAdapt({ ...ctx, config: stdio }, { analysers: [createTransportExposureAnalyser()], clock, model: unusedModel(), deadLetters: createMemoryDeadLetterSink() });
+    const report = await runAdapt({ ...ctx, config: stdio }, { settings, analysers: [createTransportExposureAnalyser(settings.analysers['transport-exposure'])], clock, model: unusedModel(), deadLetters: createMemoryDeadLetterSink() });
 
     expect(report.skipped).toEqual([{ analyser: 'transport-exposure', reason: 'does not apply' }]);
   });

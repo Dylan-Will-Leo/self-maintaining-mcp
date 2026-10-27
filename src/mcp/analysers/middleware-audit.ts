@@ -1,10 +1,11 @@
 import { type Evidence, findingId } from '../../shared/index.js';
+import type { AnalyserSettings } from '../adapt-settings.js';
 import type { Analyser } from '../analyser.js';
 import type { RuleFinding } from '../finding.js';
 import type { PermissionFile } from '../permission-file.js';
 import type { UsageEvent } from '../usage-event.js';
 
-export function createMiddlewareAuditAnalyser(): Analyser {
+export function createMiddlewareAuditAnalyser(settings: AnalyserSettings<'middleware-audit'>): Analyser {
   return {
     name: 'middleware-audit',
     category: 'security',
@@ -12,8 +13,8 @@ export function createMiddlewareAuditAnalyser(): Analyser {
     analyse: (ctx) => {
       const ungranted = ctx.events.filter((e) => e.outcome === 'ok' && !hasValidGrant(ctx.permissions, e));
       return Promise.resolve([
-        ...(ungranted.length > 0 ? [acceptedWithoutGrant(ungranted)] : []),
-        ...(ctx.config.rateLimit === undefined ? [noRateLimit()] : []),
+        ...(ungranted.length > 0 ? [acceptedWithoutGrant(ungranted, settings)] : []),
+        ...(ctx.config.rateLimit === undefined ? [noRateLimit(settings)] : []),
       ]);
     },
   };
@@ -28,7 +29,7 @@ export const hasValidGrant = (permissions: PermissionFile, event: UsageEvent): b
       (grant.scopes.includes('tools:*') || grant.scopes.includes(`tools:${event.tool}`)),
   );
 
-function acceptedWithoutGrant(events: readonly UsageEvent[]): RuleFinding {
+function acceptedWithoutGrant(events: readonly UsageEvent[], { noGrantUrgency, confidence }: AnalyserSettings<'middleware-audit'>): RuleFinding {
   const groups = new Map<string, { readonly userId: string; readonly tool: string; readonly timestamps: string[] }>();
   for (const { userId, tool, ts } of events) {
     const key = `${userId}\u0000${tool}`;
@@ -51,8 +52,8 @@ function acceptedWithoutGrant(events: readonly UsageEvent[]): RuleFinding {
     id: findingId('middleware-audit', target),
     analyser: 'middleware-audit',
     category: 'security',
-    urgency: 'critical',
-    confidence: 1,
+    urgency: noGrantUrgency,
+    confidence,
     target,
     title: `${events.length} calls were accepted with no valid grant`,
     evidence,
@@ -61,14 +62,14 @@ function acceptedWithoutGrant(events: readonly UsageEvent[]): RuleFinding {
   };
 }
 
-function noRateLimit(): RuleFinding {
+function noRateLimit({ noRateLimitUrgency, confidence }: AnalyserSettings<'middleware-audit'>): RuleFinding {
   const target = { kind: 'config', name: 'rateLimit' } as const;
   return {
     id: findingId('middleware-audit', target),
     analyser: 'middleware-audit',
     category: 'security',
-    urgency: 'high',
-    confidence: 1,
+    urgency: noRateLimitUrgency,
+    confidence,
     target,
     title: 'No rate limit is set',
     evidence: [{ source: 'config', ref: 'server.yaml rateLimit', detail: 'no per-user rate limit' }],

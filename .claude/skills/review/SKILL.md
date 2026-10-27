@@ -53,6 +53,7 @@ Review the current uncommitted changes (or a specific file if provided via `$ARG
   }
   ```
 - Configuration comes through one typed, validated config object, not scattered `process.env.X` reads.
+- **Tunable values live in `config/adapt.yaml`**, not in analyser code: thresholds, cut-offs, word and pattern lists, urgencies, confidences, and model and report limits. An analyser factory takes its section of `AdaptSettings` and has no defaults of its own. Flag a new tunable constant or default parameter in `src/mcp/analysers/`, `model.ts`, `model-step.ts` or `dead-letter.ts`. A new key in a security analyser's section needs a direction in the strictness table in `src/mcp/adapt-settings.ts`, or a server override can't set it.
 - Time comes from an injected clock (`now: () => Date`), never `Date.now()`/`new Date()` directly in logic. Staleness checks must be testable.
 - Filesystem and network access stay at the edges. Core logic is pure: input in, result out.
 

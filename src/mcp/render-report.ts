@@ -11,9 +11,11 @@ export function renderReport(report: AdaptReport): string {
   });
   const skipped = report.skipped.map((s) => `- \`${s.analyser}\`: ${escapeHtml(s.reason)}`);
   const deadLetters = report.deadLetters.map(renderDeadLetter);
+  const overrides = report.overrides.map((o) => `- \`${o.key}\`: \`${escapeHtml(o.defaultValue)}\` → \`${escapeHtml(o.value)}\``);
 
   return [
     [`# Adapt report: ${escapeHtml(report.server)}`, summary(report)].join('\n'),
+    ...(overrides.length === 0 ? [] : [['## Settings overrides', ...overrides].join('\n')]),
     ...(sections.length === 0 ? ['No findings.'] : sections),
     ...(skipped.length === 0 ? [] : [['## Skipped', ...skipped].join('\n')]),
     ...(deadLetters.length === 0 ? [] : [['## Dead letters', ...deadLetters].join('\n')]),

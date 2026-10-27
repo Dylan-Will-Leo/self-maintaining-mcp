@@ -55,6 +55,12 @@ describe('createModel', () => {
     expect(settingsOf(createModel(agentConfigWithEveryRole(), role))).toMatchObject({ model: `vendor/fake-${role}`, maxTokens });
   });
 
+  it('createModel_settingsGiven_overridesRoleDefaults', () => {
+    const settings = { timeoutMs: 5_000, maxRetries: 2, maxTokens: 500, temperature: 0.5 };
+
+    expect(settingsOf(createModel(anAgentConfig(), 'analyser', settings))).toMatchObject({ timeout: 5_000, maxTokens: 500, temperature: 0.5 });
+  });
+
   it.each<[ModelRole, string]>([
     ['orchestrator', 'ADAPT_MODEL_ORCHESTRATOR'],
     ['coder', 'ADAPT_MODEL_CODER'],

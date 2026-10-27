@@ -1,22 +1,19 @@
 import { canonicalJson, findingId } from '../../shared/index.js';
+import type { AnalyserSettings } from '../adapt-settings.js';
 import type { Analyser } from '../analyser.js';
 import type { RuleFinding } from '../finding.js';
 import { CHAINING_PATTERNS_PROMPT } from '../prompts/chaining-patterns.js';
 import type { Signals } from '../signals.js';
 import { listPhrase } from './list-phrase.js';
 
-export type ChainingPatternsThresholds = {
-  readonly chainRate?: number;
-  readonly minSessions?: number;
-};
-
 const CHAIN_LENGTH = 3;
-const MIN_MODEL_SESSIONS = 2;
 const SEPARATOR = ' → ';
 
 type ChainCount = { readonly tools: readonly string[]; readonly sessions: number; readonly meanStart: number };
 
-export function createChainingPatternsAnalyser({ chainRate = 0.4, minSessions = 10 }: ChainingPatternsThresholds = {}): Analyser {
+export function createChainingPatternsAnalyser(settings: AnalyserSettings<'chaining-patterns'>): Analyser {
+  const { chainRate, minSessions, minModelSessions } = settings;
+  const modelChains = (signals: Signals): ChainCount[] => chainCounts(signals).filter(({ sessions }) => sessions >= minModelSessions);
   return {
     name: 'chaining-patterns',
     category: 'optimisation',
@@ -25,7 +22,7 @@ export function createChainingPatternsAnalyser({ chainRate = 0.4, minSessions = 
       const totalSessions = signals.sessions.size;
       const findings = mostCommonPerToolSet(chainCounts(signals).filter(({ tools }) => new Set(tools).size === CHAIN_LENGTH))
         .filter(({ sessions }) => sessions >= minSessions && sessions / totalSessions >= chainRate)
-        .map((chain) => toFinding(chain, totalSessions, chainRate));
+        .map((chain) => toFinding(chain, totalSessions, settings));
       return Promise.resolve(findings);
     },
     modelStep: {
@@ -82,17 +79,15 @@ function mostCommonPerToolSet(chains: readonly ChainCount[]): ChainCount[] {
   });
 }
 
-const modelChains = (signals: Signals): ChainCount[] => chainCounts(signals).filter(({ sessions }) => sessions >= MIN_MODEL_SESSIONS);
-
-function toFinding({ tools, sessions }: ChainCount, totalSessions: number, chainRate: number): RuleFinding {
+function toFinding({ tools, sessions }: ChainCount, totalSessions: number, { chainRate, urgency, confidence }: AnalyserSettings<'chaining-patterns'>): RuleFinding {
   const name = tools.join(SEPARATOR);
   const target = { kind: 'server', name } as const;
   return {
     id: findingId('chaining-patterns', target),
     analyser: 'chaining-patterns',
     category: 'optimisation',
-    urgency: 'medium',
-    confidence: 0.8,
+    urgency,
+    confidence,
     target,
     title: `${name} runs in ${sessions} of ${totalSessions} sessions`,
     evidence: [

@@ -21,6 +21,16 @@ export {
   ModelFindingsSchema,
   type Urgency,
 } from '../shared/index.js';
+export {
+  type AdaptSettings,
+  AdaptSettingsSchema,
+  type AnalyserSettings,
+  parseAdaptSettings,
+  type PatternRule,
+  SECURITY_SETTINGS,
+  type SettingsOverride,
+  SettingsOverrideSchema,
+} from './adapt-settings.js';
 export { analyserPrompt, type AnalyserPrompt, type AnalyserPromptMode, type AnalyserPromptSpec } from './prompts/shared.js';
 export { type AdaptReport, AdaptReportSchema, type ReportDeadLetter } from './adapt-report.js';
 export type { Analyser, AnalyserDeps, ModelStep } from './analyser.js';

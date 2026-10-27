@@ -6,8 +6,6 @@ import type { Finding, RuleFinding } from './finding.js';
 import { RULE_FINDINGS_KEY } from './prompts/shared.js';
 import type { Signals } from './signals.js';
 
-const MODEL_CONFIDENCE = 0.7;
-
 export type ModelStepOutcome = { readonly findings: readonly Finding[] } | { readonly failure: ModelStepFailure };
 
 export type ModelStepRun = {
@@ -18,13 +16,13 @@ export type ModelStepRun = {
   readonly ruleFindings: readonly RuleFinding[];
 };
 
-export async function runModelStep(run: ModelStepRun, model: BaseChatModel): Promise<ModelStepOutcome> {
+export async function runModelStep(run: ModelStepRun, model: BaseChatModel, confidence: number): Promise<ModelStepOutcome> {
   const { analyser, step, ctx, signals, ruleFindings } = run;
   try {
     const targets = step.targets(ctx, signals);
     const messages = await step.prompt.template.formatMessages(promptInput(step.input(ctx, signals, ruleFindings), ruleFindings));
     const result = await requestModelFindings({ name: analyser.name, messages, check: (findings) => check(findings, targets, ctx) }, model);
-    return 'failure' in result ? result : { findings: result.findings.map((f) => toFinding(analyser, step, f)) };
+    return 'failure' in result ? result : { findings: result.findings.map((f) => toFinding(analyser, step, f, confidence)) };
   } catch (error) {
     return { failure: { reason: errorReason(error), attempts: 0 } };
   }
@@ -52,7 +50,7 @@ function isSourceLine(ref: string, ctx: AdaptContext): boolean {
   return line === undefined || (line >= 1 && line <= file.content.split('\n').length);
 }
 
-function toFinding(analyser: Analyser, step: ModelStep, finding: ModelFinding): Finding {
+function toFinding(analyser: Analyser, step: ModelStep, finding: ModelFinding, confidence: number): Finding {
   const target = { kind: step.targetKind, name: finding.target };
   return {
     id: findingId(analyser.name, target, 'model'),
@@ -60,7 +58,7 @@ function toFinding(analyser: Analyser, step: ModelStep, finding: ModelFinding): 
     category: analyser.category,
     method: 'model',
     urgency: finding.urgency,
-    confidence: MODEL_CONFIDENCE,
+    confidence,
     target,
     title: finding.title,
     evidence: step.evidenceDetail === undefined ? finding.evidence : finding.evidence.map((e) => ({ ...e, detail: step.evidenceDetail?.(e.detail) ?? e.detail })),

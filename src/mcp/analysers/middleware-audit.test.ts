@@ -1,15 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { unusedModel } from '../../../test/fake-model.js';
-import { loadAdaptContextFixture } from '../../../test/fixtures.js';
+import { loadAdaptContextFixture, loadAdaptSettingsFixture } from '../../../test/fixtures.js';
 import { type AdaptContext, computeSignals, findingId, type UsageEvent } from '../index.js';
 import { grantCovers, isGrantExpired, type PermissionFile } from '../permission-file.js';
 import { createMiddlewareAuditAnalyser, hasValidGrant } from './middleware-audit.js';
+
+const settings = await loadAdaptSettingsFixture();
 
 const clock = () => new Date('2026-10-01T00:00:00.000Z');
 
 const contextWithConfig = (config: string) => loadAdaptContextFixture({ mcp: 'healthy', config, logs: 'healthy' });
 
-const analyse = (ctx: AdaptContext) => createMiddlewareAuditAnalyser().analyse(ctx, computeSignals(ctx.events), { clock, model: unusedModel() });
+const analyse = (ctx: AdaptContext) => createMiddlewareAuditAnalyser(settings.analysers['middleware-audit']).analyse(ctx, computeSignals(ctx.events), { clock, model: unusedModel() });
 
 const CONFIG_FIXTURES = ['healthy', 'expired-grant', 'wildcard-grant', 'unused-grant', 'weak-api-keys', 'exposed-transport', 'no-rate-limit'];
 

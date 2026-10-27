@@ -16,6 +16,7 @@ plans/OVERVIEW.md          # goal, areas, glossary
 plans/<AREA>/OVERVIEW.md   # API, MCP, CODE-FACTORY, PIPELINE: scope, types, contracts
 tickets/<area>/ticket-<slug>.md          # open tickets
 tickets/archive/<area>/ticket-<slug>.md  # done tickets: the log of past work
+config/adapt.yaml          # adapt settings: every tunable analyser, model and report value
 fixtures/                  # dummy MCP servers, API specs, logs, recorded LLM responses
 src/<area>/                # code, tests next to source as <file>.test.ts
 .claude/skills/            # project skills, see below
@@ -59,7 +60,7 @@ Use the project skill for the task instead of improvising. Each skill holds the 
 | Regenerate log fixtures | `npm run fixtures:logs` |
 | Regenerate report fixtures | `npm run fixtures:reports` |
 
-CI (`.github/workflows/ci.yml`) runs these on Ubuntu, Windows and macOS for every PR and push to `main`. The `ci` job is the required check.
+CI (`.github/workflows/ci.yml`) runs these on Ubuntu, Windows and macOS for PRs into `main` and pushes to `main`. PRs into an epic don't run CI. The repo has no branch protection, so a red `ci` job doesn't block a merge: check it before merging.
 
 ## Rules that must not slip
 
@@ -95,5 +96,5 @@ main
 - Sub-feature PRs target the epic branch and are squash-merged: one commit per sub-feature.
 - The epic PR targets `main` and uses a merge commit, not a squash, so `main` keeps one commit per sub-feature.
 - Merge `main` into the epic at least weekly, and before opening the epic PR. Don't rebase an epic others branch from.
-- Every merge into the epic leaves it green. CI runs on every PR, whatever its target branch.
+- Every merge into the epic leaves it green. CI doesn't run on PRs into an epic, so run lint, typecheck, build and tests locally before each sub-feature commit. The epic PR into `main` runs the full CI.
 - Keep epics short. If an epic outlives a few weeks, ship finished sub-features to `main` behind a config flag instead.

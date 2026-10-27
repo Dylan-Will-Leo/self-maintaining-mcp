@@ -15,10 +15,12 @@ import {
   type AdaptContext,
   type AdaptReport,
   AdaptReportSchema,
+  type AdaptSettings,
   type AnalyserName,
   createMemoryDeadLetterSink,
   defaultAnalysers,
   parseAdaptInput,
+  parseAdaptSettings,
   parseUsageLog,
   type PermissionFile,
   PermissionFileSchema,
@@ -32,6 +34,7 @@ import {
 } from '../src/mcp/index.js';
 
 const FIXTURES_DIR = fileURLToPath(new URL('../fixtures/', import.meta.url));
+const ADAPT_SETTINGS_PATH = fileURLToPath(new URL('../config/adapt.yaml', import.meta.url));
 
 const fixturePath = (relativePath: string) => `${FIXTURES_DIR}${relativePath}`;
 
@@ -53,6 +56,15 @@ export async function loadConfigFixture(name: string): Promise<ConfigFixture> {
     loadYaml(ToolSnapshotSchema, `config/${name}/tool-snapshot.yaml`),
   ]);
   return { config, permissions, toolSnapshot };
+}
+
+export const readAdaptSettingsDefaults = (): Promise<string> => readFile(ADAPT_SETTINGS_PATH, 'utf8');
+
+let adaptSettings: Promise<AdaptSettings> | undefined;
+
+export function loadAdaptSettingsFixture(): Promise<AdaptSettings> {
+  adaptSettings ??= readAdaptSettingsDefaults().then((defaults) => parseAdaptSettings(defaults));
+  return adaptSettings;
 }
 
 export async function loadUsageLogFixture(name: string): Promise<UsageEvent[]> {
@@ -180,7 +192,8 @@ export const reportFixturePath = (name: ReportFixture): string => fixturePath(`r
 
 export async function runAdaptOnReportFixture(name: ReportFixture): Promise<AdaptReport> {
   const ctx = await loadAdaptContextFixture({ mcp: name, config: 'healthy', logs: 'healthy' });
-  return runAdapt(ctx, { analysers: defaultAnalysers(), clock: REPORT_CLOCK, model: createFakeModel(), deadLetters: createMemoryDeadLetterSink() });
+  const settings = await loadAdaptSettingsFixture();
+  return runAdapt(ctx, { analysers: defaultAnalysers(settings), settings, clock: REPORT_CLOCK, model: createFakeModel(), deadLetters: createMemoryDeadLetterSink() });
 }
 
 export async function loadReportFixture(name: ReportFixture): Promise<AdaptReport> {

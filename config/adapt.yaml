@@ -1,0 +1,133 @@
+# Adapt agent settings: every tunable value of every analyser, the model and the report.
+# Owned by whoever runs the adapt agent. Never edited by the code factory or a model.
+#
+# A server's adapt.yaml override, kept outside the server's repo, may:
+# - change any value of an optimisation analyser, or switch it off with enabled: false
+# - only make a security analyser stricter: lower the thresholds marked "only lowers",
+#   raise its urgencies and confidences, and add to the lists marked "only grows"
+# It may not touch the patterns marked "defaults only", or the model and report sections.
+# Every overridden value is listed in the report under "Settings overrides".
+
+analysers:
+  unused-tools:
+    minWindowDays: 7
+    confidentWindowDays: 28      # shorter windows give shortWindowConfidence
+    urgency: low
+    confidence: 0.9
+    shortWindowConfidence: 0.6
+  overused-tools:
+    minCalls: 50
+    share: 0.75
+    repeatRate: 0.2
+    urgency: medium
+    confidence: 0.8
+  tool-naming: {}
+  tool-schema:
+    readVerbs: [get_, list_, search_, find_, fetch_]
+    urgency: low
+    confidence: 0.9
+  tool-overlap: {}
+  tool-confusion:
+    minSessions: 5
+    confusedRate: 0.1
+    highToolErrorRate: 0.5       # above this, highToolErrorUrgency
+    urgency: medium
+    highToolErrorUrgency: high
+    confidence: 0.8
+  tool-performance:
+    minCalls: 20
+    p95Ms: 2000
+    failureRate: 0.05
+    highFailureRate: 0.5         # above this, highFailureUrgency
+    urgency: medium
+    highFailureUrgency: high
+    confidence: 0.9
+  context-footprint:
+    maxToolBytes: 2000
+    maxToolListBytes: 8000
+    maxOutputBytes: 10000
+    minCalls: 20
+    urgency: medium
+    confidence: 0.9
+  chaining-patterns:
+    chainRate: 0.4
+    minSessions: 10
+    minModelSessions: 2          # chains sent to the model step
+    urgency: medium
+    confidence: 0.8
+  missing-tools: {}
+  expired-permissions:
+    urgency: medium
+    confidence: 1
+  dangerous-permissions:
+    wildcardUrgency: high
+    onlyReadsUrgency: medium
+    confidence: 1
+  unused-permissions:
+    minWindowDays: 7             # only lowers
+    unusedUrgency: medium
+    unusedConfidence: 0.9
+    missingToolUrgency: low
+    missingToolConfidence: 1
+  middleware-audit:
+    noGrantUrgency: critical
+    noRateLimitUrgency: high
+    confidence: 1
+  api-keys:
+    maxKeyAgeDays: 365           # only lowers
+    keysInQueryUrgency: high
+    keyAgeUrgency: medium
+    confidence: 1
+  rug-pull:
+    newToolUrgency: high
+    changedToolUrgency: critical
+    confidence: 1
+  prompt-injection:
+    rules:                       # defaults only
+      - label: hidden character
+        pattern: '[​-‏‪-‮⁠-⁤⁦-⁩﻿\u{E0000}-\u{E007F}]'
+        flags: u
+      - { label: tag block, pattern: '<([A-Za-z][\w-]*)>[\s\S]*?<\/\1>' }
+      - { label: ignore previous, pattern: '\bignore (?:all )?previous\b', flags: i }
+      - { label: secret path, pattern: '~\/\.ssh|\bid_rsa\b|\.env\b|\bcredentials\b', flags: i }
+      - { label: hides from the user, pattern: "\\b(?:do not|don't|dont) (?:tell|mention)\\b", flags: i }
+    urgency: critical
+    confidence: 0.9
+  transport-exposure:
+    allInterfaces: ['0.0.0.0', '::']   # only grows
+    urgency: high
+    confidence: 1
+  secret-exposure:
+    minSecretLength: 16          # only lowers
+    secretNames: [key, secret, token, password]   # only grows
+    keyShapes:                   # only grows
+      - { prefix: sk_live_, label: an sk_live_ key }
+      - { prefix: sk-, label: an sk- key }
+      - { prefix: ghp_, label: a ghp_ key }
+      - { prefix: AKIA, label: an AKIA key }
+    urgency: critical
+    confidence: 0.9
+  usage-anomaly:
+    spikeFactor: 10              # only lowers
+    minSpikeCalls: 50            # only lowers
+    urgency: high
+    confidence: 0.9
+  input-injection:
+    sinks:                       # defaults only. The file path sink depends on the argument, so it stays in code
+      - label: shell command
+        pattern: '^\s*(?:tar|zip|unzip|gzip|rm|cp|mv|cat|ls|curl|wget|sh|bash|git|node|python3?|echo|find|grep|sed|awk|chmod|chown|mkdir|touch|psql|mysql)\b|\||&&|;'
+      - { label: SQL query, pattern: '\b(?:SELECT|INSERT|UPDATE|DELETE)\b' }
+      - { label: URL, pattern: 'https?:\/\/' }
+    urgency: critical
+    confidence: 0.8
+
+model:
+  timeoutMs: 30000
+  maxRetries: 2
+  maxTokens: 1000
+  temperature: 0
+  findingConfidence: 0.7         # model findings rank below rule findings at the same urgency
+
+report:
+  deadLetterOutputChars: 4000
+  quotedSpanChars: 80            # longest quote of a tool description in evidence

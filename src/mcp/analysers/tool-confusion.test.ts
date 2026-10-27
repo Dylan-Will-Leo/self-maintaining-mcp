@@ -1,15 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { createFakeModel, unusedModel } from '../../../test/fake-model.js';
-import { loadAdaptContextFixture, loadLlmFixture } from '../../../test/fixtures.js';
-import { type AdaptContext, computeSignals, createMemoryDeadLetterSink, findingId, runAdapt, type UsageEvent } from '../index.js';
-import { createToolConfusionAnalyser, type ToolConfusionThresholds } from './tool-confusion.js';
+import { loadAdaptContextFixture, loadLlmFixture, loadAdaptSettingsFixture } from '../../../test/fixtures.js';
+import { type AdaptContext, type AnalyserSettings, computeSignals, createMemoryDeadLetterSink, findingId, runAdapt, type UsageEvent } from '../index.js';
+import { createToolConfusionAnalyser } from './tool-confusion.js';
+
+const settings = await loadAdaptSettingsFixture();
 
 const clock = () => new Date('2026-10-01T00:00:00.000Z');
 
 const contextWithLogs = (logs: string) => loadAdaptContextFixture({ mcp: 'healthy', config: 'healthy', logs });
 
-const analyse = (ctx: AdaptContext, thresholds?: ToolConfusionThresholds) =>
-  createToolConfusionAnalyser(thresholds).analyse(ctx, computeSignals(ctx.events), { clock, model: unusedModel() });
+const analyse = (ctx: AdaptContext, thresholds?: Partial<AnalyserSettings<'tool-confusion'>>) =>
+  createToolConfusionAnalyser({ ...settings.analysers['tool-confusion'], ...thresholds }).analyse(ctx, computeSignals(ctx.events), { clock, model: unusedModel() });
 
 const anEvent = (overrides: Partial<UsageEvent> = {}): UsageEvent => ({
   ts: '2026-09-10T10:00:00.000Z',
@@ -85,7 +87,7 @@ describe('tool-confusion', () => {
     ]);
   });
 
-  it.each<[string, ToolConfusionThresholds, number]>([
+  it.each<[string, Partial<AnalyserSettings<'tool-confusion'>>, number]>([
     ['MinSessions', { minSessions: 35 }, 0],
     ['ConfusedRateAbove', { confusedRate: 0.3 }, 0],
     ['ConfusedRateBelow', { confusedRate: 0.29 }, 1],
@@ -98,7 +100,7 @@ describe('tool-confusion model step', () => {
   async function run(ctx: AdaptContext, response?: unknown) {
     const model = createFakeModel(response === undefined ? {} : { 'tool-confusion': response });
     const deadLetters = createMemoryDeadLetterSink();
-    const report = await runAdapt(ctx, { analysers: [createToolConfusionAnalyser()], clock, model, deadLetters });
+    const report = await runAdapt(ctx, { settings, analysers: [createToolConfusionAnalyser(settings.analysers['tool-confusion'])], clock, model, deadLetters });
     const prompt = model.callsFor('tool-confusion')[0]?.messages.map((m) => m.text).join('\n') ?? '';
     return { report, deadLetters: deadLetters.deadLetters, prompt };
   }

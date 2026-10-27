@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createFakeModel } from '../../test/fake-model.js';
-import { type AdaptContextFixture, loadAdaptContextFixture, loadLlmFixture, type LlmFixtureKind } from '../../test/fixtures.js';
+import { type AdaptContextFixture, loadAdaptContextFixture, loadLlmFixture, type LlmFixtureKind, loadAdaptSettingsFixture } from '../../test/fixtures.js';
 import {
   type AdaptReport,
   type AnalyserName,
@@ -11,20 +11,22 @@ import {
   runAdapt,
 } from './index.js';
 
+const settings = await loadAdaptSettingsFixture();
+
 const clock = () => new Date('2026-10-01T00:00:00Z');
 
 type Responses = Partial<Record<AnalyserName, LlmFixtureKind>>;
 
 async function run(fixture: AdaptContextFixture, responses: Responses = {}) {
   const loaded = await Promise.all(
-    defaultAnalysers().flatMap(({ name }) => {
+    defaultAnalysers(settings).flatMap(({ name }) => {
       const kind = responses[name];
       return kind === undefined ? [] : [loadLlmFixture(name, kind).then((response) => [name, response] as const)];
     }),
   );
   const model = createFakeModel(Object.fromEntries(loaded));
   const deadLetters = createMemoryDeadLetterSink();
-  const report = await runAdapt(await loadAdaptContextFixture(fixture), { analysers: defaultAnalysers(), clock, model, deadLetters });
+  const report = await runAdapt(await loadAdaptContextFixture(fixture), { settings, analysers: defaultAnalysers(settings), clock, model, deadLetters });
   return { report, model, deadLetters: deadLetters.deadLetters };
 }
 
@@ -51,7 +53,7 @@ const PROBLEM_ROWS: Readonly<Partial<Record<AnalyserName, Row>>> = {
 const validFor = (name: AnalyserName): Responses =>
   Object.fromEntries((PROBLEM_ROWS[name]?.valid ?? [name]).map((analyser) => [analyser, 'valid']));
 
-const MODEL_STEP_ANALYSERS = defaultAnalysers()
+const MODEL_STEP_ANALYSERS = defaultAnalysers(settings)
   .filter((a) => a.modelStep !== undefined)
   .map((a) => a.name);
 
@@ -232,7 +234,7 @@ describe('runAdapt end to end', () => {
   it('runAdapt_withSource_noNonSecurityPromptContainsSource', async () => {
     const { model } = await run({ ...healthy, mcp: 'injectable-tool', withSource: true });
 
-    const security = new Set<string>(defaultAnalysers().filter((a) => a.category === 'security').map((a) => a.name));
+    const security = new Set<string>(defaultAnalysers(settings).filter((a) => a.category === 'security').map((a) => a.name));
     const nonSecurityPrompts = model.calls.filter((c) => !security.has(c.name)).map((c) => c.messages.map((m) => m.text).join('\n'));
     expect(nonSecurityPrompts.length).toBeGreaterThan(0);
     for (const prompt of nonSecurityPrompts) {

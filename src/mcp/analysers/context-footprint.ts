@@ -1,21 +1,13 @@
 import type { Tool } from '@modelcontextprotocol/sdk/types.js';
 import { canonicalJson, type Evidence, findingId } from '../../shared/index.js';
+import type { AnalyserSettings } from '../adapt-settings.js';
 import type { Analyser } from '../analyser.js';
 import type { RuleFinding } from '../finding.js';
 
-export type ContextFootprintThresholds = {
-  readonly maxToolBytes?: number;
-  readonly maxToolListBytes?: number;
-  readonly maxOutputBytes?: number;
-  readonly minCalls?: number;
-};
-
-export function createContextFootprintAnalyser({
-  maxToolBytes = 2000,
-  maxToolListBytes = 8000,
-  maxOutputBytes = 10000,
-  minCalls = 20,
-}: ContextFootprintThresholds = {}): Analyser {
+export function createContextFootprintAnalyser(settings: AnalyserSettings<'context-footprint'>): Analyser {
+  const { maxToolBytes, maxToolListBytes, maxOutputBytes, minCalls } = settings;
+  const finding = (target: RuleFinding['target'], title: string, evidence: readonly Evidence[], suggestions: readonly string[]) =>
+    toFinding(settings, target, title, evidence, suggestions);
   return {
     name: 'context-footprint',
     category: 'optimisation',
@@ -64,13 +56,19 @@ export function createContextFootprintAnalyser({
   };
 }
 
-function finding(target: RuleFinding['target'], title: string, evidence: readonly Evidence[], suggestions: readonly string[]): RuleFinding {
+function toFinding(
+  { urgency, confidence }: AnalyserSettings<'context-footprint'>,
+  target: RuleFinding['target'],
+  title: string,
+  evidence: readonly Evidence[],
+  suggestions: readonly string[],
+): RuleFinding {
   return {
     id: findingId('context-footprint', target),
     analyser: 'context-footprint',
     category: 'optimisation',
-    urgency: 'medium',
-    confidence: 0.9,
+    urgency,
+    confidence,
     target,
     title,
     evidence,

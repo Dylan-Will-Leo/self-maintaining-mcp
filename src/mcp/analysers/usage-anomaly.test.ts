@@ -1,17 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import { createFakeModel } from '../../../test/fake-model.js';
-import { loadAdaptContextFixture, loadLlmFixture } from '../../../test/fixtures.js';
-import { type AdaptContext, createMemoryDeadLetterSink, type Finding, findingId, runAdapt, type UsageEvent } from '../index.js';
-import { createUsageAnomalyAnalyser, type UsageAnomalyThresholds } from './usage-anomaly.js';
+import { loadAdaptContextFixture, loadLlmFixture, loadAdaptSettingsFixture } from '../../../test/fixtures.js';
+import { type AdaptContext, type AnalyserSettings, createMemoryDeadLetterSink, type Finding, findingId, runAdapt, type UsageEvent } from '../index.js';
+import { createUsageAnomalyAnalyser } from './usage-anomaly.js';
+
+const settings = await loadAdaptSettingsFixture();
 
 const clock = () => new Date('2026-10-01T00:00:00.000Z');
 
 const contextWithLogs = (logs: string) => loadAdaptContextFixture({ mcp: 'healthy', config: 'healthy', logs });
 
-async function run(ctx: AdaptContext, response?: unknown, thresholds?: UsageAnomalyThresholds) {
+async function run(ctx: AdaptContext, response?: unknown, thresholds?: Partial<AnalyserSettings<'usage-anomaly'>>) {
   const model = createFakeModel(response === undefined ? {} : { 'usage-anomaly': response });
   const deadLetters = createMemoryDeadLetterSink();
-  const report = await runAdapt(ctx, { analysers: [createUsageAnomalyAnalyser(thresholds)], clock, model, deadLetters });
+  const report = await runAdapt(ctx, { settings, analysers: [createUsageAnomalyAnalyser({ ...settings.analysers['usage-anomaly'], ...thresholds })], clock, model, deadLetters });
   const prompt = model.callsFor('usage-anomaly')[0]?.messages.map((m) => m.text).join('\n') ?? '';
   return { report, deadLetters: deadLetters.deadLetters, prompt };
 }
@@ -64,7 +66,7 @@ describe('usage-anomaly', () => {
     },
   );
 
-  it.each<[string, UsageAnomalyThresholds, readonly string[]]>([
+  it.each<[string, Partial<AnalyserSettings<'usage-anomaly'>>, readonly string[]]>([
     ['Defaults', {}, ['support-bot']],
     ['SpikeFactorAboveTheSpike', { spikeFactor: 51 }, []],
     ['SpikeFactorAtTheSpike', { spikeFactor: 50 }, ['support-bot']],
