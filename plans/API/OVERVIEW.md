@@ -72,7 +72,7 @@ The API area watches the APIs our MCP servers wrap. The company hiring us owns t
 
 ## Shared with MCP
 
-Both areas emit the same findings, so the finding types and the orchestration parts that don't depend on the inputs move out of `src/mcp/` into `src/shared/`, imported through `src/shared/index.ts`:
+Both areas emit the same findings, so the finding types and the orchestration parts that don't depend on the inputs move out of `src/mcp/` into `src/shared/`, imported through `src/shared/index.ts`. `CODE-FACTORY` ticket 01 does the move. API phase 1 widens the finding and adds merge, dedupe and rank:
 
 - `Finding`, `Evidence`, `Urgency`, `FindingCategory` and their schemas, `findingId`, canonical JSON, `Clock`.
 - The model step and the dead letter queue from `MCP` phase 3.
@@ -368,7 +368,7 @@ Renders a spec report as Markdown, findings grouped by urgency, in the same form
 
 ## Fixtures
 
-Each analyser needs one problem fixture and must stay silent on `api/v1` diffed with itself. Every `v2-*` spec is a copy of `v1` with one change. Collector tests never touch the network: probes get a fake `fetch` that serves a fixture API.
+Each analyser needs one problem fixture and must stay silent on `api/v1` diffed with itself. Every `v2-*` spec is a copy of `v1` with one change, stated in its `CHANGE.md`. Collector tests never touch the network: probes get a fake `fetch` that serves a fixture API.
 
 ```
 fixtures/
@@ -380,13 +380,13 @@ fixtures/
   api/v2-required-field/         # createRefund body requires reason
   api/v2-removed-response-field/ # customer removed from getOrder 200
   api/v2-changed-type/           # totalCents integer to number
-  api/v2-enum-changes/           # status: refunded removed, cancelled added
+  api/v2-enum-changes/           # Order.status: refunded removed, cancelled added
   api/v2-auth-changed/           # getOrder needs OAuth
-  api/v2-deprecated-endpoint/    # listOrders deprecated, x-sunset in 20 days
+  api/v2-deprecated-endpoint/    # listOrders deprecated, x-sunset 2026-11-15
   api/v2-renamed-operation/      # listOrders renamed searchOrders, same path
   api/v2-added-endpoint/         # cancelOrder added
   api/v2-new-field/              # optional currency filter on listOrders
-  api/v2-unbound-change/         # breaking change on an operation no tool binds
+  api/v2-unbound-change/         # deleteOrder needs a reason, and its own api-bindings.yaml leaves delete_order unbound
   api/v2-changelog-only/         # spec unchanged except info.version, changelog.md lowers the rate limit
   api/invalid/                   # broken $ref, duplicate operationId, Swagger 2.0
   gateway/healthy.jsonl          # a day of access logs for api/v1 traffic, probe traffic included
@@ -408,12 +408,19 @@ Phase 0 builds the collectors, as epic `epic/api-phase-0`. Phase 1 builds the sp
 3. Build the fake API that serves `api/v1` recorded responses to probe tests — [ticket](../../tickets/archive/api/ticket-03-fake-api.md).
 4. Build the collectors — tickets: [`spec-source`](../../tickets/archive/api/ticket-04-spec-source-collector.md), [response shapes](../../tickets/archive/api/ticket-05-response-shape.md), [`sandbox-probe`](../../tickets/archive/api/ticket-06-sandbox-probe-collector.md), [`production-probe`](../../tickets/archive/api/ticket-07-production-probe-collector.md), [`gateway-logs`](../../tickets/archive/api/ticket-08-gateway-logs-collector.md).
 5. Build `runCollectors` and check phase 0 end to end — every collector writes valid observations for `api/v1`, no probe exceeds its budget or sends an untagged request, and no observation holds a response value — [ticket](../../tickets/archive/api/ticket-09-run-collectors.md). Done: the collectors table matches what was built.
-6. Phase 1: move the shared finding types to `src/shared/`, add tool bindings and the problem `api/v2-*` fixtures, and build `runSpecAgent`, `SpecDelta`, `renderSpecReport` and the phase 1 analysers — `v1` against itself yields zero findings and each phase 1 fixture yields exactly its findings.
+6. Phase 1, as epic `epic/api-phase-1`, created from `main` once `epic/code-factory-phase-0` has moved the shared code there — `v1` against itself yields zero findings and each phase 1 fixture yields exactly its findings:
+   1. Widen the shared finding for API and share merge, dedupe and rank — [ticket](../../tickets/api/ticket-10-shared-findings-for-api.md).
+   2. Add tool bindings and the problem `api/v2-*` fixtures — tickets: [tool bindings](../../tickets/api/ticket-11-tool-bindings.md), [fixtures](../../tickets/api/ticket-12-spec-problem-fixtures.md).
+   3. Build `SpecDelta` — tickets: [operations](../../tickets/api/ticket-13-spec-delta-operations.md), [schema changes](../../tickets/api/ticket-14-spec-delta-schemas.md).
+   4. Build [`runSpecAgent`](../../tickets/api/ticket-15-run-spec-agent.md) and [`renderSpecReport`](../../tickets/api/ticket-16-render-spec-report.md).
+   5. Build the phase 1 analysers — tickets: [`removed-operations`](../../tickets/api/ticket-17-removed-operations-analyser.md), [`breaking-requests`](../../tickets/api/ticket-18-breaking-requests-analyser.md), [`breaking-responses`](../../tickets/api/ticket-19-breaking-responses-analyser.md), [`auth-changes`](../../tickets/api/ticket-20-auth-changes-analyser.md), [`deprecated-operations`](../../tickets/api/ticket-21-deprecated-operations-analyser.md), [`renamed-operations`](../../tickets/api/ticket-22-renamed-operations-analyser.md), [`new-operations` and `new-fields`](../../tickets/api/ticket-23-coverage-analysers.md).
+   6. Check phase 1 end to end — [ticket](../../tickets/api/ticket-24-phase-1-acceptance.md).
 7. Phase 2: add `ObservationSignals`, the observation analysers, `changelog-review` and the model steps, reusing the shared model step — `api/v1` with `gateway/healthy` yields zero findings, and a failed model step is dead-lettered and its rule findings stay.
 
 ## Open questions
 
-- Is `src/shared/` the right home for the finding types, given `CLAUDE.md` allows imports only through an area's public entry point? Or does `API` import them from `src/mcp/index.ts`? — decide before phase 1.
+- Should `breaking-responses` report a response field that's no longer required? Tools reading it may get nothing, but the plan only counts removals and type changes. — decide with the first company spec that does it.
+- Phase 1 thresholds (`sunsetWithinDays`, confidences) are analyser options with defaults. Do they move to a central settings file, as `config/adapt.yaml` does for `MCP`? — decide in phase 2.
 - `templates/github/collect-spec.yml` runs `npx self-maintaining-mcp`, which needs the package published. Publish to npm, or ship a GitHub Action? — decide with the first company.
 - Should `ResponseShape` model unions? Array items whose types conflict, such as a string and an object, keep the first item's shape. — decide with `spec-drift` in phase 2.
 - Objects used as maps, whose keys are ids or customer data, put those keys in the shape. Should `shapeOf` collapse id-like keys, as `gateway-logs` does for paths? — decide before the first company's sandbox probe.
