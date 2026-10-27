@@ -1,6 +1,6 @@
 # Memory store and first agent skills
 
-Branch: `feature/code-factory--memory-store`, from `epic/code-factory`. Ticket 5 of 17. Depends on [shared code](../archive/code-factory/ticket-01-shared-code.md).
+Branch: `feature/code-factory--memory-store`, from `epic/code-factory`. Ticket 5 of 17. Depends on [shared code](ticket-01-shared-code.md).
 
 ## What is the problem we are trying to solve?
 
@@ -24,16 +24,16 @@ Add the `memory/` folder with the first agents' skills, and a store that loads o
 - `SKILL.md` holds the agent's role, rules, the tools it may use and its budget. The reviewer's skill says to check the target repo's `CLAUDE.md` or `AGENTS.md` and lint config, not our `.claude/skills/review`.
 - `src/code-factory/memory-store.ts` exports `createFileMemoryStore(root)`, implementing `MemoryStore`:
   - `load(agent, server, analyser?)` returns the agent's `SKILL.md`, the analyser skill if there is one, the lessons and their versions.
-  - It returns `server: []` until [server memory](ticket-15-server-memory.md).
+  - It returns `server: []` until [server memory](../../code-factory/ticket-15-server-memory.md).
   - It throws `InvalidMemoryFile` naming the file and the zod path.
 - Reading only: nothing in the code factory writes `memory/` except the learning loop's PR.
 
 ## Definition of done
 
-- [ ] Tests written first (TDD) and passing
-- [ ] Every file under `memory/agents/` parses (`it.each` over the folder)
-- [ ] `load('tool-design', 'orders', 'tool-schema')` returns its skill, the `tool-schema` playbook, empty lessons and every version
-- [ ] `load` for an analyser with no playbook returns no analyser skill and doesn't throw
-- [ ] A file with bad frontmatter throws `InvalidMemoryFile`
-- [ ] Typecheck, lint and tests pass
-- [ ] The memory layout in `plans/CODE-FACTORY/OVERVIEW.md` matches what was built
+- [x] Tests written first (TDD) and passing
+- [x] Every file under `memory/agents/` parses (`it.each` over the folder)
+- [x] `load('tool-design', 'orders', 'tool-schema')` returns its skill, the `tool-schema` playbook, empty lessons and every version
+- [x] `load` for an analyser with no playbook returns no analyser skill and doesn't throw
+- [x] A file with bad frontmatter throws `InvalidMemoryFile`
+- [x] Typecheck, lint and tests pass
+- [x] The memory layout in `plans/CODE-FACTORY/OVERVIEW.md` matches what was built
