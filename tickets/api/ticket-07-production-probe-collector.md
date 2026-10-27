@@ -1,6 +1,6 @@
 # `production-probe` collector
 
-Branch: `feature/api-phase-0--production-probe`, from `epic/api-phase-0`. Phase 0, ticket 7 of 9. Depends on [sandbox probe](ticket-06-sandbox-probe-collector.md).
+Branch: `feature/api-phase-0--production-probe`, from `epic/api-phase-0`. Phase 0, ticket 7 of 9. Depends on [sandbox probe](../archive/api/ticket-06-sandbox-probe-collector.md).
 
 ## What is the problem we are trying to solve?
 

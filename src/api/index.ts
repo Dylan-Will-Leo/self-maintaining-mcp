@@ -25,6 +25,7 @@ export { InvalidSpec } from './invalid-spec.js';
 export { loadSpec } from './load-spec.js';
 export { collectSpec, type CollectSpecDeps } from './cli/collect-spec.js';
 export type { Clock } from './clock.js';
-export type { Collector, CollectorDeps } from './collector.js';
+export { type Collector, type CollectorDeps, type CollectorResult, SKIP_REASONS, type SkipReason, type Skipped } from './collector.js';
 export { createSpecSourceCollector } from './collectors/spec-source.js';
 export { shapeOf } from './response-shape.js';
+export { createSandboxProbeCollector } from './collectors/sandbox-probe.js';

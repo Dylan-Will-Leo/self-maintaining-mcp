@@ -193,10 +193,12 @@ type CollectorDeps = {
   observations: Observation[];            // the log so far: last ETags, today's budget, last gateway hour
   spec?: ApiSpec;                         // newest spec observation, loaded
 };
+type Skipped = { reason: 'no example' | 'over budget' | 'unreadable'; subject: string }; // an operation, or a gateway log line
+type CollectorResult = { observations: Observation[]; skipped: Skipped[] };
 type Collector = {
   name: CollectorName;
   appliesTo(config: ApiSourceConfig): boolean;
-  collect(config: ApiSourceConfig, deps: CollectorDeps): Promise<Observation[]>;
+  collect(config: ApiSourceConfig, deps: CollectorDeps): Promise<CollectorResult>;
 };
 
 type ToolBinding = { tool: string; operations: string[] }; // operationId or operation key
@@ -287,7 +289,7 @@ Runs the enabled collectors for one server and writes their observations to the 
 | | |
 |---|---|
 | Input | `(config: ApiSourceConfig, deps: CollectorDeps & { collectors: Collector[]; sink: ObservationSink })` |
-| Output | `Promise<{ collected: Record<CollectorName, number>; failed: { collector: CollectorName; reason: string }[] }>` |
+| Output | `Promise<{ collected: Record<CollectorName, number>; skipped: (Skipped & { collector: CollectorName })[]; failed: { collector: CollectorName; reason: string }[] }>` |
 | Errors | None. A collector that throws lands in `failed` and the others still run |
 | Side effects | HTTP requests from the probe and spec URL collectors, tagged with `probeTag`; reads the gateway log file; writes observations to `sink` |
 
@@ -394,7 +396,7 @@ Phase 0 builds the collectors, as epic `epic/api-phase-0`. Phase 1 builds the sp
 1. Define `ApiSourceConfigSchema`, `ObservationSchema` and the observation log — [ticket](../../tickets/archive/api/ticket-01-source-config-and-observation-log.md).
 2. Build `loadSpec` with `api/v1` and `api/invalid`, which the collectors need to read specs — [ticket](../../tickets/archive/api/ticket-02-load-spec.md).
 3. Build the fake API that serves `api/v1` recorded responses to probe tests — [ticket](../../tickets/archive/api/ticket-03-fake-api.md).
-4. Build the collectors — tickets: [`spec-source`](../../tickets/archive/api/ticket-04-spec-source-collector.md), [response shapes](../../tickets/archive/api/ticket-05-response-shape.md), [`sandbox-probe`](../../tickets/api/ticket-06-sandbox-probe-collector.md), [`production-probe`](../../tickets/api/ticket-07-production-probe-collector.md), [`gateway-logs`](../../tickets/api/ticket-08-gateway-logs-collector.md).
+4. Build the collectors — tickets: [`spec-source`](../../tickets/archive/api/ticket-04-spec-source-collector.md), [response shapes](../../tickets/archive/api/ticket-05-response-shape.md), [`sandbox-probe`](../../tickets/archive/api/ticket-06-sandbox-probe-collector.md), [`production-probe`](../../tickets/api/ticket-07-production-probe-collector.md), [`gateway-logs`](../../tickets/api/ticket-08-gateway-logs-collector.md).
 5. Build `runCollectors` and check phase 0 end to end — every collector writes valid observations for `api/v1`, no probe exceeds its budget or sends an untagged request, and no observation holds a response value — [ticket](../../tickets/api/ticket-09-run-collectors.md).
 6. Phase 1: move the shared finding types to `src/shared/`, add tool bindings and the problem `api/v2-*` fixtures, and build `runSpecAgent`, `SpecDelta`, `renderSpecReport` and the phase 1 analysers — `v1` against itself yields zero findings and each phase 1 fixture yields exactly its findings.
 7. Phase 2: add `ObservationSignals`, the observation analysers, `changelog-review` and the model steps, reusing the shared model step — `api/v1` with `gateway/healthy` yields zero findings, and a failed model step is dead-lettered and its rule findings stay.
