@@ -32,7 +32,7 @@ Every usage event records a key ID, a short non-secret hash of the key, and the 
   - `connectClient` in `test/fixtures.ts` takes a `clientName` option. Scenarios set one per session.
   - Existing scenarios use one client per user, so they stay silent.
   - `logs/shared-key.jsonl`: `support-bot`'s key used from `support-desk` and `ci-runner`. Recorded with `npm run fixtures:logs`.
-- If ticket 36 has landed, `minClients` goes in `config/adapt.yaml` under `analysers.api-keys`.
+- `minClients` and the rule's urgency go in `config/adapt.yaml` under `analysers.api-keys`, and in `AdaptSettingsSchema`. `api-keys` is a security analyser, so add `minClients` to the strictness table as `lower` and the urgency key as `more urgent`.
 
 ## Definition of done
 

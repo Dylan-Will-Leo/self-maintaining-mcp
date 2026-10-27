@@ -16,6 +16,7 @@ plans/OVERVIEW.md          # goal, areas, glossary
 plans/<AREA>/OVERVIEW.md   # API, MCP, CODE-FACTORY, PIPELINE: scope, types, contracts
 tickets/<area>/ticket-<slug>.md          # open tickets
 tickets/archive/<area>/ticket-<slug>.md  # done tickets: the log of past work
+config/adapt.yaml          # adapt settings: every tunable analyser, model and report value
 fixtures/                  # dummy MCP servers, API specs, logs, recorded LLM responses
 src/<area>/                # code, tests next to source as <file>.test.ts
 .claude/skills/            # project skills, see below

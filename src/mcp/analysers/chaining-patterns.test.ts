@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { createFakeModel } from '../../../test/fake-model.js';
-import { loadAdaptContextFixture, loadLlmFixture } from '../../../test/fixtures.js';
-import { type AdaptContext, createMemoryDeadLetterSink, findingId, runAdapt, type UsageEvent } from '../index.js';
-import { type ChainingPatternsThresholds, createChainingPatternsAnalyser } from './chaining-patterns.js';
+import { loadAdaptContextFixture, loadLlmFixture, loadAdaptSettingsFixture } from '../../../test/fixtures.js';
+import { type AdaptContext, type AnalyserSettings, createMemoryDeadLetterSink, findingId, runAdapt, type UsageEvent } from '../index.js';
+import { createChainingPatternsAnalyser } from './chaining-patterns.js';
+
+const settings = await loadAdaptSettingsFixture();
 
 const clock = () => new Date('2026-10-01T00:00:00.000Z');
 
@@ -10,10 +12,10 @@ const CHAIN = 'list_orders → get_order → create_refund';
 
 const contextWithLogs = (logs: string) => loadAdaptContextFixture({ mcp: 'healthy', config: 'healthy', logs });
 
-async function run(ctx: AdaptContext, response?: unknown, thresholds?: ChainingPatternsThresholds) {
+async function run(ctx: AdaptContext, response?: unknown, thresholds?: Partial<AnalyserSettings<'chaining-patterns'>>) {
   const model = createFakeModel(response === undefined ? {} : { 'chaining-patterns': response });
   const deadLetters = createMemoryDeadLetterSink();
-  const report = await runAdapt(ctx, { analysers: [createChainingPatternsAnalyser(thresholds)], clock, model, deadLetters });
+  const report = await runAdapt(ctx, { settings, analysers: [createChainingPatternsAnalyser({ ...settings.analysers['chaining-patterns'], ...thresholds })], clock, model, deadLetters });
   const prompt = model.callsFor('chaining-patterns')[0]?.messages.map((m) => m.text).join('\n') ?? '';
   return { report, deadLetters: deadLetters.deadLetters, prompt };
 }
@@ -94,7 +96,7 @@ describe('chaining-patterns', () => {
     expect(report.findings).toEqual([]);
   });
 
-  it.each<[string, ChainingPatternsThresholds, readonly string[]]>([
+  it.each<[string, Partial<AnalyserSettings<'chaining-patterns'>>, readonly string[]]>([
     ['Defaults', {}, [CHAIN]],
     ['ChainRateAboveTheChain', { chainRate: 0.75 }, []],
     ['ChainRateAtTheRefundThenDeleteChain', { chainRate: 0.3 }, [CHAIN, 'create_refund → list_orders → delete_order']],

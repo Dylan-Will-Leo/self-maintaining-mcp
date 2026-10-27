@@ -1,3 +1,4 @@
+import type { AdaptSettings } from '../adapt-settings.js';
 import type { Analyser } from '../analyser.js';
 import { createApiKeysAnalyser } from './api-keys.js';
 import { createChainingPatternsAnalyser } from './chaining-patterns.js';
@@ -21,34 +22,38 @@ import { createUnusedPermissionsAnalyser } from './unused-permissions.js';
 import { createUnusedToolsAnalyser } from './unused-tools.js';
 import { createUsageAnomalyAnalyser } from './usage-anomaly.js';
 
-export const phase1Analysers = (): Analyser[] => [
-  createUnusedToolsAnalyser(),
-  createToolPerformanceAnalyser(),
-  createExpiredPermissionsAnalyser(),
-  createDangerousPermissionsAnalyser(),
-  createUnusedPermissionsAnalyser(),
-  createRugPullAnalyser(),
+export const phase1Analysers = ({ analysers, report }: AdaptSettings): Analyser[] => [
+  createUnusedToolsAnalyser(analysers['unused-tools']),
+  createToolPerformanceAnalyser(analysers['tool-performance']),
+  createExpiredPermissionsAnalyser(analysers['expired-permissions']),
+  createDangerousPermissionsAnalyser(analysers['dangerous-permissions']),
+  createUnusedPermissionsAnalyser(analysers['unused-permissions']),
+  createRugPullAnalyser(analysers['rug-pull'], report),
 ];
 
-export const phase2Analysers = (): Analyser[] => [
-  createToolSchemaAnalyser(),
-  createOverusedToolsAnalyser(),
-  createToolConfusionAnalyser(),
-  createContextFootprintAnalyser(),
-  createMiddlewareAuditAnalyser(),
-  createApiKeysAnalyser(),
-  createTransportExposureAnalyser(),
-  createSecretExposureAnalyser(),
+export const phase2Analysers = ({ analysers }: AdaptSettings): Analyser[] => [
+  createToolSchemaAnalyser(analysers['tool-schema']),
+  createOverusedToolsAnalyser(analysers['overused-tools']),
+  createToolConfusionAnalyser(analysers['tool-confusion']),
+  createContextFootprintAnalyser(analysers['context-footprint']),
+  createMiddlewareAuditAnalyser(analysers['middleware-audit']),
+  createApiKeysAnalyser(analysers['api-keys']),
+  createTransportExposureAnalyser(analysers['transport-exposure']),
+  createSecretExposureAnalyser(analysers['secret-exposure']),
 ];
 
-export const phase3Analysers = (): Analyser[] => [
+export const phase3Analysers = ({ analysers, report }: AdaptSettings): Analyser[] => [
   createToolNamingAnalyser(),
   createToolOverlapAnalyser(),
-  createChainingPatternsAnalyser(),
+  createChainingPatternsAnalyser(analysers['chaining-patterns']),
   createMissingToolsAnalyser(),
-  createPromptInjectionAnalyser(),
-  createUsageAnomalyAnalyser(),
-  createInputInjectionAnalyser(),
+  createPromptInjectionAnalyser(analysers['prompt-injection'], report),
+  createUsageAnomalyAnalyser(analysers['usage-anomaly']),
+  createInputInjectionAnalyser(analysers['input-injection']),
 ];
 
-export const defaultAnalysers = (): Analyser[] => [...phase1Analysers(), ...phase2Analysers(), ...phase3Analysers()];
+export const defaultAnalysers = (settings: AdaptSettings): Analyser[] => [
+  ...phase1Analysers(settings),
+  ...phase2Analysers(settings),
+  ...phase3Analysers(settings),
+];

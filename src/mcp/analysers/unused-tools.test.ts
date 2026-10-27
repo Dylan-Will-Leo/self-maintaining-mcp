@@ -1,14 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { unusedModel } from '../../../test/fake-model.js';
-import { loadAdaptContextFixture } from '../../../test/fixtures.js';
+import { loadAdaptContextFixture, loadAdaptSettingsFixture } from '../../../test/fixtures.js';
 import { type AdaptContext, computeSignals, findingId } from '../index.js';
 import { createUnusedToolsAnalyser } from './unused-tools.js';
+
+const settings = await loadAdaptSettingsFixture();
 
 const clock = () => new Date('2026-10-01T00:00:00.000Z');
 
 const contextWithLogs = (logs: string) => loadAdaptContextFixture({ mcp: 'healthy', config: 'healthy', logs });
 
-const analyse = (ctx: AdaptContext, analyser = createUnusedToolsAnalyser()) =>
+const analyse = (ctx: AdaptContext, analyser = createUnusedToolsAnalyser(settings.analysers['unused-tools'])) =>
   analyser.analyse(ctx, computeSignals(ctx.events), { clock, model: unusedModel() });
 
 describe('unused-tools', () => {
@@ -64,14 +66,14 @@ describe('unused-tools', () => {
   ])('appliesTo_%s_returnsFalse', async (_, overrides) => {
     const ctx = { ...(await contextWithLogs('unused-tool')), ...overrides };
 
-    expect(createUnusedToolsAnalyser().appliesTo(ctx)).toBe(false);
+    expect(createUnusedToolsAnalyser(settings.analysers['unused-tools']).appliesTo(ctx)).toBe(false);
   });
 
   it('appliesTo_customMinWindowDays_isRespected', async () => {
     const ctx = await contextWithLogs('unused-tool');
     const threeDays = { ...ctx, window: { from: '2026-09-01T00:00:00Z', to: '2026-09-04T00:00:00Z' } };
 
-    expect(createUnusedToolsAnalyser({ minWindowDays: 3 }).appliesTo(threeDays)).toBe(true);
-    expect(createUnusedToolsAnalyser({ minWindowDays: 31 }).appliesTo(ctx)).toBe(false);
+    expect(createUnusedToolsAnalyser({ ...settings.analysers['unused-tools'], minWindowDays: 3 }).appliesTo(threeDays)).toBe(true);
+    expect(createUnusedToolsAnalyser({ ...settings.analysers['unused-tools'], minWindowDays: 31 }).appliesTo(ctx)).toBe(false);
   });
 });

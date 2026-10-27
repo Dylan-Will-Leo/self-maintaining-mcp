@@ -1,9 +1,10 @@
+import type { AnalyserSettings } from '../adapt-settings.js';
 import type { Analyser } from '../analyser.js';
 import type { RuleFinding } from '../finding.js';
 import { findingId } from '../finding-id.js';
 import { isGrantExpired } from '../permission-file.js';
 
-export function createExpiredPermissionsAnalyser(): Analyser {
+export function createExpiredPermissionsAnalyser({ urgency, confidence }: AnalyserSettings<'expired-permissions'>): Analyser {
   return {
     name: 'expired-permissions',
     category: 'security',
@@ -20,8 +21,8 @@ export function createExpiredPermissionsAnalyser(): Analyser {
             id: findingId('expired-permissions', target),
             analyser: 'expired-permissions',
             category: 'security',
-            urgency: 'medium',
-            confidence: 1,
+            urgency,
+            confidence,
             target,
             title: `Grant for ${grant.userId} expired on ${expiredOn}`,
             evidence: [{ source: 'permissions', ref: `grants[${i}].expires`, detail: `expired ${expiredOn}` }],

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { SettingsOverrideSchema } from './adapt-settings.js';
 import { AnalyserNameSchema, FindingMethodSchema, FindingSchema } from './finding.js';
 import { TimestampSchema } from './timestamp.js';
 
@@ -14,6 +15,7 @@ export const AdaptReportSchema = z
     findings: z.array(FindingSchema).readonly(),
     skipped: z.array(z.strictObject({ analyser: AnalyserNameSchema, reason: z.string().min(1) }).readonly()).readonly(),
     deadLetters: z.array(ReportDeadLetterSchema).readonly(),
+    overrides: z.array(SettingsOverrideSchema).readonly(),
   })
   .readonly();
 

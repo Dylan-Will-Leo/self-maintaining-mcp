@@ -1,11 +1,16 @@
 import type { Tool } from '@modelcontextprotocol/sdk/types.js';
+import type { AnalyserSettings } from '../adapt-settings.js';
 import type { Analyser } from '../analyser.js';
 import type { Evidence, RuleFinding } from '../finding.js';
 import { findingId } from '../finding-id.js';
 import { grantCovers, toolScope, WILDCARD_SCOPE } from '../permission-file.js';
 import { listPhrase } from './list-phrase.js';
 
-export function createDangerousPermissionsAnalyser(): Analyser {
+export function createDangerousPermissionsAnalyser({
+  wildcardUrgency,
+  onlyReadsUrgency,
+  confidence,
+}: AnalyserSettings<'dangerous-permissions'>): Analyser {
   return {
     name: 'dangerous-permissions',
     category: 'security',
@@ -42,8 +47,8 @@ export function createDangerousPermissionsAnalyser(): Analyser {
             id: findingId('dangerous-permissions', target),
             analyser: 'dangerous-permissions',
             category: 'security',
-            urgency: hasWildcard ? 'high' : 'medium',
-            confidence: 1,
+            urgency: hasWildcard ? wildcardUrgency : onlyReadsUrgency,
+            confidence,
             target,
             title: hasWildcard
               ? `${grant.userId} has the wildcard scope ${WILDCARD_SCOPE}${onlyReads ? ' but only reads' : ''}`

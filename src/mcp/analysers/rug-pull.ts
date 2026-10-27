@@ -1,13 +1,18 @@
 import type { Tool } from '@modelcontextprotocol/sdk/types.js';
+import type { AdaptSettings, AnalyserSettings } from '../adapt-settings.js';
 import type { Analyser } from '../analyser.js';
 import { canonicalJson } from '../canonical-json.js';
 import type { Evidence, RuleFinding } from '../finding.js';
 import { findingId } from '../finding-id.js';
 
 const COMPARED_FIELDS = ['title', 'description', 'inputSchema', 'outputSchema', 'annotations'] as const;
-const DESCRIPTION_PREVIEW_CHARS = 80;
 
-export function createRugPullAnalyser(): Analyser {
+export function createRugPullAnalyser(
+  { newToolUrgency, changedToolUrgency, confidence }: AnalyserSettings<'rug-pull'>,
+  { quotedSpanChars }: AdaptSettings['report'],
+): Analyser {
+  const preview = (description: Tool['description']) => previewOf(description, quotedSpanChars);
+
   return {
     name: 'rug-pull',
     category: 'security',
@@ -25,7 +30,7 @@ export function createRugPullAnalyser(): Analyser {
           id: findingId('rug-pull', target),
           analyser: 'rug-pull',
           category: 'security',
-          confidence: 1,
+          confidence,
           target,
           related: [],
         } as const;
@@ -33,7 +38,7 @@ export function createRugPullAnalyser(): Analyser {
           return [
             {
               ...base,
-              urgency: 'high',
+              urgency: newToolUrgency,
               title: `${tool.name} is not in the tool snapshot approved ${snapshot.approvedAt}`,
               evidence: [{ source: 'tools', ref: tool.name, detail: `not in snapshot approved ${snapshot.approvedAt}` }],
               suggestion: `Review ${tool.name}, then add it to the tool snapshot or remove it.`,
@@ -51,7 +56,7 @@ export function createRugPullAnalyser(): Analyser {
         return [
           {
             ...base,
-            urgency: 'critical',
+            urgency: changedToolUrgency,
             title: `${tool.name} changed since the tool snapshot approved ${snapshot.approvedAt}`,
             evidence,
             suggestion: `Review the change to ${tool.name}, then re-approve the tool snapshot or roll the tool back.`,
@@ -64,8 +69,8 @@ export function createRugPullAnalyser(): Analyser {
 }
 
 // Descriptions can carry injected instructions: they are quoted as data on one line, never interpreted.
-function preview(description: Tool['description']): string {
+function previewOf(description: Tool['description'], maxChars: number): string {
   if (description === undefined) return '(none)';
   const oneLine = description.replace(/\s+/g, ' ').trim();
-  return JSON.stringify(oneLine.length > DESCRIPTION_PREVIEW_CHARS ? `${oneLine.slice(0, DESCRIPTION_PREVIEW_CHARS)}…` : oneLine);
+  return JSON.stringify(oneLine.length > maxChars ? `${oneLine.slice(0, maxChars)}…` : oneLine);
 }

@@ -1,11 +1,10 @@
 import { createHash } from 'node:crypto';
 import { appendFile } from 'node:fs/promises';
 import { z } from 'zod';
+import type { AdaptSettings } from './adapt-settings.js';
 import { AnalyserNameSchema } from './finding.js';
 import { redactSecrets } from './redact.js';
 import { TimestampSchema } from './timestamp.js';
-
-const MAX_OUTPUT_LENGTH = 4_000;
 
 const failedStep = {
   id: z.string().min(1),
@@ -24,7 +23,7 @@ export const DeadLetterSchema = z
       method: z.literal('model'),
       attempts: z.int().nonnegative(),
       promptVersion: z.int().positive(),
-      output: z.string().max(MAX_OUTPUT_LENGTH).optional(),
+      output: z.string().optional(),
     }),
   ])
   .readonly();
@@ -38,15 +37,16 @@ export type DeadLetterInput = WithoutId<DeadLetter>;
 type ModelDeadLetter = Extract<DeadLetter, { method: 'model' }>;
 type RulesDeadLetter = Extract<DeadLetter, { method: 'rules' }>;
 
-export function createDeadLetter(input: WithoutId<ModelDeadLetter>): ModelDeadLetter;
-export function createDeadLetter(input: WithoutId<RulesDeadLetter>): RulesDeadLetter;
-export function createDeadLetter(input: DeadLetterInput): DeadLetter;
-export function createDeadLetter(input: DeadLetterInput): DeadLetter {
+export function createDeadLetter(input: WithoutId<ModelDeadLetter>, settings: AdaptSettings): ModelDeadLetter;
+export function createDeadLetter(input: WithoutId<RulesDeadLetter>, settings: AdaptSettings): RulesDeadLetter;
+export function createDeadLetter(input: DeadLetterInput, settings: AdaptSettings): DeadLetter;
+export function createDeadLetter(input: DeadLetterInput, settings: AdaptSettings): DeadLetter {
   const { analyser, method, server, window, generatedAt } = input;
   const id = createHash('sha256').update(`${analyser}:${method}:${server}:${window.from}:${window.to}:${generatedAt}`).digest('hex').slice(0, 16);
   if (input.method === 'rules' || input.output === undefined) return { id, ...input };
   // Redact before truncating, so a cut can't leave part of a secret behind.
-  return { id, ...input, output: redactSecrets(input.output).slice(0, MAX_OUTPUT_LENGTH) };
+  const output = redactSecrets(input.output, settings.analysers['secret-exposure']).slice(0, settings.report.deadLetterOutputChars);
+  return { id, ...input, output };
 }
 
 export type DeadLetterSink = { readonly write: (deadLetter: DeadLetter) => Promise<void> };

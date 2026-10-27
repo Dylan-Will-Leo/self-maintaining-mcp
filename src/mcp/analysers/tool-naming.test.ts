@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { createFakeModel } from '../../../test/fake-model.js';
-import { loadAdaptContextFixture, loadLlmFixture } from '../../../test/fixtures.js';
+import { loadAdaptContextFixture, loadLlmFixture, loadAdaptSettingsFixture } from '../../../test/fixtures.js';
 import { type AdaptContext, createMemoryDeadLetterSink, findingId, runAdapt } from '../index.js';
 import { createToolNamingAnalyser } from './tool-naming.js';
+
+const settings = await loadAdaptSettingsFixture();
 
 const clock = () => new Date('2026-10-01T00:00:00.000Z');
 
@@ -11,7 +13,7 @@ const contextWithMcp = (mcp: string) => loadAdaptContextFixture({ mcp, config: '
 async function run(ctx: AdaptContext, response?: unknown) {
   const model = createFakeModel(response === undefined ? {} : { 'tool-naming': response });
   const deadLetters = createMemoryDeadLetterSink();
-  const report = await runAdapt(ctx, { analysers: [createToolNamingAnalyser()], clock, model, deadLetters });
+  const report = await runAdapt(ctx, { settings, analysers: [createToolNamingAnalyser()], clock, model, deadLetters });
   const prompt = model.callsFor('tool-naming')[0]?.messages.map((m) => m.text).join('\n') ?? '';
   return { report, deadLetters: deadLetters.deadLetters, calls: model.callsFor('tool-naming').length, prompt };
 }

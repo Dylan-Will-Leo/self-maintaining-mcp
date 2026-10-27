@@ -1,15 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { unusedModel } from '../../../test/fake-model.js';
-import { loadAdaptContextFixture } from '../../../test/fixtures.js';
-import { type AdaptContext, computeSignals, findingId } from '../index.js';
-import { type ApiKeysThresholds, createApiKeysAnalyser } from './api-keys.js';
+import { loadAdaptContextFixture, loadAdaptSettingsFixture } from '../../../test/fixtures.js';
+import { type AdaptContext, type AnalyserSettings, computeSignals, findingId } from '../index.js';
+import { createApiKeysAnalyser } from './api-keys.js';
+
+const settings = await loadAdaptSettingsFixture();
 
 const clock = () => new Date('2026-10-01T00:00:00.000Z');
 
 const contextWithConfig = (config: string) => loadAdaptContextFixture({ mcp: 'healthy', config, logs: 'healthy' });
 
-const analyse = (ctx: AdaptContext, thresholds?: ApiKeysThresholds) =>
-  createApiKeysAnalyser(thresholds).analyse(ctx, computeSignals(ctx.events), { clock, model: unusedModel() });
+const analyse = (ctx: AdaptContext, thresholds?: Partial<AnalyserSettings<'api-keys'>>) =>
+  createApiKeysAnalyser({ ...settings.analysers['api-keys'], ...thresholds }).analyse(ctx, computeSignals(ctx.events), { clock, model: unusedModel() });
 
 const withMaxKeyAgeDays = async (maxKeyAgeDays: number): Promise<AdaptContext> => {
   const ctx = await contextWithConfig('healthy');
@@ -53,7 +55,7 @@ describe('api-keys', () => {
     expect(await analyse(await contextWithConfig('healthy'))).toEqual([]);
   });
 
-  it.each<[string, number, ApiKeysThresholds | undefined, readonly string[]]>([
+  it.each<[string, number, Partial<AnalyserSettings<'api-keys'>> | undefined, readonly string[]]>([
     ['OverDefault', 730, undefined, ['keys valid for 730 days (threshold 365)']],
     ['AtDefault', 365, undefined, []],
     ['OverCustom', 120, { maxKeyAgeDays: 90 }, ['keys valid for 120 days (threshold 90)']],

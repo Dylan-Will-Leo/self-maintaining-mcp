@@ -1,13 +1,16 @@
+import type { AnalyserSettings } from '../adapt-settings.js';
 import type { Analyser } from '../analyser.js';
 import type { RuleFinding } from '../finding.js';
 import { findingId } from '../finding-id.js';
 import { windowDays, windowRef } from './window.js';
 
-const CONFIDENT_WINDOW_DAYS = 28;
-
-export type UnusedToolsOptions = { readonly minWindowDays?: number };
-
-export function createUnusedToolsAnalyser({ minWindowDays = 7 }: UnusedToolsOptions = {}): Analyser {
+export function createUnusedToolsAnalyser({
+  minWindowDays,
+  confidentWindowDays,
+  urgency,
+  confidence,
+  shortWindowConfidence,
+}: AnalyserSettings<'unused-tools'>): Analyser {
   return {
     name: 'unused-tools',
     category: 'optimisation',
@@ -23,8 +26,8 @@ export function createUnusedToolsAnalyser({ minWindowDays = 7 }: UnusedToolsOpti
             id: findingId('unused-tools', target),
             analyser: 'unused-tools',
             category: 'optimisation',
-            urgency: 'low',
-            confidence: days >= CONFIDENT_WINDOW_DAYS ? 0.9 : 0.6,
+            urgency,
+            confidence: days >= confidentWindowDays ? confidence : shortWindowConfidence,
             target,
             title: `${tool.name} was not called in ${Math.round(days)} days`,
             evidence: [

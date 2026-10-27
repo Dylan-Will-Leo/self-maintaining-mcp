@@ -1,4 +1,14 @@
 export type { AdaptContext } from './adapt-context.js';
+export {
+  type AdaptSettings,
+  AdaptSettingsSchema,
+  type AnalyserSettings,
+  parseAdaptSettings,
+  type PatternRule,
+  SECURITY_SETTINGS,
+  type SettingsOverride,
+  SettingsOverrideSchema,
+} from './adapt-settings.js';
 export { type AgentConfig, AgentConfigSchema, InvalidAgentConfig, loadAgentConfig } from './agent-config.js';
 export { createModel } from './model.js';
 export { ModelFindingsSchema } from './model-step.js';
