@@ -1,6 +1,6 @@
 # `tool-design` end to end
 
-Branch: `feature/code-factory--tool-design-end-to-end`, from `epic/code-factory`. Ticket 6 of 17. Depends on tickets [3](ticket-03-intake-and-routing.md), [4](ticket-04-workspace.md) and [5](ticket-05-memory-store.md).
+Branch: `feature/code-factory--tool-design-end-to-end`, from `epic/code-factory`. Ticket 6 of 17. Depends on tickets [3](../archive/code-factory/ticket-03-intake-and-routing.md), [4](ticket-04-workspace.md) and [5](ticket-05-memory-store.md).
 
 ## What is the problem we are trying to solve?
 
