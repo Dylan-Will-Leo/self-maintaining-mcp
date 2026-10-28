@@ -15,7 +15,6 @@ const DEFAULTS = { timeoutMs: 30_000, maxRetries: 2, temperature: 0 } as const;
 
 const MODEL_LIMITS = {
   analyser: { maxTokens: 1_000 },
-  orchestrator: { maxTokens: 4_000 },
   coder: { maxTokens: 16_000 },
   tester: { maxTokens: 8_000 },
   reviewer: { maxTokens: 8_000 },

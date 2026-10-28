@@ -6,16 +6,32 @@ export type RunOptions = { readonly cwd: string; readonly timeout?: number; read
 
 export type Run = (file: string, args: readonly string[], options: RunOptions) => Promise<{ readonly stdout: string; readonly stderr: string }>;
 
+// The workspace links the repo's node_modules into each worktree. A `node_modules/` ignore rule matches only a directory, not
+// that symlink, so every command that stages, cleans or lists files leaves it out itself.
+export const LINKED_DEPENDENCIES = 'node_modules';
+
+const WITHOUT_LINKED = `:(exclude)${LINKED_DEPENDENCIES}`;
+
 export type GitClient = {
   isClean(repo: string): Promise<boolean>;
   addWorktree(repo: string, branch: string): Promise<string>;  // returns the worktree path
   commit(worktree: string, message: string): Promise<string>;  // returns the commit sha
+  diff(worktree: string): Promise<string>;  // every change since the last commit, new files included
+  listFiles(worktree: string): Promise<string[]>;  // tracked and untracked files, without ignored ones
   reset(worktree: string): Promise<void>;  // discards every change since the last commit
   push(worktree: string, branch: string): Promise<void>;
+  removeWorktree(repo: string, worktree: string): Promise<void>;  // discards its uncommitted changes, keeps its branch
+  deleteBranch(repo: string, branch: string): Promise<void>;
+  hasBranch(repo: string, branch: string): Promise<boolean>;
 };
 
 export function createGitClient(run: Run): GitClient {
   const git = async (cwd: string, ...args: string[]): Promise<string> => (await run('git', args, { cwd })).stdout.trim();
+  // git add exits non-zero when an exclude pathspec names an ignored path, so stage everything, then unstage the link.
+  const stage = async (worktree: string): Promise<void> => {
+    await git(worktree, 'add', '--all');
+    await git(worktree, 'rm', '--cached', '--quiet', '--ignore-unmatch', '--', LINKED_DEPENDENCIES);
+  };
 
   return {
     isClean: async (repo) => (await git(repo, 'status', '--porcelain')) === '',
@@ -25,16 +41,31 @@ export function createGitClient(run: Run): GitClient {
       return worktree;
     },
     commit: async (worktree, message) => {
-      await git(worktree, 'add', '--all');
+      await stage(worktree);
       await git(worktree, 'commit', '--quiet', '--message', message);
       return git(worktree, 'rev-parse', 'HEAD');
     },
+    diff: async (worktree) => {
+      await stage(worktree);
+      return git(worktree, 'diff', '--cached');
+    },
+    listFiles: async (worktree) => {
+      const output = await git(worktree, 'ls-files', '-z', '--cached', '--others', '--exclude-standard', '--', '.', WITHOUT_LINKED);
+      return output.split('\0').filter((path) => path !== '');
+    },
     reset: async (worktree) => {
       await git(worktree, 'reset', '--quiet', '--hard');
-      await git(worktree, 'clean', '--quiet', '-fd');
+      await git(worktree, 'clean', '--quiet', '-fd', '-e', LINKED_DEPENDENCIES);
     },
     push: async (worktree, branch) => {
       await git(worktree, 'push', '--quiet', '--set-upstream', 'origin', branch);
     },
+    removeWorktree: async (repo, worktree) => {
+      await git(repo, 'worktree', 'remove', '--force', worktree);
+    },
+    deleteBranch: async (repo, branch) => {
+      await git(repo, 'branch', '--quiet', '-D', branch);
+    },
+    hasBranch: async (repo, branch) => (await git(repo, 'branch', '--list', branch)) !== '',
   };
 }

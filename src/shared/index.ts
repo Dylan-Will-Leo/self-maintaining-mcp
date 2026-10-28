@@ -31,6 +31,7 @@ export { findingId } from './finding-id.js';
 export { createModel, type ModelSettings } from './model.js';
 export {
   asData,
+  DATA_RULES,
   type ModelFinding,
   ModelFindingsSchema,
   type ModelStepFailure,

@@ -1,6 +1,6 @@
 # `tool-design` end to end
 
-Branch: `feature/code-factory--tool-design-end-to-end`, from `epic/code-factory`. Ticket 6 of 17. Depends on tickets [3](../archive/code-factory/ticket-03-intake-and-routing.md), [4](../archive/code-factory/ticket-04-workspace.md) and [5](../archive/code-factory/ticket-05-memory-store.md).
+Branch: `feature/code-factory--tool-design-end-to-end`, from `epic/code-factory`. Ticket 6 of 17. Depends on tickets [3](ticket-03-intake-and-routing.md), [4](ticket-04-workspace.md) and [5](ticket-05-memory-store.md).
 
 ## What is the problem we are trying to solve?
 
@@ -24,7 +24,7 @@ MCP server maintainers, who get a tested PR instead of a report to act on.
      - It builds the tool list by importing the worktree's `createServer`, through an injected `ToolLister`.
      - The finding must be gone, and no new finding may appear on the same target.
      - **A finding whose evidence is only `logs` is exempt.** The rerun uses the old usage log, so it can't show the fix. The PR marks the finding "to be confirmed by the next adapt run".
-  4. `reviewer.review`: one pass, returning `{ verdict: 'approve' | 'changes-requested', comments }`, validated with zod. Changes requested dead-letters the work item here. The loop comes in [ticket 7](ticket-07-review-loop-and-budget.md).
+  4. `reviewer.review`: one pass, returning `{ verdict: 'approve' | 'changes-requested', comments }`, validated with zod. Changes requested dead-letters the work item here. The loop comes in [ticket 7](../../code-factory/ticket-07-review-loop-and-budget.md).
 - Every structured model output is validated with zod. Prompts pass findings and file contents as `<data>` blocks with the shared data rules.
 - `src/code-factory/run-code-factory.ts`, from the plan's contract:
   1. intake;
@@ -44,16 +44,16 @@ MCP server maintainers, who get a tested PR instead of a report to act on.
 
 ## Definition of done
 
-- [ ] Tests written first (TDD) and passing
-- [ ] `reports/loose-schema.json` on a `mcp/loose-schema` repo opens one fake PR with one commit, and the worktree passes `npm test`, lint and typecheck
-- [ ] Rerunning `runAdapt` on the changed server reports no `tool-schema` finding on `list_orders`
-- [ ] The commit updates `tool-snapshot.yaml` to the new tool list
-- [ ] The PR body lists the `tool-schema` finding as fixed and `rug-pull` as left for a person
-- [ ] `reports/healthy.json` opens no PR and leaves no branch
-- [ ] A `changes-requested` verdict dead-letters the work item, and no PR opens when nothing was committed
-- [ ] `AgentConfig` has no `orchestrator` role, and `ADAPT_MODEL_ORCHESTRATOR` is no longer read
-- [ ] Typecheck, lint and tests pass
-- [ ] The design and contract in `plans/CODE-FACTORY/OVERVIEW.md` match what was built, including the logs-only exemption
+- [x] Tests written first (TDD) and passing
+- [x] `reports/loose-schema.json` on a `mcp/loose-schema` repo opens one fake PR with one commit, and the worktree passes `npm test`, lint and typecheck
+- [x] Rerunning `runAdapt` on the changed server reports no `tool-schema` finding on `list_orders`
+- [x] The commit updates `tool-snapshot.yaml` to the new tool list
+- [x] The PR body lists the `tool-schema` finding as fixed and `rug-pull` as left for a person
+- [x] `reports/healthy.json` opens no PR and leaves no branch
+- [x] A `changes-requested` verdict dead-letters the work item, and no PR opens when nothing was committed
+- [x] `AgentConfig` has no `orchestrator` role, and `ADAPT_MODEL_ORCHESTRATOR` is no longer read
+- [x] Typecheck, lint and tests pass
+- [x] The design and contract in `plans/CODE-FACTORY/OVERVIEW.md` match what was built, including the logs-only exemption
 
 ## Out of scope
 

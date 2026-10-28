@@ -17,7 +17,6 @@ describe('loadAgentConfig', () => {
   it('loadAgentConfig_roleVariablesSet_returnsEveryRoleModel', () => {
     const env = {
       ...anEnv(),
-      ADAPT_MODEL_ORCHESTRATOR: 'vendor/fake-orchestrator',
       ADAPT_MODEL_CODER: 'vendor/fake-coder',
       ADAPT_MODEL_TESTER: 'vendor/fake-tester',
       ADAPT_MODEL_REVIEWER: 'vendor/fake-reviewer',
@@ -25,11 +24,14 @@ describe('loadAgentConfig', () => {
 
     expect(loadAgentConfig(env).models).toEqual({
       analyser: 'vendor/fake-model',
-      orchestrator: 'vendor/fake-orchestrator',
       coder: 'vendor/fake-coder',
       tester: 'vendor/fake-tester',
       reviewer: 'vendor/fake-reviewer',
     });
+  });
+
+  it('loadAgentConfig_orchestratorVariableSet_ignoresIt', () => {
+    expect(loadAgentConfig({ ...anEnv(), ADAPT_MODEL_ORCHESTRATOR: 'vendor/fake-orchestrator' }).models).toEqual({ analyser: 'vendor/fake-model' });
   });
 
   it('loadAgentConfig_roleVariableEmpty_leavesRoleUnset', () => {

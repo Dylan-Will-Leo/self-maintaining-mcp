@@ -11,7 +11,6 @@ const agentConfigWithEveryRole = (): AgentConfig => ({
   openRouterApiKey: 'sk-or-fake-0000',
   models: {
     analyser: 'vendor/fake-analyser',
-    orchestrator: 'vendor/fake-orchestrator',
     coder: 'vendor/fake-coder',
     tester: 'vendor/fake-tester',
     reviewer: 'vendor/fake-reviewer',
@@ -47,7 +46,6 @@ describe('createModel', () => {
 
   it.each<[ModelRole, number]>([
     ['analyser', 1_000],
-    ['orchestrator', 4_000],
     ['coder', 16_000],
     ['tester', 8_000],
     ['reviewer', 8_000],
@@ -62,7 +60,6 @@ describe('createModel', () => {
   });
 
   it.each<[ModelRole, string]>([
-    ['orchestrator', 'ADAPT_MODEL_ORCHESTRATOR'],
     ['coder', 'ADAPT_MODEL_CODER'],
     ['tester', 'ADAPT_MODEL_TESTER'],
     ['reviewer', 'ADAPT_MODEL_REVIEWER'],

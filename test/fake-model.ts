@@ -1,7 +1,6 @@
 import { BaseChatModel } from '@langchain/core/language_models/chat_models';
 import { AIMessageChunk, type BaseMessage } from '@langchain/core/messages';
 import type { ChatResult } from '@langchain/core/outputs';
-import type { AnalyserName } from '../src/mcp/index.js';
 
 export type FakeModelCall = { readonly name: string; readonly messages: readonly BaseMessage[] };
 
@@ -11,7 +10,8 @@ export class InTurn {
 
 export const inTurn = (...responses: unknown[]): InTurn => new InTurn(responses);
 
-type FakeResponses = Partial<Record<AnalyserName, unknown>>;
+// Keyed by analyser, or by agent step such as `tester-write`.
+type FakeResponses = Readonly<Record<string, unknown>>;
 
 const EMPTY_RESPONSE = { findings: [] };
 
