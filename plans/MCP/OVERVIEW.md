@@ -219,20 +219,21 @@ type AdaptReport = {
 };
 
 type DeadLetter = {
-  id: string;                 // hash of analyser, method, server, window and generatedAt
-  analyser: string;           // an AnalyserName in MCP dead letters
+  id: string;                 // hash of the fields that name the failed step, and generatedAt
   server: string;
-  window: { from: string; to: string };
   generatedAt: string;
   reason: string;             // the rules error, zod or reference error, or the model call error
 } & (
-  | { method: 'rules' }       // rules or appliesTo threw, or returned an invalid finding
+  | { method: 'rules'; analyser: string; window: { from: string; to: string } }  // rules or appliesTo threw, or returned an invalid finding. analyser is an AnalyserName in MCP dead letters
   | {
       method: 'model';
+      analyser: string;
+      window: { from: string; to: string };
       attempts: number;       // model calls made: 0 if the step failed before calling, 1, or 2 with the repair call
       promptVersion: number;  // version of the analyser prompt that failed
       output?: string;        // raw model output, redacted, at most report.deadLetterOutputChars characters. None when the call threw
     }
+  | { method: 'work-item'; agent: string; step: string; workItem: string }  // a failed code factory work item, see CODE-FACTORY. reason is redacted and cut like output
 );
 ```
 

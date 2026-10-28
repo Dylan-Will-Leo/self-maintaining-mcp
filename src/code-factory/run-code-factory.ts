@@ -3,7 +3,8 @@ import type { BaseChatModel } from '@langchain/core/language_models/chat_models'
 import { type BaseCheckpointSaver, MemorySaver } from '@langchain/langgraph';
 import type { Tool } from '@modelcontextprotocol/sdk/types.js';
 import { type AdaptReport, AdaptReportSchema, type ReportDeadLetter } from '../mcp/index.js';
-import { canonicalJson, type Clock, errorReason, type Finding } from '../shared/index.js';
+import { canonicalJson, type Clock, createDeadLetter, type DeadLetterSink, errorReason, type Finding, type ModelPrice } from '../shared/index.js';
+import { createRunBudget, DEFAULT_RUN_BUDGET, type RunBudget } from './budget.js';
 import type { GitClient, Run } from './git-client.js';
 import type { GitHubClient } from './github-client.js';
 import { buildWorkItems, InvalidReport, type WorkItem } from './intake.js';
@@ -13,7 +14,7 @@ import { readToolSnapshot, writeToolSnapshot } from './repo-config.js';
 import type { AdaptRerunDeps, RerunResult, ToolLister } from './rerun.js';
 import { createWorkspaceTools } from './tools.js';
 import type { AgentName } from './routing.js';
-import { type CheckResult, runWorkItem, type WorkItemDeps, type WorkItemRequest } from './work-item-graph.js';
+import { type CheckResult, type Handoff, runWorkItem, type WorkItemDeps, type WorkItemRequest } from './work-item-graph.js';
 import { openWorkspace, runBranch } from './workspace.js';
 
 export type WorkItemOutcome =
@@ -25,14 +26,17 @@ export type WorkItemOutcome =
       readonly checks: readonly CheckResult[];
       readonly rerun: RerunResult;
       readonly comments: readonly string[];  // the reviewer's
+      readonly handoffs: readonly Handoff[];  // queued as follow-ups. Always empty on a follow-up, whose handoffs are ignored
     }
-  | { readonly workItem: string; readonly status: 'dead-lettered'; readonly agent: AgentName; readonly step: string; readonly deadLetter: string; readonly reason: string };
+  | { readonly workItem: string; readonly status: 'needs-person'; readonly reason: string }
+  | { readonly workItem: string; readonly status: 'dead-lettered'; readonly agent: AgentName; readonly step: string; readonly deadLetter: string; readonly reason: string }
+  | { readonly workItem: string; readonly status: 'not-attempted'; readonly reason: string };  // the run budget was spent
 
 export type CodeFactoryRun = {
   readonly id: string;
   readonly server: string;
   readonly branch: string;
-  readonly workItems: readonly WorkItem[];
+  readonly workItems: readonly WorkItem[];  // follow-ups after the intake's
   readonly outcomes: readonly WorkItemOutcome[];
   readonly needsPerson: readonly Finding[];
   readonly deadLetters: readonly ReportDeadLetter[];  // the reports' own
@@ -43,6 +47,8 @@ export type RunCodeFactoryInput = { readonly reports: readonly unknown[]; readon
 
 export type RunCodeFactoryDeps = {
   readonly models: Readonly<Record<MemoryAgent, BaseChatModel>>;
+  readonly prices: Readonly<Record<MemoryAgent, ModelPrice>>;  // each agent's model price, from modelPrice(config, role)
+  readonly budget?: Partial<RunBudget>;  // DEFAULT_RUN_BUDGET for anything left out
   readonly run: Run;
   readonly git: GitClient;
   readonly github: GitHubClient;
@@ -50,6 +56,7 @@ export type RunCodeFactoryDeps = {
   readonly tools: ToolLister;
   readonly adapt: AdaptRerunDeps;
   readonly clock: Clock;
+  readonly deadLetters: DeadLetterSink;
   readonly checkpointer?: BaseCheckpointSaver;
 };
 
@@ -70,6 +77,9 @@ export async function runCodeFactory({ reports, repo, githubRepo }: RunCodeFacto
   if (intake.workItems.length === 0) return run;
 
   const { worktree, branch } = await openWorkspace({ repo, server }, deps);
+  const budget = { ...DEFAULT_RUN_BUDGET, ...deps.budget };
+  const spend = createRunBudget(budget, deps.prices);
+  const workItems = [...intake.workItems];
   const outcomes: WorkItemOutcome[] = [];
   try {
     const workItemDeps = {
@@ -79,8 +89,25 @@ export async function runCodeFactory({ reports, repo, githubRepo }: RunCodeFacto
       workspace: await createWorkspaceTools(worktree, deps.run),
       rerun: { tools: deps.tools, adapt: deps.adapt, window, clock: deps.clock },
       checkpointer: deps.checkpointer ?? new MemorySaver(),
+      budget: spend,
+      maxReviewRounds: budget.maxReviewRounds,
     };
-    for (const workItem of intake.workItems) outcomes.push(await runOne({ run: id, server, worktree, workItem }, workItemDeps, deps));
+    const queue = [...intake.workItems];
+    for (let workItem = queue.shift(); workItem !== undefined; workItem = queue.shift()) {
+      const stop = spend.startWorkItem();
+      if (stop !== undefined) {
+        outcomes.push({ workItem: workItem.id, status: 'not-attempted', reason: stop });
+        continue;
+      }
+      const outcome = await runOne({ run: id, server, worktree, workItem }, workItemDeps, deps);
+      outcomes.push(outcome);
+      // A follow-up runs next, so it starts from the commit that handed off.
+      if (outcome.status === 'committed') {
+        const followUps = outcome.handoffs.map((handoff) => followUp(workItem, handoff));
+        queue.unshift(...followUps);
+        workItems.push(...followUps);
+      }
+    }
     if (hasCommit(outcomes)) await deps.git.push(worktree, branch);
   } finally {
     await deps.git.removeWorktree(repo, worktree);
@@ -88,7 +115,7 @@ export async function runCodeFactory({ reports, repo, githubRepo }: RunCodeFacto
     if (!hasCommit(outcomes)) await deps.git.deleteBranch(repo, branch);
   }
 
-  const finished = { ...run, branch, outcomes };
+  const finished = { ...run, branch, workItems, outcomes };
   if (!hasCommit(outcomes)) return finished;
   const committed = outcomes.filter((outcome) => outcome.status === 'committed').length;
   const pullRequest = await deps.github.openPullRequest({
@@ -100,12 +127,15 @@ export async function runCodeFactory({ reports, repo, githubRepo }: RunCodeFacto
   return { ...finished, pullRequest };
 }
 
-// Commits a work item that passed, or resets the worktree and dead-letters it. Nothing a work item does fails the run.
+// Commits a work item that passed, or resets the worktree and dead-letters it or leaves it for a person. Nothing a work
+// item does fails the run, and a reset work item leaves nothing behind for the next one.
 async function runOne(request: WorkItemRequest, workItemDeps: WorkItemDeps, deps: RunCodeFactoryDeps): Promise<WorkItemOutcome> {
-  const { run, worktree, workItem } = request;
+  const { worktree, workItem } = request;
   const deadLettered = async ({ agent, step, reason }: { agent: AgentName; step: string; reason: string }): Promise<WorkItemOutcome> => {
     await deps.git.reset(worktree);
-    return { workItem: workItem.id, status: 'dead-lettered', agent, step, deadLetter: hash(`${run}:${workItem.id}:${agent}:${step}`), reason };
+    const deadLetter = createDeadLetter({ method: 'work-item', server: request.server, generatedAt: deps.clock().toISOString(), reason, agent, step, workItem: workItem.id }, deps.adapt.settings);
+    await deps.deadLetters.write(deadLetter);
+    return { workItem: workItem.id, status: 'dead-lettered', agent, step, deadLetter: deadLetter.id, reason: deadLetter.reason };
   };
   const orchestrator = (step: string, error: unknown) => deadLettered({ agent: 'orchestrator', step, reason: errorReason(error) });
 
@@ -117,14 +147,30 @@ async function runOne(request: WorkItemRequest, workItemDeps: WorkItemDeps, deps
   }
   const result = await runWorkItem(request, workItemDeps);
   if (result.status === 'failed') return deadLettered(result.failure);
+  if (result.status === 'needs-person') {
+    await deps.git.reset(worktree);
+    return { workItem: workItem.id, status: 'needs-person', reason: result.reason };
+  }
   try {
     await updateToolSnapshot(worktree, toolsBefore, deps);
     const commit = await deps.git.commit(worktree, commitMessage(workItem));
-    return { workItem: workItem.id, status: 'committed', commit, reviewRounds: 1, checks: result.checks, rerun: result.rerun, comments: result.comments };
+    const { checks, rerun, comments, reviewRounds } = result;
+    const handoffs = workItem.handoff === undefined ? result.handoffs : [];
+    return { workItem: workItem.id, status: 'committed', commit, reviewRounds, checks, rerun, comments, handoffs };
   } catch (error) {
     return orchestrator('commit', error);
   }
 }
+
+// A follow-up has no findings of its own: its handoff says what to do. It takes the urgency of the work item that handed off.
+const followUp = (from: WorkItem, { specialist, target, reason }: Handoff): WorkItem => ({
+  id: hash(`${from.id}:${specialist}:${target.kind}:${target.name}:${reason}`),
+  specialist,
+  target,
+  findings: [],
+  urgency: from.urgency,
+  handoff: { from: from.id, reason },
+});
 
 const hasCommit = (outcomes: readonly WorkItemOutcome[]): boolean => outcomes.some((outcome) => outcome.status === 'committed');
 
@@ -146,8 +192,10 @@ async function updateToolSnapshot(worktree: string, toolsBefore: readonly Tool[]
 }
 
 const commitMessage = (workItem: WorkItem): string => {
-  const analysers = [...new Set(workItem.findings.map((f) => f.analyser))].join(', ');
-  return `fix(${workItem.target.name}): ${analysers}\n\nFindings: ${workItem.findings.map((f) => f.id).join(', ')}\nSpecialist: ${workItem.specialist}\n`;
+  const { handoff, target, specialist, findings } = workItem;
+  if (handoff !== undefined) return `fix(${target.name}): follow-up to ${handoff.from}\n\nHandoff: ${handoff.reason}\nSpecialist: ${specialist}\n`;
+  const analysers = [...new Set(findings.map((f) => f.analyser))].join(', ');
+  return `fix(${target.name}): ${analysers}\n\nFindings: ${findings.map((f) => f.id).join(', ')}\nSpecialist: ${specialist}\n`;
 };
 
 const hash = (text: string): string => createHash('sha256').update(text).digest('hex').slice(0, 16);

@@ -32,6 +32,8 @@ One line per fixture. Load them through `test/fixtures.ts`, never by path.
 | `reports/loose-schema` | Adapt report for `mcp/loose-schema`, `config/healthy` and `logs/healthy`: a `rug-pull` and a `tool-schema` finding, both on `list_orders` |
 | `llm/<analyser>-valid`, `llm/<analyser>-malformed` | Demo model responses for one analyser's model step, as `ModelFindingsSchema` output: `valid` passes it, `malformed` fails it or names a target the analyser doesn't allow. Hand-written until the analysers settle |
 | `llm/tester-write`, `llm/tool-design-change`, `llm/reviewer-review` | Demo agent step outputs for the `reports/loose-schema` work item: a patch adding `test/list-orders.test.ts`, which fails on `mcp/loose-schema`, a patch typing `list_orders.status` and marking it read-only, and an approving review. The patches are `git diff` output from a fixture repo |
+| `llm/tool-design-change-round-2` | A second `tool-design` patch, on top of `llm/tool-design-change`, after a review asks for changes: lists the statuses in `list_orders.status`'s description |
+| `llm/tester-write-get-order`, `llm/security-hardening-change` | A second work item or follow-up on `mcp/loose-schema`: a patch adding `test/get-order.test.ts`, which fails until `get_order.orderId` has the `ord_` pattern, and the patch that adds it. Both apply before and after `llm/tool-design-change` |
 
 Logs are recorded, not hand-typed: `fixtures/logs/scripts/<name>.ts` holds each scenario. Regenerate every log with `npm run fixtures:logs` after changing `UsageEvent`, `withUsage` or a scenario.
 

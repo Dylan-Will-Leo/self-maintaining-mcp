@@ -1,6 +1,6 @@
 # Review loop and run budget
 
-Branch: `feature/code-factory--review-loop-and-budget`, from `epic/code-factory`. Ticket 7 of 17. Depends on [`tool-design` end to end](../archive/code-factory/ticket-06-tool-design-end-to-end.md).
+Branch: `feature/code-factory--review-loop-and-budget`, from `epic/code-factory`. Ticket 7 of 17. Depends on [`tool-design` end to end](ticket-06-tool-design-end-to-end.md).
 
 ## What is the problem we are trying to solve?
 
@@ -30,13 +30,13 @@ The reviewer can send a work item back to the specialist a few times. A speciali
 
 ## Definition of done
 
-- [ ] Tests written first (TDD) and passing
-- [ ] A review that asks for changes once, then approves, gives one commit with `reviewRounds: 2`
-- [ ] A work item that runs out of review rounds is dead-lettered, its changes are gone, and the run still opens a PR for the other work items
-- [ ] A run over `maxWorkItems` or `maxCostUsd` stops starting work items, and lists the rest in the PR as not attempted (`it.each`)
-- [ ] A `work-item` dead letter matches `DeadLetterSchema`
-- [ ] A handoff gives a follow-up work item that starts from the handing-off commit; a follow-up's own handoff is ignored
-- [ ] A failed follow-up leaves the earlier commit, and the PR lists the follow-up as dead-lettered
-- [ ] A needs-person outcome discards the changes and lists the findings in the PR with the reason
-- [ ] Typecheck, lint and tests pass
-- [ ] The budget, handoff and dead letter rules in `plans/CODE-FACTORY/OVERVIEW.md` and `plans/MCP/OVERVIEW.md` updated
+- [x] Tests written first (TDD) and passing
+- [x] A review that asks for changes once, then approves, gives one commit with `reviewRounds: 2`
+- [x] A work item that runs out of review rounds is dead-lettered, its changes are gone, and the run still opens a PR for the other work items
+- [x] A run over `maxWorkItems` or `maxCostUsd` stops starting work items, and lists the rest in the PR as not attempted (`it.each`)
+- [x] A `work-item` dead letter matches `DeadLetterSchema`
+- [x] A handoff gives a follow-up work item that starts from the handing-off commit; a follow-up's own handoff is ignored
+- [x] A failed follow-up leaves the earlier commit, and the PR lists the follow-up as dead-lettered
+- [x] A needs-person outcome discards the changes and lists the findings in the PR with the reason
+- [x] Typecheck, lint and tests pass
+- [x] The budget, handoff and dead letter rules in `plans/CODE-FACTORY/OVERVIEW.md` and `plans/MCP/OVERVIEW.md` updated

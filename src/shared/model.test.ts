@@ -5,6 +5,7 @@ import { type AgentConfig, createModel, InvalidAgentConfig, type ModelRole } fro
 const anAgentConfig = (): AgentConfig => ({
   openRouterApiKey: 'sk-or-fake-0000',
   models: { analyser: 'vendor/fake-model' },
+  prices: {},
 });
 
 const agentConfigWithEveryRole = (): AgentConfig => ({
@@ -15,6 +16,7 @@ const agentConfigWithEveryRole = (): AgentConfig => ({
     tester: 'vendor/fake-tester',
     reviewer: 'vendor/fake-reviewer',
   },
+  prices: {},
 });
 
 const settingsOf = (model: unknown) => {

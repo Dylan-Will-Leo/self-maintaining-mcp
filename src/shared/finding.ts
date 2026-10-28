@@ -12,7 +12,7 @@ export const EvidenceSchema = z
   })
   .readonly();
 
-const TargetSchema = z
+export const TargetSchema = z
   .strictObject({
     kind: z.enum(['tool', 'grant', 'config', 'middleware', 'server']),
     name: z.string().min(1),

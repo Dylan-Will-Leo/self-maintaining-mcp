@@ -1,6 +1,6 @@
 import type { BaseChatModel } from '@langchain/core/language_models/chat_models';
 import { z } from 'zod';
-import { canonicalJson, type Clock, createDeadLetter, type DeadLetterInput, type DeadLetterSink, errorReason, type ModelStepFailure, type Urgency } from '../shared/index.js';
+import { type AnalyserDeadLetterInput, canonicalJson, type Clock, createDeadLetter, type DeadLetterSink, errorReason, type ModelStepFailure, type Urgency } from '../shared/index.js';
 import type { AdaptContext } from './adapt-context.js';
 import type { AdaptSettings } from './adapt-settings.js';
 import type { AdaptReport } from './adapt-report.js';
@@ -57,7 +57,7 @@ export async function runAdapt(ctx: AdaptContext, deps: RunAdaptDeps): Promise<A
 
   const step = { server: ctx.config.name, window: ctx.window, generatedAt };
   const deadLetters = outcomes
-    .flatMap(({ analyser, rulesFailure, modelFailure }): (DeadLetterInput & { readonly analyser: AnalyserName })[] => [
+    .flatMap(({ analyser, rulesFailure, modelFailure }): (AnalyserDeadLetterInput & { readonly analyser: AnalyserName })[] => [
       ...(rulesFailure === undefined ? [] : [{ analyser: analyser.name, method: 'rules' as const, ...step, reason: rulesFailure }]),
       ...(modelFailure === undefined ? [] : [{ analyser: analyser.name, method: 'model' as const, ...step, ...modelFailure }]),
     ])
@@ -156,7 +156,7 @@ const withRelated = (findings: readonly Finding[]): Finding[] =>
 const byPriority = (a: Finding, b: Finding): number =>
   URGENCY_RANK[a.urgency] - URGENCY_RANK[b.urgency] || b.confidence - a.confidence || compareStrings(a.id, b.id);
 
-const byAnalyserThenMethod = (a: DeadLetterInput, b: DeadLetterInput): number =>
+const byAnalyserThenMethod = (a: AnalyserDeadLetterInput, b: AnalyserDeadLetterInput): number =>
   compareStrings(a.analyser, b.analyser) || (a.method === b.method ? 0 : a.method === 'rules' ? -1 : 1);
 
 const compareStrings = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);

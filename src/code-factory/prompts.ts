@@ -18,28 +18,34 @@ const dataBlock = (key: string): string => `<data name="${key}">\n{${key}}\n</da
 
 export const TESTER_WRITE = agentPrompt({
   step: 'write',
-  version: 1,
-  task: 'Write the failing test that shows each finding. Return patch: one unified diff with a/ and b/ path prefixes that changes only test files.',
-  data: { findings: 'the work item findings, as JSON', files: 'every file in the worktree, each after a --- path --- line' },
+  version: 2,
+  task: 'Write the failing test that shows each finding, or what the handoff asks for. Return patch: one unified diff with a/ and b/ path prefixes that changes only test files.',
+  data: { findings: 'the work item findings, as JSON. A follow-up holds the handoff that asked for it, beside them', files: 'every file in the worktree, each after a --- path --- line' },
 });
 
 export const SPECIALIST_CHANGE = agentPrompt({
   step: 'change',
-  version: 1,
-  task: "Change the code so the tester's failing test passes and the findings are fixed. Return patch: one unified diff with a/ and b/ path prefixes.",
+  version: 2,
+  task: [
+    "Change the code so the tester's failing test passes and the findings are fixed, and answer every review comment.",
+    'Return patch: one unified diff with a/ and b/ path prefixes, on top of the files as they are now.',
+    'Add handoffs when the change needs another specialist on a target: its name, the target and why.',
+    "Return needsPerson instead of patch, with the reason in one sentence, when the fix isn't safe to automate.",
+  ].join(' '),
   data: {
-    findings: 'the work item findings, as JSON',
+    findings: 'the work item findings, as JSON. A follow-up holds the handoff that asked for it, beside them',
     files: "every file in the worktree, the tester's test included, each after a --- path --- line",
     test_output: "the output of npm test with the tester's test failing",
+    review_comments: "the reviewer's change requests on your last change, or none before the first review",
   },
 });
 
 export const REVIEWER_REVIEW = agentPrompt({
   step: 'review',
-  version: 1,
+  version: 2,
   task: 'Review the diff. Return verdict approve with one comment for the PR description, or verdict changes-requested with one comment per change request.',
   data: {
-    findings: 'the work item findings, as JSON',
+    findings: 'the work item findings, as JSON. A follow-up holds the handoff that asked for it, beside them',
     diff: 'the change, the tester test included, as a unified diff',
     files: 'every file in the worktree after the change, each after a --- path --- line',
   },
