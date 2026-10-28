@@ -8,7 +8,6 @@ export const AgentConfigSchema = z
     models: z
       .strictObject({
         analyser: ModelIdSchema,
-        orchestrator: ModelIdSchema.optional(),
         coder: ModelIdSchema.optional(),
         tester: ModelIdSchema.optional(),
         reviewer: ModelIdSchema.optional(),
@@ -21,7 +20,7 @@ export type AgentConfig = z.infer<typeof AgentConfigSchema>;
 
 export type ModelRole = keyof AgentConfig['models'];
 
-const OPTIONAL_ROLES = ['orchestrator', 'coder', 'tester', 'reviewer'] as const satisfies readonly ModelRole[];
+const OPTIONAL_ROLES = ['coder', 'tester', 'reviewer'] as const satisfies readonly ModelRole[];
 
 export const modelVariable = (role: ModelRole): string => `ADAPT_MODEL_${role.toUpperCase()}`;
 

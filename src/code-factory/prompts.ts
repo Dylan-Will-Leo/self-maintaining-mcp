@@ -1,0 +1,74 @@
+import { ChatPromptTemplate } from '@langchain/core/prompts';
+import { DATA_RULES } from '../shared/index.js';
+import type { AnalyserName } from '../mcp/index.js';
+import type { MemoryAgent, MemoryStore } from './memory-store.js';
+
+export type AgentPromptSpec = {
+  readonly step: string;
+  readonly version: number;
+  readonly task: string;
+  readonly data: Readonly<Record<string, string>>;  // data block key: what it holds
+};
+
+export type AgentPrompt = AgentPromptSpec & { readonly template: ChatPromptTemplate };
+
+const bullets = (lines: readonly string[]): string => lines.map((line) => `- ${line}`).join('\n');
+
+const dataBlock = (key: string): string => `<data name="${key}">\n{${key}}\n</data>`;
+
+export const TESTER_WRITE = agentPrompt({
+  step: 'write',
+  version: 1,
+  task: 'Write the failing test that shows each finding. Return patch: one unified diff with a/ and b/ path prefixes that changes only test files.',
+  data: { findings: 'the work item findings, as JSON', files: 'every file in the worktree, each after a --- path --- line' },
+});
+
+export const SPECIALIST_CHANGE = agentPrompt({
+  step: 'change',
+  version: 1,
+  task: "Change the code so the tester's failing test passes and the findings are fixed. Return patch: one unified diff with a/ and b/ path prefixes.",
+  data: {
+    findings: 'the work item findings, as JSON',
+    files: "every file in the worktree, the tester's test included, each after a --- path --- line",
+    test_output: "the output of npm test with the tester's test failing",
+  },
+});
+
+export const REVIEWER_REVIEW = agentPrompt({
+  step: 'review',
+  version: 1,
+  task: 'Review the diff. Return verdict approve with one comment for the PR description, or verdict changes-requested with one comment per change request.',
+  data: {
+    findings: 'the work item findings, as JSON',
+    diff: 'the change, the tester test included, as a unified diff',
+    files: 'every file in the worktree after the change, each after a --- path --- line',
+  },
+});
+
+// Memory is passed as a variable, not written into the template, so braces in a skill are never read as placeholders.
+function agentPrompt(spec: AgentPromptSpec): AgentPrompt {
+  return {
+    ...spec,
+    template: ChatPromptTemplate.fromMessages([
+      ['system', '{instructions}'],
+      ['human', Object.keys(spec.data).map(dataBlock).join('\n\n')],
+    ]),
+  };
+}
+
+export type InstructionsRequest = { readonly agent: MemoryAgent; readonly server: string; readonly analysers: readonly AnalyserName[] };
+
+// A work item can group findings from several analysers, so the agent gets the skill for each.
+export async function loadInstructions(prompt: AgentPrompt, store: MemoryStore, { agent, server, analysers }: InstructionsRequest): Promise<string> {
+  const memories = await Promise.all(analysers.length === 0 ? [store.load(agent, server)] : analysers.map((analyser) => store.load(agent, server, analyser)));
+  const [memory] = memories;
+  if (memory === undefined) throw new Error(`no memory loaded for ${agent}`);
+  return [
+    memory.skill,
+    ...memories.flatMap((m) => (m.analyserSkill === undefined ? [] : [m.analyserSkill])),
+    ...(memory.lessons.length === 0 ? [] : [`Lessons:\n${bullets(memory.lessons.map((lesson) => lesson.text))}`]),
+    `Task: ${prompt.task}`,
+    `Data blocks:\n${bullets(Object.entries(prompt.data).map(([key, line]) => `${key}: ${line}`))}`,
+    DATA_RULES,
+  ].join('\n\n');
+}

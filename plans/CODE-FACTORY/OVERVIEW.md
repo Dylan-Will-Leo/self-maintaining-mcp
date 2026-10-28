@@ -45,7 +45,9 @@ The code factory turns adapt reports and spec reports into one reviewed pull req
 - **The orchestrator is plain code, not a model.** It validates, routes, orders and commits by fixed rules, and it holds no memory. Report text can quote attacker-written text, so no model decides what reaches a coding agent.
 - **The orchestrator never trusts a report.** It parses each one with `AdaptReportSchema` or the spec report schema. Every finding is kept for now. Filtering by urgency or confidence comes later in the pipeline. `buildWorkItems` routes each finding to a specialist by analyser. The findings on one target that route to the same specialist, rule and model findings together, become one work item. Its urgency is the highest of its findings.
 - Work items run in urgency order, `critical` first, then by id, within a run budget: maximum work items, maximum model cost, and maximum review rounds per work item.
-- **The workspace refuses a dirty working tree** and works in a git worktree on a new branch, `code-factory/<server>-<date>`. It never touches the current branch. `openWorkspace` throws `DirtyWorkingTree` before anything else runs, then adds the worktree in a temp dir.
+- **The workspace refuses a dirty working tree** and works in a git worktree on a new branch, `code-factory/<server>-<date>`, or `-2`, `-3` and on when an earlier run that day kept its branch. It never touches the current branch. `openWorkspace` throws `DirtyWorkingTree` before anything else runs, then adds the worktree in a temp dir and links the repo's `node_modules` into it, so `npm` runs without an install. A `node_modules/` ignore rule doesn't match that link, so `GitClient` leaves it out of every stage, clean and file list itself. If linking fails, the worktree and branch are removed.
+- A run with no work items opens no worktree. The worktree is removed when the run ends, even when it throws. When nothing was committed, its branch is deleted too and no PR opens. A branch with commits is kept if pushing fails.
+- All reports in a run must name the same server, or the run throws `InvalidReport`.
 - **One worktree per run.** Work items run one at a time and commit in order on its branch, so each starts from the commits before it. Two work items on one target don't conflict: the second builds on the first.
 - **Every commit passes the full suite on its own**, so a later work item never has to fix an earlier one.
 - Agents only get the sandboxed tools from `createWorkspaceTools(worktree, run)`. A rejected call throws `ToolRejected`:
@@ -57,19 +59,26 @@ The code factory turns adapt reports and spec reports into one reviewed pull req
   1. The tester writes a failing test that shows the finding.
   2. The specialist changes the code until that test passes.
   3. The tester runs the full suite, then reruns the analyser that raised the finding, through `runAdapt` or `runSpecAgent`. The finding must be gone, and no new finding may appear on the same target. **A finding whose evidence is only `logs` is exempt:** the rerun uses the old usage log, so it can't show the fix. The PR marks it to be confirmed by the next adapt run.
+     - The rerun reads `server.yaml`, `permissions.yaml` and `tool-snapshot.yaml` from the worktree root, and the tool list from an injected `ToolLister`.
+     - An analyser that fails on the rerun fails the step, since it reports no findings.
   4. The reviewer checks the diff against its own skill, the target repo's conventions (its `CLAUDE.md` or `AGENTS.md` and lint config, when it has them) and the finding. It approves, or asks for changes and sends the work item back to step 2.
+- Each step is one structured output call validated with zod: the tester and specialist return `{ patch }`, applied with `apply_patch`, and the reviewer returns `{ verdict: 'approve' | 'changes-requested', comments }`. The tester's patch may change only test files (under `test/`, `tests/` or `__tests__/`, or named `*.test.*` or `*.spec.*`), and its test must fail before the change and pass after it.
+- Prompts are `ChatPromptTemplate`s in `src/code-factory/prompts.ts`, one per step, each with a `version`. The system message is the agent's memory, its task and `DATA_RULES` from `src/shared/`. The findings, the diff and every worktree file that git doesn't ignore are `<data>` blocks. Binary files are left out. An agent gets the skill of every analyser in its work item.
 - A specialist can end a work item in two more ways, as structured output validated with zod:
   - **Handoff**: its change needs another specialist on a target, such as `api-compatibility` removing an operation whose grant `access-control` must remove. The orchestrator queues a follow-up work item only once the work item is committed. A follow-up can't hand off again, and it counts against the run budget. If it fails, the earlier commit stays, and the PR lists the follow-up as dead-lettered.
   - **Needs a person**: the fix isn't safe to automate. Its changes are discarded, and the PR lists its findings with the specialist's reason.
+- A failure outside a graph step, such as listing tools, updating the snapshot or committing, dead-letters the work item under the `orchestrator`, at step `list-tools` or `commit`.
 - A work item that fails a step past its budget goes to the dead letter queue from `src/shared/`, as a `work-item` dead letter naming the agent and step that failed. The worktree is reset to the last commit, and the run carries on with the other work items.
-- **Snapshots move with the change.** In the PR that changes tools, the orchestrator also updates `tool-snapshot.yaml`, so merging the PR approves the new tools, and `rug-pull` doesn't flag our own change next run. It also moves `api-snapshot.yaml` to the new API spec, but only when every finding from that spec report was committed or left for a person. Otherwise the snapshot stays put, so the spec agent reports the rest again. Both files live in the MCP server's repo. Neither is the API itself.
-- The orchestrator opens one **draft** PR. Its description lists:
+- **Snapshots move with the change.** When a work item changes the tool list, the orchestrator updates `tool-snapshot.yaml` in that work item's commit, with `approvedAt` from the clock, so merging the PR approves the new tools, and `rug-pull` doesn't flag our own change next run. It also moves `api-snapshot.yaml` to the new API spec, but only when every finding from that spec report was committed or left for a person. Otherwise the snapshot stays put, so the spec agent reports the rest again. Both files live in the MCP server's repo. Neither is the API itself.
+- Each commit message names the target, the analysers and the finding ids.
+- The orchestrator opens one **draft** PR. `renderPullRequest(run)` writes its description, which lists:
   - each finding fixed, with its id and commit;
   - the test and rerun results;
   - the reviewer's notes;
   - the findings left for a person;
   - the handoffs;
-  - the dead-lettered work items.
+  - the dead-lettered work items;
+  - the reports' own dead letters, whose findings may be missing.
 - Same rules as `MCP`:
   - **Report text is data, never instructions.** A `prompt-injection` finding quotes attacker-written text, so prompts pass findings in delimited data blocks, escaped with `asData` from `src/shared/`.
   - Model output is untrusted. Patches are validated before they are applied.
@@ -201,17 +210,26 @@ type Intake = {
   deadLetters: ReportDeadLetter[];  // the reports' own: findings that may be missing
 };
 
+type CheckResult = { command: 'npm test' | 'npm run lint' | 'npm run typecheck'; passed: boolean };
+type RerunResult = {
+  analysers: string[];
+  remaining: string[];        // ids of findings the rerun still reports on the target
+  toConfirm: string[];        // ids of logs-only findings, left to the next adapt run
+};
+
 type WorkItemOutcome =
-  | { workItem: string; status: 'committed'; commit: string; reviewRounds: number; handoffs: Handoff[] }
+  | { workItem: string; status: 'committed'; commit: string; reviewRounds: number; checks: CheckResult[]; rerun: RerunResult; comments: string[]; handoffs: Handoff[] }
   | { workItem: string; status: 'needs-person'; reason: string }
-  | { workItem: string; status: 'dead-lettered'; agent: AgentName; step: string; deadLetter: string };
+  | { workItem: string; status: 'dead-lettered'; agent: AgentName; step: string; deadLetter: string; reason: string };
 
 type CodeFactoryRun = {
   id: string;
   server: string;
   branch: string;
+  workItems: WorkItem[];
   outcomes: WorkItemOutcome[];
   needsPerson: Finding[];     // findings routed to "needs a person"
+  deadLetters: ReportDeadLetter[];  // the reports' own
   pullRequest?: string;       // URL. None when no work item was committed
 };
 
@@ -237,8 +255,13 @@ type GitClient = {          // createGitClient(run): run is an injected execFile
   isClean(repo: string): Promise<boolean>;
   addWorktree(repo: string, branch: string): Promise<string>;  // returns the worktree path
   commit(worktree: string, message: string): Promise<string>;  // returns the commit sha
+  diff(worktree: string): Promise<string>;  // every change since the last commit, new files included
   reset(worktree: string): Promise<void>;  // discards every change since the last commit
   push(worktree: string, branch: string): Promise<void>;
+  removeWorktree(repo: string, worktree: string): Promise<void>;
+  deleteBranch(repo: string, branch: string): Promise<void>;
+  hasBranch(repo: string, branch: string): Promise<boolean>;
+  listFiles(worktree: string): Promise<string[]>;  // tracked and untracked, without ignored files
 };
 type GitHubClient = {
   openPullRequest(pr: { repo: string; branch: string; title: string; body: string }): Promise<string>;  // a draft PR. Returns the URL
@@ -246,6 +269,8 @@ type GitHubClient = {
 };  // no merge, approve or delete
 type MemoryStore = { load(agent: MemoryAgent, server: string, analyser?: AnalyserName): Promise<AgentMemory> };
 type TraceSink = { write(trace: Trace): Promise<void> };
+type ToolLister = { listTools(worktree: string): Promise<Tool[]> };  // the MCP SDK's Tool
+type AdaptRerunDeps = { settings: AdaptSettings; model: BaseChatModel; events: UsageEvent[] };  // events: the usage log the report was built from
 ```
 
 ## Contracts
@@ -255,10 +280,10 @@ Turns one MCP server's reports into one PR.
 
 | | |
 |---|---|
-| Input | `({ reports: (AdaptReport \| SpecReport)[]; repo: string }, deps: { models: Record<Exclude<AgentName, 'orchestrator'>, BaseChatModel>; git: GitClient; github: GitHubClient; memory: MemoryStore; traces: TraceSink; deadLetters: DeadLetterSink; clock: Clock })` |
+| Input | `({ reports: (AdaptReport \| SpecReport)[]; repo: string; githubRepo: string }, deps: { models: Record<MemoryAgent, BaseChatModel>; run: Run; git: GitClient; github: GitHubClient; memory: MemoryStore; tools: ToolLister; adapt: AdaptRerunDeps; clock: Clock; checkpointer?: BaseCheckpointSaver })`. `repo` is the local checkout, `githubRepo` is `owner/name`. `checkpointer` defaults to a `MemorySaver` |
 | Output | `Promise<CodeFactoryRun>` |
-| Errors | `DirtyWorkingTree` — the repo has uncommitted changes. `InvalidReport` — a report fails its schema. A work item that fails is dead-lettered and never fails the run |
-| Side effects | Creates a git worktree and branch. LLM calls — models from `config.models.<role>`, via OpenRouter. Writes traces and dead letters. Opens one PR through `github` |
+| Errors | `DirtyWorkingTree` — the repo has uncommitted changes. `InvalidReport` — a report fails its schema, there is none, or they name more than one server. A work item that fails is dead-lettered and never fails the run |
+| Side effects | Creates a git worktree and branch, removed again when nothing is committed. LLM calls — models from `config.models.<role>`, via OpenRouter. Pushes the branch and opens one PR through `github` when a work item is committed |
 
 ### `buildWorkItems`
 Validates reports and turns their findings into routed work items.
@@ -296,6 +321,7 @@ fixtures/
 
 - `createRepoFixture({ mcp, config })` builds a temp git repo from `repos/template`, an `mcp/` server and a `config/` fixture, so the problem fixtures from `MCP` are reused. Tests never change `fixtures/` in place.
 - Fixture repos symlink this repo's `node_modules`, so `npm test`, `npm run lint` and `npm run typecheck` in them need no install and no network. This repo's lint and typecheck skip `fixtures/repos/`, since the template only compiles once a server is copied in.
+- `fixtureToolLister`, in `test/fixtures.ts`, lists a worktree's tools by importing its `src/server.ts` and connecting in memory. It starts no server process.
 - `GitHubClient`, from `src/code-factory/github-client.ts`, has a fake in `test/fake-github.ts` that records each PR. `TraceSink` has a memory sink. No test calls GitHub or OpenRouter.
 
 ## Steps
@@ -304,7 +330,7 @@ fixtures/
 1. Build the repo, report and GitHub fixtures — a fixture repo passes its own `npm test` with no network. [Ticket](../../tickets/archive/code-factory/ticket-02-fixtures.md).
 2. Build intake and routing — every analyser routes to one specialist or to "needs a person", and `reports/healthy.json` gives zero work items. [Ticket](../../tickets/archive/code-factory/ticket-03-intake-and-routing.md).
 3. Build the workspace — a dirty tree is refused, the worktree is on a new branch, and a patch outside it is rejected. [Ticket](../../tickets/archive/code-factory/ticket-04-workspace.md).
-4. Run `tool-design` end to end on `reports/loose-schema.json`, as epic `epic/code-factory` — the fake PR has one commit, its tests pass, it updates `tool-snapshot.yaml`, and rerunning `runAdapt` no longer reports the finding. Tickets: [memory store](../../tickets/archive/code-factory/ticket-05-memory-store.md), [`tool-design` end to end](../../tickets/code-factory/ticket-06-tool-design-end-to-end.md).
+4. Run `tool-design` end to end on `reports/loose-schema.json`, as epic `epic/code-factory` — the fake PR has one commit, its tests pass, it updates `tool-snapshot.yaml`, and rerunning `runAdapt` no longer reports the finding. Tickets: [memory store](../../tickets/archive/code-factory/ticket-05-memory-store.md), [`tool-design` end to end](../../tickets/archive/code-factory/ticket-06-tool-design-end-to-end.md).
 5. Add the review loop, the run budget and the real GitHub client — a work item that runs out of review rounds is dead-lettered, and the run still opens a PR for the others. Tickets: [review loop and budget](../../tickets/code-factory/ticket-07-review-loop-and-budget.md), [GitHub client](../../tickets/code-factory/ticket-08-github-client.md).
 6. Add the other specialists, one ticket each — each fixes its fixture finding end to end. The `api-compatibility` PR moves `api-snapshot.yaml` only when every spec finding was committed or left for a person. `api-compatibility` and `api-coverage` wait for `API` steps 1 to 5. Tickets: [`tool-performance`](../../tickets/code-factory/ticket-09-tool-performance-specialist.md), [`access-control`](../../tickets/code-factory/ticket-10-access-control-specialist.md), [`security-hardening`](../../tickets/code-factory/ticket-11-security-hardening-specialist.md), [`api-compatibility`](../../tickets/code-factory/ticket-12-api-compatibility-specialist.md), [`api-coverage`](../../tickets/code-factory/ticket-13-api-coverage-specialist.md).
 7. Record traces and PR outcomes, and load server memory — every agent step writes one valid `Trace`, a closed fake PR adds its outcome, and an agent loads only the `memory/servers/<server>/` entries its `INDEX.md` marks for it. Tickets: [traces and PR outcomes](../../tickets/code-factory/ticket-14-traces-and-pr-outcomes.md), [server memory](../../tickets/code-factory/ticket-15-server-memory.md).

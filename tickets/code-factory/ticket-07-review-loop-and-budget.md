@@ -1,6 +1,6 @@
 # Review loop and run budget
 
-Branch: `feature/code-factory--review-loop-and-budget`, from `epic/code-factory`. Ticket 7 of 17. Depends on [`tool-design` end to end](ticket-06-tool-design-end-to-end.md).
+Branch: `feature/code-factory--review-loop-and-budget`, from `epic/code-factory`. Ticket 7 of 17. Depends on [`tool-design` end to end](../archive/code-factory/ticket-06-tool-design-end-to-end.md).
 
 ## What is the problem we are trying to solve?
 

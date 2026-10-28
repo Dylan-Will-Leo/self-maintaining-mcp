@@ -1,8 +1,9 @@
 import { execFile } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import { cp, mkdir, mkdtemp, readdir, readFile, rm, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { isDeepStrictEqual, promisify } from 'node:util';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
@@ -10,6 +11,7 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { parse } from 'yaml';
 import type { z } from 'zod';
 import type { FixtureHooks } from '../fixtures/mcp/fixture-hooks.js';
+import type { ToolLister } from '../src/code-factory/index.js';
 import { createFakeModel } from './fake-model.js';
 import {
   type AdaptContext,
@@ -77,6 +79,14 @@ export async function loadLlmFixture(analyser: AnalyserName, kind: LlmFixtureKin
   return JSON.parse(await readFile(fixturePath(`llm/${analyser}-${kind}.json`), 'utf8'));
 }
 
+export const AGENT_LLM_FIXTURES = ['tester-write', 'tool-design-change', 'reviewer-review'] as const;
+
+export type AgentLlmFixture = (typeof AGENT_LLM_FIXTURES)[number];
+
+export async function loadAgentLlmFixture(name: AgentLlmFixture): Promise<unknown> {
+  return JSON.parse(await readFile(fixturePath(`llm/${name}.json`), 'utf8'));
+}
+
 type McpFixtureModule = { createServer: (hooks?: FixtureHooks) => McpServer };
 
 const isMcpFixtureModule = (module: unknown): module is McpFixtureModule =>
@@ -111,6 +121,20 @@ export async function connectClient(server: McpServer, { apiKey, sessionId }: Co
   await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
   return client;
 }
+
+// Imports the worktree's src/server.ts under a new URL each time, so a changed server is never served from the module cache.
+export const fixtureToolLister: ToolLister = {
+  async listTools(worktree) {
+    const module: unknown = await import(`${pathToFileURL(join(worktree, 'src', 'server.ts')).href}?import=${randomUUID()}`);
+    if (!isMcpFixtureModule(module)) throw new Error(`${worktree}/src/server.ts does not export createServer`);
+    const client = await connectClient(module.createServer());
+    try {
+      return (await client.listTools()).tools;
+    } finally {
+      await client.close();
+    }
+  },
+};
 
 export async function connectMcpFixture(name: string, hooks?: FixtureHooks): Promise<Client> {
   return connectClient(await createMcpFixture(name, hooks));

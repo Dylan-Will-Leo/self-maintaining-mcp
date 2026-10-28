@@ -23,7 +23,7 @@ A specialist that changes tool handlers to page, cache, batch or fail fast, guid
 - Report fixtures:
   - `fixtures/reports/slow-tool.json`: `mcp/healthy`, `config/healthy`, `logs/slow-tool`.
   - `fixtures/reports/overused-tool.json`: the same with `logs/overused-tool`.
-- Both analysers read only usage logs, so their findings are **exempt from the rerun check** (see [ticket 6](ticket-06-tool-design-end-to-end.md)). The tester's new test is the proof: a page limit is enforced, or a repeated call within a session hits the cache.
+- Both analysers read only usage logs, so their findings are **exempt from the rerun check** (see [ticket 6](../archive/code-factory/ticket-06-tool-design-end-to-end.md)). The tester's new test is the proof: a page limit is enforced, or a repeated call within a session hits the cache.
 - Fixture responses: `llm/tool-performance-change-*.json`.
 
 ## Definition of done
