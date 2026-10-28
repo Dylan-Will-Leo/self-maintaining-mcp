@@ -1,0 +1,30 @@
+# Copy into your API repo as .github/workflows/collect-spec.yml and set SPEC_PATH.
+# Records the spec as a SpecObservation on every PR and push that changes it.
+name: collect-spec
+
+on:
+  pull_request:
+    paths: [openapi.yaml]
+  push:
+    branches: [main]
+    paths: [openapi.yaml]
+
+env:
+  SPEC_PATH: openapi.yaml
+
+permissions:
+  contents: read
+
+jobs:
+  collect-spec:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npx --yes self-maintaining-mcp collect-spec --spec "$SPEC_PATH" --ref "$GITHUB_SHA" --out observations.jsonl
+      - uses: actions/upload-artifact@v7
+        with:
+          name: spec-observation
+          path: observations.jsonl
