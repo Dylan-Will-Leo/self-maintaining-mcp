@@ -1,6 +1,6 @@
 # Tool bindings
 
-Branch: `feature/api-phase-1--tool-bindings`, from `epic/api-phase-1`. Phase 1, ticket 11 of 24. Depends on [load spec](../archive/api/ticket-02-load-spec.md).
+Branch: `feature/api-phase-1--tool-bindings`, from `epic/api-phase-1`. Phase 1, ticket 11 of 24. Depends on [load spec](ticket-02-load-spec.md).
 
 ## What is the problem we are trying to solve?
 
@@ -32,9 +32,9 @@ Add `api-bindings.yaml` next to `server.yaml`. It lists the operations each tool
 
 ## Definition of done
 
-- [ ] Tests written first (TDD) and passing
-- [ ] `api/v1` bindings check clean against `api/v1` and the `mcp/healthy` tools, and `getOrder` maps to `create_refund` and `get_order`
-- [ ] An unknown operation, an unknown tool, a duplicate tool and an empty `operations` list each fail with a reason naming it
-- [ ] Binding by operation key (`GET /orders/{}`) resolves the same as by `operationId`
-- [ ] Typecheck, lint and tests pass
-- [ ] `fixtures/README.md` updated
+- [x] Tests written first (TDD) and passing
+- [x] `api/v1` bindings check clean against `api/v1` and the `mcp/healthy` tools, and `getOrder` maps to `create_refund` and `get_order`
+- [x] An unknown operation, an unknown tool, a duplicate tool and an empty `operations` list each fail with a reason naming it
+- [x] Binding by operation key (`GET /orders/{}`) resolves the same as by `operationId`
+- [x] Typecheck, lint and tests pass
+- [x] `fixtures/README.md` updated

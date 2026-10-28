@@ -1,4 +1,4 @@
-import type { ApiSpec, Operation } from '../api-spec.js';
+import { type ApiSpec, findOperation, type Operation } from '../api-spec.js';
 import type { Collector, Skipped } from '../collector.js';
 import type { HttpMethod } from '../http-method.js';
 import type { Observation, ProbeObservation } from '../observation.js';
@@ -10,8 +10,8 @@ const utcDate = (iso: string) => iso.slice(0, 10);
 
 const isProductionProbe = (o: Observation): o is ProbeObservation => o.kind === 'probe' && o.collector === 'production-probe';
 
-function findOperation(spec: ApiSpec, name: string): Operation {
-  const operation = spec.operations.find((o) => o.operationId === name) ?? spec.operations.find((o) => o.key === name);
+function findSafeOperation(spec: ApiSpec, name: string): Operation {
+  const operation = findOperation(spec, name);
   if (operation === undefined) throw new Error(`production operation ${name} is not in the spec`);
   if (!SAFE_METHODS.has(operation.method)) {
     throw new Error(`production operation ${name} is ${operation.method.toUpperCase()}: only GET and HEAD are probed in production`);
@@ -30,7 +30,7 @@ export function createProductionProbeCollector(): Collector {
       const { production } = config;
       if (production === undefined) return { observations: [], skipped: [] };
       if (spec === undefined) throw new Error('no spec to probe: the observation log has no spec observation yet');
-      const operations = production.operations.map((name) => findOperation(spec, name));
+      const operations = production.operations.map((name) => findSafeOperation(spec, name));
       const probeKey = probeKeys.get(production.probeKeyEnv);
       if (probeKey === undefined || probeKey === '') throw new Error(`probe key ${production.probeKeyEnv} is not set`);
 
