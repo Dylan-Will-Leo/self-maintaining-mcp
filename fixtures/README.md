@@ -23,6 +23,7 @@ One line per fixture. Load them through `test/fixtures.ts`, never by path.
 | `api/v1/responses/<operationId>.json` | One recorded response per `api/v1` operation, `{ status, headers, body }` with fake values, each matching its response schema. Served by `test/fake-api.ts` |
 | `api/v1-drifted` | Copy of `api/v1` whose `getOrder` response lacks `customer`: the API drifted, the spec didn't |
 | `api/invalid/<reason>.yaml` | One spec per `loadSpec` refusal: `not-yaml`, `swagger-2`, `broken-ref`, `external-ref`, `duplicate-operation-id` |
+| `api/v1/api-bindings.yaml` | Tool bindings for `mcp/healthy`: each of its four tools bound to the `api/v1` operations it calls, `create_refund` to `getOrder` and `createRefund` |
 | `api/v1/api.yaml` | Source config for the `orders` API: every collector enabled against `*.test` hosts, probe keys named by environment variable, gateway fields matching `gateway/*` |
 | `gateway/healthy` | A day (2026-10-25) of Kong-style gateway lines for `api/v1` traffic, recorded through the fake API: client IPs, consumer names and query strings included, about one line in eight tagged `x-probe` |
 | `gateway/undocumented-path` | `gateway/healthy` plus `GET /v1/orders/ord_100N/history` calls answering `200`, an endpoint the spec doesn't list |

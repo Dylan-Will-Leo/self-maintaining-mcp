@@ -20,7 +20,9 @@ export {
   parseObservationLog,
 } from './observation-log.js';
 export { type ApiSourceConfig, ApiSourceConfigSchema, type GatewayFieldMap } from './source-config.js';
-export { type ApiSpec, type Operation, operationKey } from './api-spec.js';
+export { type ApiSpec, findOperation, type Operation, operationKey } from './api-spec.js';
+export { InvalidBindings } from './invalid-bindings.js';
+export { checkBindings, type ToolBinding, type ToolBindings, ToolBindingsSchema } from './tool-bindings.js';
 export { InvalidSpec } from './invalid-spec.js';
 export { loadSpec } from './load-spec.js';
 export { collectSpec, type CollectSpecDeps } from './cli/collect-spec.js';

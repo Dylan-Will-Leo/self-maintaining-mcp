@@ -1,6 +1,6 @@
 # Spec problem fixtures
 
-Branch: `feature/api-phase-1--spec-fixtures`, from `epic/api-phase-1`. Phase 1, ticket 12 of 24. Depends on [tool bindings](ticket-11-tool-bindings.md).
+Branch: `feature/api-phase-1--spec-fixtures`, from `epic/api-phase-1`. Phase 1, ticket 12 of 24. Depends on [tool bindings](../archive/api/ticket-11-tool-bindings.md).
 
 ## What is the problem we are trying to solve?
 
