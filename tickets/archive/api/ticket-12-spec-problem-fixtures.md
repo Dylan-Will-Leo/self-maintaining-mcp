@@ -1,6 +1,6 @@
 # Spec problem fixtures
 
-Branch: `feature/api-phase-1--spec-fixtures`, from `epic/api-phase-1`. Phase 1, ticket 12 of 24. Depends on [tool bindings](../archive/api/ticket-11-tool-bindings.md).
+Branch: `feature/api-phase-1--spec-fixtures`, from `epic/api-phase-1`. Phase 1, ticket 12 of 24. Depends on [tool bindings](ticket-11-tool-bindings.md).
 
 ## What is the problem we are trying to solve?
 
@@ -36,9 +36,9 @@ Add one `api/v2-*` fixture per problem. Each is a copy of `api/v1/openapi.yaml` 
 
 ## Definition of done
 
-- [ ] Tests written first (TDD) and passing
-- [ ] Every `v2-*` spec loads with `loadSpec`
-- [ ] A test checks each `v2-*` spec differs from `api/v1` only where its `CHANGE.md` says (a structural diff of the parsed documents, ignoring `info.version`)
-- [ ] `api/v1` bindings check clean against every `v2-*` spec's `before` (`api/v1`)
-- [ ] Typecheck, lint and tests pass
-- [ ] `fixtures/README.md` and the plan's fixtures tree updated
+- [x] Tests written first (TDD) and passing
+- [x] Every `v2-*` spec loads with `loadSpec`
+- [x] A test checks each `v2-*` spec differs from `api/v1` only where its `CHANGE.md` says (a structural diff of the parsed documents, ignoring `info.version`)
+- [x] `api/v1` bindings check clean against every `v2-*` spec's `before` (`api/v1`)
+- [x] Typecheck, lint and tests pass
+- [x] `fixtures/README.md` and the plan's fixtures tree updated
