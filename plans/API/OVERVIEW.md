@@ -72,13 +72,14 @@ The API area watches the APIs our MCP servers wrap. The company hiring us owns t
 
 ## Shared with MCP
 
-Both areas emit the same findings, so the finding types and the orchestration parts that don't depend on the inputs move out of `src/mcp/` into `src/shared/`, imported through `src/shared/index.ts`. `CODE-FACTORY` ticket 01 does the move. API phase 1 widens the finding and adds merge, dedupe and rank:
+Both areas emit the same findings, so the finding types and the orchestration parts that don't depend on the inputs live in `src/shared/`, imported through `src/shared/index.ts`:
 
-- `Finding`, `Evidence`, `Urgency`, `FindingCategory` and their schemas, `findingId`, canonical JSON, `Clock`.
-- The model step and the dead letter queue from `MCP` phase 3.
-- Merge, dedupe and rank.
+- `Finding`, `Evidence`, `Urgency`, `FindingCategory` and their schemas, `findingId`, canonical JSON, `Clock`, `TimestampSchema` and the redaction rules.
+- The model step's call and repair loop, `requestModelFindings`, and the dead letter queue. Each area builds the prompt and checks its own allowed targets.
+- The model factory, `createModel` and `AgentConfig`.
+- Merge, dedupe and rank still live in `runAdapt`. They move to `src/shared/` with phase 1.
 
-Each area keeps its own context, analyser names and report type. `Finding.analyser` becomes `string` in `src/shared/`, and each area's report schema narrows it to that area's `AnalyserName`. `CODE-FACTORY` reads `findings` from either report.
+Each area keeps its own context, analyser names and report type. `Finding.analyser` is `string` in `src/shared/`. Each area narrows it with `findingSchema(AnalyserNameSchema)` and `ruleFindingSchema(AnalyserNameSchema)`, as `src/mcp/finding.ts` does. `CODE-FACTORY` reads `findings` from either report.
 
 ## Analysers
 

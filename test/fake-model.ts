@@ -1,9 +1,13 @@
 import { BaseChatModel } from '@langchain/core/language_models/chat_models';
 import { AIMessageChunk, type BaseMessage } from '@langchain/core/messages';
 import type { ChatResult } from '@langchain/core/outputs';
-import type { AnalyserName } from '../src/mcp/index.js';
 
 export type FakeModelCall = { readonly name: string; readonly messages: readonly BaseMessage[] };
+
+// Token usage the fake reports on every call, as a provider would in usage metadata.
+export type FakeUsage = { readonly inputTokens: number; readonly outputTokens: number };
+
+const NO_TOKENS: FakeUsage = { inputTokens: 0, outputTokens: 0 };
 
 export class InTurn {
   constructor(readonly responses: readonly unknown[]) {}
@@ -11,7 +15,8 @@ export class InTurn {
 
 export const inTurn = (...responses: unknown[]): InTurn => new InTurn(responses);
 
-type FakeResponses = Partial<Record<AnalyserName, unknown>>;
+// Keyed by analyser, or by agent step such as `tester-write`.
+type FakeResponses = Readonly<Record<string, unknown>>;
 
 const EMPTY_RESPONSE = { findings: [] };
 
@@ -29,6 +34,7 @@ export class FakeModel extends BaseChatModel {
   constructor(
     private readonly responses: ReadonlyMap<string, unknown>,
     readonly calls: FakeModelCall[] = [],
+    private readonly usage: FakeUsage = NO_TOKENS,
     private readonly boundName?: string,
   ) {
     super({});
@@ -39,7 +45,7 @@ export class FakeModel extends BaseChatModel {
   }
 
   override bindTools(tools: readonly unknown[]): FakeModel {
-    return new FakeModel(this.responses, this.calls, toolName(tools));
+    return new FakeModel(this.responses, this.calls, this.usage, toolName(tools));
   }
 
   callsFor(name: string): FakeModelCall[] {
@@ -55,6 +61,8 @@ export class FakeModel extends BaseChatModel {
       content: '',
       tool_calls: [{ name, args: toolArgs(response), id: `call-${this.calls.length}`, type: 'tool_call' }],
     });
+    // @langchain/core 1.3 types usage_metadata as undefined on a default AIMessageChunk, so it is set untyped.
+    Object.assign(message, { usage_metadata: { input_tokens: this.usage.inputTokens, output_tokens: this.usage.outputTokens, total_tokens: this.usage.inputTokens + this.usage.outputTokens } });
     return Promise.resolve({ generations: [{ text: '', message }] });
   }
 
@@ -65,7 +73,7 @@ export class FakeModel extends BaseChatModel {
   }
 }
 
-export const createFakeModel = (responses: FakeResponses = {}): FakeModel => new FakeModel(new Map(Object.entries(responses)));
+export const createFakeModel = (responses: FakeResponses = {}, usage?: FakeUsage): FakeModel => new FakeModel(new Map(Object.entries(responses)), [], usage);
 
 class UnusedModel extends BaseChatModel {
   _llmType(): string {

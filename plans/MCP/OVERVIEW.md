@@ -42,7 +42,7 @@ agent ──► usage middleware ──► MCP server
 - Each analyser declares `appliesTo(ctx)`. The orchestrator skips analysers that don't apply (for example `mcp-oauth` on a stdio server) and lists them in `skipped`. **Every failure goes to one dead letter queue**, tagged `rules` or `model`: rules or `appliesTo` that throw or return an invalid finding, and failed model steps. A hybrid analyser can have one of each, and neither hides the other's findings.
 - **Hybrid analysers run rules and a model step as two separate processes**, on every run. Each gives its own findings, marked `method: 'rules'` or `'model'`. They are used together and never cancel each other out: the model sees the rule findings but can't change or remove them.
 - **Model-only analysers** (`tool-naming`, `tool-overlap`, `missing-tools`) have no rules. `analyse` returns no findings, and the model step runs on every run and judges everything.
-- Model output is untrusted. It is validated against one shared schema and the analyser's allowed targets, with one repair call on failure. Output that still fails, or a model call that throws, goes to the dead letter queue as a `model` dead letter, written to `deps.deadLetters` and listed in the report's `deadLetters`. The output is redacted with the `secret-exposure` rules from `src/mcp/redact.ts` and cut to `report.deadLetterOutputChars` characters. The prompt isn't stored, since it holds logs and source. The rule findings stay in the report, and the run never fails.
+- Model output is untrusted. It is validated against one shared schema and the analyser's allowed targets, with one repair call on failure. Output that still fails, or a model call that throws, goes to the dead letter queue as a `model` dead letter, written to `deps.deadLetters` and listed in the report's `deadLetters`. The output is redacted with the `secret-exposure` rules from `src/shared/redact.ts` and cut to `report.deadLetterOutputChars` characters. The prompt isn't stored, since it holds logs and source. The rule findings stay in the report, and the run never fails.
 - **Every tunable value lives in [`config/adapt.yaml`](../../config/adapt.yaml)**: each analyser's thresholds, word and pattern lists, urgencies and confidences, plus the model and report limits. The defaults are measured on the fixtures.
   - **`config/adapt.yaml` and every server override belong to whoever runs the adapt agent**, never to the audited server: overrides are kept outside the server's repo. The code factory and any model never write either file. The improvement loop may only propose an override as a PR for a person to review.
   - A server's override is an `adapt.yaml`. `parseAdaptSettings(defaults, override)` deep-merges it onto the defaults and validates the result. Only an entry point reads the files.
@@ -102,6 +102,8 @@ Each analyser is one subagent of the orchestrator. Method: `Rules`, `LLM`, or bo
 
 ## Types
 
+`Urgency`, `FindingCategory`, `Evidence`, `Finding`, `RuleFinding`, `DeadLetter` and `AgentConfig` live in `src/shared/`, where `analyser` is a `string`. `src/mcp/finding.ts` narrows `Finding.analyser` to `AnalyserName`.
+
 ```ts
 type Urgency = 'critical' | 'high' | 'medium' | 'low';
 type FindingCategory = 'optimisation' | 'security';
@@ -149,7 +151,10 @@ type AdaptSettings = {      // config/adapt.yaml, merged with a server's overrid
 type SettingsOverride = { key: string; defaultValue: string; value: string };  // key such as analysers.overused-tools.minCalls, values as canonical JSON
 type AnalyserSettings<N> = AdaptSettings['analysers'][N];  // what an analyser factory takes
 
-type AgentConfig = { openRouterApiKey: string; models: { analyser: string } }; // from OPENROUTER_API_KEY and ADAPT_MODEL_ANALYSER
+type AgentConfig = {
+  openRouterApiKey: string;  // OPENROUTER_API_KEY
+  models: { analyser: string; coder?: string; tester?: string; reviewer?: string };  // ADAPT_MODEL_<ROLE>. Only analyser is required
+};
 
 type ToolSnapshot = { approvedAt: string; tools: Tool[] }; // tool-snapshot.yaml
 type SourceFile = { path: string; content: string };
@@ -214,20 +219,21 @@ type AdaptReport = {
 };
 
 type DeadLetter = {
-  id: string;                 // hash of analyser, method, server, window and generatedAt
-  analyser: AnalyserName;
+  id: string;                 // hash of the fields that name the failed step, and generatedAt
   server: string;
-  window: { from: string; to: string };
   generatedAt: string;
   reason: string;             // the rules error, zod or reference error, or the model call error
 } & (
-  | { method: 'rules' }       // rules or appliesTo threw, or returned an invalid finding
+  | { method: 'rules'; analyser: string; window: { from: string; to: string } }  // rules or appliesTo threw, or returned an invalid finding. analyser is an AnalyserName in MCP dead letters
   | {
       method: 'model';
+      analyser: string;
+      window: { from: string; to: string };
       attempts: number;       // model calls made: 0 if the step failed before calling, 1, or 2 with the repair call
       promptVersion: number;  // version of the analyser prompt that failed
       output?: string;        // raw model output, redacted, at most report.deadLetterOutputChars characters. None when the call threw
     }
+  | { method: 'work-item'; agent: string; step: string; workItem: string }  // a failed code factory work item, see CODE-FACTORY. reason is redacted and cut like output
 );
 ```
 

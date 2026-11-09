@@ -1,6 +1,6 @@
 # Server memory
 
-Branch: `feature/code-factory--server-memory`, from `epic/code-factory`. Ticket 15 of 17. Depends on [memory store](ticket-05-memory-store.md).
+Branch: `feature/code-factory--server-memory`, from `epic/code-factory`. Ticket 15 of 17. Depends on [memory store](../archive/code-factory/ticket-05-memory-store.md).
 
 ## What is the problem we are trying to solve?
 

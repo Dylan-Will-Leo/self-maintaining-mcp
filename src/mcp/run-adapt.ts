@@ -1,16 +1,13 @@
 import type { BaseChatModel } from '@langchain/core/language_models/chat_models';
 import { z } from 'zod';
+import { type AnalyserDeadLetterInput, canonicalJson, type Clock, createDeadLetter, type DeadLetterSink, errorReason, type ModelStepFailure, type Urgency } from '../shared/index.js';
 import type { AdaptContext } from './adapt-context.js';
 import type { AdaptSettings } from './adapt-settings.js';
 import type { AdaptReport } from './adapt-report.js';
 import type { Analyser, AnalyserDeps } from './analyser.js';
-import { canonicalJson } from './canonical-json.js';
-import type { Clock } from './clock.js';
-import { type Finding, type RuleFinding, RuleFindingSchema, type Urgency } from './finding.js';
-import { createDeadLetter, type DeadLetterInput, type DeadLetterSink } from './dead-letter.js';
-import { errorReason } from './error-reason.js';
+import { type AnalyserName, type Finding, type RuleFinding, RuleFindingSchema } from './finding.js';
 import { InvalidAdaptInput } from './invalid-adapt-input.js';
-import { type ModelStepFailure, runModelStep } from './model-step.js';
+import { runModelStep } from './model-step.js';
 import { computeSignals, type Signals } from './signals.js';
 
 export type RunAdaptDeps = {
@@ -60,12 +57,12 @@ export async function runAdapt(ctx: AdaptContext, deps: RunAdaptDeps): Promise<A
 
   const step = { server: ctx.config.name, window: ctx.window, generatedAt };
   const deadLetters = outcomes
-    .flatMap(({ analyser, rulesFailure, modelFailure }): DeadLetterInput[] => [
+    .flatMap(({ analyser, rulesFailure, modelFailure }): (AnalyserDeadLetterInput & { readonly analyser: AnalyserName })[] => [
       ...(rulesFailure === undefined ? [] : [{ analyser: analyser.name, method: 'rules' as const, ...step, reason: rulesFailure }]),
       ...(modelFailure === undefined ? [] : [{ analyser: analyser.name, method: 'model' as const, ...step, ...modelFailure }]),
     ])
     .sort(byAnalyserThenMethod)
-    .map((input) => createDeadLetter(input, deps.settings));
+    .map((input) => ({ ...createDeadLetter(input, deps.settings), analyser: input.analyser }));
   for (const deadLetter of deadLetters) await deps.deadLetters.write(deadLetter);
 
   return {
@@ -159,7 +156,7 @@ const withRelated = (findings: readonly Finding[]): Finding[] =>
 const byPriority = (a: Finding, b: Finding): number =>
   URGENCY_RANK[a.urgency] - URGENCY_RANK[b.urgency] || b.confidence - a.confidence || compareStrings(a.id, b.id);
 
-const byAnalyserThenMethod = (a: DeadLetterInput, b: DeadLetterInput): number =>
+const byAnalyserThenMethod = (a: AnalyserDeadLetterInput, b: AnalyserDeadLetterInput): number =>
   compareStrings(a.analyser, b.analyser) || (a.method === b.method ? 0 : a.method === 'rules' ? -1 : 1);
 
 const compareStrings = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);

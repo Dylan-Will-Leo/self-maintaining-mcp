@@ -1,17 +1,27 @@
-import { readFile } from 'node:fs/promises';
-import { fileURLToPath } from 'node:url';
-import { isDeepStrictEqual } from 'node:util';
+import { execFile } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import { cp, mkdir, mkdtemp, readdir, readFile, rm, symlink } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { isDeepStrictEqual, promisify } from 'node:util';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { parse } from 'yaml';
 import type { z } from 'zod';
 import type { FixtureHooks } from '../fixtures/mcp/fixture-hooks.js';
+import type { ToolLister } from '../src/code-factory/index.js';
+import { createFakeModel } from './fake-model.js';
 import { type ApiSourceConfig, ApiSourceConfigSchema, parseApiInput, type ToolBindings, ToolBindingsSchema } from '../src/api/index.js';
 import {
   type AdaptContext,
+  type AdaptReport,
+  AdaptReportSchema,
   type AdaptSettings,
   type AnalyserName,
+  createMemoryDeadLetterSink,
+  defaultAnalysers,
   parseAdaptInput,
   parseAdaptSettings,
   parseUsageLog,
@@ -23,6 +33,7 @@ import {
   type ToolSnapshot,
   ToolSnapshotSchema,
   type UsageEvent,
+  runAdapt,
 } from '../src/mcp/index.js';
 
 const FIXTURES_DIR = fileURLToPath(new URL('../fixtures/', import.meta.url));
@@ -93,6 +104,21 @@ export async function loadLlmFixture(analyser: AnalyserName, kind: LlmFixtureKin
   return JSON.parse(await readFile(fixturePath(`llm/${analyser}-${kind}.json`), 'utf8'));
 }
 
+export const AGENT_LLM_FIXTURES = [
+  'tester-write',
+  'tool-design-change',
+  'reviewer-review',
+  'tool-design-change-round-2',
+  'tester-write-get-order',
+  'security-hardening-change',
+] as const;
+
+export type AgentLlmFixture = (typeof AGENT_LLM_FIXTURES)[number];
+
+export async function loadAgentLlmFixture(name: AgentLlmFixture): Promise<unknown> {
+  return JSON.parse(await readFile(fixturePath(`llm/${name}.json`), 'utf8'));
+}
+
 type McpFixtureModule = { createServer: (hooks?: FixtureHooks) => McpServer };
 
 const isMcpFixtureModule = (module: unknown): module is McpFixtureModule =>
@@ -127,6 +153,20 @@ export async function connectClient(server: McpServer, { apiKey, sessionId }: Co
   await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
   return client;
 }
+
+// Imports the worktree's src/server.ts under a new URL each time, so a changed server is never served from the module cache.
+export const fixtureToolLister: ToolLister = {
+  async listTools(worktree) {
+    const module: unknown = await import(`${pathToFileURL(join(worktree, 'src', 'server.ts')).href}?import=${randomUUID()}`);
+    if (!isMcpFixtureModule(module)) throw new Error(`${worktree}/src/server.ts does not export createServer`);
+    const client = await connectClient(module.createServer());
+    try {
+      return (await client.listTools()).tools;
+    } finally {
+      await client.close();
+    }
+  },
+};
 
 export async function connectMcpFixture(name: string, hooks?: FixtureHooks): Promise<Client> {
   return connectClient(await createMcpFixture(name, hooks));
@@ -196,4 +236,57 @@ export async function loadAdaptContextFixture({ mcp, config, logs, withSource = 
     events,
     ...(source === undefined ? {} : { source }),
   };
+}
+
+export const REPORT_FIXTURES = ['healthy', 'loose-schema'] as const;
+
+export type ReportFixture = (typeof REPORT_FIXTURES)[number];
+
+const REPORT_CLOCK = () => new Date('2026-10-01T00:00:00.000Z');
+
+export const reportFixturePath = (name: ReportFixture): string => fixturePath(`reports/${name}.json`);
+
+export async function runAdaptOnReportFixture(name: ReportFixture): Promise<AdaptReport> {
+  const ctx = await loadAdaptContextFixture({ mcp: name, config: 'healthy', logs: 'healthy' });
+  const settings = await loadAdaptSettingsFixture();
+  return runAdapt(ctx, { analysers: defaultAnalysers(settings), settings, clock: REPORT_CLOCK, model: createFakeModel(), deadLetters: createMemoryDeadLetterSink() });
+}
+
+export async function loadReportFixture(name: ReportFixture): Promise<AdaptReport> {
+  return parseAdaptInput(AdaptReportSchema, JSON.parse(await readFile(reportFixturePath(name), 'utf8')), `reports/${name}.json`);
+}
+
+export type RepoFixture = { readonly path: string; readonly cleanup: () => Promise<void> };
+
+const runFile = promisify(execFile);
+
+const REPO_ROOT = fileURLToPath(new URL('../', import.meta.url));
+
+const FIXTURE_GIT_CONFIG = [
+  ['user.name', 'Fixture Author'],
+  ['user.email', 'fixture@example.com'],
+  ['commit.gpgsign', 'false'],
+  ['core.autocrlf', 'false'],
+] as const;
+
+export async function createRepoFixture({ mcp, config }: { readonly mcp: string; readonly config: string }): Promise<RepoFixture> {
+  const path = await mkdtemp(join(tmpdir(), `repo-${mcp}-`));
+  const cleanup = () => rm(path, { recursive: true, force: true });
+  try {
+    await cp(fixturePath('repos/template'), path, { recursive: true });
+    await mkdir(join(path, 'src'));
+    await cp(fixturePath(`mcp/${mcp}/server.ts`), join(path, 'src/server.ts'));
+    await cp(fixturePath('mcp/fixture-hooks.ts'), join(path, 'fixture-hooks.ts'));
+    const configDir = fixturePath(`config/${config}`);
+    await Promise.all((await readdir(configDir)).map((file) => cp(join(configDir, file), join(path, file))));
+    await symlink(join(REPO_ROOT, 'node_modules'), join(path, 'node_modules'), 'junction');
+    await runFile('git', ['init', '--quiet', '--initial-branch=main'], { cwd: path });
+    for (const [key, value] of FIXTURE_GIT_CONFIG) await runFile('git', ['config', key, value], { cwd: path });
+    await runFile('git', ['add', '--all'], { cwd: path });
+    await runFile('git', ['commit', '--quiet', '--message', 'Initial commit'], { cwd: path });
+    return { path, cleanup };
+  } catch (error) {
+    await cleanup();
+    throw error;
+  }
 }

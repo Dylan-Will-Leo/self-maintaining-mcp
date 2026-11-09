@@ -205,7 +205,7 @@ describe('runAdapt model step', () => {
         output: expect.any(String),
       },
     ]);
-    expect(report.deadLetters).toEqual(deadLetters.deadLetters.map(({ analyser, method, id, reason: r }) => ({ analyser, method, id, reason: r })));
+    expect(report.deadLetters).toEqual(deadLetters.deadLetters.flatMap((d) => (d.method === 'work-item' ? [] : [{ analyser: d.analyser, method: d.method, id: d.id, reason: d.reason }])));
   });
 
   it('runAdapt_sourceRefToALineInSource_isValidForSecurityAnalyser', async () => {
@@ -330,7 +330,7 @@ describe('runAdapt model step', () => {
 
     const report = await runAdapt(await healthyContext(), { settings, analysers: [failing('tool-overlap'), failing('tool-naming')], clock, model, deadLetters });
 
-    const deadLetterOf = (name: string, method: string) => deadLetters.deadLetters.find((d) => d.analyser === name && d.method === method)?.id;
+    const deadLetterOf = (name: string, method: string) => deadLetters.deadLetters.find((d) => d.method === method && d.method !== 'work-item' && d.analyser === name)?.id;
     expect(report.deadLetters).toEqual([
       { analyser: 'tool-naming', method: 'rules', id: deadLetterOf('tool-naming', 'rules'), reason: 'tool-naming rules broke' },
       { analyser: 'tool-naming', method: 'model', id: deadLetterOf('tool-naming', 'model'), reason: expect.stringMatching(/^invalid output/) },

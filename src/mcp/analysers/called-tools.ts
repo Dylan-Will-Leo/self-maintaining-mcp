@@ -1,6 +1,6 @@
 import type { Tool } from '@modelcontextprotocol/sdk/types.js';
+import { canonicalJson } from '../../shared/index.js';
 import type { AdaptContext } from '../adapt-context.js';
-import { canonicalJson } from '../canonical-json.js';
 import type { Signals } from '../signals.js';
 
 export const calledTools = (ctx: AdaptContext, signals: Signals): Tool[] =>
