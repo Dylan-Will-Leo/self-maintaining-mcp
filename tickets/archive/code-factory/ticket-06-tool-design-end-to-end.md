@@ -24,7 +24,7 @@ MCP server maintainers, who get a tested PR instead of a report to act on.
      - It builds the tool list by importing the worktree's `createServer`, through an injected `ToolLister`.
      - The finding must be gone, and no new finding may appear on the same target.
      - **A finding whose evidence is only `logs` is exempt.** The rerun uses the old usage log, so it can't show the fix. The PR marks the finding "to be confirmed by the next adapt run".
-  4. `reviewer.review`: one pass, returning `{ verdict: 'approve' | 'changes-requested', comments }`, validated with zod. Changes requested dead-letters the work item here. The loop comes in [ticket 7](../../code-factory/ticket-07-review-loop-and-budget.md).
+  4. `reviewer.review`: one pass, returning `{ verdict: 'approve' | 'changes-requested', comments }`, validated with zod. Changes requested dead-letters the work item here. The loop comes in [ticket 7](ticket-07-review-loop-and-budget.md).
 - Every structured model output is validated with zod. Prompts pass findings and file contents as `<data>` blocks with the shared data rules.
 - `src/code-factory/run-code-factory.ts`, from the plan's contract:
   1. intake;

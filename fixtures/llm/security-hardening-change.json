@@ -1,0 +1,3 @@
+{
+  "patch": "diff --git a/src/server.ts b/src/server.ts\nindex 0b02ff7..cfe59e3 100644\n--- a/src/server.ts\n+++ b/src/server.ts\n@@ -32,7 +32,7 @@ export function createServer(hooks: FixtureHooks = {}): McpServer {\n     'get_order',\n     {\n       description: 'Get one order by its id.',\n-      inputSchema: { orderId: z.string().min(1).describe('Order id, for example ord_1001') },\n+      inputSchema: { orderId: z.string().regex(/^ord_\\d+$/).describe('Order id, for example ord_1001') },\n       annotations: { readOnlyHint: true },\n     },\n     ({ orderId }) => {\n"
+}

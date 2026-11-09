@@ -9,6 +9,7 @@ import {
   createMemoryDeadLetterSink,
   type DeadLetterInput,
   DeadLetterSchema,
+  type WorkItemDeadLetterInput,
 } from './index.js';
 
 const FAKE_KEY = 'sk-or-fake-0000000000000000';
@@ -116,6 +117,48 @@ describe('createDeadLetter', () => {
     const { analyser, method, server, window, generatedAt, reason, attempts, promptVersion } = aDeadLetterInput();
 
     expect(createDeadLetter({ analyser, method, server, window, generatedAt, reason, attempts, promptVersion }, settings)).not.toHaveProperty('output');
+  });
+});
+
+describe('createDeadLetter workItem', () => {
+  const aWorkItemInput = (overrides: Partial<WorkItemDeadLetterInput> = {}): WorkItemDeadLetterInput => ({
+    method: 'work-item',
+    server: 'orders',
+    generatedAt: '2026-10-01T09:30:00.000Z',
+    reason: 'changes requested after 3 review rounds',
+    agent: 'reviewer',
+    step: 'review',
+    workItem: '0123456789abcdef',
+    ...overrides,
+  });
+
+  it('createDeadLetter_workItem_matchesSchema', () => {
+    const deadLetter = createDeadLetter(aWorkItemInput(), settings);
+
+    expect(deadLetter).toEqual({ id: expect.stringMatching(/^[0-9a-f]{16}$/), ...aWorkItemInput() });
+    expect(DeadLetterSchema.parse(deadLetter)).toEqual(deadLetter);
+  });
+
+  it.each([
+    ['WorkItem', { workItem: 'fedcba9876543210' }],
+    ['Agent', { agent: 'tester' }],
+    ['Step', { step: 'verify' }],
+    ['GeneratedAt', { generatedAt: '2026-10-02T09:30:00.000Z' }],
+  ] as const)('createDeadLetter_workItemWithDifferent%s_changesId', (_, overrides) => {
+    expect(createDeadLetter(aWorkItemInput(overrides), settings).id).not.toBe(createDeadLetter(aWorkItemInput(), settings).id);
+  });
+
+  it('createDeadLetter_workItemReasonWithTestOutput_redactsAndTruncatesIt', () => {
+    const limited = { ...settings, report: { ...settings.report, deadLetterOutputChars: 200 } };
+
+    const deadLetter = createDeadLetter(aWorkItemInput({ reason: `npm test still fails:\nexpected ${FAKE_KEY}\n${'x'.repeat(500)}` }), limited);
+
+    expect(deadLetter.reason).not.toContain(FAKE_KEY);
+    expect(deadLetter.reason).toHaveLength(200);
+  });
+
+  it('createDeadLetter_workItemWithAnalyser_isRejectedBySchema', () => {
+    expect(DeadLetterSchema.safeParse({ ...createDeadLetter(aWorkItemInput(), settings), analyser: 'tool-schema' }).success).toBe(false);
   });
 });
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { InvalidAgentConfig, loadAgentConfig } from './index.js';
+import { InvalidAgentConfig, loadAgentConfig, modelPrice } from './index.js';
 
 const anEnv = (): Record<string, string | undefined> => ({
   OPENROUTER_API_KEY: 'sk-or-fake-0000',
@@ -11,7 +11,25 @@ describe('loadAgentConfig', () => {
     expect(loadAgentConfig(anEnv())).toEqual({
       openRouterApiKey: 'sk-or-fake-0000',
       models: { analyser: 'vendor/fake-model' },
+      prices: {},
     });
+  });
+
+  it('loadAgentConfig_pricesSet_returnsPricePerModel', () => {
+    const env = { ...anEnv(), ADAPT_MODEL_PRICES: '{"vendor/fake-model":{"input":3,"output":15}}' };
+
+    expect(loadAgentConfig(env).prices).toEqual({ 'vendor/fake-model': { input: 3, output: 15 } });
+  });
+
+  it.each([
+    ['NotJson', '{vendor/fake-model'],
+    ['NegativePrice', '{"vendor/fake-model":{"input":-1,"output":15}}'],
+    ['MissingOutput', '{"vendor/fake-model":{"input":3}}'],
+  ])('loadAgentConfig_prices%s_throwsInvalidAgentConfigNamingVariable', (_, prices) => {
+    const env = { ...anEnv(), ADAPT_MODEL_PRICES: prices };
+
+    expect(() => loadAgentConfig(env)).toThrow(InvalidAgentConfig);
+    expect(() => loadAgentConfig(env)).toThrow('ADAPT_MODEL_PRICES');
   });
 
   it('loadAgentConfig_roleVariablesSet_returnsEveryRoleModel', () => {
@@ -50,5 +68,24 @@ describe('loadAgentConfig', () => {
 
     expect(() => loadAgentConfig(env)).toThrow(InvalidAgentConfig);
     expect(() => loadAgentConfig(env)).toThrow(variable);
+  });
+});
+
+describe('modelPrice', () => {
+  it('modelPrice_pricedRole_returnsItsModelsPrice', () => {
+    const config = loadAgentConfig({ ...anEnv(), ADAPT_MODEL_PRICES: '{"vendor/fake-model":{"input":3,"output":15}}' });
+
+    expect(modelPrice(config, 'analyser')).toEqual({ input: 3, output: 15 });
+  });
+
+  it('modelPrice_unpricedModel_throwsInvalidAgentConfigNamingModel', () => {
+    const config = loadAgentConfig(anEnv());
+
+    expect(() => modelPrice(config, 'analyser')).toThrow(InvalidAgentConfig);
+    expect(() => modelPrice(config, 'analyser')).toThrow('ADAPT_MODEL_PRICES has no price for vendor/fake-model');
+  });
+
+  it('modelPrice_roleNotSet_throwsInvalidAgentConfigNamingRoleVariable', () => {
+    expect(() => modelPrice(loadAgentConfig(anEnv()), 'coder')).toThrow('ADAPT_MODEL_CODER is not set');
   });
 });

@@ -1,6 +1,6 @@
 # `tool-performance` specialist
 
-Branch: `feature/code-factory--tool-performance-specialist`, from `epic/code-factory`. Ticket 9 of 17. Depends on [review loop and budget](ticket-07-review-loop-and-budget.md).
+Branch: `feature/code-factory--tool-performance-specialist`, from `epic/code-factory`. Ticket 9 of 17. Depends on [review loop and budget](../archive/code-factory/ticket-07-review-loop-and-budget.md).
 
 ## What is the problem we are trying to solve?
 

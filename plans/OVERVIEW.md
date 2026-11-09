@@ -30,7 +30,7 @@ A team of AI agents that maintains, improves and optimises MCP servers and integ
 | Spec agent | The agent that compares the newest observations of an API with the spec snapshot and reports findings. An orchestrator plus analysers. `runSpecAgent` in code |
 | Spec delta | The differences between two API specs, computed once and shared by all spec agent analysers |
 | Spec report | The output of one spec agent run: all findings for one MCP server |
-| Dead letter | A failed rules or model step of one analyser, kept with its reason, and for a model step its attempts and redacted output, so it can be inspected and rerun. `DeadLetter`, written to a `DeadLetterSink` |
+| Dead letter | A failed rules or model step of one analyser, kept with its reason, and for a model step its attempts and redacted output, so it can be inspected and rerun. In the code factory, a failed work item, with the agent and step that failed. `DeadLetter`, written to a `DeadLetterSink` |
 | Code factory | The team of agents that turns adapt reports and spec reports into one reviewed PR on an MCP server's repo: specialists, tester and reviewer, run by the orchestrator. `runCodeFactory` in code |
 | Handoff | A specialist's request, once its work item is committed, for another specialist to change a target. The orchestrator queues it as a follow-up work item. `Handoff` |
 | Work item | Related findings on one target, routed to one specialist and committed as one commit. `WorkItem` |

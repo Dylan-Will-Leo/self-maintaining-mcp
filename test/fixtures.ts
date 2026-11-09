@@ -79,7 +79,14 @@ export async function loadLlmFixture(analyser: AnalyserName, kind: LlmFixtureKin
   return JSON.parse(await readFile(fixturePath(`llm/${analyser}-${kind}.json`), 'utf8'));
 }
 
-export const AGENT_LLM_FIXTURES = ['tester-write', 'tool-design-change', 'reviewer-review'] as const;
+export const AGENT_LLM_FIXTURES = [
+  'tester-write',
+  'tool-design-change',
+  'reviewer-review',
+  'tool-design-change-round-2',
+  'tester-write-get-order',
+  'security-hardening-change',
+] as const;
 
 export type AgentLlmFixture = (typeof AGENT_LLM_FIXTURES)[number];
 

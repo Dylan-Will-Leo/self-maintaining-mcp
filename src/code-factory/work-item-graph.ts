@@ -1,14 +1,16 @@
 import type { BaseChatModel } from '@langchain/core/language_models/chat_models';
-import type { BaseMessage } from '@langchain/core/messages';
+import { AIMessage, type BaseMessage } from '@langchain/core/messages';
 import { Annotation, type BaseCheckpointSaver, END, START, StateGraph } from '@langchain/langgraph';
 import { z } from 'zod';
 import { AnalyserNameSchema } from '../mcp/index.js';
-import { asData, errorReason } from '../shared/index.js';
+import { asData, canonicalJson, errorReason, TargetSchema } from '../shared/index.js';
+import { type RunSpend, tokenUsage } from './budget.js';
 import type { GitClient } from './git-client.js';
 import type { WorkItem } from './intake.js';
 import type { MemoryAgent, MemoryStore } from './memory-store.js';
 import { type AgentPrompt, loadInstructions, REVIEWER_REVIEW, SPECIALIST_CHANGE, TESTER_WRITE } from './prompts.js';
 import { type RerunDeps, type RerunResult, rerunAnalysers } from './rerun.js';
+import { SPECIALIST_NAMES } from './routing.js';
 import type { WorkspaceTools } from './tools.js';
 
 export const CHECK_COMMANDS = ['npm test', 'npm run lint', 'npm run typecheck'] as const;
@@ -17,8 +19,20 @@ export type CheckResult = { readonly command: (typeof CHECK_COMMANDS)[number]; r
 
 export type StepFailure = { readonly agent: MemoryAgent; readonly step: string; readonly reason: string };
 
+export const HandoffSchema = z.strictObject({ specialist: z.enum(SPECIALIST_NAMES), target: TargetSchema, reason: z.string().min(1) }).readonly();
+
+export type Handoff = z.infer<typeof HandoffSchema>;
+
 export type WorkItemResult =
-  | { readonly status: 'approved'; readonly checks: readonly CheckResult[]; readonly rerun: RerunResult; readonly comments: readonly string[] }
+  | {
+      readonly status: 'approved';
+      readonly checks: readonly CheckResult[];
+      readonly rerun: RerunResult;
+      readonly comments: readonly string[];
+      readonly reviewRounds: number;
+      readonly handoffs: readonly Handoff[];
+    }
+  | { readonly status: 'needs-person'; readonly reason: string }
   | { readonly status: 'failed'; readonly failure: StepFailure };
 
 export type WorkItemDeps = {
@@ -28,19 +42,37 @@ export type WorkItemDeps = {
   readonly workspace: WorkspaceTools;
   readonly rerun: RerunDeps;
   readonly checkpointer: BaseCheckpointSaver;
+  readonly budget: RunSpend;
+  readonly maxReviewRounds: number;
 };
 
 export type WorkItemRequest = { readonly run: string; readonly server: string; readonly worktree: string; readonly workItem: WorkItem };
 
 const PatchSchema = z.strictObject({ patch: z.string().min(1) });
 
+// One object rather than a union, since a function call's parameters must be an object.
+const ChangeSchema = z
+  .strictObject({
+    patch: z.string().min(1).optional(),
+    handoffs: z.array(HandoffSchema).optional(),
+    needsPerson: z.string().min(1).optional(),  // why the fix isn't safe to automate
+  })
+  .refine((change) => (change.patch === undefined) !== (change.needsPerson === undefined), { message: 'return either patch or needsPerson' })
+  .refine((change) => change.needsPerson === undefined || change.handoffs === undefined, { message: 'needsPerson takes no handoffs' });
+
 const ReviewSchema = z.strictObject({ verdict: z.enum(['approve', 'changes-requested']), comments: z.array(z.string().min(1)) });
+
+const latest = <T>(initial: () => T) => Annotation<T>({ reducer: (_, next) => next, default: initial });
 
 const State = Annotation.Root({
   testOutput: Annotation<string>,
   checks: Annotation<readonly CheckResult[]>,
   rerun: Annotation<RerunResult>,
-  comments: Annotation<readonly string[]>,
+  verdict: Annotation<z.infer<typeof ReviewSchema>['verdict']>,
+  comments: latest<readonly string[]>(() => []),  // the reviewer's, from its last review
+  reviewRounds: latest(() => 0),
+  handoffs: Annotation<readonly Handoff[]>({ reducer: (all, next) => [...all, ...next], default: () => [] }),  // from every round
+  needsPerson: Annotation<string | undefined>,
   failure: Annotation<StepFailure | undefined>,
 });
 
@@ -50,16 +82,20 @@ class StepFailed extends Error {
   override readonly name = 'StepFailed';
 }
 
-// tester.write → specialist.change → tester.verify → reviewer.review. A failed step ends the graph.
+// tester.write → specialist.change → tester.verify → reviewer.review, and back to specialist.change while the reviewer
+// requests changes and review rounds are left. A failed step, or a specialist that says it needs a person, ends the graph.
 export async function runWorkItem({ run, server, worktree, workItem }: WorkItemRequest, deps: WorkItemDeps): Promise<WorkItemResult> {
   const analysers = [...new Set(workItem.findings.flatMap((f) => AnalyserNameSchema.safeParse(f.analyser).data ?? []))];
-  const findings = asData(JSON.stringify(workItem.findings, null, 2));
+  const findings = asData(JSON.stringify(workItem.handoff === undefined ? workItem.findings : { handoff: workItem.handoff, findings: workItem.findings }, null, 2));
 
   const ask = async <T>(agent: MemoryAgent, prompt: AgentPrompt, schema: z.ZodType<T>, data: Readonly<Record<string, string>>): Promise<T> => {
+    deps.budget.assertCanCall();
     const instructions = await loadInstructions(prompt, deps.memory, { agent, server, analysers });
     const messages: BaseMessage[] = await prompt.template.formatMessages({ instructions, ...data });
-    const output: unknown = await deps.models[agent].withStructuredOutput(schema, { name: `${agent}-${prompt.step}`, method: 'functionCalling' }).invoke(messages);
-    const parsed = schema.safeParse(output);
+    const { raw } = await deps.models[agent].withStructuredOutput(schema, { name: `${agent}-${prompt.step}`, method: 'functionCalling', includeRaw: true }).invoke(messages);
+    deps.budget.charge(agent, tokenUsage(raw));
+    // The tool call's own arguments, so a schema error names the field the model got wrong.
+    const parsed = schema.safeParse(AIMessage.isInstance(raw) ? raw.tool_calls?.[0]?.args : undefined);
     if (!parsed.success) throw new StepFailed(`invalid output: ${z.prettifyError(parsed.error)}`);
     return parsed.data;
   };
@@ -96,11 +132,18 @@ export async function runWorkItem({ run, server, worktree, workItem }: WorkItemR
   });
 
   const specialistChange = step(workItem.specialist, 'change', async (state) => {
-    const { patch } = await ask(workItem.specialist, SPECIALIST_CHANGE, PatchSchema, { findings, files: await files(), test_output: state.testOutput });
-    await deps.workspace.applyPatch.invoke({ patch });
+    const reviewComments = state.verdict === 'changes-requested' ? state.comments.map((comment) => `- ${comment}`).join('\n') : 'none';
+    const change = await ask(workItem.specialist, SPECIALIST_CHANGE, ChangeSchema, {
+      findings,
+      files: await files(),
+      test_output: state.testOutput,
+      review_comments: asData(reviewComments),
+    });
+    if (change.patch === undefined) return { needsPerson: change.needsPerson };
+    await deps.workspace.applyPatch.invoke({ patch: change.patch });
     const test = await runCheck('npm test');
     if (!test.passed) throw new StepFailed(`npm test still fails:\n${test.output}`);
-    return {};
+    return { handoffs: change.handoffs ?? [] };
   });
 
   const testerVerify = step('tester', 'verify', async () => {
@@ -116,13 +159,17 @@ export async function runWorkItem({ run, server, worktree, workItem }: WorkItemR
     return { checks, rerun };
   });
 
-  const reviewerReview = step('reviewer', 'review', async () => {
+  const reviewerReview = step('reviewer', 'review', async (state) => {
     const review = await ask('reviewer', REVIEWER_REVIEW, ReviewSchema, { findings, diff: asData(await deps.git.diff(worktree)), files: await files() });
-    if (review.verdict === 'changes-requested') return { comments: review.comments, failure: { agent: 'reviewer', step: 'review', reason: review.comments.join(' ') } };
-    return { comments: review.comments };
+    const reviewRounds = state.reviewRounds + 1;
+    const reviewed = { verdict: review.verdict, comments: review.comments, reviewRounds };
+    if (review.verdict === 'changes-requested' && reviewRounds >= deps.maxReviewRounds) {
+      return { ...reviewed, failure: { agent: 'reviewer', step: 'review', reason: `changes requested after ${reviewRounds} review rounds: ${review.comments.join(' ')}` } };
+    }
+    return reviewed;
   });
 
-  const next = (target: string) => (state: WorkItemState) => (state.failure === undefined ? target : END);
+  const next = (target: string) => (state: WorkItemState) => (state.failure === undefined && state.needsPerson === undefined ? target : END);
 
   const graph = new StateGraph(State)
     .addNode('tester.write', testerWrite)
@@ -133,12 +180,16 @@ export async function runWorkItem({ run, server, worktree, workItem }: WorkItemR
     .addConditionalEdges('tester.write', next('specialist.change'), ['specialist.change', END])
     .addConditionalEdges('specialist.change', next('tester.verify'), ['tester.verify', END])
     .addConditionalEdges('tester.verify', next('reviewer.review'), ['reviewer.review', END])
-    .addEdge('reviewer.review', END)
+    .addConditionalEdges('reviewer.review', (state) => (state.failure === undefined && state.verdict === 'changes-requested' ? 'specialist.change' : END), ['specialist.change', END])
     .compile({ checkpointer: deps.checkpointer });
 
-  const state = await graph.invoke({}, { configurable: { thread_id: `${run}/${workItem.id}` } });
+  // tester.write, then three steps per review round, with room to spare.
+  const recursionLimit = 3 * deps.maxReviewRounds + 5;
+  const state = await graph.invoke({}, { configurable: { thread_id: `${run}/${workItem.id}` }, recursionLimit });
   if (state.failure !== undefined) return { status: 'failed', failure: state.failure };
-  return { status: 'approved', checks: state.checks, rerun: state.rerun, comments: state.comments };
+  if (state.needsPerson !== undefined) return { status: 'needs-person', reason: state.needsPerson };
+  const handoffs = [...new Map(state.handoffs.map((handoff) => [canonicalJson(handoff), handoff])).values()];
+  return { status: 'approved', checks: state.checks, rerun: state.rerun, comments: state.comments, reviewRounds: state.reviewRounds, handoffs };
 }
 
 // Every path a unified diff names, from its diff --git, ---, +++ and rename lines.

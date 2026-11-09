@@ -27,6 +27,7 @@ const aRun = (overrides: Partial<CodeFactoryRun> = {}): CodeFactoryRun => ({
       ],
       rerun: { analysers: ['tool-schema'], remaining: [], toConfirm: [] },
       comments: ['Types status and marks list_orders read-only.'],
+      handoffs: [],
     },
   ],
   needsPerson: intake.needsPerson,
@@ -70,6 +71,7 @@ describe('renderPullRequest', () => {
           checks: [],
           rerun: { analysers: ['unused-tools'], remaining: [], toConfirm: ['logs0000000000aa'] },
           comments: [],
+          handoffs: [],
         },
       ],
       needsPerson: [],
@@ -83,5 +85,45 @@ describe('renderPullRequest', () => {
     expect(body).toContain(`- \`${workItem.id}\`, \`tool-design\` on tool \`list_orders\`: reviewer failed at review. src/server.ts:50 keeps the old check.`);
     expect(body).toContain('- `letter0000000000` tool-naming (model): invalid output. Its findings may be missing');
     expect(body).not.toContain('## Left for a person');
+  });
+
+  it('renderPullRequest_needsPersonWorkItem_listsItsFindingsWithTheReason', () => {
+    const body = renderPullRequest(aRun({ outcomes: [{ workItem: workItem.id, status: 'needs-person', reason: 'Typing status would break a client that sends "Open".' }], needsPerson: [] }));
+
+    expect(body).toContain(
+      '## Left for a person\n\n- `3ab4863a3b93ac58` tool-schema: list_orders has 2 schema problems, on tool `list_orders`. `tool-design` says: Typing status would break a client that sends "Open".',
+    );
+  });
+
+  it('renderPullRequest_notAttemptedWorkItem_listsItAndItsFindings', () => {
+    const body = renderPullRequest(aRun({ outcomes: [{ workItem: workItem.id, status: 'not-attempted', reason: 'the run started its maximum of 10 work items' }] }));
+
+    expect(body).toContain(
+      `## Not attempted\n\n- \`${workItem.id}\`, \`tool-design\` on tool \`list_orders\`: the run started its maximum of 10 work items\n  - \`3ab4863a3b93ac58\` tool-schema: list_orders has 2 schema problems`,
+    );
+  });
+
+  it('renderPullRequest_handoffWithCommittedAndDeadLetteredFollowUps_listsEach', () => {
+    const reason = 'get_order.orderId should take the ord_ pattern, like list_orders now types status.';
+    const followUp = { id: 'follow0000000000', specialist: 'security-hardening' as const, target: { kind: 'tool' as const, name: 'get_order' }, findings: [], urgency: 'low' as const, handoff: { from: workItem.id, reason } };
+    const failedFollowUp = { ...followUp, id: 'follow1111111111', target: { kind: 'tool' as const, name: 'delete_order' } };
+    const [committed] = aRun().outcomes;
+    if (committed?.status !== 'committed') expect.fail('aRun has no committed outcome');
+    const handoff = { specialist: 'security-hardening' as const, target: followUp.target, reason };
+
+    const body = renderPullRequest(
+      aRun({
+        workItems: [workItem, followUp, failedFollowUp],
+        outcomes: [
+          { ...committed, handoffs: [handoff, { ...handoff, target: failedFollowUp.target }] },
+          { ...committed, workItem: followUp.id, commit: 'abcdef0123456789abcdef0123456789abcdef01', rerun: { analysers: [], remaining: [], toConfirm: [] }, comments: [] },
+          { workItem: failedFollowUp.id, status: 'dead-lettered', agent: 'security-hardening', step: 'change', deadLetter: 'dead000000000000', reason: 'npm test still fails' },
+        ],
+      }),
+    );
+
+    expect(body).toContain(`- Handed off to \`security-hardening\` on tool \`get_order\`: ${reason}`);
+    expect(body).toContain(`### \`security-hardening\` on tool \`get_order\`, commit abcdef0\n\n- Handoff from \`${workItem.id}\`: ${reason}`);
+    expect(body).toContain(`- \`follow1111111111\`, \`security-hardening\` on tool \`delete_order\`, handed off by \`${workItem.id}\`: security-hardening failed at change. npm test still fails`);
   });
 });

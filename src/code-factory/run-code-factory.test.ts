@@ -7,7 +7,7 @@ import type { BaseChatModel } from '@langchain/core/language_models/chat_models'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { parse as parseYaml } from 'yaml';
 import { createFakeGitHub, type FakeGitHub } from '../../test/fake-github.js';
-import { createFakeModel, unusedModel } from '../../test/fake-model.js';
+import { createFakeModel, type FakeModel, type FakeUsage, inTurn, unusedModel } from '../../test/fake-model.js';
 import {
   createRepoFixture,
   fixtureToolLister,
@@ -17,10 +17,11 @@ import {
   loadReportFixture,
   loadUsageLogFixture,
 } from '../../test/fixtures.js';
-import { createMemoryDeadLetterSink, defaultAnalysers, runAdapt } from '../mcp/index.js';
+import { type AdaptReport, createMemoryDeadLetterSink, defaultAnalysers, type Finding, runAdapt } from '../mcp/index.js';
+import { DeadLetterSchema } from '../shared/index.js';
 import { createGitClient } from './git-client.js';
 import { InvalidReport } from './intake.js';
-import { createFileMemoryStore } from './memory-store.js';
+import { createFileMemoryStore, type MemoryAgent, type MemoryStore } from './memory-store.js';
 import type { ToolLister } from './rerun.js';
 import { type CodeFactoryRun, type RunCodeFactoryDeps, runCodeFactory } from './run-code-factory.js';
 import { DirtyWorkingTree } from './workspace.js';
@@ -35,7 +36,10 @@ const BRANCH = 'code-factory/orders-2026-10-01';
 const GITHUB_REPO = 'fake-org/orders-mcp';
 const TOOL_SCHEMA_FINDING = '3ab4863a3b93ac58';
 const RUG_PULL_FINDING = '8ac9ff283749f5e1';
+const GET_ORDER_FINDING = '6e1f0a2b3c4d5e6f';
 const TIMEOUT_MS = 120_000;
+const CHANGES_REQUESTED = { verdict: 'changes-requested', comments: ['Say which statuses list_orders.status takes in its description.'] };
+const HANDOFF_REASON = 'list_orders now types status, so get_order.orderId should take the ord_ pattern too.';
 
 const clock = () => new Date('2026-10-01T09:30:00.000Z');
 const settings = await loadAdaptSettingsFixture();
@@ -43,35 +47,82 @@ const events = await loadUsageLogFixture('healthy');
 const looseSchema = await loadReportFixture('loose-schema');
 const healthy = await loadReportFixture('healthy');
 const changePatch = await loadAgentLlmFixture('tool-design-change');
+const testerWrite = await loadAgentLlmFixture('tester-write');
+const approve = await loadAgentLlmFixture('reviewer-review');
+const roundTwoPatch = await loadAgentLlmFixture('tool-design-change-round-2');
+const getOrderTest = await loadAgentLlmFixture('tester-write-get-order');
+const getOrderPatch = await loadAgentLlmFixture('security-hardening-change');
 
-const agentModel = async (overrides: Readonly<Record<string, unknown>> = {}) =>
-  createFakeModel({
-    'tester-write': await loadAgentLlmFixture('tester-write'),
-    'tool-design-change': await loadAgentLlmFixture('tool-design-change'),
-    'reviewer-review': await loadAgentLlmFixture('reviewer-review'),
-    ...overrides,
-  });
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null;
+const changeWith = (patch: unknown, extra: Readonly<Record<string, unknown>>) => (isRecord(patch) ? { ...patch, ...extra } : expect.fail('a patch fixture is not an object'));
 
-const everyAgent = (model: BaseChatModel): RunCodeFactoryDeps['models'] => ({
-  tester: model,
-  reviewer: model,
-  'tool-design': model,
-  'tool-performance': model,
-  'access-control': model,
-  'security-hardening': model,
-  'api-compatibility': model,
-  'api-coverage': model,
+const agentModel = async (overrides: Readonly<Record<string, unknown>> = {}, usage?: FakeUsage) =>
+  createFakeModel(
+    {
+      'tester-write': await loadAgentLlmFixture('tester-write'),
+      'tool-design-change': await loadAgentLlmFixture('tool-design-change'),
+      'reviewer-review': await loadAgentLlmFixture('reviewer-review'),
+      ...overrides,
+    },
+    usage,
+  );
+
+const everyAgent = <T>(value: T): Record<MemoryAgent, T> => ({
+  tester: value,
+  reviewer: value,
+  'tool-design': value,
+  'tool-performance': value,
+  'access-control': value,
+  'security-hardening': value,
+  'api-compatibility': value,
+  'api-coverage': value,
 });
 
-const depsWith = (model: BaseChatModel, github: FakeGitHub): RunCodeFactoryDeps => ({
+// security-hardening's memory comes with its own specialist ticket. Until then a stub skill stands in.
+const fileMemory = createFileMemoryStore(MEMORY);
+const memory: MemoryStore = {
+  load: (agent, server, analyser) =>
+    agent === 'security-hardening'
+      ? Promise.resolve({ skill: 'You are the security-hardening specialist.', lessons: [], server: [], versions: { skill: 1, lessons: 1 } })
+      : fileMemory.load(agent, server, analyser),
+};
+
+const depsWith = (model: BaseChatModel, github: FakeGitHub, overrides: Partial<RunCodeFactoryDeps> = {}): RunCodeFactoryDeps => ({
   models: everyAgent(model),
+  prices: everyAgent({ input: 1, output: 1 }),
   run,
   git: createGitClient(run),
   github,
-  memory: createFileMemoryStore(MEMORY),
+  memory,
   tools: fixtureToolLister,
   adapt: { settings, model: unusedModel(), events },
   clock,
+  deadLetters: createMemoryDeadLetterSink(),
+  ...overrides,
+});
+
+// A second work item that runs first: a critical security-hardening finding on get_order.
+const getOrderFinding: Finding = {
+  id: GET_ORDER_FINDING,
+  analyser: 'input-injection',
+  method: 'rules',
+  category: 'security',
+  urgency: 'critical',
+  confidence: 0.8,
+  target: { kind: 'tool', name: 'get_order' },
+  title: 'get_order.orderId accepts any string',
+  evidence: [{ source: 'tools', ref: 'get_order.inputSchema.properties.orderId', detail: 'orderId is a string with no pattern' }],
+  suggestion: 'Constrain orderId to the ord_ id pattern.',
+  related: [],
+};
+
+const withGetOrderFinding = (report: AdaptReport): AdaptReport => ({ ...report, findings: [...report.findings, getOrderFinding] });
+
+// Responses for withGetOrderFinding: the get_order work item first, then list_orders.
+const twoWorkItemResponses = (overrides: Readonly<Record<string, unknown>> = {}) => ({
+  'tester-write': inTurn(getOrderTest, testerWrite),
+  'security-hardening-change': getOrderPatch,
+  ...overrides,
 });
 
 type Repo = { readonly path: string; readonly remote: string; readonly cleanup: () => Promise<void> };
@@ -85,6 +136,12 @@ async function aRepoWithRemote(mcp: string): Promise<Repo> {
 }
 
 const branchesOf = (repo: string) => git(repo, 'branch', '--list', '--format=%(refname:short)');
+
+const commitsOf = async (repo: string): Promise<string[]> => (await git(repo, 'log', '--format=%H', `main..${BRANCH}`)).split('\n').filter((line) => line !== '');
+
+const branchFiles = async (repo: string): Promise<string[]> => (await git(repo, 'ls-tree', '-r', '--name-only', BRANCH)).split('\n');
+
+const promptOf = (model: FakeModel, name: string, turn: number): string => (model.callsFor(name)[turn]?.messages ?? []).map((message) => message.text).join('\n');
 
 describe('runCodeFactory', () => {
   describe('looseSchemaReport', () => {
@@ -131,6 +188,7 @@ describe('runCodeFactory', () => {
           ],
           rerun: { analysers: ['tool-schema'], remaining: [], toConfirm: [] },
           comments: expect.arrayContaining([expect.stringContaining('read-only')]),
+          handoffs: [],
         },
       ]);
     });
@@ -198,7 +256,6 @@ describe('runCodeFactory', () => {
     });
 
     it.each([
-      ['ReviewerRequestsChanges', { 'reviewer-review': { verdict: 'changes-requested', comments: ['src/server.ts:50 keeps the old status check.'] } }, 'reviewer', 'review', /keeps the old status check/],
       ['SpecialistOutputMalformed', { 'tool-design-change': { patch: 42 } }, 'tool-design', 'change', /patch/],
       ['TesterPatchDoesNotApply', { 'tester-write': { patch: 'not a diff' } }, 'tester', 'write', /does not apply/],
       ['TesterPatchChangesSource', { 'tester-write': changePatch }, 'tester', 'write', /only test files.*src\/server\.ts/],
@@ -247,6 +304,26 @@ describe('runCodeFactory', () => {
       TIMEOUT_MS,
     );
 
+    it(
+      'runCodeFactory_needsPersonOnOnlyWorkItem_discardsChangesAndOpensNoPullRequest',
+      async () => {
+        const repo = await aRepo('loose-schema');
+        const github = createFakeGitHub();
+        const deadLetters = createMemoryDeadLetterSink();
+        const model = await agentModel({ 'tool-design-change': { needsPerson: 'Typing status would break a client that sends "Open".' } });
+
+        const result = await runCodeFactory({ reports: [looseSchema], repo: repo.path, githubRepo: GITHUB_REPO }, depsWith(model, github, { deadLetters }));
+
+        expect(result.outcomes).toEqual([{ workItem: result.workItems[0]?.id, status: 'needs-person', reason: 'Typing status would break a client that sends "Open".' }]);
+        expect({ pullRequests: github.pullRequests, branches: await branchesOf(repo.path), deadLetters: deadLetters.deadLetters }).toEqual({
+          pullRequests: [],
+          branches: 'main',
+          deadLetters: [],
+        });
+      },
+      TIMEOUT_MS,
+    );
+
     it('runCodeFactory_reportsForTwoServers_throwsInvalidReport', async () => {
       const repo = await aRepo('loose-schema');
 
@@ -265,4 +342,194 @@ describe('runCodeFactory', () => {
       expect({ pullRequests: github.pullRequests, branches: await branchesOf(repo.path) }).toEqual({ pullRequests: [], branches: 'main' });
     });
   });
+
+  describe('reviewLoop', () => {
+    const cleanups: (() => Promise<void>)[] = [];
+
+    afterEach(async () => {
+      await Promise.all(cleanups.splice(0).map((cleanup) => cleanup()));
+    });
+
+    const aRepo = async (): Promise<Repo> => {
+      const repo = await aRepoWithRemote('loose-schema');
+      cleanups.push(repo.cleanup);
+      return repo;
+    };
+
+    it(
+      'runCodeFactory_reviewRequestsChangesOnceThenApproves_commitsOnceWithTwoReviewRounds',
+      async () => {
+        const repo = await aRepo();
+        const github = createFakeGitHub();
+        const model = await agentModel({ 'reviewer-review': inTurn(CHANGES_REQUESTED, approve), 'tool-design-change': inTurn(changePatch, roundTwoPatch) });
+
+        const result = await runCodeFactory({ reports: [looseSchema], repo: repo.path, githubRepo: GITHUB_REPO }, depsWith(model, github));
+
+        expect(result.outcomes).toEqual([expect.objectContaining({ status: 'committed', reviewRounds: 2 })]);
+        expect(await commitsOf(repo.path)).toHaveLength(1);
+        expect(await git(repo.path, 'show', `${BRANCH}:src/server.ts`)).toContain('open, shipped or refunded');
+        expect(promptOf(model, 'tool-design-change', 1)).toContain(CHANGES_REQUESTED.comments[0]);
+      },
+      TIMEOUT_MS,
+    );
+
+    it(
+      'runCodeFactory_workItemOutOfReviewRounds_deadLettersItDiscardsItsChangesAndOpensPullRequestForTheOther',
+      async () => {
+        const repo = await aRepo();
+        const github = createFakeGitHub();
+        const deadLetters = createMemoryDeadLetterSink();
+        const model = await agentModel(twoWorkItemResponses({ 'reviewer-review': inTurn(approve, CHANGES_REQUESTED, CHANGES_REQUESTED), 'tool-design-change': inTurn(changePatch, roundTwoPatch) }));
+
+        const result = await runCodeFactory(
+          { reports: [withGetOrderFinding(looseSchema)], repo: repo.path, githubRepo: GITHUB_REPO },
+          depsWith(model, github, { budget: { maxReviewRounds: 2 }, deadLetters }),
+        );
+
+        const [getOrder, listOrders] = result.workItems;
+        expect(result.outcomes).toEqual([
+          expect.objectContaining({ workItem: getOrder?.id, status: 'committed', reviewRounds: 1 }),
+          { workItem: listOrders?.id, status: 'dead-lettered', agent: 'reviewer', step: 'review', deadLetter: deadLetters.deadLetters[0]?.id, reason: expect.stringMatching(/changes requested after 2 review rounds/) },
+        ]);
+        expect(deadLetters.deadLetters).toEqual([expect.objectContaining({ method: 'work-item', agent: 'reviewer', step: 'review', workItem: listOrders?.id, server: 'orders' })]);
+        expect(DeadLetterSchema.safeParse(deadLetters.deadLetters[0]).success).toBe(true);
+        expect(await commitsOf(repo.path)).toHaveLength(1);
+        expect(await branchFiles(repo.path)).not.toContain('test/list-orders.test.ts');
+        expect(await git(repo.path, 'show', `${BRANCH}:src/server.ts`)).not.toContain('z.enum(ORDER_STATUSES)');
+        expect(github.pullRequests[0]?.body).toContain(`## Dead-lettered work items\n\n- \`${listOrders?.id}\``);
+      },
+      TIMEOUT_MS,
+    );
+
+    it(
+      'runCodeFactory_needsPersonAfterAnotherCommit_discardsItsChangesAndListsItsFindingsWithTheReason',
+      async () => {
+        const repo = await aRepo();
+        const github = createFakeGitHub();
+        const reason = 'Typing status would break a client that sends "Open".';
+        const model = await agentModel(twoWorkItemResponses({ 'tool-design-change': { needsPerson: reason } }));
+
+        const result = await runCodeFactory({ reports: [withGetOrderFinding(looseSchema)], repo: repo.path, githubRepo: GITHUB_REPO }, depsWith(model, github));
+
+        expect(result.outcomes.map((outcome) => outcome.status)).toEqual(['committed', 'needs-person']);
+        expect(await branchFiles(repo.path)).not.toContain('test/list-orders.test.ts');
+        expect(github.pullRequests[0]?.body).toContain(`- \`${TOOL_SCHEMA_FINDING}\` tool-schema: list_orders has 2 schema problems, on tool \`list_orders\`. \`tool-design\` says: ${reason}`);
+      },
+      TIMEOUT_MS,
+    );
+  });
+
+  describe('runBudget', () => {
+    const cleanups: (() => Promise<void>)[] = [];
+
+    afterEach(async () => {
+      await Promise.all(cleanups.splice(0).map((cleanup) => cleanup()));
+    });
+
+    it.each([
+      ['MaxWorkItems', { maxWorkItems: 1 }, undefined, /maximum of 1 work items/],
+      // Every call costs US$1, so the first work item's three calls spend it all.
+      ['MaxCostUsd', { maxCostUsd: 3 }, { inputTokens: 1_000_000, outputTokens: 0 }, /spent US\$3\.00 of its US\$3\.00/],
+    ] as const)(
+      'runCodeFactory_%sReached_startsNoMoreWorkItemsAndListsTheRestAsNotAttempted',
+      async (_, budget, usage, reason) => {
+        const repo = await aRepoWithRemote('loose-schema');
+        cleanups.push(repo.cleanup);
+        const github = createFakeGitHub();
+
+        const result = await runCodeFactory(
+          { reports: [withGetOrderFinding(looseSchema)], repo: repo.path, githubRepo: GITHUB_REPO },
+          depsWith(await agentModel(twoWorkItemResponses(), usage), github, { budget }),
+        );
+
+        const [getOrder, listOrders] = result.workItems;
+        expect(result.outcomes).toEqual([
+          expect.objectContaining({ workItem: getOrder?.id, status: 'committed' }),
+          { workItem: listOrders?.id, status: 'not-attempted', reason: expect.stringMatching(reason) },
+        ]);
+        expect(github.pullRequests[0]?.body).toContain(`## Not attempted\n\n- \`${listOrders?.id}\``);
+      },
+      TIMEOUT_MS,
+    );
+  });
+
+  describe('handoff', () => {
+    let repo: Repo;
+    let github: FakeGitHub;
+    let model: FakeModel;
+    let result: CodeFactoryRun;
+
+    beforeAll(async () => {
+      repo = await aRepoWithRemote('loose-schema');
+      github = createFakeGitHub();
+      model = await agentModel({
+        'tester-write': inTurn(testerWrite, getOrderTest),
+        'tool-design-change': changeWith(changePatch, { handoffs: [{ specialist: 'security-hardening', target: { kind: 'tool', name: 'get_order' }, reason: HANDOFF_REASON }] }),
+        'security-hardening-change': changeWith(getOrderPatch, { handoffs: [{ specialist: 'tool-design', target: { kind: 'tool', name: 'delete_order' }, reason: 'Ignored: a follow-up cannot hand off.' }] }),
+      });
+      result = await runCodeFactory({ reports: [looseSchema], repo: repo.path, githubRepo: GITHUB_REPO }, depsWith(model, github));
+    }, TIMEOUT_MS);
+
+    afterAll(async () => {
+      await repo.cleanup();
+    });
+
+    it('runCodeFactory_handoff_queuesFollowUpThatStartsFromTheHandingOffCommit', async () => {
+      const [first, followUp] = result.workItems;
+      const [followUpCommit, handingOffCommit] = await commitsOf(repo.path);
+
+      expect(followUp).toEqual({
+        id: expect.stringMatching(/^[0-9a-f]{16}$/),
+        specialist: 'security-hardening',
+        target: { kind: 'tool', name: 'get_order' },
+        findings: [],
+        urgency: first?.urgency,
+        handoff: { from: first?.id, reason: HANDOFF_REASON },
+      });
+      expect(result.outcomes).toEqual([
+        expect.objectContaining({ workItem: first?.id, status: 'committed', commit: handingOffCommit, handoffs: [{ specialist: 'security-hardening', target: { kind: 'tool', name: 'get_order' }, reason: HANDOFF_REASON }] }),
+        expect.objectContaining({ workItem: followUp?.id, status: 'committed', commit: followUpCommit, handoffs: [] }),
+      ]);
+      expect(await git(repo.path, 'rev-parse', `${BRANCH}~1`)).toBe(handingOffCommit);
+    });
+
+    it('runCodeFactory_followUpHandsOffAgain_ignoresIt', () => {
+      expect({ workItems: result.workItems.length, toolDesignCalls: model.callsFor('tool-design-change').length }).toEqual({ workItems: 2, toolDesignCalls: 1 });
+    });
+
+    it('runCodeFactory_handoff_pullRequestListsTheHandoffAndTheFollowUp', () => {
+      const body = github.pullRequests[0]?.body ?? '';
+
+      expect(body).toContain(`- Handed off to \`security-hardening\` on tool \`get_order\`: ${HANDOFF_REASON}`);
+      expect(body).toContain(`- Handoff from \`${result.workItems[0]?.id}\`: ${HANDOFF_REASON}`);
+    });
+  });
+
+  it(
+    'runCodeFactory_followUpFails_keepsTheHandingOffCommitAndListsTheFollowUpAsDeadLettered',
+    async () => {
+      const repo = await aRepoWithRemote('loose-schema');
+      const github = createFakeGitHub();
+      try {
+        const model = await agentModel({
+          'tester-write': inTurn(testerWrite, getOrderTest),
+          'tool-design-change': changeWith(changePatch, { handoffs: [{ specialist: 'security-hardening', target: { kind: 'tool', name: 'get_order' }, reason: HANDOFF_REASON }] }),
+          'security-hardening-change': { patch: 42 },
+        });
+
+        const result = await runCodeFactory({ reports: [looseSchema], repo: repo.path, githubRepo: GITHUB_REPO }, depsWith(model, github));
+
+        const [first, followUp] = result.workItems;
+        expect(result.outcomes).toEqual([
+          expect.objectContaining({ workItem: first?.id, status: 'committed' }),
+          expect.objectContaining({ workItem: followUp?.id, status: 'dead-lettered', agent: 'security-hardening', step: 'change' }),
+        ]);
+        expect(await commitsOf(repo.path)).toEqual([await git(repo.remote, 'rev-parse', BRANCH)]);
+        expect(github.pullRequests[0]?.body).toContain(`- \`${followUp?.id}\`, \`security-hardening\` on tool \`get_order\`, handed off by \`${first?.id}\`: security-hardening failed at change.`);
+      } finally {
+        await repo.cleanup();
+      }
+    },
+    TIMEOUT_MS,
+  );
 });

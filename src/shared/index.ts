@@ -1,4 +1,13 @@
-export { type AgentConfig, AgentConfigSchema, InvalidAgentConfig, loadAgentConfig, type ModelRole } from './agent-config.js';
+export {
+  type AgentConfig,
+  AgentConfigSchema,
+  InvalidAgentConfig,
+  loadAgentConfig,
+  type ModelPrice,
+  ModelPriceSchema,
+  modelPrice,
+  type ModelRole,
+} from './agent-config.js';
 export { canonicalJson } from './canonical-json.js';
 export type { Clock } from './clock.js';
 export {
@@ -11,6 +20,8 @@ export {
   type DeadLetterSettings,
   type DeadLetterSink,
   type MemoryDeadLetterSink,
+  type AnalyserDeadLetterInput,
+  type WorkItemDeadLetterInput,
 } from './dead-letter.js';
 export { errorReason } from './error-reason.js';
 export {
@@ -24,6 +35,7 @@ export {
   type RuleFinding,
   RuleFindingSchema,
   ruleFindingSchema,
+  TargetSchema,
   type Urgency,
   UrgencySchema,
 } from './finding.js';
