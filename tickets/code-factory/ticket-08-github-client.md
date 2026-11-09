@@ -1,6 +1,6 @@
 # GitHub client
 
-Branch: `feature/code-factory--github-client`, from `epic/code-factory`. Ticket 8 of 17. Depends on [`tool-design` end to end](ticket-06-tool-design-end-to-end.md).
+Branch: `feature/code-factory--github-client`, from `epic/code-factory`. Ticket 8 of 17. Depends on [`tool-design` end to end](../archive/code-factory/ticket-06-tool-design-end-to-end.md).
 
 ## What is the problem we are trying to solve?
 

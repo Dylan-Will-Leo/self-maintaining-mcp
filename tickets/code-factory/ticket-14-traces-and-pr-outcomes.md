@@ -1,6 +1,6 @@
 # Traces and PR outcomes
 
-Branch: `feature/code-factory--traces-and-pr-outcomes`, from `epic/code-factory`. Ticket 14 of 17. Depends on [review loop and budget](ticket-07-review-loop-and-budget.md) and [GitHub client](ticket-08-github-client.md).
+Branch: `feature/code-factory--traces-and-pr-outcomes`, from `epic/code-factory`. Ticket 14 of 17. Depends on [review loop and budget](../archive/code-factory/ticket-07-review-loop-and-budget.md) and [GitHub client](ticket-08-github-client.md).
 
 ## What is the problem we are trying to solve?
 

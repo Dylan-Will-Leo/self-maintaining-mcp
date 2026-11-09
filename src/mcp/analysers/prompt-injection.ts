@@ -1,9 +1,8 @@
 import type { Tool } from '@modelcontextprotocol/sdk/types.js';
+import { canonicalJson, type Evidence, findingId } from '../../shared/index.js';
 import type { AdaptSettings, AnalyserSettings } from '../adapt-settings.js';
 import type { Analyser } from '../analyser.js';
-import { canonicalJson } from '../canonical-json.js';
-import type { Evidence, RuleFinding } from '../finding.js';
-import { findingId } from '../finding-id.js';
+import type { RuleFinding } from '../finding.js';
 import { PROMPT_INJECTION_PROMPT } from '../prompts/prompt-injection.js';
 
 // Characters shown as U+XXXX wherever a description is quoted. The rule that flags them is in config/adapt.yaml.

@@ -1,9 +1,7 @@
 import { isDeepStrictEqual } from 'node:util';
 import { parse } from 'yaml';
 import { z } from 'zod';
-import { canonicalJson } from './canonical-json.js';
-import { errorReason } from './error-reason.js';
-import { type Urgency, UrgencySchema } from './finding.js';
+import { canonicalJson, errorReason, type Urgency, UrgencySchema } from '../shared/index.js';
 import { InvalidAdaptInput, parseAdaptInput } from './invalid-adapt-input.js';
 
 const rate = z.number().min(0).max(1);

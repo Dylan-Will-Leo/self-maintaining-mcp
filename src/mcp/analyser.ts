@@ -1,7 +1,7 @@
 import type { BaseChatModel } from '@langchain/core/language_models/chat_models';
+import type { Clock, FindingCategory } from '../shared/index.js';
 import type { AdaptContext } from './adapt-context.js';
-import type { Clock } from './clock.js';
-import type { AnalyserName, Finding, FindingCategory, RuleFinding } from './finding.js';
+import type { AnalyserName, Finding, RuleFinding } from './finding.js';
 import type { AnalyserPrompt } from './prompts/shared.js';
 import type { Signals } from './signals.js';
 
