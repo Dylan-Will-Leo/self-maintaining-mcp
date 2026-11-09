@@ -32,10 +32,10 @@ Build the spec agent's orchestrator, `runSpecAgent`, with the `SpecAnalyser` int
 
 ## Definition of done
 
-- [ ] Tests written first (TDD) and passing, with fake analysers
-- [ ] `api/v1` against itself returns zero findings and calls no analyser
-- [ ] A throwing analyser, an invalid finding, a wrong category and a wrong analyser name each land in `skipped` while the other analysers' findings stay
-- [ ] Two analysers finding the same id are merged
-- [ ] Bindings naming an unknown operation reject with `InvalidBindings`
-- [ ] Typecheck, lint and tests pass
-- [ ] Plan's `runSpecAgent` and `SpecReport` updated if the contract changed (`deadLetters`)
+- [x] Tests written first (TDD) and passing, with fake analysers
+- [x] `api/v1` against itself returns zero findings and calls no analyser
+- [x] A throwing analyser, an invalid finding, a wrong category and a wrong analyser name each land in `skipped` while the other analysers' findings stay
+- [x] Two analysers finding the same id are merged
+- [x] Bindings naming an unknown operation reject with `InvalidBindings`
+- [x] Typecheck, lint and tests pass
+- [x] Plan's `runSpecAgent` and `SpecReport` updated if the contract changed (`deadLetters`)

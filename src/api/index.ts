@@ -37,3 +37,7 @@ export { createGatewayLogsCollector, type GatewayLogsDeps } from './collectors/g
 export { type CollectorFailure, runCollectors, type RunCollectorsDeps, type RunCollectorsSummary } from './run-collectors.js';
 export { collect, type CollectDeps } from './cli/collect.js';
 export { type Phase0CollectorDeps, phase0Collectors } from './collectors/index.js';
+export { runSpecAgent, type RunSpecAgentDeps } from './run-spec-agent.js';
+export type { AnalyserDeps, SpecAnalyser } from './spec-analyser.js';
+export type { SpecContext } from './spec-context.js';
+export { type SpecReport, SpecReportSchema } from './spec-report.js';

@@ -244,6 +244,7 @@ type SpecReport = {
   spec: { title: string; before: string; after: string }; // info.version of each spec
   findings: Finding[];        // shared type
   skipped: { analyser: ApiAnalyserName; reason: string }[];
+  deadLetters: { analyser: ApiAnalyserName; method: 'rules' | 'model'; id: string; reason: string }[]; // empty until phase 2, as in AdaptReport
 };
 ```
 
