@@ -1,5 +1,5 @@
 import type { ApiSpec } from './api-spec.js';
-import type { Clock } from './clock.js';
+import type { Clock } from '../shared/index.js';
 import type { CollectorName, Observation } from './observation.js';
 import type { ApiSourceConfig } from './source-config.js';
 

@@ -27,7 +27,7 @@ export { computeSpecDelta, type FieldChange, type OperationDelta, type SpecDelta
 export { InvalidSpec } from './invalid-spec.js';
 export { loadSpec } from './load-spec.js';
 export { collectSpec, type CollectSpecDeps } from './cli/collect-spec.js';
-export type { Clock } from './clock.js';
+export { type ApiAnalyserName, ApiAnalyserNameSchema, type Finding, FindingSchema, type RuleFinding, RuleFindingSchema } from './finding.js';
 export { type Collector, type CollectorDeps, type CollectorResult, SKIP_REASONS, type SkipReason, type Skipped } from './collector.js';
 export { createSpecSourceCollector } from './collectors/spec-source.js';
 export { shapeOf } from './response-shape.js';

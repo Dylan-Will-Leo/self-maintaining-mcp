@@ -1,6 +1,6 @@
 import { parseArgs } from 'node:util';
 import { parse } from 'yaml';
-import type { Clock } from '../clock.js';
+import type { Clock } from '../../shared/index.js';
 import { phase0Collectors } from '../collectors/index.js';
 import { InvalidApiInput, parseApiInput } from '../invalid-api-input.js';
 import type { Observation } from '../observation.js';

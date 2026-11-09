@@ -77,9 +77,9 @@ Both areas emit the same findings, so the finding types and the orchestration pa
 - `Finding`, `Evidence`, `Urgency`, `FindingCategory` and their schemas, `findingId`, canonical JSON, `Clock`, `TimestampSchema` and the redaction rules.
 - The model step's call and repair loop, `requestModelFindings`, and the dead letter queue. Each area builds the prompt and checks its own allowed targets.
 - The model factory, `createModel` and `AgentConfig`.
-- Merge, dedupe and rank still live in `runAdapt`. They move to `src/shared/` with phase 1.
+- `mergeFindings`: merge by id, relate findings on the same target, sort by urgency, confidence and id. `runAdapt` and `runSpecAgent` both call it.
 
-Each area keeps its own context, analyser names and report type. `Finding.analyser` is `string` in `src/shared/`. Each area narrows it with `findingSchema(AnalyserNameSchema)` and `ruleFindingSchema(AnalyserNameSchema)`, as `src/mcp/finding.ts` does. `CODE-FACTORY` reads `findings` from either report.
+Each area keeps its own context, analyser names and report type. `Finding.analyser` is `string` in `src/shared/`. Each area narrows it with `findingSchema(AnalyserNameSchema)` and `ruleFindingSchema(AnalyserNameSchema)`, as `src/mcp/finding.ts` and `src/api/finding.ts` do. The shared finding covers both areas: categories `compatibility` and `coverage`, target `operation`, and evidence from `spec`, `probe`, `traffic` and `changelog`. An `MCP` analyser's `category` is `optimisation` or `security`. `CODE-FACTORY` reads `findings` from either report.
 
 ## Analysers
 
