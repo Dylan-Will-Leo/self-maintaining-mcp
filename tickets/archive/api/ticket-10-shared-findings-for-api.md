@@ -28,9 +28,9 @@ Widen the shared finding to cover API findings, and move merge, dedupe and rank 
 
 ## Definition of done
 
-- [ ] Tests written first (TDD) and passing
-- [ ] `mergeFindings` tests live in `src/shared/`. `runAdapt` tests pass unchanged
-- [ ] An API finding with target `operation` and evidence `spec` parses with the API `FindingSchema`, and one naming an `MCP` analyser doesn't
-- [ ] Every adapt report fixture and the `run-adapt` e2e snapshot are unchanged
-- [ ] Typecheck, lint and tests pass
-- [ ] `plans/API/OVERVIEW.md` "Shared with MCP" and its open question updated to what exists
+- [x] Tests written first (TDD) and passing
+- [x] `mergeFindings` tests live in `src/shared/`. `runAdapt` tests pass unchanged
+- [x] An API finding with target `operation` and evidence `spec` parses with the API `FindingSchema`, and one naming an `MCP` analyser doesn't
+- [x] Every adapt report fixture and the `run-adapt` e2e snapshot are unchanged
+- [x] Typecheck, lint and tests pass
+- [x] `plans/API/OVERVIEW.md` "Shared with MCP" and its open question updated to what exists

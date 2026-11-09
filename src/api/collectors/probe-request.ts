@@ -1,5 +1,5 @@
 import type { ApiSpec, Operation } from '../api-spec.js';
-import type { Clock } from '../clock.js';
+import type { Clock } from '../../shared/index.js';
 import type { ProbeObservation } from '../observation.js';
 import { shapeOf } from '../response-shape.js';
 

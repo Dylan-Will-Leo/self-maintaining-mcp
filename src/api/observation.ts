@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { HttpMethodSchema } from './http-method.js';
-import { TimestampSchema } from './timestamp.js';
+import { TimestampSchema } from '../shared/index.js';
 
 export const COLLECTOR_NAMES = ['spec-source', 'sandbox-probe', 'production-probe', 'gateway-logs'] as const;
 

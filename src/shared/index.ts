@@ -40,6 +40,7 @@ export {
   UrgencySchema,
 } from './finding.js';
 export { findingId } from './finding-id.js';
+export { mergeFindings } from './merge-findings.js';
 export { createModel, type ModelSettings } from './model.js';
 export {
   asData,
