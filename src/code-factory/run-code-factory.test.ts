@@ -37,6 +37,8 @@ const GITHUB_REPO = 'fake-org/orders-mcp';
 const TOOL_SCHEMA_FINDING = '3ab4863a3b93ac58';
 const RUG_PULL_FINDING = '8ac9ff283749f5e1';
 const GET_ORDER_FINDING = '6e1f0a2b3c4d5e6f';
+const SLOW_TOOL_FINDING = '137bd819121252ff';
+const OVERUSED_TOOL_FINDING = 'cac13acd1435b1b6';
 const TIMEOUT_MS = 120_000;
 const CHANGES_REQUESTED = { verdict: 'changes-requested', comments: ['Say which statuses list_orders.status takes in its description.'] };
 const HANDOFF_REASON = 'list_orders now types status, so get_order.orderId should take the ord_ pattern too.';
@@ -225,6 +227,87 @@ describe('runCodeFactory', () => {
         branch: 'main',
         status: '',
       });
+    });
+  });
+
+  describe.each([
+    {
+      report: 'slow-tool',
+      label: 'slowTool',
+      analyser: 'tool-performance',
+      finding: SLOW_TOOL_FINDING,
+      responses: { 'tester-write': 'tester-write-page-size', 'tool-performance-change': 'tool-performance-change-page-size', 'reviewer-review': 'reviewer-review-page-size' },
+      changed: ['src/server.ts', 'test/list-orders-page-size.test.ts', 'tool-snapshot.yaml'],
+    },
+    {
+      report: 'overused-tool',
+      label: 'overusedTool',
+      analyser: 'overused-tools',
+      finding: OVERUSED_TOOL_FINDING,
+      responses: { 'tester-write': 'tester-write-get-order-cache', 'tool-performance-change': 'tool-performance-change-get-order-cache', 'reviewer-review': 'reviewer-review-get-order-cache' },
+      changed: ['src/server.ts', 'test/get-order-cache.test.ts'],
+    },
+  ] as const)('toolPerformance $report', ({ report: name, label, analyser, finding, responses, changed }) => {
+    let repo: Repo;
+    let github: FakeGitHub;
+    let model: FakeModel;
+    let result: CodeFactoryRun;
+    let checkout: string;
+
+    beforeAll(async () => {
+      repo = await aRepoWithRemote('healthy');
+      github = createFakeGitHub();
+      model = createFakeModel(Object.fromEntries(await Promise.all(Object.entries(responses).map(async ([step, fixture]) => [step, await loadAgentLlmFixture(fixture)] as const))));
+      // The usage log the report was built from. overused-tools has a model step, so the rerun needs a model that answers.
+      const adapt = { settings, model: createFakeModel(), events: await loadUsageLogFixture(name) };
+      result = await runCodeFactory({ reports: [await loadReportFixture(name)], repo: repo.path, githubRepo: GITHUB_REPO }, depsWith(model, github, { adapt }));
+      checkout = await mkdtemp(join(tmpdir(), 'checkout-'));
+      await rm(checkout, { recursive: true });
+      await git(repo.path, 'worktree', 'add', '--quiet', checkout, BRANCH);
+      await symlink(NODE_MODULES, join(checkout, 'node_modules'), 'junction');
+    }, TIMEOUT_MS);
+
+    afterAll(async () => {
+      await rm(checkout, { recursive: true, force: true });
+      await repo.cleanup();
+    });
+
+    it(`runCodeFactory_${label}Report_commitsOneTestedChangeLeftToTheNextAdaptRunToConfirm`, async () => {
+      expect(result.outcomes).toEqual([
+        {
+          workItem: result.workItems[0]?.id,
+          status: 'committed',
+          commit: await git(repo.remote, 'rev-parse', BRANCH),
+          reviewRounds: 1,
+          checks: [
+            { command: 'npm test', passed: true },
+            { command: 'npm run lint', passed: true },
+            { command: 'npm run typecheck', passed: true },
+          ],
+          rerun: { analysers: [analyser], remaining: [], toConfirm: [finding] },
+          comments: [expect.any(String)],
+          handoffs: [],
+        },
+      ]);
+      expect(await commitsOf(repo.path)).toHaveLength(1);
+    });
+
+    it(`runCodeFactory_${label}Report_specialistGetsItsSkillAndTheAnalysersPlaybook`, () => {
+      expect(promptOf(model, 'tool-performance-change', 0)).toMatch(new RegExp(`# tool-performance\\n[\\s\\S]*# ${analyser}\\n`));
+    });
+
+    it(`runCodeFactory_${label}Report_changesTheServerAndAddsTheTestersTest`, async () => {
+      expect((await git(repo.path, 'diff', '--name-only', 'main', BRANCH)).split('\n')).toEqual(changed);
+    });
+
+    it(`runCodeFactory_${label}Report_changesNoToolOutputSchema`, async () => {
+      const outputSchemas = async (worktree: string) => (await fixtureToolLister.listTools(worktree)).map((tool) => [tool.name, tool.outputSchema]);
+
+      expect(await outputSchemas(checkout)).toEqual(await outputSchemas(repo.path));
+    });
+
+    it(`runCodeFactory_${label}Report_bodyMarksTheFindingToBeConfirmedByTheNextAdaptRun`, () => {
+      expect(github.pullRequests[0]?.body).toContain(`- To be confirmed by the next adapt run, since their evidence is only logs: \`${finding}\``);
     });
   });
 

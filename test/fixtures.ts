@@ -105,6 +105,12 @@ export const AGENT_LLM_FIXTURES = [
   'tool-design-change-round-2',
   'tester-write-get-order',
   'security-hardening-change',
+  'tester-write-page-size',
+  'tool-performance-change-page-size',
+  'reviewer-review-page-size',
+  'tester-write-get-order-cache',
+  'tool-performance-change-get-order-cache',
+  'reviewer-review-get-order-cache',
 ] as const;
 
 export type AgentLlmFixture = (typeof AGENT_LLM_FIXTURES)[number];
@@ -232,16 +238,23 @@ export async function loadAdaptContextFixture({ mcp, config, logs, withSource = 
   };
 }
 
-export const REPORT_FIXTURES = ['healthy', 'loose-schema'] as const;
+export const REPORT_FIXTURES = ['healthy', 'loose-schema', 'slow-tool', 'overused-tool'] as const;
 
 export type ReportFixture = (typeof REPORT_FIXTURES)[number];
+
+const REPORT_CONTEXTS: Readonly<Record<ReportFixture, AdaptContextFixture>> = {
+  healthy: { mcp: 'healthy', config: 'healthy', logs: 'healthy' },
+  'loose-schema': { mcp: 'loose-schema', config: 'healthy', logs: 'healthy' },
+  'slow-tool': { mcp: 'healthy', config: 'healthy', logs: 'slow-tool' },
+  'overused-tool': { mcp: 'healthy', config: 'healthy', logs: 'overused-tool' },
+};
 
 const REPORT_CLOCK = () => new Date('2026-10-01T00:00:00.000Z');
 
 export const reportFixturePath = (name: ReportFixture): string => fixturePath(`reports/${name}.json`);
 
 export async function runAdaptOnReportFixture(name: ReportFixture): Promise<AdaptReport> {
-  const ctx = await loadAdaptContextFixture({ mcp: name, config: 'healthy', logs: 'healthy' });
+  const ctx = await loadAdaptContextFixture(REPORT_CONTEXTS[name]);
   const settings = await loadAdaptSettingsFixture();
   return runAdapt(ctx, { analysers: defaultAnalysers(settings), settings, clock: REPORT_CLOCK, model: createFakeModel(), deadLetters: createMemoryDeadLetterSink() });
 }

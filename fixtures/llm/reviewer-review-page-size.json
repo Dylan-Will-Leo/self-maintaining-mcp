@@ -1,0 +1,6 @@
+{
+  "verdict": "approve",
+  "comments": [
+    "Caps list_orders pages at 20 orders, so no call asks for a page large enough to time out. Agents still page through every order with nextCursor, and the output is unchanged."
+  ]
+}
