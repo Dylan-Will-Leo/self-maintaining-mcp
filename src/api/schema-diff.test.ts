@@ -91,4 +91,32 @@ describe('diffSchemas', () => {
   it('diffSchemas_missingSchemas_isEmpty', () => {
     expect(diffSchemas(undefined, undefined, '/s')).toEqual([]);
   });
+
+  describe.each(['allOf', 'oneOf', 'anyOf'])('%s', (keyword) => {
+    const member = (extra: Record<string, unknown> = {}) => ({ type: 'object', properties: { a: { type: 'string' }, ...extra } });
+
+    it('diffSchemas_memberChanged_recursesIntoIt', () => {
+      const before = { [keyword]: [member()] };
+      const after = { [keyword]: [member({ b: { type: 'integer' } })] };
+
+      expect(summary(diffSchemas(before, after, '/s'))).toEqual([['added', `/s/${keyword}/0/properties/b`, undefined, '{"type":"integer"}']]);
+    });
+
+    it('diffSchemas_memberReordered_isEmpty', () => {
+      const [x, y] = [member(), { type: 'string' }];
+
+      expect(diffSchemas({ [keyword]: [x, y] }, { [keyword]: [y, x] }, '/s')).toEqual([]);
+    });
+
+    it('diffSchemas_memberAddedAndRemoved_listsThemAtTheirIndex', () => {
+      const [x, y] = [{ type: 'string' }, { type: 'integer' }];
+
+      expect(summary(diffSchemas({ [keyword]: [x] }, { [keyword]: [x, y] }, '/s'))).toEqual([['added', `/s/${keyword}/1`, undefined, '{"type":"integer"}']]);
+      expect(summary(diffSchemas({ [keyword]: [x, y] }, { [keyword]: [x] }, '/s'))).toEqual([['removed', `/s/${keyword}/1`, '{"type":"integer"}', undefined]]);
+    });
+
+    it('diffSchemas_keywordAbsentOnOneSide_listsEveryMember', () => {
+      expect(diffSchemas({ type: 'object' }, { type: 'object', [keyword]: [{ type: 'string' }] }, '/s').map((c) => c.change)).toEqual(['added']);
+    });
+  });
 });

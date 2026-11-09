@@ -22,6 +22,7 @@ Fill `parameters`, `requestBody` and `responses` on each matched operation with 
   - `type`: `type-changed`.
   - `enum`: one `enum-removed` or `enum-added` per value.
   - Array `items`, recursively.
+  - `allOf`, `oneOf` and `anyOf`: see [Review follow-up](#review-follow-up).
   - `before` and `after` are canonical JSON.
 - **Circular schemas:** `loadSpec` dereferences with `circular: true`, so the walk keeps a set of visited `before`/`after` pairs and stops at a repeat.
 - Parameters:
@@ -45,3 +46,11 @@ Fill `parameters`, `requestBody` and `responses` on each matched operation with 
 - [x] A self-referencing schema (`Order.parent: $ref Order`) diffs without looping
 - [x] Typecheck, lint and tests pass
 - [x] `plans/API/OVERVIEW.md` `FieldChange.location` comment updated
+
+## Review follow-up
+
+Found while preparing the PR, fixed on the same branch:
+
+- **`allOf`, `oneOf` and `anyOf` were not walked**, so a change inside a composed schema was missed. `diffSchemas` now walks all three. Identical members pair first, so a reorder is no change. The remaining members pair in order and are diffed at `<schema>/<keyword>/<index>`. Extra members are `removed` (index in `before`) or `added` (index in `after`).
+- **Limitation:** a member that is edited and reordered in the same change shows as a removal and an addition, not a change.
+- **Kept as designed:** `required` changes are per property at the property pointer, as this ticket specifies, rather than one change on the `required` array as the plan's example finding shows. Analysers that quote the array pointer in evidence derive it from the property pointer.

@@ -40,6 +40,36 @@ const enumChanges = (before: Record<string, unknown>, after: Record<string, unkn
   ];
 };
 
+const COMPOSITION_KEYWORDS = ['allOf', 'oneOf', 'anyOf'] as const;
+
+const membersOf = (schema: Record<string, unknown>, keyword: string): readonly unknown[] => {
+  const members = schema[keyword];
+  return Array.isArray(members) ? (members as readonly unknown[]) : [];
+};
+
+// Identical members pair first, so a reorder is no change. The rest pair in order, and any left over are removed or added.
+function compositionChanges(before: Record<string, unknown>, after: Record<string, unknown>, keyword: string, location: string, ancestors: readonly Pair[]): FieldChange[] {
+  const [was, now] = [membersOf(before, keyword), membersOf(after, keyword)];
+  const at = (index: number) => `${location}/${keyword}/${String(index)}`;
+  const nowText = now.map(canonicalJson);
+  const taken = new Set<number>();
+  const unchanged = new Set<number>();
+  was.forEach((member, index) => {
+    const match = nowText.findIndex((text, i) => !taken.has(i) && text === canonicalJson(member));
+    if (match !== -1) {
+      taken.add(match);
+      unchanged.add(index);
+    }
+  });
+  const leftBefore = was.map((member, index) => ({ member, index })).filter(({ index }) => !unchanged.has(index));
+  const leftAfter = now.map((member, index) => ({ member, index })).filter(({ index }) => !taken.has(index));
+  return [
+    ...leftBefore.slice(leftAfter.length).map(({ member, index }): FieldChange => ({ location: `${location}/${keyword}/${String(index)}`, change: 'removed', before: canonicalJson(member) })),
+    ...leftAfter.slice(leftBefore.length).map(({ member, index }): FieldChange => ({ location: at(index), change: 'added', after: canonicalJson(member) })),
+    ...leftAfter.slice(0, leftBefore.length).flatMap(({ member, index }, i) => walk(leftBefore[i]?.member, member, at(index), ancestors)),
+  ];
+}
+
 // `ancestors` holds the before/after pairs on the path from the root: a repeat is a cycle, so the walk stops there.
 function walk(before: unknown, after: unknown, location: string, ancestors: readonly Pair[]): FieldChange[] {
   if (!isRecord(before) || !isRecord(after)) return [];
@@ -53,6 +83,7 @@ function walk(before: unknown, after: unknown, location: string, ancestors: read
     ...typeChanges(before, after, location),
     ...enumChanges(before, after, location),
     ...walk(before['items'], after['items'], `${location}/items`, path),
+    ...COMPOSITION_KEYWORDS.flatMap((keyword) => compositionChanges(before, after, keyword, location, path)),
     ...shared.flatMap((name) => walk(was[name], now[name], `${location}/properties/${escapePointer(name)}`, path)),
   ];
 }
