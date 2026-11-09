@@ -1,6 +1,6 @@
 # Spec delta: schema changes
 
-Branch: `feature/api-phase-1--spec-delta-schemas`, from `epic/api-phase-1`. Phase 1, ticket 14 of 24. Depends on [spec delta: operations](ticket-13-spec-delta-operations.md).
+Branch: `feature/api-phase-1--spec-delta-schemas`, from `epic/api-phase-1`. Phase 1, ticket 14 of 24. Depends on [spec delta: operations](../archive/api/ticket-13-spec-delta-operations.md).
 
 ## What is the problem we are trying to solve?
 
