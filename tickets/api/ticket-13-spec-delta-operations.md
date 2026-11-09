@@ -1,6 +1,6 @@
 # Spec delta: operations
 
-Branch: `feature/api-phase-1--spec-delta-operations`, from `epic/api-phase-1`. Phase 1, ticket 13 of 24. Depends on [tool bindings](../archive/api/ticket-11-tool-bindings.md) and [spec problem fixtures](ticket-12-spec-problem-fixtures.md).
+Branch: `feature/api-phase-1--spec-delta-operations`, from `epic/api-phase-1`. Phase 1, ticket 13 of 24. Depends on [tool bindings](../archive/api/ticket-11-tool-bindings.md) and [spec problem fixtures](../archive/api/ticket-12-spec-problem-fixtures.md).
 
 ## What is the problem we are trying to solve?
 
