@@ -5,7 +5,11 @@ import { describe, expect, it } from 'vitest';
 const SRC = resolve(import.meta.dirname, '../src');
 const IMPORT = /from '(\.{1,2}\/[^']+)'/g;
 
-const areaOf = (path: string): string | undefined => relative(SRC, path).split(sep)[0];
+// Files directly in src/ (bin.ts, cli.ts) are the composition root, not an area.
+const areaOf = (path: string): string | undefined => {
+  const [area, ...rest] = relative(SRC, path).split(sep);
+  return rest.length > 0 ? area : undefined;
+};
 
 async function crossAreaImports(): Promise<readonly string[]> {
   const files = (await readdir(SRC, { recursive: true })).filter((file) => file.endsWith('.ts')).map((file) => join(SRC, file));
