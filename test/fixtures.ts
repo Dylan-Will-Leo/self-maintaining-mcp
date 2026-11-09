@@ -260,6 +260,7 @@ const FIXTURE_GIT_CONFIG = [
   ['user.name', 'Fixture Author'],
   ['user.email', 'fixture@example.com'],
   ['commit.gpgsign', 'false'],
+  ['core.autocrlf', 'false'],
 ] as const;
 
 export async function createRepoFixture({ mcp, config }: { readonly mcp: string; readonly config: string }): Promise<RepoFixture> {
