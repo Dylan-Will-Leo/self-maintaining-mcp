@@ -168,7 +168,7 @@ describe('runCodeFactory', () => {
     it('runCodeFactory_looseSchemaReport_opensOnePullRequestWithOneCommit', async () => {
       const commits = (await git(repo.path, 'log', '--format=%H', `main..${BRANCH}`)).split('\n');
 
-      expect(github.pullRequests).toEqual([expect.objectContaining({ repo: GITHUB_REPO, branch: BRANCH })]);
+      expect(github.pullRequests).toEqual([expect.objectContaining({ repo: GITHUB_REPO, base: 'main', branch: BRANCH })]);
       expect(result.pullRequest).toBe(github.pullRequests[0]?.url);
       expect(commits).toEqual([await git(repo.remote, 'rev-parse', BRANCH)]);
       expect(await git(repo.remote, 'log', '-1', '--format=%B', BRANCH)).toContain(TOOL_SCHEMA_FINDING);

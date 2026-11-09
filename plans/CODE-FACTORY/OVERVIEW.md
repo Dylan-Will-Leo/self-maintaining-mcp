@@ -49,7 +49,7 @@ The code factory turns adapt reports and spec reports into one reviewed pull req
   - `maxCostUsd`, checked before each work item and each model call. Each call costs its usage metadata's tokens at the agent's price from `deps.prices`. A call that reports no token usage fails its step, so the budget is never skipped;
   - `maxReviewRounds` per work item.
   - Work items left when the budget runs out are `not-attempted`, and the PR lists them. A work item whose model call finds the cost budget spent is dead-lettered at that step.
-- **The workspace refuses a dirty working tree** and works in a git worktree on a new branch, `code-factory/<server>-<date>`, or `-2`, `-3` and on when an earlier run that day kept its branch. It never touches the current branch. `openWorkspace` throws `DirtyWorkingTree` before anything else runs, then adds the worktree in a temp dir and links the repo's `node_modules` into it, so `npm` runs without an install. A `node_modules/` ignore rule doesn't match that link, so `GitClient` leaves it out of every stage, clean and file list itself. If linking fails, the worktree and branch are removed.
+- **The workspace refuses a dirty working tree** and works in a git worktree on a new branch, `code-factory/<server>-<date>`, or `-2`, `-3` and on when an earlier run that day kept its branch. It never touches the current branch. `openWorkspace` throws `DirtyWorkingTree`, or `DetachedHead` when the repo isn't on a branch, before anything else runs. It then records that branch as the PR's base, adds the worktree in a temp dir and links the repo's `node_modules` into it, so `npm` runs without an install. A `node_modules/` ignore rule doesn't match that link, so `GitClient` leaves it out of every stage, clean and file list itself. If linking fails, the worktree and branch are removed.
 - A run with no work items opens no worktree. The worktree is removed when the run ends, even when it throws. When nothing was committed, its branch is deleted too and no PR opens. A branch with commits is kept if pushing fails.
 - All reports in a run must name the same server, or the run throws `InvalidReport`.
 - **One worktree per run.** Work items run one at a time and commit in order on its branch, so each starts from the commits before it. Two work items on one target don't conflict: the second builds on the first.
@@ -59,6 +59,9 @@ The code factory turns adapt reports and spec reports into one reviewed pull req
   - `apply_patch`: a unified diff, applied atomically with `git apply`. Rejected when `git apply --numstat` lists a path outside the worktree or in `.git/`, when it changes over 400 lines, or when it creates a symlink or binary file.
   - `run_command`: only `npm test`, `npm run lint` and `npm run typecheck`, with a 5-minute timeout. Returns the exit code, or that it timed out, and the last 200 lines of output.
   - No other shell or network access. The orchestrator alone calls GitHub, through an injected `GitHubClient`.
+- `createGitHubClient({ token, fetch, sleep })` in `src/code-factory/github-client.ts` can only open a draft PR and read a PR's state and review comments. **It has no merge, approve or delete method.**
+  - Each request times out after 10 seconds. A 5xx, a `429` or a secondary rate limit (`403` with `retry-after`) is retried up to 4 attempts, waiting `retry-after` or backing off from 1 second. A wait over 60 seconds isn't retried.
+  - Errors: `GitHubAuthFailed` (401, 403), `GitHubNotFound` (404), `GitHubRateLimited` (still limited after retries), `GitHubRequestFailed` (any other failure, or a body that fails its zod schema). No error carries the token.
 - Each work item runs as a LangGraph.js graph with checkpoints. After a crash, the run resets the worktree to its last commit and resumes the work item in progress from its checkpoint:
   1. The tester writes a failing test that shows the finding.
   2. The specialist changes the code until that test passes.
@@ -75,7 +78,7 @@ The code factory turns adapt reports and spec reports into one reviewed pull req
 - A work item that fails a step, or runs out of review rounds, goes to the dead letter queue from `src/shared/`: a `work-item` dead letter naming the agent and step that failed, written to `deps.deadLetters`. Its reason can quote test output, so it is redacted and cut like a model dead letter's output. The worktree is reset to the last commit before the next work item, as it is for a needs-person work item, and the run carries on.
 - **Snapshots move with the change.** When a work item changes the tool list, the orchestrator updates `tool-snapshot.yaml` in that work item's commit, with `approvedAt` from the clock, so merging the PR approves the new tools, and `rug-pull` doesn't flag our own change next run. It also moves `api-snapshot.yaml` to the new API spec, but only when every finding from that spec report was committed or left for a person. Otherwise the snapshot stays put, so the spec agent reports the rest again. Both files live in the MCP server's repo. Neither is the API itself.
 - Each commit message names the target, the analysers and the finding ids.
-- The orchestrator opens one **draft** PR. `renderPullRequest(run)` writes its description, which lists:
+- The orchestrator opens one **draft** PR, from the run branch into the base branch, so a person marks it ready. `renderPullRequest(run)` writes its description, which lists:
   - each finding fixed, with its id and commit;
   - the test and rerun results;
   - the reviewer's notes;
@@ -191,6 +194,7 @@ The finding types, model step, dead letter queue and model factory live in `src/
 - Each model's price, in US$ per million input and output tokens, comes from `ADAPT_MODEL_PRICES` as JSON keyed by model ID, in `AgentConfig.prices`. `modelPrice(config, role)` throws `InvalidAgentConfig` when the role's model has no price.
 - Starting run budget, `DEFAULT_RUN_BUDGET`: 10 work items, 3 review rounds per work item, and US$5 of model cost per run. The reviewer gets a stronger model because a missed problem costs more than a slower review.
 - All models still go through OpenRouter, built only by `createModel`.
+- `AgentConfig.githubToken` is read from `GITHUB_TOKEN` at the entry point and optional, since only the code factory needs it. It is never logged, traced or dead-lettered.
 
 ## Types
 
@@ -262,6 +266,7 @@ type AgentMemory = { skill: string; analyserSkill?: string; lessons: Lesson[]; s
 
 type GitClient = {          // createGitClient(run): run is an injected execFile
   isClean(repo: string): Promise<boolean>;
+  currentBranch(repo: string): Promise<string | undefined>;  // undefined on a detached HEAD
   addWorktree(repo: string, branch: string): Promise<string>;  // returns the worktree path
   commit(worktree: string, message: string): Promise<string>;  // returns the commit sha
   diff(worktree: string): Promise<string>;  // every change since the last commit, new files included
@@ -273,7 +278,7 @@ type GitClient = {          // createGitClient(run): run is an injected execFile
   listFiles(worktree: string): Promise<string[]>;  // tracked and untracked, without ignored files
 };
 type GitHubClient = {
-  openPullRequest(pr: { repo: string; branch: string; title: string; body: string }): Promise<string>;  // a draft PR. Returns the URL
+  openPullRequest(pr: { repo: string; base: string; branch: string; title: string; body: string }): Promise<string>;  // a draft PR from branch into base. Returns the URL
   getPullRequest(url: string): Promise<{ state: 'open' | 'merged' | 'closed'; comments: string[] }>;
 };  // no merge, approve or delete
 type MemoryStore = { load(agent: MemoryAgent, server: string, analyser?: AnalyserName): Promise<AgentMemory> };
@@ -291,7 +296,7 @@ Turns one MCP server's reports into one PR.
 |---|---|
 | Input | `({ reports: (AdaptReport \| SpecReport)[]; repo: string; githubRepo: string }, deps: { models: Record<MemoryAgent, BaseChatModel>; prices: Record<MemoryAgent, ModelPrice>; budget?: Partial<RunBudget>; run: Run; git: GitClient; github: GitHubClient; memory: MemoryStore; tools: ToolLister; adapt: AdaptRerunDeps; clock: Clock; deadLetters: DeadLetterSink; checkpointer?: BaseCheckpointSaver })`. `repo` is the local checkout, `githubRepo` is `owner/name`. `budget` defaults to `DEFAULT_RUN_BUDGET`, `checkpointer` to a `MemorySaver` |
 | Output | `Promise<CodeFactoryRun>` |
-| Errors | `DirtyWorkingTree` — the repo has uncommitted changes. `InvalidReport` — a report fails its schema, there is none, or they name more than one server. A work item that fails is dead-lettered and never fails the run |
+| Errors | `DirtyWorkingTree` — the repo has uncommitted changes. `DetachedHead` — the repo isn't on a branch. `GitHubAuthFailed`, `GitHubNotFound`, `GitHubRateLimited`, `GitHubRequestFailed` — opening the PR failed; the pushed branch is kept. `InvalidReport` — a report fails its schema, there is none, or they name more than one server. A work item that fails is dead-lettered and never fails the run |
 | Side effects | Creates a git worktree and branch, removed again when nothing is committed. LLM calls — models from `config.models.<role>`, via OpenRouter, within `maxCostUsd`. Writes one `work-item` dead letter per failed work item to `deadLetters`. Pushes the branch and opens one PR through `github` when a work item is committed |
 
 ### `buildWorkItems`
@@ -340,7 +345,7 @@ fixtures/
 2. Build intake and routing — every analyser routes to one specialist or to "needs a person", and `reports/healthy.json` gives zero work items. [Ticket](../../tickets/archive/code-factory/ticket-03-intake-and-routing.md).
 3. Build the workspace — a dirty tree is refused, the worktree is on a new branch, and a patch outside it is rejected. [Ticket](../../tickets/archive/code-factory/ticket-04-workspace.md).
 4. Run `tool-design` end to end on `reports/loose-schema.json`, as epic `epic/code-factory` — the fake PR has one commit, its tests pass, it updates `tool-snapshot.yaml`, and rerunning `runAdapt` no longer reports the finding. Tickets: [memory store](../../tickets/archive/code-factory/ticket-05-memory-store.md), [`tool-design` end to end](../../tickets/archive/code-factory/ticket-06-tool-design-end-to-end.md).
-5. Add the review loop, the run budget and the real GitHub client — a work item that runs out of review rounds is dead-lettered, and the run still opens a PR for the others. Tickets: [review loop and budget](../../tickets/archive/code-factory/ticket-07-review-loop-and-budget.md), [GitHub client](../../tickets/code-factory/ticket-08-github-client.md).
+5. Add the review loop, the run budget and the real GitHub client — a work item that runs out of review rounds is dead-lettered, and the run still opens a PR for the others. Tickets: [review loop and budget](../../tickets/archive/code-factory/ticket-07-review-loop-and-budget.md), [GitHub client](../../tickets/archive/code-factory/ticket-08-github-client.md).
 6. Add the other specialists, one ticket each — each fixes its fixture finding end to end. The `api-compatibility` PR moves `api-snapshot.yaml` only when every spec finding was committed or left for a person. `api-compatibility` and `api-coverage` wait for `API` steps 1 to 5. Tickets: [`tool-performance`](../../tickets/code-factory/ticket-09-tool-performance-specialist.md), [`access-control`](../../tickets/code-factory/ticket-10-access-control-specialist.md), [`security-hardening`](../../tickets/code-factory/ticket-11-security-hardening-specialist.md), [`api-compatibility`](../../tickets/code-factory/ticket-12-api-compatibility-specialist.md), [`api-coverage`](../../tickets/code-factory/ticket-13-api-coverage-specialist.md).
 7. Record traces and PR outcomes, and load server memory — every agent step writes one valid `Trace`, a closed fake PR adds its outcome, and an agent loads only the `memory/servers/<server>/` entries its `INDEX.md` marks for it. Tickets: [traces and PR outcomes](../../tickets/code-factory/ticket-14-traces-and-pr-outcomes.md), [server memory](../../tickets/code-factory/ticket-15-server-memory.md).
 8. Build the learning loop — a recurring review comment in fixture traces becomes a proposed lesson in a memory PR, a proposal that breaks a fixture work item is dropped, and a lesson tied to rejected commits is proposed for removal. [Ticket](../../tickets/code-factory/ticket-16-learning-loop.md).

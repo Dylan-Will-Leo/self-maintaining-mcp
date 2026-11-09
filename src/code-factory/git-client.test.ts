@@ -190,4 +190,15 @@ describe('createGitClient', () => {
 
     expect(await client.hasBranch(repo, branch)).toBe(expected);
   });
+
+  it('currentBranch_repoOnBranch_returnsItsName', async () => {
+    expect(await client.currentBranch(await aRepo())).toBe('main');
+  });
+
+  it('currentBranch_detachedHead_returnsUndefined', async () => {
+    const repo = await aRepo();
+    await git(repo, 'checkout', '--quiet', '--detach');
+
+    expect(await client.currentBranch(repo)).toBeUndefined();
+  });
 });
