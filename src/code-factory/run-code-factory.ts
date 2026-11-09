@@ -76,7 +76,7 @@ export async function runCodeFactory({ reports, repo, githubRepo }: RunCodeFacto
   };
   if (intake.workItems.length === 0) return run;
 
-  const { worktree, branch } = await openWorkspace({ repo, server }, deps);
+  const { worktree, branch, base } = await openWorkspace({ repo, server }, deps);
   const budget = { ...DEFAULT_RUN_BUDGET, ...deps.budget };
   const spend = createRunBudget(budget, deps.prices);
   const workItems = [...intake.workItems];
@@ -120,6 +120,7 @@ export async function runCodeFactory({ reports, repo, githubRepo }: RunCodeFacto
   const committed = outcomes.filter((outcome) => outcome.status === 'committed').length;
   const pullRequest = await deps.github.openPullRequest({
     repo: githubRepo,
+    base,
     branch,
     title: `code-factory: ${committed} ${committed === 1 ? 'fix' : 'fixes'} for ${server}`,
     body: renderPullRequest(finished),

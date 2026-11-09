@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createFakeGitHub } from './fake-github.js';
 
-const aPullRequest = (title: string) => ({ repo: 'fake-org/orders-mcp', branch: 'code-factory/orders-2026-10-01', title, body: `Fixes ${title}.` });
+const aPullRequest = (title: string) => ({ repo: 'fake-org/orders-mcp', base: 'main', branch: 'code-factory/orders-2026-10-01', title, body: `Fixes ${title}.` });
 
 describe('createFakeGitHub', () => {
   it('openPullRequest_twoPullRequests_recordsEachAndReturnsItsUrl', async () => {
