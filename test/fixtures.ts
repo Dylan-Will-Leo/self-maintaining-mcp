@@ -13,6 +13,7 @@ import type { z } from 'zod';
 import type { FixtureHooks } from '../fixtures/mcp/fixture-hooks.js';
 import type { ToolLister } from '../src/code-factory/index.js';
 import { createFakeModel } from './fake-model.js';
+import { type ApiSourceConfig, ApiSourceConfigSchema, parseApiInput } from '../src/api/index.js';
 import {
   type AdaptContext,
   type AdaptReport,
@@ -71,6 +72,24 @@ export function loadAdaptSettingsFixture(): Promise<AdaptSettings> {
 
 export async function loadUsageLogFixture(name: string): Promise<UsageEvent[]> {
   return parseUsageLog(await readFile(fixturePath(`logs/${name}.jsonl`), 'utf8'));
+}
+
+export async function loadSourceConfigFixture(name: string): Promise<ApiSourceConfig> {
+  const relativePath = `api/${name}/api.yaml`;
+  const text = await readFile(fixturePath(relativePath), 'utf8');
+  return parseApiInput(ApiSourceConfigSchema, parse(text), relativePath);
+}
+
+export async function loadApiFixture(name: string): Promise<string> {
+  return readFile(fixturePath(`api/${name}/openapi.yaml`), 'utf8');
+}
+
+export async function loadInvalidApiFixture(name: string): Promise<string> {
+  return readFile(fixturePath(`api/invalid/${name}.yaml`), 'utf8');
+}
+
+export async function loadGatewayLogFixture(name: string): Promise<string> {
+  return readFile(fixturePath(`gateway/${name}.jsonl`), 'utf8');
 }
 
 export type LlmFixtureKind = 'valid' | 'malformed';

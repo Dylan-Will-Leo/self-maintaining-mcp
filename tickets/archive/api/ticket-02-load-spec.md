@@ -12,12 +12,12 @@ Everyone building collectors, and later the spec agent.
 
 ## What is the proposed solution?
 
-Build `loadSpec` as specified in [API contracts](../../plans/API/OVERVIEW.md#loadspec), with the baseline `api/v1` fixture and the `api/invalid` fixtures it must reject.
+Build `loadSpec` as specified in [API contracts](../../../plans/API/OVERVIEW.md#loadspec), with the baseline `api/v1` fixture and the `api/invalid` fixtures it must reject.
 
 ## Technical approach
 
 - Add `@apidevtools/swagger-parser` (pinned, as the other dependencies are) and `openapi-types` for `OpenAPIV3` and `OpenAPIV3_1`.
-- `src/api/load-spec.ts` exports `loadSpec(text): Promise<ApiSpec>`. `src/api/api-spec.ts` holds `ApiSpec`, `Operation`, `HttpMethod` and `operationKey(method, path)`. `src/api/invalid-spec.ts` holds `InvalidSpec`.
+- `src/api/load-spec.ts` exports `loadSpec(text): Promise<ApiSpec>`. `src/api/api-spec.ts` holds `ApiSpec`, `Operation` and `operationKey(method, path)`, using `HttpMethod` from ticket 01's `src/api/http-method.ts`. `src/api/invalid-spec.ts` holds `InvalidSpec`.
 - Steps:
   1. Parse with `yaml`, which also reads JSON.
   2. Refuse anything but `openapi: 3.0.x` or `3.1.x`.
@@ -40,9 +40,9 @@ Build `loadSpec` as specified in [API contracts](../../plans/API/OVERVIEW.md#loa
 
 ## Definition of done
 
-- [ ] Tests written first (TDD) and passing
-- [ ] `api/v1` loads with four operations and the operation keys above
-- [ ] Each `api/invalid` spec fails with `InvalidSpec` and a reason naming the problem
-- [ ] An external `$ref` is refused without any file or network read
-- [ ] `fixtures/README.md` lists `api/v1` and `api/invalid`
-- [ ] Typecheck, lint and tests pass
+- [x] Tests written first (TDD) and passing
+- [x] `api/v1` loads with four operations and the operation keys above
+- [x] Each `api/invalid` spec fails with `InvalidSpec` and a reason naming the problem
+- [x] An external `$ref` is refused without any file or network read
+- [x] `fixtures/README.md` lists `api/v1` and `api/invalid`
+- [x] Typecheck, lint and tests pass

@@ -3,6 +3,9 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "bin": {
+    "self-maintaining-mcp": "dist/bin.js"
+  },
   "engines": {
     "node": ">=24"
   },
@@ -12,19 +15,22 @@
     "build": "tsc -p tsconfig.build.json",
     "test": "vitest run",
     "fixtures:logs": "tsx fixtures/logs/scripts/record.ts",
-    "fixtures:reports": "tsx fixtures/reports/scripts/record.ts"
+    "fixtures:gateway": "tsx fixtures/gateway/scripts/record.ts"
   },
   "dependencies": {
+    "@apidevtools/swagger-parser": "13.1.0",
     "@langchain/core": "1.3.0",
     "@langchain/langgraph": "1.5.1",
     "@langchain/openai": "1.7.0",
     "@modelcontextprotocol/sdk": "1.32.1",
+    "openapi-types": "12.1.3",
     "yaml": "2.9.1",
     "zod": "4.6.7"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
     "@types/node": "24.19.2",
+    "ajv": "8.20.0",
     "eslint": "10.13.0",
     "tsx": "4.23.15",
     "typescript": "6.0.3",

@@ -61,9 +61,9 @@ The API area watches the APIs our MCP servers wrap. The company hiring us owns t
 | Collector | Reads | Observes | Cost to the company | Phase |
 |---|---|---|---|---|
 | `spec-source` | The spec file in the company's API repo, from a CI step on every PR and deploy. Falls back to polling the published spec URL with `If-None-Match` | A new spec, with the commit or ETag it came from | None: no API calls. A poll is usually a `304` | 0 |
-| `sandbox-probe` | The sandbox or staging base URL, with the probe key | Every operation called once with values from the spec's examples, writes included: status, response shape, `Deprecation` and `Sunset` headers | None: sandbox, exempt probe key | 0 |
-| `production-probe` | The production base URL, with the probe key | Allowed safe operations (`GET`, `HEAD`) only, with conditional requests: status, response shape, headers | A few calls a day within `dailyBudget`, exempt from billing and rate limits | 0 |
-| `gateway-logs` | The company's gateway access logs, exported as JSONL | Traffic per method, path and status per hour, including paths not in the spec | None: logs they already keep | 0 |
+| `sandbox-probe` | The sandbox or staging base URL, with the probe key | Every operation called once with values from the spec's examples, writes included, safe methods first and deletes last, at most `maxCallsPerRun`: status, response shape, `Content-Type`, `Deprecation`, `Sunset` and `ETag` headers. Unreachable is status `0` | None: sandbox, exempt probe key | 0 |
+| `production-probe` | The production base URL, with the probe key | Allowed safe operations (`GET`, `HEAD`, checked against the spec) only, with `If-None-Match` from the last `ETag` in the log: status, response shape, headers. `dailyBudget` is counted from the log per UTC day | A few calls a day within `dailyBudget`, exempt from billing and rate limits | 0 |
+| `gateway-logs` | The company's gateway access logs, exported as JSONL | Traffic per method, path and status per complete UTC hour, including paths not in the spec, with id-like segments collapsed to `{}`. Probe traffic is dropped when the gateway logs `X-Probe`, so companies should log it and set `gateway.fields.probe` | None: logs they already keep | 0 |
 
 - **The probe key** is a dedicated credential the company issues for us: read and write in the sandbox, read only in production, exempt from billing and rate limits at their gateway. Both probes use it; it isn't a collector itself. `api.yaml` names the environment variable that holds it, never the value.
 - Every probe request carries `X-Probe: self-maintaining-mcp`, so the company can filter probes out of analytics, and the gateway collector drops tagged traffic.
@@ -148,7 +148,7 @@ type ApiSourceConfig = {      // api.yaml, next to server.yaml
   production?: { baseUrl: string; probeKeyEnv: string; operations: string[]; dailyBudget: number };
   gateway?: { fields: GatewayFieldMap };  // where each field sits in one log line
 };
-type GatewayFieldMap = { ts: string; method: string; path: string; status: string; durationMs: string }; // dotted paths
+type GatewayFieldMap = { ts: string; method: string; path: string; status: string; durationMs: string; probe?: string }; // dotted paths; probe: where the gateway logs X-Probe
 
 type ResponseShape =
   | { type: 'object'; properties: Record<string, ResponseShape> }
@@ -168,9 +168,9 @@ type ProbeObservation = {
   collector: 'sandbox-probe' | 'production-probe';
   collectedAt: string;
   operation: string;          // operationId, else operation key
-  status: number;             // 304 when a conditional request found nothing new
+  status: number;             // 304 when a conditional request found nothing new, 0 when no response came back
   durationMs: number;
-  headers: { contentType?: string; deprecation?: string; sunset?: string };
+  headers: { contentType?: string; deprecation?: string; etag?: string; sunset?: string }; // etag: the next conditional request's If-None-Match
   shape?: ResponseShape;      // unset for 304, 204 and non-JSON bodies
 };
 type TrafficObservation = {
@@ -194,10 +194,12 @@ type CollectorDeps = {
   observations: Observation[];            // the log so far: last ETags, today's budget, last gateway hour
   spec?: ApiSpec;                         // newest spec observation, loaded
 };
+type Skipped = { reason: 'no example' | 'over budget' | 'unreadable'; subject: string }; // an operation, or a gateway log line
+type CollectorResult = { observations: Observation[]; skipped: Skipped[] };
 type Collector = {
   name: CollectorName;
   appliesTo(config: ApiSourceConfig): boolean;
-  collect(config: ApiSourceConfig, deps: CollectorDeps): Promise<Observation[]>;
+  collect(config: ApiSourceConfig, deps: CollectorDeps): Promise<CollectorResult>;
 };
 
 type ToolBinding = { tool: string; operations: string[] }; // operationId or operation key
@@ -287,10 +289,20 @@ Runs the enabled collectors for one server and writes their observations to the 
 
 | | |
 |---|---|
-| Input | `(config: ApiSourceConfig, deps: CollectorDeps & { collectors: Collector[]; sink: ObservationSink })` |
-| Output | `Promise<{ collected: Record<CollectorName, number>; failed: { collector: CollectorName; reason: string }[] }>` |
-| Errors | None. A collector that throws lands in `failed` and the others still run |
+| Input | `(config: ApiSourceConfig, deps: Omit<CollectorDeps, 'spec'> & { collectors: Collector[]; sink: ObservationSink })`. `spec-source` runs first; the rest get the newest spec observation, loaded, as `spec` |
+| Output | `Promise<{ collected: Record<CollectorName, number>; skipped: (Skipped & { collector: CollectorName })[]; failed: { collector: CollectorName; reason: string }[] }>` |
+| Errors | A collector that throws lands in `failed` and the others still run. When the newest spec observation doesn't load, every collector but `spec-source` lands in `failed`. Only a `sink` write failure rejects |
 | Side effects | HTTP requests from the probe and spec URL collectors, tagged with `probeTag`; reads the gateway log file; writes observations to `sink` |
+
+### `collect`
+The CLI that runs collection for one server, on a schedule we own.
+
+| | |
+|---|---|
+| Input | `npx self-maintaining-mcp collect --config <api.yaml> --log <observations.jsonl> [--gateway-log <access.jsonl>]`, with each `probeKeyEnv` set in the environment |
+| Output | New observations appended to `--log`, the `runCollectors` summary as JSON on stdout. Exit code `0`, or `1` when a collector failed |
+| Errors | Exit code `1` naming the file when `--config` or `--log` can't be read or doesn't parse. A missing `--log` starts a new log. Exit code `2` with usage for missing or unknown flags |
+| Side effects | Those of `runCollectors`. The only code that reads `process.env` (through `src/bin.ts`) |
 
 ### `collect-spec`
 The CLI the company's CI runs on every PR and deploy to their API repo.
@@ -299,7 +311,7 @@ The CLI the company's CI runs on every PR and deploy to their API repo.
 |---|---|
 | Input | `npx self-maintaining-mcp collect-spec --spec <path> --ref <sha> --out <observations.jsonl>` |
 | Output | One `SpecObservation` appended to `--out`, exit code `0` |
-| Errors | Exit code `1` with the `InvalidSpec` reason when the spec doesn't load |
+| Errors | Exit code `1` with the `InvalidSpec` reason when the spec doesn't load, or naming the path when `--spec` can't be read or `--out` can't be written. Exit code `2` with usage for missing or unknown flags |
 | Side effects | Appends to `--out`. Never calls the API |
 
 ### `loadSpec`
@@ -309,7 +321,7 @@ Parses and validates one OpenAPI spec and resolves its `$ref`s.
 |---|---|
 | Input | `(text: string)` — YAML or JSON |
 | Output | `Promise<ApiSpec>` |
-| Errors | `InvalidSpec` — not YAML or JSON, not OpenAPI 3.0 or 3.1, fails schema validation, a `$ref` that doesn't resolve, or a duplicate `operationId` |
+| Errors | `InvalidSpec` — not a YAML or JSON object, not OpenAPI 3.0 or 3.1, an external `$ref`, fails schema validation, a `$ref` that doesn't resolve, a duplicate `operationId`, or two operations with the same operation key |
 | Side effects | None. External `$ref`s (other files, URLs) are refused, not fetched |
 
 ### Tool bindings
@@ -357,7 +369,7 @@ Renders a spec report as Markdown, findings grouped by urgency, in the same form
 
 ## Fixtures
 
-Each analyser needs one problem fixture and must stay silent on `api/v1` diffed with itself. Every `v2-*` spec is a copy of `v1` with one change. Collector tests never touch the network: probes get a fake `fetch` that serves a fixture API.
+Each analyser needs one problem fixture and must stay silent on `api/v1` diffed with itself. Every `v2-*` spec is a copy of `v1` with one change, stated in its `CHANGE.md`. Collector tests never touch the network: probes get a fake `fetch` that serves a fixture API.
 
 ```
 fixtures/
@@ -369,13 +381,13 @@ fixtures/
   api/v2-required-field/         # createRefund body requires reason
   api/v2-removed-response-field/ # customer removed from getOrder 200
   api/v2-changed-type/           # totalCents integer to number
-  api/v2-enum-changes/           # status: refunded removed, cancelled added
+  api/v2-enum-changes/           # Order.status: refunded removed, cancelled added
   api/v2-auth-changed/           # getOrder needs OAuth
-  api/v2-deprecated-endpoint/    # listOrders deprecated, x-sunset in 20 days
+  api/v2-deprecated-endpoint/    # listOrders deprecated, x-sunset 2026-11-15
   api/v2-renamed-operation/      # listOrders renamed searchOrders, same path
   api/v2-added-endpoint/         # cancelOrder added
   api/v2-new-field/              # optional currency filter on listOrders
-  api/v2-unbound-change/         # breaking change on an operation no tool binds
+  api/v2-unbound-change/         # deleteOrder needs a reason, and its own api-bindings.yaml leaves delete_order unbound
   api/v2-changelog-only/         # spec unchanged except info.version, changelog.md lowers the rate limit
   api/invalid/                   # broken $ref, duplicate operationId, Swagger 2.0
   gateway/healthy.jsonl          # a day of access logs for api/v1 traffic, probe traffic included
@@ -392,16 +404,27 @@ fixtures/
 
 Phase 0 builds the collectors, as epic `epic/api-phase-0`. Phase 1 builds the spec agent over the spec delta. Phase 2 adds the analysers that read probe and traffic observations, and the model steps.
 
-1. Define `ApiSourceConfigSchema`, `ObservationSchema` and the observation log — [ticket](../../tickets/api/ticket-01-source-config-and-observation-log.md).
-2. Build `loadSpec` with `api/v1` and `api/invalid`, which the collectors need to read specs — [ticket](../../tickets/api/ticket-02-load-spec.md).
-3. Build the fake API that serves `api/v1` recorded responses to probe tests — [ticket](../../tickets/api/ticket-03-fake-api.md).
-4. Build the collectors — tickets: [`spec-source`](../../tickets/api/ticket-04-spec-source-collector.md), [response shapes](../../tickets/api/ticket-05-response-shape.md), [`sandbox-probe`](../../tickets/api/ticket-06-sandbox-probe-collector.md), [`production-probe`](../../tickets/api/ticket-07-production-probe-collector.md), [`gateway-logs`](../../tickets/api/ticket-08-gateway-logs-collector.md).
-5. Build `runCollectors` and check phase 0 end to end — every collector writes valid observations for `api/v1`, no probe exceeds its budget or sends an untagged request, and no observation holds a response value — [ticket](../../tickets/api/ticket-09-run-collectors.md).
-6. Phase 1: move merge, dedupe and rank to `src/shared/`, add tool bindings and the problem `api/v2-*` fixtures, and build `runSpecAgent`, `SpecDelta`, `renderSpecReport` and the phase 1 analysers — `v1` against itself yields zero findings and each phase 1 fixture yields exactly its findings.
+1. Define `ApiSourceConfigSchema`, `ObservationSchema` and the observation log — [ticket](../../tickets/archive/api/ticket-01-source-config-and-observation-log.md).
+2. Build `loadSpec` with `api/v1` and `api/invalid`, which the collectors need to read specs — [ticket](../../tickets/archive/api/ticket-02-load-spec.md).
+3. Build the fake API that serves `api/v1` recorded responses to probe tests — [ticket](../../tickets/archive/api/ticket-03-fake-api.md).
+4. Build the collectors — tickets: [`spec-source`](../../tickets/archive/api/ticket-04-spec-source-collector.md), [response shapes](../../tickets/archive/api/ticket-05-response-shape.md), [`sandbox-probe`](../../tickets/archive/api/ticket-06-sandbox-probe-collector.md), [`production-probe`](../../tickets/archive/api/ticket-07-production-probe-collector.md), [`gateway-logs`](../../tickets/archive/api/ticket-08-gateway-logs-collector.md).
+5. Build `runCollectors` and check phase 0 end to end — every collector writes valid observations for `api/v1`, no probe exceeds its budget or sends an untagged request, and no observation holds a response value — [ticket](../../tickets/archive/api/ticket-09-run-collectors.md). Done: the collectors table matches what was built.
+6. Phase 1, as epic `epic/api-phase-1`, created from `main` once `epic/code-factory-phase-0` has moved the shared code there — `v1` against itself yields zero findings and each phase 1 fixture yields exactly its findings:
+   1. Widen the shared finding for API and share merge, dedupe and rank — [ticket](../../tickets/api/ticket-10-shared-findings-for-api.md).
+   2. Add tool bindings and the problem `api/v2-*` fixtures — tickets: [tool bindings](../../tickets/api/ticket-11-tool-bindings.md), [fixtures](../../tickets/api/ticket-12-spec-problem-fixtures.md).
+   3. Build `SpecDelta` — tickets: [operations](../../tickets/api/ticket-13-spec-delta-operations.md), [schema changes](../../tickets/api/ticket-14-spec-delta-schemas.md).
+   4. Build [`runSpecAgent`](../../tickets/api/ticket-15-run-spec-agent.md) and [`renderSpecReport`](../../tickets/api/ticket-16-render-spec-report.md).
+   5. Build the phase 1 analysers — tickets: [`removed-operations`](../../tickets/api/ticket-17-removed-operations-analyser.md), [`breaking-requests`](../../tickets/api/ticket-18-breaking-requests-analyser.md), [`breaking-responses`](../../tickets/api/ticket-19-breaking-responses-analyser.md), [`auth-changes`](../../tickets/api/ticket-20-auth-changes-analyser.md), [`deprecated-operations`](../../tickets/api/ticket-21-deprecated-operations-analyser.md), [`renamed-operations`](../../tickets/api/ticket-22-renamed-operations-analyser.md), [`new-operations` and `new-fields`](../../tickets/api/ticket-23-coverage-analysers.md).
+   6. Check phase 1 end to end — [ticket](../../tickets/api/ticket-24-phase-1-acceptance.md).
 7. Phase 2: add `ObservationSignals`, the observation analysers, `changelog-review` and the model steps, reusing the shared model step — `api/v1` with `gateway/healthy` yields zero findings, and a failed model step is dead-lettered and its rule findings stay.
 
 ## Open questions
 
+- Should `breaking-responses` report a response field that's no longer required? Tools reading it may get nothing, but the plan only counts removals and type changes. — decide with the first company spec that does it.
+- Phase 1 thresholds (`sunsetWithinDays`, confidences) are analyser options with defaults. Do they move to a central settings file, as `config/adapt.yaml` does for `MCP`? — decide in phase 2.
+- `templates/github/collect-spec.yml` runs `npx self-maintaining-mcp`, which needs the package published. Publish to npm, or ship a GitHub Action? — decide with the first company.
+- Should `ResponseShape` model unions? Array items whose types conflict, such as a string and an object, keep the first item's shape. — decide with `spec-drift` in phase 2.
+- Objects used as maps, whose keys are ids or customer data, put those keys in the shape. Should `shapeOf` collapse id-like keys, as `gateway-logs` does for paths? — decide before the first company's sandbox probe.
 - How do observations from the company's CI and gateway reach us: a file in their artifact store, a push to an endpoint we host, or a shared bucket? Phase 0 writes to a local file. — decide with the first company.
 - Which gateways do we support first? `GatewayFieldMap` covers any JSONL log; Kong, AWS API Gateway and nginx JSON formats get presets once a company uses them. — decide with the first company.
 - Does `PIPELINE` replace `api-snapshot.yaml` itself, or does a person approve it first, as with `tool-snapshot.yaml`? — decide with `PIPELINE`.

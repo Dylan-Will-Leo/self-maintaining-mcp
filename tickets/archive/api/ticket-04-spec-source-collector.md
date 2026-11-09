@@ -20,18 +20,18 @@ Two ways in, both producing a `SpecObservation`:
 ## Technical approach
 
 - `src/api/collectors/spec-source.ts` exports `createSpecSourceCollector()`. It applies when `spec.url` is set. It `GET`s the URL with `If-None-Match` set to the last `ref` it saw, read from the observation log. A `304` records nothing. A `200` records a `SpecObservation` with `origin: 'url'` and the new `ETag` as `ref`. No `ETag` means the `ref` is the SHA-256 of the body, and an unchanged hash records nothing.
-- `src/api/cli/collect-spec.ts` implements the [`collect-spec` contract](../../plans/API/OVERVIEW.md#collect-spec): reads `--spec`, checks it with `loadSpec`, appends a `SpecObservation` with `origin: 'ci'` and `--ref` as `ref`. It never calls the API.
-- `package.json` gains a `bin` entry for `self-maintaining-mcp`, with `collect-spec` as its first command.
+- `src/api/cli/collect-spec.ts` implements the [`collect-spec` contract](../../../plans/API/OVERVIEW.md#collect-spec): reads `--spec`, checks it with `loadSpec`, appends a `SpecObservation` with `origin: 'ci'` and `--ref` as `ref`. It never calls the API.
+- `package.json` gains a `bin` entry for `self-maintaining-mcp`, with `collect-spec` as its first command. `src/bin.ts` wires `process` to `runCli` in `src/cli.ts`, which dispatches to commands; the commands take their dependencies as arguments.
 - `templates/github/collect-spec.yml`: a GitHub Actions job the company copies into their API repo. It runs `collect-spec` on PRs and pushes that touch the spec, and uploads the observation as a build artifact. How the artifact reaches us is an open question in the plan.
 - Both paths record the spec text exactly as committed or served. It's the company's own spec, not a response value.
 
 ## Definition of done
 
-- [ ] Tests written first (TDD) and passing
-- [ ] `collect-spec` on `api/v1/openapi.yaml` appends one valid `SpecObservation`, and on each `api/invalid` spec exits `1` with the `InvalidSpec` reason
-- [ ] The URL poll against the fake API records one observation, then nothing on the next run (`304`)
-- [ ] The URL poll sends `X-Probe` with `probeTag`
-- [ ] Typecheck, lint and tests pass
+- [x] Tests written first (TDD) and passing
+- [x] `collect-spec` on `api/v1/openapi.yaml` appends one valid `SpecObservation`, and on each `api/invalid` spec exits `1` with the `InvalidSpec` reason
+- [x] The URL poll against the fake API records one observation, then nothing on the next run (`304`)
+- [x] The URL poll sends `X-Probe` with `probeTag`
+- [x] Typecheck, lint and tests pass
 
 ## Out of scope
 

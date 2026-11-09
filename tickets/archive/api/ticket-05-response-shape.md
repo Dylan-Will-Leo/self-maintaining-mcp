@@ -1,6 +1,6 @@
 # Response shapes: `shapeOf`
 
-Branch: `feature/api-phase-0--response-shape`, from `epic/api-phase-0`. Phase 0, ticket 5 of 9. Depends on [source config and observation log](ticket-01-source-config-and-observation-log.md).
+Branch: `feature/api-phase-0--collectors`, from `epic/api-phase-0`, shared with tickets 06 to 08. Phase 0, ticket 5 of 9. Depends on [source config and observation log](ticket-01-source-config-and-observation-log.md).
 
 ## What is the problem we are trying to solve?
 
@@ -28,8 +28,8 @@ One function that turns a JSON body into a `ResponseShape`: field names and type
 
 ## Definition of done
 
-- [ ] Tests written first (TDD) and passing
-- [ ] Every `api/v1` recorded response gives a shape with no value from the response anywhere in its canonical JSON
-- [ ] Array merging, integer widening and the depth cap each have a test
-- [ ] Typecheck, lint and tests pass
-- [ ] Plan open questions updated
+- [x] Tests written first (TDD) and passing
+- [x] Every `api/v1` recorded response gives a shape with no value from the response anywhere in its canonical JSON
+- [x] Array merging, integer widening and the depth cap each have a test
+- [x] Typecheck, lint and tests pass
+- [x] Plan open questions updated

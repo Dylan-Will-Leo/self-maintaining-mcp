@@ -19,6 +19,13 @@ One line per fixture. Load them through `test/fixtures.ts`, never by path.
 | `config/weak-api-keys` | `keysInQuery: true` and no `maxKeyAgeDays` |
 | `config/exposed-transport` | `host: 0.0.0.0` and no allowed origins |
 | `config/no-rate-limit` | No `rateLimit` |
+| `api/v1/openapi.yaml` | Baseline `orders` API spec, OpenAPI 3.1: the four operations `mcp/healthy` serves, with an `example` on every parameter and request body, `X-Api-Key` auth, production and sandbox servers |
+| `api/v1/responses/<operationId>.json` | One recorded response per `api/v1` operation, `{ status, headers, body }` with fake values, each matching its response schema. Served by `test/fake-api.ts` |
+| `api/v1-drifted` | Copy of `api/v1` whose `getOrder` response lacks `customer`: the API drifted, the spec didn't |
+| `api/invalid/<reason>.yaml` | One spec per `loadSpec` refusal: `not-yaml`, `swagger-2`, `broken-ref`, `external-ref`, `duplicate-operation-id` |
+| `api/v1/api.yaml` | Source config for the `orders` API: every collector enabled against `*.test` hosts, probe keys named by environment variable, gateway fields matching `gateway/*` |
+| `gateway/healthy` | A day (2026-10-25) of Kong-style gateway lines for `api/v1` traffic, recorded through the fake API: client IPs, consumer names and query strings included, about one line in eight tagged `x-probe` |
+| `gateway/undocumented-path` | `gateway/healthy` plus `GET /v1/orders/ord_100N/history` calls answering `200`, an endpoint the spec doesn't list |
 | `logs/healthy` | About 200 calls by `alice` and `support-bot` across all four tools: all `ok`, p95 under 300 ms, no repeated arguments in a session |
 | `logs/unused-tool` | `delete_order` never called |
 | `logs/overused-tool` | `get_order` is 80% of calls, repeated with the same arguments in each session. `alice` still calls `delete_order`, as in `healthy` |
@@ -35,6 +42,4 @@ One line per fixture. Load them through `test/fixtures.ts`, never by path.
 | `llm/tool-design-change-round-2` | A second `tool-design` patch, on top of `llm/tool-design-change`, after a review asks for changes: lists the statuses in `list_orders.status`'s description |
 | `llm/tester-write-get-order`, `llm/security-hardening-change` | A second work item or follow-up on `mcp/loose-schema`: a patch adding `test/get-order.test.ts`, which fails until `get_order.orderId` has the `ord_` pattern, and the patch that adds it. Both apply before and after `llm/tool-design-change` |
 
-Logs are recorded, not hand-typed: `fixtures/logs/scripts/<name>.ts` holds each scenario. Regenerate every log with `npm run fixtures:logs` after changing `UsageEvent`, `withUsage` or a scenario.
-
-Reports are recorded by `fixtures/reports/scripts/record.ts`, which runs `runAdapt` with the fake model. Regenerate them with `npm run fixtures:reports` after changing an analyser or the report.
+Logs are recorded, not hand-typed: `fixtures/logs/scripts/<name>.ts` holds each scenario. Regenerate every log with `npm run fixtures:logs` after changing `UsageEvent`, `withUsage` or a scenario. Gateway logs come from `fixtures/gateway/scripts/record.ts`: regenerate them with `npm run fixtures:gateway` after changing the fake API or `api/v1`.
