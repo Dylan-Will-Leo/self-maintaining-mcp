@@ -1,4 +1,7 @@
 import type { ApiSpec, Operation } from './api-spec.js';
+import { canonicalJson, isRecord } from './canonical-json.js';
+import { diffOperation } from './operation-diff.js';
+import { escapePointer, type Raw, rawOperation } from './raw-spec.js';
 
 export type FieldChange = {
   readonly location: string;
@@ -25,28 +28,9 @@ export type SpecDelta = {
   readonly servers: readonly FieldChange[];
 };
 
-type Json = null | boolean | number | string | readonly Json[] | { readonly [key: string]: Json };
-type Raw = Record<string, unknown>;
 type Pair = { readonly before: Operation; readonly after: Operation };
 
-const isRecord = (value: unknown): value is Raw => typeof value === 'object' && value !== null && !Array.isArray(value);
-
-const canonical = (value: unknown): string => JSON.stringify(sortKeys(value));
-
-function sortKeys(value: unknown): Json {
-  if (Array.isArray(value)) return value.map(sortKeys);
-  if (isRecord(value)) return Object.fromEntries(Object.keys(value).sort().map((key) => [key, sortKeys(value[key])]));
-  return value as Json;
-}
-
-const escapePointer = (segment: string) => segment.replaceAll('~', '~0').replaceAll('/', '~1');
 const byText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
-
-const rawOperation = (spec: ApiSpec, { path, method }: Operation): Raw => {
-  const item: unknown = (spec.document.paths ?? {})[path];
-  const operation = isRecord(item) ? item[method] : undefined;
-  return isRecord(operation) ? operation : {};
-};
 
 // Operations match by operationId first, then the rest by operation key.
 function matchOperations(before: ApiSpec, after: ApiSpec) {
@@ -83,11 +67,11 @@ const effectiveSecurity = (spec: ApiSpec, operation: Raw): readonly Raw[] => {
 
 // Scope order doesn't matter, so scopes are sorted before the requirement is compared.
 const requirementKey = (requirement: Raw): string =>
-  canonical(Object.fromEntries(Object.entries(requirement).map(([name, scopes]) => [name, Array.isArray(scopes) ? [...(scopes as readonly unknown[])].sort() : scopes])));
+  canonicalJson(Object.fromEntries(Object.entries(requirement).map(([name, scopes]) => [name, Array.isArray(scopes) ? [...(scopes as readonly unknown[])].sort() : scopes])));
 
 const schemeDefinition = (spec: ApiSpec, name: string): string | undefined => {
   const schemes = (spec.document.components?.securitySchemes ?? {}) as Raw;
-  return name in schemes ? canonical(schemes[name]) : undefined;
+  return name in schemes ? canonicalJson(schemes[name]) : undefined;
 };
 
 const schemeNames = (requirements: readonly Raw[]) => requirements.flatMap((r) => Object.keys(r));
@@ -122,28 +106,25 @@ const serverUrls = (spec: ApiSpec): readonly string[] =>
 function serverChanges(before: ApiSpec, after: ApiSpec): FieldChange[] {
   const [oldUrls, newUrls] = [serverUrls(before), serverUrls(after)];
   return [
-    ...oldUrls.flatMap((url, i) => (newUrls.includes(url) ? [] : [{ location: `/servers/${i}/url`, change: 'removed' as const, before: canonical(url) }])),
-    ...newUrls.flatMap((url, i) => (oldUrls.includes(url) ? [] : [{ location: `/servers/${i}/url`, change: 'added' as const, after: canonical(url) }])),
+    ...oldUrls.flatMap((url, i) => (newUrls.includes(url) ? [] : [{ location: `/servers/${i}/url`, change: 'removed' as const, before: canonicalJson(url) }])),
+    ...newUrls.flatMap((url, i) => (oldUrls.includes(url) ? [] : [{ location: `/servers/${i}/url`, change: 'added' as const, after: canonicalJson(url) }])),
   ];
 }
 
 // Computes the operation level of the delta once, for the orchestrator to hand to every analyser.
 // `bindings` maps operation key to bound tools, as returned by `checkBindings` for `before`.
-// `parameters`, `requestBody` and `responses` stay empty until the schema delta fills them.
 export function computeSpecDelta(before: ApiSpec, after: ApiSpec, bindings: ReadonlyMap<string, readonly string[]>): SpecDelta {
   const { pairs, removed, added } = matchOperations(before, after);
   const matched = pairs
     .map((pair): OperationDelta => ({
       operation: pair.after,
       previous: pair.before,
-      parameters: [],
-      requestBody: [],
-      responses: [],
+      ...diffOperation({ spec: before, operation: pair.before }, { spec: after, operation: pair.after }),
       security: securityChanges(before, after, pair),
       deprecated: !isDeprecated(before, pair.before) && isDeprecated(after, pair.after),
       tools: bindings.get(pair.before.key) ?? [],
     }))
-    .filter((d) => d.security.length > 0 || d.deprecated || d.operation.operationId !== d.previous.operationId || d.operation.key !== d.previous.key)
+    .filter((d) => d.parameters.length + d.requestBody.length + d.responses.length + d.security.length > 0 || d.deprecated || d.operation.operationId !== d.previous.operationId || d.operation.key !== d.previous.key)
     .sort((a, b) => byText(a.operation.key, b.operation.key));
   return {
     matched,

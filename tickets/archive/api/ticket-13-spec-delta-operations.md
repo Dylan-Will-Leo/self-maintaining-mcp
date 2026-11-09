@@ -22,7 +22,7 @@ Compute the operation level of `SpecDelta` once, for the orchestrator to hand to
   2. The rest by operation key, so path parameter names are ignored.
   3. Unmatched operations in `before` are `removed`, with their bound tools. Unmatched ones in `after` are `added`.
 - An operation matched by key whose `operationId` changed keeps `previous` with the old id. `renamed-operations` reads it from there.
-- This ticket fills `security`, `deprecated` and `servers`. `parameters`, `requestBody` and `responses` stay empty until [schema changes](../../api/ticket-14-spec-delta-schemas.md).
+- This ticket fills `security`, `deprecated` and `servers`. `parameters`, `requestBody` and `responses` stay empty until [schema changes](ticket-14-spec-delta-schemas.md).
   - `security` compares the effective requirements: the operation's own, else the document's. Each requirement set is one canonical JSON value: `removed`, `added`, or `type-changed` for the same scheme name with a different scheme definition.
   - `deprecated` is true only when `before` wasn't deprecated and `after` is.
   - `servers` compares URLs: `removed` and `added`.
