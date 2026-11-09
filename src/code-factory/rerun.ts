@@ -50,12 +50,14 @@ export async function rerunAnalysers(worktree: string, workItem: WorkItem, deps:
   return compareRerun(workItem, report.findings);
 }
 
+// A logs-only finding the rerun no longer reports is cleared: with the same log, only a change to its target can drop it.
 export function compareRerun(workItem: Pick<WorkItem, 'target' | 'findings'>, rerun: readonly Finding[]): RerunResult {
   const exempt = new Set(workItem.findings.filter(isLogsOnly).map((f) => f.id));
+  const reported = rerun.filter((f) => isSameTarget(f.target, workItem.target)).map((f) => f.id);
   return {
     analysers: [...new Set(workItem.findings.map((f) => f.analyser))],
-    remaining: rerun.filter((f) => isSameTarget(f.target, workItem.target) && !exempt.has(f.id)).map((f) => f.id),
-    toConfirm: [...exempt],
+    remaining: reported.filter((id) => !exempt.has(id)),
+    toConfirm: reported.filter((id) => exempt.has(id)),
   };
 }
 

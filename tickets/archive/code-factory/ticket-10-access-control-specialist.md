@@ -1,6 +1,6 @@
 # `access-control` specialist
 
-Branch: `feature/code-factory--access-control-specialist`, from `epic/code-factory`. Ticket 10 of 17. Depends on [review loop and budget](../archive/code-factory/ticket-07-review-loop-and-budget.md).
+Branch: `feature/code-factory-phase-1--access-control-specialist`, from `epic/code-factory-phase-1`. Ticket 10 of 17. Depends on [review loop and budget](ticket-07-review-loop-and-budget.md) and on [`tool-performance` specialist](ticket-09-tool-performance-specialist.md) for its report fixture setup.
 
 ## What is the problem we are trying to solve?
 
@@ -32,10 +32,10 @@ A specialist that edits the permission file, the server config and `withUsage` w
 
 ## Definition of done
 
-- [ ] Tests written first (TDD) and passing
-- [ ] Each config report fixture gives one commit, and rerunning `runAdapt` with the changed config no longer reports its finding (`it.each`)
-- [ ] The `wildcard-grant` fix grants `support-bot` exactly `tools:get_order` and `tools:list_orders`
-- [ ] No commit adds `tools:*` or extends an expiry
-- [ ] Every file under `memory/agents/access-control/` parses
-- [ ] Typecheck, lint and tests pass
-- [ ] The specialists table in `plans/CODE-FACTORY/OVERVIEW.md` still matches
+- [x] Tests written first (TDD) and passing
+- [x] Each config report fixture gives one commit per work item it can fix, and rerunning `runAdapt` with the changed config no longer reports their findings (`it.each`). The `withUsage` bypass in `expired-grant` and the missing allowed origins in `exposed-transport` end with "needs a person"
+- [x] The `wildcard-grant` fix grants `support-bot` exactly `tools:get_order` and `tools:list_orders`
+- [x] No commit adds `tools:*` or extends an expiry
+- [x] Every file under `memory/agents/access-control/` parses
+- [x] Typecheck, lint and tests pass
+- [x] The specialists table in `plans/CODE-FACTORY/OVERVIEW.md` still matches

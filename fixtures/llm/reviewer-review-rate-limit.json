@@ -1,0 +1,6 @@
+{
+  "verdict": "approve",
+  "comments": [
+    "Sets a rate limit of 60 calls per user per minute. Check it against the busiest caller before merging."
+  ]
+}

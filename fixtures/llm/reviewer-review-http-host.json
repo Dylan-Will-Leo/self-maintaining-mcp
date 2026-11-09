@@ -1,0 +1,6 @@
+{
+  "verdict": "approve",
+  "comments": [
+    "Binds the HTTP server to 127.0.0.1, so only callers on the same machine reach it. A remote caller needs a person to decide how to expose the server safely."
+  ]
+}
