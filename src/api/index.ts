@@ -23,6 +23,7 @@ export { type ApiSourceConfig, ApiSourceConfigSchema, type GatewayFieldMap } fro
 export { type ApiSpec, findOperation, type Operation, operationKey } from './api-spec.js';
 export { InvalidBindings } from './invalid-bindings.js';
 export { checkBindings, type ToolBinding, type ToolBindings, ToolBindingsSchema } from './tool-bindings.js';
+export { computeSpecDelta, type FieldChange, type OperationDelta, type SpecDelta } from './spec-delta.js';
 export { InvalidSpec } from './invalid-spec.js';
 export { loadSpec } from './load-spec.js';
 export { collectSpec, type CollectSpecDeps } from './cli/collect-spec.js';
