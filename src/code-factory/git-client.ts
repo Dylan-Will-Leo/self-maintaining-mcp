@@ -14,6 +14,7 @@ const WITHOUT_LINKED = `:(exclude)${LINKED_DEPENDENCIES}`;
 
 export type GitClient = {
   isClean(repo: string): Promise<boolean>;
+  currentBranch(repo: string): Promise<string | undefined>;  // undefined on a detached HEAD
   addWorktree(repo: string, branch: string): Promise<string>;  // returns the worktree path
   commit(worktree: string, message: string): Promise<string>;  // returns the commit sha
   diff(worktree: string): Promise<string>;  // every change since the last commit, new files included
@@ -35,6 +36,7 @@ export function createGitClient(run: Run): GitClient {
 
   return {
     isClean: async (repo) => (await git(repo, 'status', '--porcelain')) === '',
+    currentBranch: async (repo) => (await git(repo, 'branch', '--show-current')) || undefined,
     addWorktree: async (repo, branch) => {
       const worktree = await realpath(await mkdtemp(join(tmpdir(), 'code-factory-')));
       await git(repo, 'worktree', 'add', '--quiet', '-b', branch, worktree);

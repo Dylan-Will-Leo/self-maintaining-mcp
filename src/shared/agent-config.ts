@@ -24,6 +24,7 @@ export const AgentConfigSchema = z
       })
       .readonly(),
     prices: PricesSchema,
+    githubToken: z.string().min(1).optional(),
   })
   .readonly();
 
@@ -63,6 +64,7 @@ export function loadAgentConfig(env: Record<string, string | undefined>): AgentC
     openRouterApiKey: requireVariable(env, 'OPENROUTER_API_KEY'),
     models: { analyser: requireVariable(env, modelVariable('analyser')), ...Object.fromEntries(optionalModels) },
     prices: parsePrices(env[PRICES_VARIABLE]),
+    ...(env['GITHUB_TOKEN'] === undefined || env['GITHUB_TOKEN'] === '' ? {} : { githubToken: env['GITHUB_TOKEN'] }),
   });
 }
 

@@ -5,7 +5,7 @@ import { promisify } from 'node:util';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createRepoFixture } from '../../test/fixtures.js';
 import { createGitClient } from './git-client.js';
-import { DirtyWorkingTree, openWorkspace } from './workspace.js';
+import { DetachedHead, DirtyWorkingTree, openWorkspace } from './workspace.js';
 
 const run = promisify(execFile);
 
@@ -59,7 +59,8 @@ describe('openWorkspace', () => {
       repoBranch: await git(repo, 'branch', '--show-current'),
       repoStatus: await git(repo, 'status', '--porcelain'),
       main: await git(repo, 'rev-parse', 'main'),
-    }).toEqual({ branch: 'code-factory/orders-2026-10-01', worktreeBranch: 'code-factory/orders-2026-10-01', repoBranch: 'main', repoStatus: '', main });
+      base: workspace.base,
+    }).toEqual({ branch: 'code-factory/orders-2026-10-01', worktreeBranch: 'code-factory/orders-2026-10-01', repoBranch: 'main', repoStatus: '', main, base: 'main' });
   });
 
   it('openWorkspace_repoWithInstalledDependencies_linksTheirNodeModules', async () => {
@@ -102,5 +103,15 @@ describe('openWorkspace', () => {
       branches: 'main',
       worktrees: 1,
     });
+  });
+
+  it('openWorkspace_detachedHead_throwsDetachedHeadAndLeavesRepoUnchanged', async () => {
+    const repo = await aRepo();
+    await git(repo, 'checkout', '--quiet', '--detach');
+    const before = await repoState(repo);
+
+    await expect(openWorkspace({ repo, server: 'orders' }, deps)).rejects.toThrow(DetachedHead);
+
+    expect(await repoState(repo)).toEqual(before);
   });
 });

@@ -48,6 +48,17 @@ describe('loadAgentConfig', () => {
     });
   });
 
+  it('loadAgentConfig_githubTokenSet_returnsIt', () => {
+    expect(loadAgentConfig({ ...anEnv(), GITHUB_TOKEN: 'fake-github-token-0000' }).githubToken).toBe('fake-github-token-0000');
+  });
+
+  it.each([
+    ['Missing', undefined],
+    ['Empty', ''],
+  ])('loadAgentConfig_githubToken%s_leavesItUnset', (_, token) => {
+    expect(loadAgentConfig({ ...anEnv(), GITHUB_TOKEN: token })).not.toHaveProperty('githubToken');
+  });
+
   it('loadAgentConfig_orchestratorVariableSet_ignoresIt', () => {
     expect(loadAgentConfig({ ...anEnv(), ADAPT_MODEL_ORCHESTRATOR: 'vendor/fake-orchestrator' }).models).toEqual({ analyser: 'vendor/fake-model' });
   });
