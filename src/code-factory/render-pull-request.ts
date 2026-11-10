@@ -24,14 +24,15 @@ export function renderPullRequest(run: CodeFactoryRun): string {
     const workItem = workItems.get(outcome.workItem);
     if (workItem === undefined) return [];
     const { handoff } = workItem;
-    const { analysers, toConfirm } = outcome.rerun;
+    const { toConfirm } = outcome.rerun;
+    const cleared = [...new Set(workItem.findings.filter((finding) => !toConfirm.includes(finding.id)).map((finding) => finding.analyser))];
     return [
       `### \`${workItem.specialist}\` on ${target(workItem)}, commit ${outcome.commit.slice(0, 7)}`,
       '',
       ...(handoff === undefined ? workItem.findings.map(findingLine) : [`- Handoff from \`${handoff.from}\`: ${handoff.reason}`]),
       '',
       `- Checks: ${outcome.checks.map((check) => `\`${check.command}\` ${check.passed ? 'passed' : 'failed'}`).join(', ')}`,
-      ...(analysers.length === 0 ? [] : [`- Rerun of ${analysers.join(', ')}: no findings left on ${target(workItem)}`]),
+      ...(cleared.length === 0 ? [] : [`- Rerun of ${cleared.join(', ')}: no findings left on ${target(workItem)}`]),
       ...(toConfirm.length === 0 ? [] : [`- To be confirmed by the next adapt run, since their evidence is only logs: ${toConfirm.map((id) => `\`${id}\``).join(', ')}`]),
       ...outcome.comments.map((comment) => `- Reviewer: ${comment}`),
       ...outcome.handoffs.map((h) => `- Handed off to \`${h.specialist}\` on ${target(h)}: ${h.reason}`),

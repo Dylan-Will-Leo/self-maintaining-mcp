@@ -1,0 +1,6 @@
+{
+  "verdict": "approve",
+  "comments": [
+    "Caches get_order per session and order id. create_refund and delete_order drop the order's entries, so no session reads a stale order, and the output is unchanged."
+  ]
+}

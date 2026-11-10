@@ -6,12 +6,13 @@ describe('report fixtures', () => {
     expect(await loadReportFixture(name)).toEqual(await runAdaptOnReportFixture(name));
   });
 
-  it('loadReportFixture_looseSchema_holdsToolSchemaAndRugPullFindings', async () => {
-    const report = await loadReportFixture('loose-schema');
+  it.each([
+    ['loose-schema', [['rug-pull', 'list_orders'], ['tool-schema', 'list_orders']]],
+    ['slow-tool', [['tool-performance', 'list_orders']]],
+    ['overused-tool', [['overused-tools', 'get_order']]],
+  ] as const)('loadReportFixture_%s_holdsItsFindings', async (name, findings) => {
+    const report = await loadReportFixture(name);
 
-    expect(report.findings.map((f) => [f.analyser, f.target.name])).toEqual([
-      ['rug-pull', 'list_orders'],
-      ['tool-schema', 'list_orders'],
-    ]);
+    expect(report.findings.map((f) => [f.analyser, f.target.name])).toEqual(findings);
   });
 });

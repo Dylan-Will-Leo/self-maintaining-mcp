@@ -8,6 +8,8 @@ const looseSchema = await loadReportFixture('loose-schema');
 const intake = buildWorkItems([looseSchema]);
 const [workItem] = intake.workItems;
 if (workItem === undefined) expect.fail('reports/loose-schema.json gives no work item');
+const [toolSchemaFinding] = workItem.findings;
+if (toolSchemaFinding === undefined) expect.fail('the reports/loose-schema.json work item has no finding');
 
 const aRun = (overrides: Partial<CodeFactoryRun> = {}): CodeFactoryRun => ({
   id: 'run0000000000000',
@@ -58,7 +60,9 @@ describe('renderPullRequest', () => {
   });
 
   it('renderPullRequest_logsOnlyFindingDeadLetteredWorkItemAndReportDeadLetter_listsEach', () => {
-    const unusedTool = { ...workItem, id: 'other00000000000', target: { kind: 'tool' as const, name: 'delete_order' } };
+    const target = { kind: 'tool' as const, name: 'delete_order' };
+    const logsOnly = { ...toolSchemaFinding, id: 'logs0000000000aa', analyser: 'unused-tools', target, evidence: [{ source: 'logs' as const, ref: 'delete_order', detail: 'delete_order was never called' }] };
+    const unusedTool = { ...workItem, id: 'other00000000000', target, findings: [logsOnly] };
     const run = aRun({
       workItems: [workItem, unusedTool],
       outcomes: [
@@ -81,6 +85,7 @@ describe('renderPullRequest', () => {
     const body = renderPullRequest(run);
 
     expect(body).toContain('To be confirmed by the next adapt run, since their evidence is only logs: `logs0000000000aa`');
+    expect(body).not.toContain('Rerun of unused-tools');
     expect(body).toContain('## Dead-lettered work items');
     expect(body).toContain(`- \`${workItem.id}\`, \`tool-design\` on tool \`list_orders\`: reviewer failed at review. src/server.ts:50 keeps the old check.`);
     expect(body).toContain('- `letter0000000000` tool-naming (model): invalid output. Its findings may be missing');

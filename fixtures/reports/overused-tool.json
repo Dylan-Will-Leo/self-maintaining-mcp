@@ -1,0 +1,53 @@
+{
+  "server": "orders",
+  "generatedAt": "2026-10-01T00:00:00.000Z",
+  "window": {
+    "from": "2026-09-01T00:00:00Z",
+    "to": "2026-09-30T23:59:59Z"
+  },
+  "findings": [
+    {
+      "id": "cac13acd1435b1b6",
+      "analyser": "overused-tools",
+      "category": "optimisation",
+      "urgency": "medium",
+      "confidence": 0.8,
+      "target": {
+        "kind": "tool",
+        "name": "get_order"
+      },
+      "title": "get_order takes 80% of calls and repeats arguments within sessions",
+      "evidence": [
+        {
+          "source": "logs",
+          "ref": "get_order",
+          "detail": "80% of 200 calls (threshold 75%)"
+        },
+        {
+          "source": "logs",
+          "ref": "get_order",
+          "detail": "80 of 160 calls repeat arguments already sent in the same session (50%, threshold 20%)"
+        }
+      ],
+      "suggestion": "Cache get_order results per session, so agents stop fetching the same answer again.",
+      "related": [],
+      "method": "rules"
+    }
+  ],
+  "skipped": [
+    {
+      "analyser": "expired-permissions",
+      "reason": "does not apply"
+    },
+    {
+      "analyser": "secret-exposure",
+      "reason": "does not apply"
+    },
+    {
+      "analyser": "input-injection",
+      "reason": "does not apply"
+    }
+  ],
+  "deadLetters": [],
+  "overrides": []
+}

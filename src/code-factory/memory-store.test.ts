@@ -53,6 +53,18 @@ describe('createFileMemoryStore', () => {
     });
   });
 
+  it.each(['tool-performance', 'overused-tools'] as const)('load_toolPerformanceWith %s_returnsItsPlaybook', async (analyser) => {
+    const memory = await createFileMemoryStore(MEMORY).load('tool-performance', 'orders', analyser);
+
+    expect(memory).toEqual({
+      skill: expect.stringContaining('# tool-performance'),
+      analyserSkill: expect.stringContaining(`# ${analyser}`),
+      lessons: [],
+      server: [],
+      versions: { skill: 1, analyserSkill: 1, lessons: 1 },
+    });
+  });
+
   it('load_analyserWithNoPlaybook_returnsNoAnalyserSkill', async () => {
     const memory = await createFileMemoryStore(MEMORY).load('tool-design', 'orders', 'tool-naming');
 
