@@ -25,6 +25,10 @@ const aPullRequest = (): PullRequestRequest => ({
   body: 'Fixes the get_order schema.',
 });
 
+const COMMENTS_URL = 'https://api.github.com/repos/acme/orders-mcp/pulls/7/comments?per_page=100';
+
+const aReviewComment = (id: number, body: string) => ({ id, body, commit_id: `c${id}`, path: 'src/server.ts', line: 3 });
+
 const created = () => aResponse(201, { number: 7, html_url: PR_URL, state: 'open', draft: true });
 
 function aClient(...responses: Response[]) {
@@ -76,14 +80,63 @@ describe('createGitHubClient', () => {
     ['merged', { state: 'closed', merged: true }, 'merged'],
     ['closedUnmerged', { state: 'closed', merged: false }, 'closed'],
   ] as const)('getPullRequest_%s_returnsStateAndReviewComments', async (_, pull, state) => {
-    const { client, calls } = aClient(aResponse(200, { number: 7, html_url: PR_URL, ...pull }), aResponse(200, [{ id: 1, body: 'Rename this tool' }, { id: 2, body: 'Looks good' }]));
+    const { client, calls } = aClient(aResponse(200, { number: 7, html_url: PR_URL, ...pull }), aResponse(200, [aReviewComment(1, 'Rename this tool'), aReviewComment(2, 'Looks good')]));
 
     const status = await client.getPullRequest(PR_URL);
 
     expect({ status, urls: calls.map((call) => call.url) }).toEqual({
-      status: { state, comments: ['Rename this tool', 'Looks good'] },
-      urls: ['https://api.github.com/repos/acme/orders-mcp/pulls/7', 'https://api.github.com/repos/acme/orders-mcp/pulls/7/comments?per_page=100'],
+      status: {
+        state,
+        comments: [
+          { body: 'Rename this tool', commitId: 'c1', path: 'src/server.ts' },
+          { body: 'Looks good', commitId: 'c2', path: 'src/server.ts' },
+        ],
+      },
+      urls: ['https://api.github.com/repos/acme/orders-mcp/pulls/7', COMMENTS_URL],
     });
+  });
+
+  it.each([
+    ['onePage', 1],
+    ['threePages', 3],
+  ] as const)('getPullRequest_%s_returnsReviewCommentsFromEveryPage', async (_, pages) => {
+    const pageUrl = (page: number) => (page === 1 ? COMMENTS_URL : `${COMMENTS_URL}&page=${page}`);
+    const commentPages = Array.from({ length: pages }, (__, i) => {
+      const page = i + 1;
+      const next = page < pages ? { link: `<${pageUrl(page + 1)}>; rel="next", <${pageUrl(pages)}>; rel="last"` } : {};
+      return aResponse(200, [aReviewComment(page, `comment ${page}`)], next);
+    });
+    const { client, calls } = aClient(aResponse(200, { state: 'closed', merged: true }), ...commentPages);
+
+    const status = await client.getPullRequest(PR_URL);
+
+    expect({ bodies: status.comments.map((comment) => comment.body), urls: calls.slice(1).map((call) => call.url) }).toEqual({
+      bodies: Array.from({ length: pages }, (__, i) => `comment ${i + 1}`),
+      urls: Array.from({ length: pages }, (__, i) => pageUrl(i + 1)),
+    });
+  });
+
+  it('getPullRequest_nextPageRateLimited_retriesThatPage', async () => {
+    const { client, sleeps } = aClient(
+      aResponse(200, { state: 'closed', merged: true }),
+      aResponse(200, [aReviewComment(1, 'first')], { link: `<${COMMENTS_URL}&page=2>; rel="next"` }),
+      aResponse(429, { message: 'rate limited' }, { 'retry-after': '1' }),
+      aResponse(200, [aReviewComment(2, 'second')]),
+    );
+
+    const status = await client.getPullRequest(PR_URL);
+
+    expect({ bodies: status.comments.map((comment) => comment.body), sleeps }).toEqual({ bodies: ['first', 'second'], sleeps: [1_000] });
+  });
+
+  it('getPullRequest_nextPageOffGitHub_throwsGitHubRequestFailedWithoutSendingTheToken', async () => {
+    const { client, calls } = aClient(
+      aResponse(200, { state: 'closed', merged: true }),
+      aResponse(200, [aReviewComment(1, 'first')], { link: '<https://attacker.example/comments?page=2>; rel="next"' }),
+    );
+
+    await expect(client.getPullRequest(PR_URL)).rejects.toThrow(GitHubRequestFailed);
+    expect(calls).toHaveLength(2);
   });
 
   it('getPullRequest_notAPullRequestUrl_throwsGitHubNotFoundWithoutCallingGitHub', async () => {
