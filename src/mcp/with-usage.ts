@@ -142,14 +142,7 @@ const permissionDenied = (userId: string, tool: string): CallToolResult => ({
 const keyIdOf = (apiKey: string) => createHash('sha256').update(apiKey).digest('hex').slice(0, KEY_ID_CHARS);
 
 // The caller chooses its name, so it's cut to fit the log. Cut, not dropped, so a long name still counts as a client.
-function cut(clientName: string): string {
-  let kept = '';
-  for (const char of clientName) {
-    if (kept.length + char.length > CLIENT_NAME_MAX_CHARS) break;
-    kept += char;
-  }
-  return kept;
-}
+const cut = (clientName: string) => Array.from(clientName).slice(0, CLIENT_NAME_MAX_CHARS).join('');
 
 const outputBytes = (result: CallToolResult) => Buffer.byteLength(JSON.stringify(result.content), 'utf8');
 

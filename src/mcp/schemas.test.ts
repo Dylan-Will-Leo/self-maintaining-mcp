@@ -83,6 +83,7 @@ const cases: Record<string, Case> = {
   UsageEventSchema: { schema: UsageEventSchema, valid: aUsageEvent },
   UsageEventWithOutputFlags: { schema: UsageEventSchema, valid: () => ({ ...aUsageEvent(), outputFlags: ['tag-block'] }) },
   UsageEventWith200CharClientName: { schema: UsageEventSchema, valid: () => ({ ...aUsageEvent(), clientName: 'x'.repeat(200) }) },
+  UsageEventWith200EmojiClientName: { schema: UsageEventSchema, valid: () => ({ ...aUsageEvent(), clientName: '\u{1F600}'.repeat(200) }) },
   PermissionFileSchema: { schema: PermissionFileSchema, valid: aPermissionFile },
   ServerConfigSchema: { schema: ServerConfigSchema, valid: aServerConfig },
   OAuthServerConfigSchema: { schema: ServerConfigSchema, valid: anOAuthServerConfig },

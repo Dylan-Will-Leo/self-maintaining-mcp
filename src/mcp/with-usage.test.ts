@@ -117,7 +117,7 @@ describe('withUsage', () => {
   it.each([
     ['long', 'x'.repeat(5000), 'x'.repeat(200)],
     ['short', 'support-desk', 'support-desk'],
-    ['astralAtCut', `${'x'.repeat(199)}\u{1F600}`, 'x'.repeat(199)],
+    ['emojiAtCut', `${'x'.repeat(199)}\u{1F600}y`, `${'x'.repeat(199)}\u{1F600}`],
   ])('callTool_%sClientName_recordsAtMost200Characters', async (_, clientName, recorded) => {
     const { client, events } = await healthyWithUsage({ ...SUPPORT_BOT, clientName });
 
