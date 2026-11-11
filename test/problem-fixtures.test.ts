@@ -93,7 +93,8 @@ describe('config problem fixtures', () => {
 });
 
 describe('fixtures secret scan', () => {
-  const SECRET_ASSIGNMENT = /(?:key|secret|token|password)\w*['"]?\s*[:=]\s*['"]([^'"]+)['"]/gi;
+  // keyId is a short hash of the key, not the key, so usage logs may carry it.
+  const SECRET_ASSIGNMENT = /(?:key(?!Id['"])|secret|token|password)\w*['"]?\s*[:=]\s*['"]([^'"]+)['"]/gi;
 
   it('scan_allFixtureFiles_findsOnlyFakeValues', async () => {
     const root = fileURLToPath(new URL('../fixtures/', import.meta.url));

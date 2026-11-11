@@ -36,7 +36,7 @@ export async function recordScenario(scenario: Scenario): Promise<UsageEvent[]> 
   };
 
   const clients = new Map<string, Client>();
-  const clientFor = async ({ sessionId, userId }: Step) => {
+  const clientFor = async ({ sessionId, userId, clientName }: Step) => {
     const existing = clients.get(sessionId);
     if (existing) return existing;
     const server = withUsage(await createMcpFixture(scenario.server ?? 'healthy', { beforeCall }), {
@@ -48,7 +48,7 @@ export async function recordScenario(scenario: Scenario): Promise<UsageEvent[]> 
     });
     const apiKey = API_KEYS_BY_USER.get(userId);
     if (apiKey === undefined) throw new Error(`No fake API key for ${userId}`);
-    const client = await connectClient(server, { apiKey, sessionId });
+    const client = await connectClient(server, { apiKey, sessionId, clientName });
     clients.set(sessionId, client);
     return client;
   };

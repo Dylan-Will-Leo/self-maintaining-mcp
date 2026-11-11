@@ -36,14 +36,14 @@ Every usage event records a key ID, a short non-secret hash of the key, and the 
 
 ## Definition of done
 
-- [ ] Tests written first (TDD) and passing for new or changed behavior
-- [ ] `withUsage` records `keyId` and `clientName` on authenticated events, and neither on `unauthenticated` ones
-- [ ] No usage event, fixture or finding contains a raw key
-- [ ] `healthy` + `config/healthy` + `logs/shared-key` gives one `api-keys` finding on grant `support-bot`, `medium`
-- [ ] `logs/healthy` gives no shared-key finding, and every other e2e row is unchanged after regeneration
-- [ ] One client, a client with no name, and a custom `minClients` are covered (`it.each`)
-- [ ] Typecheck, lint and tests pass
-- [ ] `plans/MCP/OVERVIEW.md`: `UsageEvent` type, `withUsage` contract, `api-keys` row and the fixtures list updated. Glossary has Key ID
+- [x] Tests written first (TDD) and passing for new or changed behavior
+- [x] `withUsage` records `keyId` and `clientName` on authenticated events, and neither on `unauthenticated` ones
+- [x] No usage event, fixture or finding contains a raw key
+- [x] `healthy` + `config/healthy` + `logs/shared-key` gives one `api-keys` finding on grant `support-bot`, `medium`
+- [x] `logs/healthy` gives no shared-key finding, and every other e2e row is unchanged after regeneration
+- [x] One client, a client with no name, and a custom `minClients` are covered (`it.each`)
+- [x] Typecheck, lint and tests pass
+- [x] `plans/MCP/OVERVIEW.md`: `UsageEvent` type, `withUsage` contract, `api-keys` row and the fixtures list updated. Glossary has Key ID
 
 ## Out of scope
 

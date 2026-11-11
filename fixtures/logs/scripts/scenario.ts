@@ -4,6 +4,7 @@ export type Step = Call & {
   readonly at: string;
   readonly userId: string;
   readonly sessionId: string;
+  readonly clientName: string;
   readonly latencyMs: number;
 };
 

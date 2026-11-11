@@ -57,6 +57,11 @@ describe('recorded usage logs', () => {
     expect(events.filter((e) => Date.parse(e.ts) < WINDOW.from || Date.parse(e.ts) > WINDOW.to)).toEqual([]);
     expect(new Set(events.map((e) => e.userId))).toEqual(new Set(['alice', 'support-bot']));
   });
+
+  it.each(logs)('events_%s_haveKeyIdsAndNoRawKeys', (_, events) => {
+    expect(events.filter((e) => e.keyId === undefined || e.clientName === undefined)).toEqual([]);
+    expect(JSON.stringify(events)).not.toMatch(/fake-key/);
+  });
 });
 
 describe('logs/healthy', () => {
@@ -156,6 +161,13 @@ describe('problem logs', () => {
     expect(new Set(flagged.map((e) => `${e.tool} ${e.outputFlags?.join(',') ?? ''}`))).toEqual(new Set(['get_order tag-block']));
   });
 
+  it('sharedKey_supportBotKey_isUsedFromTwoClientsAndAliceFromOne', () => {
+    const clients = (userId: string) => [...new Set(log('shared-key').filter((e) => e.userId === userId).map((e) => e.clientName))].sort();
+
+    expect(clients('support-bot')).toEqual(['ci-runner', 'support-desk']);
+    expect(clients('alice')).toHaveLength(1);
+  });
+
   it('injectedOutput_withoutFlags_matchesHealthy', () => {
     const withoutOutput = (events: readonly UsageEvent[]) =>
       events.map(({ ts, userId, sessionId, tool, argsHash, durationMs, outcome }) => ({ ts, userId, sessionId, tool, argsHash, durationMs, outcome }));
@@ -163,7 +175,7 @@ describe('problem logs', () => {
     expect(withoutOutput(log('injected-output'))).toEqual(withoutOutput(log('healthy')));
   });
 
-  it.each(['unused-tool', 'overused-tool', 'slow-tool', 'chained-calls', 'unknown-tool', 'usage-spike'] as const)(
+  it.each(['unused-tool', 'overused-tool', 'slow-tool', 'chained-calls', 'unknown-tool', 'usage-spike', 'shared-key'] as const)(
     '%s_outsideItsProblem_hasNoDeniedOrToolErrors',
     (name) => {
       expect(log(name).filter((e) => e.outcome === 'denied' || e.errorCode === 'tool_error')).toEqual([]);

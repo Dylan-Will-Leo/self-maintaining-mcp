@@ -13,6 +13,7 @@ A team of AI agents that maintains, improves and optimises MCP servers and integ
 | Grant | One entry in the permission file: a user, its scopes and an optional expiry |
 | Server config | `server.yaml`: transport, auth and rate-limit settings of one MCP server |
 | API key | Secret a caller sends to the usage middleware, which resolves it to a user |
+| Key ID | First 12 hex characters of the SHA-256 of an API key: tells keys apart in usage logs without revealing them. `keyId` |
 | Tool snapshot | `tool-snapshot.yaml`: the last approved copy of a server's tool definitions, used to detect rug pulls |
 | Adapt agent | The asynchronous agent that reviews an MCP server and reports findings. An orchestrator plus analysers |
 | Orchestrator | The part of the adapt agent or spec agent that loads inputs, runs analysers and merges their findings. In the code factory, the agent that turns reports into work items, routes them to specialists and opens the PR |

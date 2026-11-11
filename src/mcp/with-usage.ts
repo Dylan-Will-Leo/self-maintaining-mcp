@@ -36,7 +36,9 @@ export type UsageDeps = {
 
 type Extra = RequestHandlerExtra<ServerRequest, ServerNotification>;
 type RequestHandler = (request: unknown, extra: Extra) => Promise<unknown>;
-type Recorded = Pick<UsageEvent, 'userId' | 'outcome' | 'errorCode' | 'outputBytes' | 'outputFlags'>;
+type Recorded = Pick<UsageEvent, 'userId' | 'outcome' | 'errorCode' | 'outputBytes' | 'outputFlags' | 'keyId' | 'clientName'>;
+
+const KEY_ID_CHARS = 12;
 
 export function withUsage(server: McpServer, deps: UsageDeps): McpServer {
   const handlers = requestHandlers(server);
@@ -78,20 +80,22 @@ export function withUsage(server: McpServer, deps: UsageDeps): McpServer {
 
     const apiKey = extra.authInfo?.token;
     const userId = apiKey === undefined ? undefined : await deps.authenticate(apiKey);
-    if (userId === undefined) {
+    if (apiKey === undefined || userId === undefined) {
       await record({ userId: ANONYMOUS, outcome: 'denied', errorCode: 'unauthenticated', outputBytes: 0 });
       throw new Unauthenticated();
     }
+    const clientName = server.server.getClientVersion()?.name;
+    const who = { userId, keyId: keyIdOf(apiKey), ...(clientName === undefined || clientName === '' ? {} : { clientName }) };
 
     if (!(await knownTools(extra)).has(tool)) {
       const result = CallToolResultSchema.parse(await callTool(request, extra));
-      await record({ userId, outcome: 'error', errorCode: 'unknown_tool', outputBytes: outputBytes(result) });
+      await record({ ...who, outcome: 'error', errorCode: 'unknown_tool', outputBytes: outputBytes(result) });
       return result;
     }
 
     if (!isGranted(deps.permissions, userId, tool, started)) {
       const result = permissionDenied(userId, tool);
-      await record({ userId, outcome: 'denied', outputBytes: outputBytes(result) });
+      await record({ ...who, outcome: 'denied', outputBytes: outputBytes(result) });
       return result;
     }
 
@@ -99,11 +103,11 @@ export function withUsage(server: McpServer, deps: UsageDeps): McpServer {
     try {
       result = CallToolResultSchema.parse(await callTool(request, extra));
     } catch (error) {
-      await record({ userId, outcome: 'error', errorCode: 'protocol_error', outputBytes: 0 });
+      await record({ ...who, outcome: 'error', errorCode: 'protocol_error', outputBytes: 0 });
       throw error;
     }
     const output = { outputBytes: outputBytes(result), outputFlags: outputFlags(result, deps.scanOutput) };
-    await record(result.isError === true ? { userId, outcome: 'error', errorCode: 'tool_error', ...output } : { userId, outcome: 'ok', ...output });
+    await record(result.isError === true ? { ...who, outcome: 'error', errorCode: 'tool_error', ...output } : { ...who, outcome: 'ok', ...output });
     return result;
   });
 
@@ -133,6 +137,9 @@ const permissionDenied = (userId: string, tool: string): CallToolResult => ({
   content: [{ type: 'text', text: `PermissionDenied: ${userId} has no grant for ${tool}` }],
   isError: true,
 });
+
+// A short hash that tells keys apart in the log without the key being recoverable from it.
+const keyIdOf = (apiKey: string) => createHash('sha256').update(apiKey).digest('hex').slice(0, KEY_ID_CHARS);
 
 const outputBytes = (result: CallToolResult) => Buffer.byteLength(JSON.stringify(result.content), 'utf8');
 

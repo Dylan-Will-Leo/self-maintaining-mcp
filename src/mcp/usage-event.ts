@@ -13,6 +13,8 @@ export const UsageEventSchema = z
     errorCode: z.string().min(1).optional(),
     outputBytes: z.int().nonnegative(),
     outputFlags: z.array(z.string().min(1)).min(1).optional(),
+    keyId: z.string().regex(/^[0-9a-f]{12}$/).optional(),
+    clientName: z.string().min(1).optional(),
   })
   .readonly();
 

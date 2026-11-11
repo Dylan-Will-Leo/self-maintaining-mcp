@@ -100,7 +100,14 @@ export const AdaptSettingsSchema = z
           missingToolConfidence: rate,
         }),
         'middleware-audit': section({ noGrantUrgency: UrgencySchema, noRateLimitUrgency: UrgencySchema, confidence: rate }),
-        'api-keys': section({ maxKeyAgeDays: count, keysInQueryUrgency: UrgencySchema, keyAgeUrgency: UrgencySchema, confidence: rate }),
+        'api-keys': section({
+          maxKeyAgeDays: count,
+          keysInQueryUrgency: UrgencySchema,
+          keyAgeUrgency: UrgencySchema,
+          minClients: count,
+          sharedKeyUrgency: UrgencySchema,
+          confidence: rate,
+        }),
         'mcp-oauth': section({
           maxAccessTokenTtlSeconds: count,
           audienceUrgency: UrgencySchema,
@@ -183,6 +190,7 @@ const STRICTER: ReadonlyMap<string, Direction> = new Map(
   Object.entries({
     minWindowDays: 'lower',
     maxKeyAgeDays: 'lower',
+    minClients: 'lower',
     maxAccessTokenTtlSeconds: 'lower',
     minSecretLength: 'lower',
     spikeFactor: 'lower',
@@ -199,6 +207,7 @@ const STRICTER: ReadonlyMap<string, Direction> = new Map(
     noRateLimitUrgency: 'more urgent',
     keysInQueryUrgency: 'more urgent',
     keyAgeUrgency: 'more urgent',
+    sharedKeyUrgency: 'more urgent',
     audienceUrgency: 'more urgent',
     passthroughUrgency: 'more urgent',
     pkceUrgency: 'more urgent',

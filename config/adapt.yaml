@@ -77,6 +77,8 @@ analysers:
     maxKeyAgeDays: 365           # only lowers
     keysInQueryUrgency: high
     keyAgeUrgency: medium
+    minClients: 2                # only lowers
+    sharedKeyUrgency: medium
     confidence: 1
   mcp-oauth:
     maxAccessTokenTtlSeconds: 3600 # only lowers
