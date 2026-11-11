@@ -32,13 +32,13 @@ export const phase1Analysers = ({ analysers, report }: AdaptSettings): Analyser[
   createRugPullAnalyser(analysers['rug-pull'], report),
 ];
 
-export const phase2Analysers = ({ analysers }: AdaptSettings): Analyser[] => [
+export const phase2Analysers = ({ analysers, report }: AdaptSettings): Analyser[] => [
   createToolSchemaAnalyser(analysers['tool-schema']),
   createOverusedToolsAnalyser(analysers['overused-tools']),
   createToolConfusionAnalyser(analysers['tool-confusion']),
   createContextFootprintAnalyser(analysers['context-footprint']),
   createMiddlewareAuditAnalyser(analysers['middleware-audit']),
-  createApiKeysAnalyser(analysers['api-keys']),
+  createApiKeysAnalyser(analysers['api-keys'], report),
   createTransportExposureAnalyser(analysers['transport-exposure']),
   createSecretExposureAnalyser(analysers['secret-exposure']),
 ];

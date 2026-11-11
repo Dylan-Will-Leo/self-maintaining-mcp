@@ -82,7 +82,7 @@ Each analyser is one subagent of the orchestrator. Method: `Rules`, `LLM`, or bo
 | `dangerous-permissions` | Wildcard scopes, destructive tools granted broadly, admin scopes on users who only read | Rules | 1 |
 | `unused-permissions` | Grants never exercised in the window, grants for tools that no longer exist | Rules | 1 |
 | `middleware-audit` | Calls accepted with no unexpired grant for the tool, including `anonymous` ones, and no rate limit. **Bypass checks use their own grant logic, not `permission-file.ts`**, so a bug in the shared rule can't hide itself. `UsageEventSchema` already rules out events without `userId` and raw arguments in logs | Rules | 2 |
-| `api-keys` | Keys accepted in the query string, keys with no maximum age or one over `maxKeyAgeDays`. One key ID used from `minClients` or more distinct `clientName`s, as one finding per grant with one `logs` line per key. Events without `clientName` don't count | Rules | 2 |
+| `api-keys` | Keys accepted in the query string, keys with no maximum age or one over `maxKeyAgeDays`. One key ID used from `minClients` or more distinct `clientName`s, as one finding per grant with one `logs` line per key. Events without `clientName` don't count. Clients are counted on the full recorded name, and evidence quotes each name like `prompt-injection` quotes descriptions: at most `report.quotedSpanChars` characters, hidden characters shown as `U+XXXX` | Rules | 2 |
 | `mcp-oauth` | Applies only when `auth.kind` is `oauth`. Gaps against the MCP authorization spec, one finding per `auth.oauth` field: no audience check and token passthrough (`critical`), PKCE not `S256` and redirect URIs with `*`, not a URL or `http` on a non-loopback host (`high`), access tokens valid over `maxAccessTokenTtlSeconds` and no protected resource metadata (`medium`) | Rules | 4 |
 | `rug-pull` | Tool names, descriptions or schemas changed since the tool snapshot | Rules | 1 |
 | `prompt-injection` | Instructions hidden in tool and parameter descriptions or tool outputs: hidden Unicode, `<IMPORTANT>`-style tag blocks, "ignore previous", secret paths, "do not tell" the user. Each rule in `rules` has a stable `id`. Descriptions: evidence quotes at most `report.quotedSpanChars` characters. Outputs: `withUsage` scans them with the same `rules` and records matched ids as `outputFlags`, so evidence is one `logs` line per rule id with a count and the first and last `ts`, never output text. Both land in one finding per tool. The model gets every description, with hidden characters shown as `U+XXXX`, and flags injections the rules miss. It never sees outputs | Rules + LLM | 3 |
@@ -118,7 +118,7 @@ type UsageEvent = {
   outputBytes: number;
   outputFlags?: string[];     // prompt-injection rule ids the output matched, sorted. Left out when none
   keyId?: string;             // key ID of the API key. Authenticated events only
-  clientName?: string;        // clientInfo.name from initialize. Authenticated events only, left out when the client sent none
+  clientName?: string;        // clientInfo.name from initialize, cut to 200 characters. Authenticated events only, left out when the client sent none
 };
 
 type Grant = { userId: string; scopes: string[]; expires?: string };
@@ -256,7 +256,7 @@ Wraps an MCP server so every tool call is authenticated, checked against the per
 | Errors | `Unauthenticated` — missing or unknown API key, a JSON-RPC error with code `-32001`, recorded as `userId: 'anonymous'`; `PermissionDenied` — no unexpired grant covers the tool, returned as an `isError` tool result and recorded with `outcome: 'denied'` |
 | Side effects | Writes one `UsageEvent` per call to `sink`. Never writes to stdout |
 
-Checks run in order: API key, unknown tool, grant. For an `ok` or `tool_error` result, `scanOutput` scans each `text` content block and `structuredContent` as canonical JSON, and the event records the matched ids as `outputFlags`. Authenticated events record the key ID as `keyId` and the client's `clientInfo.name` as `clientName`, read with `server.server.getClientVersion()`. Denied, `unknown_tool`, `unauthenticated` and `protocol_error` calls aren't scanned. `errorCode` is `unauthenticated`, `unknown_tool`, `tool_error` (an `isError` result, including invalid arguments) or `protocol_error` (the server threw).
+Checks run in order: API key, unknown tool, grant. For an `ok` or `tool_error` result, `scanOutput` scans each `text` content block and `structuredContent` as canonical JSON, and the event records the matched ids as `outputFlags`. Authenticated events record the key ID as `keyId` and the client's `clientInfo.name` as `clientName`, read with `server.server.getClientVersion()` and cut to 200 characters. The caller chooses the name, so it's cut rather than dropped: a long name still counts as a client. Denied, `unknown_tool`, `unauthenticated` and `protocol_error` calls aren't scanned. `errorCode` is `unauthenticated`, `unknown_tool`, `tool_error` (an `isError` result, including invalid arguments) or `protocol_error` (the server threw).
 
 ### Usage log
 JSONL, one `UsageEvent` per line, validated by `UsageEventSchema`. Produced by `withUsage`, read by `runAdapt`.

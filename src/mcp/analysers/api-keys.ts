@@ -1,7 +1,8 @@
-import type { AnalyserSettings } from '../adapt-settings.js';
+import type { AdaptSettings, AnalyserSettings } from '../adapt-settings.js';
 import type { Analyser } from '../analyser.js';
 import type { Evidence, RuleFinding } from '../finding.js';
 import { findingId } from '../finding-id.js';
+import { safeSpanOf } from '../quoted-span.js';
 import type { UsageEvent } from '../usage-event.js';
 
 type Weakness = {
@@ -14,7 +15,7 @@ type Weakness = {
 
 const ROTATE = 'Set maxKeyAgeDays to 90 or less and rotate keys.';
 
-export function createApiKeysAnalyser(settings: AnalyserSettings<'api-keys'>): Analyser {
+export function createApiKeysAnalyser(settings: AnalyserSettings<'api-keys'>, { quotedSpanChars }: AdaptSettings['report']): Analyser {
   const { maxKeyAgeDays, keysInQueryUrgency, keyAgeUrgency, confidence } = settings;
   return {
     name: 'api-keys',
@@ -46,7 +47,7 @@ export function createApiKeysAnalyser(settings: AnalyserSettings<'api-keys'>): A
           suggestion: ROTATE,
         });
       }
-      return Promise.resolve([...weaknesses.map((weakness) => toFinding(weakness, confidence)), ...sharedKeys(ctx.events, settings)]);
+      return Promise.resolve([...weaknesses.map((weakness) => toFinding(weakness, confidence)), ...sharedKeys(ctx.events, settings, quotedSpanChars)]);
     },
   };
 }
@@ -69,7 +70,11 @@ function toFinding({ field, urgency, title, detail, suggestion }: Weakness, conf
 
 const byText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
-function sharedKeys(events: readonly UsageEvent[], { minClients, sharedKeyUrgency, confidence }: AnalyserSettings<'api-keys'>): RuleFinding[] {
+function sharedKeys(
+  events: readonly UsageEvent[],
+  { minClients, sharedKeyUrgency, confidence }: AnalyserSettings<'api-keys'>,
+  quotedSpanChars: number,
+): RuleFinding[] {
   const byUser = new Map<string, Map<string, UsageEvent[]>>();
   for (const event of events) {
     if (event.keyId === undefined) continue;
@@ -87,7 +92,7 @@ function sharedKeys(events: readonly UsageEvent[], { minClients, sharedKeyUrgenc
           if (clients.length < minClients) return [];
           const stamps = keyEvents.map(({ ts }) => ts).sort();
           const count = stamps.length;
-          return [{ source: 'logs', ref: `${stamps[0]}..${stamps.at(-1)}`, detail: `key ${keyId}: ${clients.join(', ')} (${count} ${count === 1 ? 'call' : 'calls'})` }];
+          return [{ source: 'logs', ref: `${stamps[0]}..${stamps.at(-1)}`, detail: `key ${keyId}: ${clients.map((name) => safeSpanOf(name, quotedSpanChars)).join(', ')} (${count} ${count === 1 ? 'call' : 'calls'})` }];
         });
       if (evidence.length === 0) return [];
       const target = { kind: 'grant', name: userId } as const;
