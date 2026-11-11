@@ -95,8 +95,23 @@ describe('withUsage', () => {
         durationMs: LATENCY_MS,
         outcome: 'ok',
         outputBytes: Buffer.byteLength(JSON.stringify(result.content), 'utf8'),
+        keyId: sha256('fake-key-alice-0000').slice(0, 12),
+        clientName: 'fixture-client',
       },
     ]);
+  });
+
+  it.each([
+    ['named', 'support-desk', { clientName: 'support-desk' }],
+    ['unnamed', '', {}],
+  ])('callTool_%sClient_recordsKeyIdAndClientNameIfSent', async (_, clientName, expected) => {
+    const { client, events } = await healthyWithUsage({ ...SUPPORT_BOT, clientName });
+
+    await client.callTool({ name: 'get_order', arguments: { orderId: 'ord_1001' } });
+
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({ keyId: sha256('fake-key-support-bot-0000').slice(0, 12), ...expected });
+    if (clientName === '') expect(events[0]).not.toHaveProperty('clientName');
   });
 
   it('callTool_toolReturnsIsError_recordsToolError', async () => {
@@ -180,6 +195,8 @@ describe('withUsage', () => {
     expect(events).toEqual([
       expect.objectContaining({ userId: 'anonymous', outcome: 'denied', errorCode: 'unauthenticated', outputBytes: 0 }),
     ]);
+    expect(events[0]).not.toHaveProperty('keyId');
+    expect(events[0]).not.toHaveProperty('clientName');
   });
 
   it('callTool_sameArgumentsInDifferentKeyOrder_recordsSameArgsHash', async () => {

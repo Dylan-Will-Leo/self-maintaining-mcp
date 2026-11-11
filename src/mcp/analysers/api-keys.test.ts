@@ -1,7 +1,8 @@
+import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { unusedModel } from '../../../test/fake-model.js';
 import { loadAdaptContextFixture, loadAdaptSettingsFixture } from '../../../test/fixtures.js';
-import { type AdaptContext, type AnalyserSettings, computeSignals, createMemoryDeadLetterSink, findingId, runAdapt } from '../index.js';
+import { type AdaptContext, type AnalyserSettings, computeSignals, type UsageEvent, UsageEventSchema, createMemoryDeadLetterSink, findingId, runAdapt } from '../index.js';
 import { createApiKeysAnalyser } from './api-keys.js';
 
 const settings = await loadAdaptSettingsFixture();
@@ -16,6 +17,23 @@ const analyse = (ctx: AdaptContext, thresholds?: Partial<AnalyserSettings<'api-k
 const withMaxKeyAgeDays = async (maxKeyAgeDays: number): Promise<AdaptContext> => {
   const ctx = await contextWithConfig('healthy');
   return { ...ctx, config: { ...ctx.config, auth: { kind: 'api-key', keysInQuery: false, maxKeyAgeDays } } };
+};
+
+const SUPPORT_BOT_KEY_ID = createHash('sha256').update('fake-key-support-bot-0000').digest('hex').slice(0, 12);
+
+const withoutClientName = (event: UsageEvent): UsageEvent =>
+  UsageEventSchema.parse(Object.fromEntries(Object.entries(event).filter(([key]) => key !== 'clientName')));
+
+// Cycles support-bot's events through clientNames, where undefined means the client sent no name.
+const withSupportBotClients = async (clientNames: readonly (string | undefined)[]): Promise<AdaptContext> => {
+  const ctx = await contextWithConfig('healthy');
+  let i = 0;
+  const events = ctx.events.map((event) => {
+    if (event.userId !== 'support-bot') return event;
+    const clientName = clientNames[i++ % clientNames.length];
+    return clientName === undefined ? withoutClientName(event) : { ...event, clientName };
+  });
+  return { ...ctx, events };
 };
 
 describe('api-keys', () => {
@@ -64,6 +82,48 @@ describe('api-keys', () => {
     const findings = await analyse(await withMaxKeyAgeDays(days), thresholds);
 
     expect(findings.flatMap((f) => f.evidence.map((e) => e.detail))).toEqual(details);
+  });
+
+  it('analyse_sharedKeyLog_flagsSupportBotGrant', async () => {
+    const ctx = await loadAdaptContextFixture({ mcp: 'healthy', config: 'healthy', logs: 'shared-key' });
+    const stamps = ctx.events.filter((e) => e.userId === 'support-bot').map((e) => e.ts).sort();
+    const target = { kind: 'grant', name: 'support-bot' } as const;
+
+    const findings = await analyse(ctx);
+
+    expect(findings).toEqual([
+      {
+        id: findingId('api-keys', target),
+        analyser: 'api-keys',
+        category: 'security',
+        urgency: 'medium',
+        confidence: 1,
+        target,
+        title: 'support-bot shares one API key across clients',
+        evidence: [
+          {
+            source: 'logs',
+            ref: `${stamps[0]}..${stamps.at(-1)}`,
+            detail: `key ${SUPPORT_BOT_KEY_ID}: ci-runner, support-desk (${stamps.length} calls)`,
+          },
+        ],
+        suggestion: 'Issue one key per client, so each can be revoked and rotated alone.',
+        related: [],
+      },
+    ]);
+    expect(JSON.stringify(findings)).not.toMatch(/fake-key/);
+  });
+
+  it.each<[string, readonly (string | undefined)[], Partial<AnalyserSettings<'api-keys'>> | undefined, readonly string[]]>([
+    ['OneClient', ['support-desk'], undefined, []],
+    ['OneNamedAndOneUnnamedClient', ['support-desk', undefined], undefined, []],
+    ['TwoClients', ['support-desk', 'ci-runner'], undefined, ['support-bot']],
+    ['TwoClientsUnderCustom', ['support-desk', 'ci-runner'], { minClients: 3 }, []],
+    ['ThreeClientsAtCustom', ['support-desk', 'ci-runner', 'cursor'], { minClients: 3 }, ['support-bot']],
+  ])('analyse_sharedKey%s_isRespected', async (_, clientNames, thresholds, grants) => {
+    const findings = await analyse(await withSupportBotClients(clientNames), thresholds);
+
+    expect(findings.filter((f) => f.target.kind === 'grant').map((f) => f.target.name)).toEqual(grants);
   });
 
   it('runAdapt_oauthConfig_skipsAnalyser', async () => {

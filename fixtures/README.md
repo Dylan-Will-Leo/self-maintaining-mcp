@@ -31,6 +31,7 @@ One line per fixture. Load them through `test/fixtures.ts`, never by path.
 | `logs/unknown-tool` | Repeated calls to `cancel_order`, which doesn't exist |
 | `logs/usage-spike` | `support-bot` makes 50 times its usual hourly calls on 2026-09-20 at 14:00 |
 | `logs/injected-output` | The `healthy` scenario run against `mcp/injected-output`: `get_order` calls on `ord_1003` carry `outputFlags: [tag-block]` |
+| `logs/shared-key` | Every other `support-bot` session uses client `ci-runner` instead of `support-desk`, with the same key. In every other log, `alice` uses `claude-code` and `support-bot` uses `support-desk` |
 | `llm/<analyser>-valid`, `llm/<analyser>-malformed` | Demo model responses for one analyser's model step, as `ModelFindingsSchema` output: `valid` passes it, `malformed` fails it or names a target the analyser doesn't allow. Hand-written until the analysers settle |
 
 Logs are recorded, not hand-typed: `fixtures/logs/scripts/<name>.ts` holds each scenario and, through `server`, the `mcp/` fixture it runs against. Regenerate every log with `npm run fixtures:logs` after changing `UsageEvent`, `withUsage` or a scenario.
