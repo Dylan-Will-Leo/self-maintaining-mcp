@@ -25,9 +25,9 @@ Render a spec report as Markdown: findings grouped by urgency, then skipped anal
 
 ## Definition of done
 
-- [ ] Tests written first (TDD) and passing
-- [ ] The plan's example `createRefund` finding renders exactly as the plan shows
-- [ ] An empty report renders the heading, summary and `No findings.`
-- [ ] A `<script>` in a finding title is escaped
-- [ ] Every `renderReport` test and snapshot passes unchanged
-- [ ] Typecheck, lint and tests pass
+- [x] Tests written first (TDD) and passing
+- [x] The plan's example `createRefund` finding renders exactly as the plan shows
+- [x] An empty report renders the heading, summary and `No findings.`
+- [x] A `<script>` in a finding title is escaped
+- [x] Every `renderReport` test and snapshot passes unchanged
+- [x] Typecheck, lint and tests pass

@@ -52,5 +52,13 @@ export {
   type ModelStepResult,
   requestModelFindings,
 } from './model-step.js';
+export {
+  escapeHtml,
+  renderDeadLetters,
+  renderFinding,
+  renderFindingCount,
+  renderSkipped,
+  renderUrgencySections,
+} from './render-findings.js';
 export { keyShapeOf, redact, redactSecrets, type SecretRules, secretNamePattern } from './redact.js';
 export { TimestampSchema } from './timestamp.js';

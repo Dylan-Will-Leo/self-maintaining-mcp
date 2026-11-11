@@ -256,7 +256,7 @@ Example finding, as rendered in the Markdown report:
 ### critical · `breaking-requests` · operation `createRefund`
 Body field `reason` is now required. `create_refund` doesn't send it.
 - spec `/paths/~1orders~1{orderId}~1refunds/post/requestBody/content/application~1json/schema/required`: `["amountCents"]` → `["amountCents","reason"]`
-- api-bindings.yaml: `create_refund` calls `createRefund`
+- config `api-bindings.yaml`: `create_refund` calls `createRefund`
 Suggestion: add a required `reason` parameter to `create_refund` and pass it through.
 ```
 
@@ -359,7 +359,7 @@ type SpecAnalyser = {
 ```
 
 ### `renderSpecReport`
-Renders a spec report as Markdown, findings grouped by urgency, in the same format as [`renderReport`](../MCP/OVERVIEW.md#renderreport).
+Renders a spec report as Markdown, in the same format as [`renderReport`](../MCP/OVERVIEW.md#renderreport): `# Spec report: <server>`, a summary line (`<title> <before> → <after> · generated <generatedAt> · <n> findings (<counts>)`), findings grouped by urgency or `No findings.`, then `## Skipped` and `## Dead letters` when there are any. Both renderers share `src/shared/render-findings.ts`.
 
 | | |
 |---|---|

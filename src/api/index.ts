@@ -41,3 +41,4 @@ export { runSpecAgent, type RunSpecAgentDeps } from './run-spec-agent.js';
 export type { AnalyserDeps, SpecAnalyser } from './spec-analyser.js';
 export type { SpecContext } from './spec-context.js';
 export { type SpecReport, SpecReportSchema } from './spec-report.js';
+export { renderSpecReport } from './render-spec-report.js';
