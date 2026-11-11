@@ -1,0 +1,70 @@
+{
+  "server": "orders",
+  "generatedAt": "2026-10-01T00:00:00.000Z",
+  "window": {
+    "from": "2026-09-01T00:00:00Z",
+    "to": "2026-09-30T23:59:59Z"
+  },
+  "findings": [
+    {
+      "id": "6f94e18895cbfeb2",
+      "analyser": "api-keys",
+      "category": "security",
+      "urgency": "high",
+      "confidence": 1,
+      "target": {
+        "kind": "config",
+        "name": "auth.keysInQuery"
+      },
+      "title": "API keys are accepted in the query string",
+      "evidence": [
+        {
+          "source": "config",
+          "ref": "server.yaml auth.keysInQuery",
+          "detail": "keys accepted in the query string"
+        }
+      ],
+      "suggestion": "Accept keys only in the Authorization header, so they stay out of URLs and logs.",
+      "related": [],
+      "method": "rules"
+    },
+    {
+      "id": "fa80620fe82b09df",
+      "analyser": "api-keys",
+      "category": "security",
+      "urgency": "medium",
+      "confidence": 1,
+      "target": {
+        "kind": "config",
+        "name": "auth.maxKeyAgeDays"
+      },
+      "title": "API keys never expire",
+      "evidence": [
+        {
+          "source": "config",
+          "ref": "server.yaml auth.maxKeyAgeDays",
+          "detail": "keys never expire"
+        }
+      ],
+      "suggestion": "Set maxKeyAgeDays to 90 or less and rotate keys.",
+      "related": [],
+      "method": "rules"
+    }
+  ],
+  "skipped": [
+    {
+      "analyser": "expired-permissions",
+      "reason": "does not apply"
+    },
+    {
+      "analyser": "secret-exposure",
+      "reason": "does not apply"
+    },
+    {
+      "analyser": "input-injection",
+      "reason": "does not apply"
+    }
+  ],
+  "deadLetters": [],
+  "overrides": []
+}

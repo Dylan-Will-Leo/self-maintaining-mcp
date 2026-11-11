@@ -1,0 +1,3 @@
+{
+  "patch": "diff --git a/permissions.yaml b/permissions.yaml\nindex b0ba987..92998cd 100644\n--- a/permissions.yaml\n+++ b/permissions.yaml\n@@ -9,6 +9,3 @@ grants:\n     scopes:\n       - tools:get_order\n       - tools:list_orders\n-  - userId: bob\n-    scopes:\n-      - tools:get_order\n"
+}

@@ -40,6 +40,10 @@ describe('compareRerun', () => {
     expect(compareRerun(logsWorkItem, [logsOnly])).toEqual({ analysers: ['unused-tools'], remaining: [], toConfirm: [logsOnly.id] });
   });
 
+  it('compareRerun_logsOnlyFindingGone_leavesNothingToConfirm', () => {
+    expect(compareRerun({ ...workItem, findings: [logsOnly] }, [])).toEqual({ analysers: ['unused-tools'], remaining: [], toConfirm: [] });
+  });
+
   it('compareRerun_logsAndToolsEvidence_isNotExempt', () => {
     const mixed = aFinding({ evidence: [...toolSchema.evidence, ...logsOnly.evidence] });
 

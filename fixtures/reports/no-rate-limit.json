@@ -1,0 +1,48 @@
+{
+  "server": "orders",
+  "generatedAt": "2026-10-01T00:00:00.000Z",
+  "window": {
+    "from": "2026-09-01T00:00:00Z",
+    "to": "2026-09-30T23:59:59Z"
+  },
+  "findings": [
+    {
+      "id": "514bae7961ab2d21",
+      "analyser": "middleware-audit",
+      "category": "security",
+      "urgency": "high",
+      "confidence": 1,
+      "target": {
+        "kind": "config",
+        "name": "rateLimit"
+      },
+      "title": "No rate limit is set",
+      "evidence": [
+        {
+          "source": "config",
+          "ref": "server.yaml rateLimit",
+          "detail": "no per-user rate limit"
+        }
+      ],
+      "suggestion": "Set rateLimit.perUserPerMinute, so one caller cannot flood the server.",
+      "related": [],
+      "method": "rules"
+    }
+  ],
+  "skipped": [
+    {
+      "analyser": "expired-permissions",
+      "reason": "does not apply"
+    },
+    {
+      "analyser": "secret-exposure",
+      "reason": "does not apply"
+    },
+    {
+      "analyser": "input-injection",
+      "reason": "does not apply"
+    }
+  ],
+  "deadLetters": [],
+  "overrides": []
+}

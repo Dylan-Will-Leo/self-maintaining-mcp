@@ -1,0 +1,6 @@
+{
+  "verdict": "approve",
+  "comments": [
+    "Removes bob's grant. bob made no calls in the 30-day window, so no caller loses access."
+  ]
+}

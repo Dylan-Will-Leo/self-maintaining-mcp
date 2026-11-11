@@ -111,6 +111,29 @@ export const AGENT_LLM_FIXTURES = [
   'tester-write-get-order-cache',
   'tool-performance-change-get-order-cache',
   'reviewer-review-get-order-cache',
+  'tester-write-with-usage',
+  'tester-write-allowed-origins',
+  'tester-write-expired-grant',
+  'access-control-change-expired-grant',
+  'reviewer-review-expired-grant',
+  'tester-write-wildcard-grant',
+  'access-control-change-wildcard-grant',
+  'reviewer-review-wildcard-grant',
+  'tester-write-unused-grant',
+  'access-control-change-unused-grant',
+  'reviewer-review-unused-grant',
+  'tester-write-keys-in-query',
+  'access-control-change-keys-in-query',
+  'reviewer-review-keys-in-query',
+  'tester-write-key-age',
+  'access-control-change-key-age',
+  'reviewer-review-key-age',
+  'tester-write-http-host',
+  'access-control-change-http-host',
+  'reviewer-review-http-host',
+  'tester-write-rate-limit',
+  'access-control-change-rate-limit',
+  'reviewer-review-rate-limit',
 ] as const;
 
 export type AgentLlmFixture = (typeof AGENT_LLM_FIXTURES)[number];
@@ -238,7 +261,18 @@ export async function loadAdaptContextFixture({ mcp, config, logs, withSource = 
   };
 }
 
-export const REPORT_FIXTURES = ['healthy', 'loose-schema', 'slow-tool', 'overused-tool'] as const;
+export const REPORT_FIXTURES = [
+  'healthy',
+  'loose-schema',
+  'slow-tool',
+  'overused-tool',
+  'expired-grant',
+  'wildcard-grant',
+  'unused-grant',
+  'weak-api-keys',
+  'exposed-transport',
+  'no-rate-limit',
+] as const;
 
 export type ReportFixture = (typeof REPORT_FIXTURES)[number];
 
@@ -247,6 +281,12 @@ const REPORT_CONTEXTS: Readonly<Record<ReportFixture, AdaptContextFixture>> = {
   'loose-schema': { mcp: 'loose-schema', config: 'healthy', logs: 'healthy' },
   'slow-tool': { mcp: 'healthy', config: 'healthy', logs: 'slow-tool' },
   'overused-tool': { mcp: 'healthy', config: 'healthy', logs: 'overused-tool' },
+  'expired-grant': { mcp: 'healthy', config: 'expired-grant', logs: 'healthy' },
+  'wildcard-grant': { mcp: 'healthy', config: 'wildcard-grant', logs: 'healthy' },
+  'unused-grant': { mcp: 'healthy', config: 'unused-grant', logs: 'healthy' },
+  'weak-api-keys': { mcp: 'healthy', config: 'weak-api-keys', logs: 'healthy' },
+  'exposed-transport': { mcp: 'healthy', config: 'exposed-transport', logs: 'healthy' },
+  'no-rate-limit': { mcp: 'healthy', config: 'no-rate-limit', logs: 'healthy' },
 };
 
 const REPORT_CLOCK = () => new Date('2026-10-01T00:00:00.000Z');

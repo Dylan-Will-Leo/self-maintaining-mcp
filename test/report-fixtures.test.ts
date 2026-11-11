@@ -10,6 +10,12 @@ describe('report fixtures', () => {
     ['loose-schema', [['rug-pull', 'list_orders'], ['tool-schema', 'list_orders']]],
     ['slow-tool', [['tool-performance', 'list_orders']]],
     ['overused-tool', [['overused-tools', 'get_order']]],
+    ['expired-grant', [['middleware-audit', 'withUsage'], ['expired-permissions', 'alice']]],
+    ['wildcard-grant', [['dangerous-permissions', 'support-bot']]],
+    ['unused-grant', [['unused-permissions', 'bob']]],
+    ['weak-api-keys', [['api-keys', 'auth.keysInQuery'], ['api-keys', 'auth.maxKeyAgeDays']]],
+    ['exposed-transport', [['transport-exposure', 'http.allowedOrigins'], ['transport-exposure', 'http.host']]],
+    ['no-rate-limit', [['middleware-audit', 'rateLimit']]],
   ] as const)('loadReportFixture_%s_holdsItsFindings', async (name, findings) => {
     const report = await loadReportFixture(name);
 

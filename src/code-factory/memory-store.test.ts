@@ -65,6 +65,21 @@ describe('createFileMemoryStore', () => {
     });
   });
 
+  it.each(['expired-permissions', 'dangerous-permissions', 'unused-permissions', 'api-keys', 'middleware-audit', 'transport-exposure'] as const)(
+    'load_accessControlWith %s_returnsItsPlaybook',
+    async (analyser) => {
+      const memory = await createFileMemoryStore(MEMORY).load('access-control', 'orders', analyser);
+
+      expect(memory).toEqual({
+        skill: expect.stringContaining('# access-control'),
+        analyserSkill: expect.stringContaining(`# ${analyser}`),
+        lessons: [],
+        server: [],
+        versions: { skill: 1, analyserSkill: 1, lessons: 1 },
+      });
+    },
+  );
+
   it('load_analyserWithNoPlaybook_returnsNoAnalyserSkill', async () => {
     const memory = await createFileMemoryStore(MEMORY).load('tool-design', 'orders', 'tool-naming');
 
