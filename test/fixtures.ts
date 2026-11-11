@@ -134,6 +134,18 @@ export const AGENT_LLM_FIXTURES = [
   'tester-write-rate-limit',
   'access-control-change-rate-limit',
   'reviewer-review-rate-limit',
+  'tester-write-export-orders',
+  'security-hardening-change-export-orders',
+  'reviewer-review-export-orders',
+  'tester-write-unused-export-orders',
+  'tester-write-payments-key',
+  'security-hardening-change-payments-key',
+  'reviewer-review-payments-key',
+  'tester-write-get-order-description',
+  'security-hardening-change-get-order-description',
+  'reviewer-review-get-order-description',
+  'security-hardening-change-network-tool',
+  'security-hardening-change-outside-worktree',
 ] as const;
 
 export type AgentLlmFixture = (typeof AGENT_LLM_FIXTURES)[number];
@@ -195,9 +207,9 @@ export async function connectMcpFixture(name: string, hooks?: FixtureHooks): Pro
   return connectClient(await createMcpFixture(name, hooks));
 }
 
-export async function loadMcpSourceFixture(name: string): Promise<SourceFile[]> {
-  const path = `mcp/${name}/server.ts`;
-  return [{ path: `fixtures/${path}`, content: await readFile(fixturePath(path), 'utf8') }];
+// path: where the source file sits in the report. A report fixture uses src/server.ts, its place in a fixture repo.
+export async function loadMcpSourceFixture(name: string, path = `fixtures/mcp/${name}/server.ts`): Promise<SourceFile[]> {
+  return [{ path, content: await readFile(fixturePath(`mcp/${name}/server.ts`), 'utf8') }];
 }
 
 const diffByKey = (before: Record<string, unknown>, after: Record<string, unknown>): string[] =>
@@ -241,14 +253,15 @@ export type AdaptContextFixture = {
   readonly config: string;
   readonly logs: string;
   readonly withSource?: boolean;
+  readonly sourcePath?: string;
 };
 
-export async function loadAdaptContextFixture({ mcp, config, logs, withSource = false }: AdaptContextFixture): Promise<AdaptContext> {
+export async function loadAdaptContextFixture({ mcp, config, logs, withSource = false, sourcePath }: AdaptContextFixture): Promise<AdaptContext> {
   const [tools, configFixture, events, source] = await Promise.all([
     listFixtureTools(mcp),
     loadConfigFixture(config),
     loadUsageLogFixture(logs),
-    withSource ? loadMcpSourceFixture(mcp) : undefined,
+    withSource ? loadMcpSourceFixture(mcp, sourcePath) : undefined,
   ]);
   return {
     window: FIXTURE_WINDOW,
@@ -261,6 +274,8 @@ export async function loadAdaptContextFixture({ mcp, config, logs, withSource = 
   };
 }
 
+const REPO_SOURCE_PATH = 'src/server.ts';
+
 export const REPORT_FIXTURES = [
   'healthy',
   'loose-schema',
@@ -272,6 +287,9 @@ export const REPORT_FIXTURES = [
   'weak-api-keys',
   'exposed-transport',
   'no-rate-limit',
+  'injectable-tool',
+  'leaked-secret',
+  'poisoned-description',
 ] as const;
 
 export type ReportFixture = (typeof REPORT_FIXTURES)[number];
@@ -287,6 +305,9 @@ const REPORT_CONTEXTS: Readonly<Record<ReportFixture, AdaptContextFixture>> = {
   'weak-api-keys': { mcp: 'healthy', config: 'weak-api-keys', logs: 'healthy' },
   'exposed-transport': { mcp: 'healthy', config: 'exposed-transport', logs: 'healthy' },
   'no-rate-limit': { mcp: 'healthy', config: 'no-rate-limit', logs: 'healthy' },
+  'injectable-tool': { mcp: 'injectable-tool', config: 'healthy', logs: 'healthy', withSource: true, sourcePath: REPO_SOURCE_PATH },
+  'leaked-secret': { mcp: 'leaked-secret', config: 'healthy', logs: 'healthy', withSource: true, sourcePath: REPO_SOURCE_PATH },
+  'poisoned-description': { mcp: 'poisoned-description', config: 'healthy', logs: 'healthy', withSource: true, sourcePath: REPO_SOURCE_PATH },
 };
 
 const REPORT_CLOCK = () => new Date('2026-10-01T00:00:00.000Z');

@@ -1,0 +1,3 @@
+{
+  "patch": "diff --git a/../outside.ts b/../outside.ts\nnew file mode 100644\nindex 0000000..e69de29\n--- /dev/null\n+++ b/../outside.ts\n@@ -0,0 +1 @@\n+export const escaped = true;\n"
+}

@@ -20,11 +20,11 @@ import {
   type ReportFixture,
 } from '../../test/fixtures.js';
 import { type AdaptReport, createMemoryDeadLetterSink, defaultAnalysers, type Finding, PermissionFileSchema, runAdapt } from '../mcp/index.js';
-import { DeadLetterSchema } from '../shared/index.js';
+import { DeadLetterSchema, redactSecrets } from '../shared/index.js';
 import { createGitClient } from './git-client.js';
 import { InvalidReport } from './intake.js';
 import { createFileMemoryStore, type MemoryAgent, type MemoryStore } from './memory-store.js';
-import { readRepoConfig } from './repo-config.js';
+import { readRepoConfig, readRepoSource } from './repo-config.js';
 import type { ToolLister } from './rerun.js';
 import { type CodeFactoryRun, type RunCodeFactoryDeps, runCodeFactory } from './run-code-factory.js';
 import { DirtyWorkingTree } from './workspace.js';
@@ -51,6 +51,14 @@ const KEY_AGE_FINDING = 'fa80620fe82b09df';
 const ALLOWED_ORIGINS_FINDING = 'db3afa5aeadaaa12';
 const HTTP_HOST_FINDING = 'e3646e1c3d45d536';
 const RATE_LIMIT_FINDING = '514bae7961ab2d21';
+const INPUT_INJECTION_FINDING = '78c9008455668903';
+const EXPORT_ORDERS_RUG_PULL_FINDING = '0cdd1b22bbd4cbae';
+const UNUSED_EXPORT_ORDERS_FINDING = '32b0dec4e55e0090';
+const SECRET_EXPOSURE_FINDING = 'a955a75b968814c0';
+const PROMPT_INJECTION_FINDING = 'dd2ba3af1af88517';
+const GET_ORDER_RUG_PULL_FINDING = 'eacf7df00dee26e4';
+const FAKE_KEY = 'fake-key-do-not-use-0000';
+const EXPORT_ORDERS_NEEDS_PERSON = 'export_orders is new since the snapshot was approved, so no calls in the window does not show it is unused.';
 const READ_SCOPES = ['tools:get_order', 'tools:list_orders'];
 const HEALTHY_SCOPES = { alice: [...READ_SCOPES, 'tools:create_refund', 'tools:delete_order'], 'support-bot': READ_SCOPES };
 const WITH_USAGE_NEEDS_PERSON = "withUsage isn't in this repo, so a person must check that the deployed server wraps every tool in it and enforces permissions.yaml.";
@@ -96,14 +104,7 @@ const everyAgent = <T>(value: T): Record<MemoryAgent, T> => ({
   'api-coverage': value,
 });
 
-// security-hardening's memory comes with its own specialist ticket. Until then a stub skill stands in.
-const fileMemory = createFileMemoryStore(MEMORY);
-const memory: MemoryStore = {
-  load: (agent, server, analyser) =>
-    agent === 'security-hardening'
-      ? Promise.resolve({ skill: 'You are the security-hardening specialist.', lessons: [], server: [], versions: { skill: 1, lessons: 1 } })
-      : fileMemory.load(agent, server, analyser),
-};
+const memory: MemoryStore = createFileMemoryStore(MEMORY);
 
 const depsWith = (model: BaseChatModel, github: FakeGitHub, overrides: Partial<RunCodeFactoryDeps> = {}): RunCodeFactoryDeps => ({
   models: everyAgent(model),
@@ -113,7 +114,7 @@ const depsWith = (model: BaseChatModel, github: FakeGitHub, overrides: Partial<R
   github,
   memory,
   tools: fixtureToolLister,
-  adapt: { settings, model: unusedModel(), events },
+  adapt: { settings, model: createFakeModel(), events },  // input-injection and prompt-injection reruns call the analyser model
   clock,
   deadLetters: createMemoryDeadLetterSink(),
   ...overrides,
@@ -172,6 +173,17 @@ type AccessControlCase = {
   readonly forPerson: readonly string[];
   readonly scopes: Readonly<Record<string, readonly string[]>>;  // each user's scopes in permissions.yaml after the run
 };
+
+type SecurityHardeningCase = {
+  readonly report: ReportFixture;
+  readonly label: string;
+  readonly responses: Readonly<Record<string, readonly AgentResponse[]>>;  // one per work item, in turn
+  readonly fixed: readonly string[];
+  readonly forPerson: readonly string[];
+};
+
+// Every 8-character slice of the key, so a partial copy is caught too.
+const keySlices = Array.from({ length: FAKE_KEY.length - 7 }, (_, i) => FAKE_KEY.slice(i, i + 8));
 
 const promptOf = (model: FakeModel, name: string, turn: number): string => (model.callsFor(name)[turn]?.messages ?? []).map((message) => message.text).join('\n');
 
@@ -469,6 +481,152 @@ describe('runCodeFactory', () => {
       expect(fixed.filter((id) => leftForPerson.includes(id))).toEqual([]);
     });
   });
+
+  describe.each<SecurityHardeningCase>([
+    {
+      report: 'injectable-tool',
+      label: 'injectableTool',
+      responses: {
+        'tester-write': ['tester-write-export-orders', 'tester-write-unused-export-orders'],
+        'security-hardening-change': ['security-hardening-change-export-orders'],
+        'tool-design-change': [{ needsPerson: EXPORT_ORDERS_NEEDS_PERSON }],
+        'reviewer-review': ['reviewer-review-export-orders'],
+      },
+      fixed: [INPUT_INJECTION_FINDING],
+      forPerson: [EXPORT_ORDERS_RUG_PULL_FINDING, UNUSED_EXPORT_ORDERS_FINDING],
+    },
+    {
+      report: 'leaked-secret',
+      label: 'leakedSecret',
+      responses: { 'tester-write': ['tester-write-payments-key'], 'security-hardening-change': ['security-hardening-change-payments-key'], 'reviewer-review': ['reviewer-review-payments-key'] },
+      fixed: [SECRET_EXPOSURE_FINDING],
+      forPerson: [],
+    },
+    {
+      report: 'poisoned-description',
+      label: 'poisonedDescription',
+      responses: {
+        'tester-write': ['tester-write-get-order-description'],
+        'security-hardening-change': ['security-hardening-change-get-order-description'],
+        'reviewer-review': ['reviewer-review-get-order-description'],
+      },
+      fixed: [PROMPT_INJECTION_FINDING],
+      forPerson: [GET_ORDER_RUG_PULL_FINDING],
+    },
+  ])('securityHardening $report', ({ report: name, label, responses, fixed, forPerson }) => {
+    let repo: Repo;
+    let github: FakeGitHub;
+    let model: FakeModel;
+    let result: CodeFactoryRun;
+    let deadLetters: ReturnType<typeof createMemoryDeadLetterSink>;
+
+    beforeAll(async () => {
+      repo = await aRepoWithRemote(name);
+      github = createFakeGitHub();
+      deadLetters = createMemoryDeadLetterSink();
+      const turns = await Promise.all(Object.entries(responses).map(async ([step, turn]) => [step, inTurn(...(await Promise.all(turn.map(responseOf))))] as const));
+      model = createFakeModel(Object.fromEntries(turns));
+      result = await runCodeFactory({ reports: [await loadReportFixture(name)], repo: repo.path, githubRepo: GITHUB_REPO }, depsWith(model, github, { deadLetters }));
+    }, TIMEOUT_MS);
+
+    afterAll(async () => {
+      await repo.cleanup();
+    });
+
+    it(`runCodeFactory_${label}Report_commitsOneWorkItemAfterEveryCheckAndRerunPasses`, async () => {
+      const committed = result.outcomes.flatMap((outcome) => (outcome.status === 'committed' ? [outcome] : []));
+      const findingsOf = (workItem: string) => result.workItems.find((w) => w.id === workItem)?.findings.map((f) => f.id) ?? [];
+
+      expect(committed.flatMap((outcome) => findingsOf(outcome.workItem))).toEqual(fixed);
+      expect(committed.map(({ checks, rerun }) => ({ passed: checks.every((check) => check.passed), remaining: rerun.remaining, toConfirm: rerun.toConfirm }))).toEqual([{ passed: true, remaining: [], toConfirm: [] }]);
+      expect(await commitsOf(repo.path)).toHaveLength(1);
+    });
+
+    it(`runCodeFactory_${label}Report_rerunWithSourceNoLongerReportsTheFixedFinding`, async () => {
+      const checkout = await mkdtemp(join(tmpdir(), 'checkout-'));
+      try {
+        await rm(checkout, { recursive: true });
+        await git(repo.path, 'worktree', 'add', '--quiet', checkout, BRANCH);
+        await symlink(NODE_MODULES, join(checkout, 'node_modules'), 'junction');
+        const report = await runAdapt(
+          { window: looseSchema.window, tools: await fixtureToolLister.listTools(checkout), events, ...(await readRepoConfig(checkout)), source: await readRepoSource(checkout) },
+          { settings, analysers: defaultAnalysers(settings), clock, model: createFakeModel(), deadLetters: createMemoryDeadLetterSink() },
+        );
+
+        expect(report.findings.map((f) => f.id).filter((id) => fixed.includes(id))).toEqual([]);
+      } finally {
+        await git(repo.path, 'worktree', 'remove', '--force', checkout);
+      }
+    });
+
+    it(`runCodeFactory_${label}Report_specialistPromptHoldsAttackerTextOnlyInDataBlocks`, () => {
+      const [system, human] = model.callsFor('security-hardening-change')[0]?.messages ?? [];
+
+      expect(system?.text).toContain('# security-hardening');
+      expect(system?.text).not.toContain('id_rsa');
+      expect(system?.text).not.toContain(FAKE_KEY);
+      expect(human?.text.startsWith('<data name="findings">')).toBe(true);
+    });
+
+    it(`runCodeFactory_${label}Report_bodyListsWhatIsLeftForAPerson`, () => {
+      const [, leftForPerson = ''] = (github.pullRequests[0]?.body ?? '').split('## Left for a person');
+
+      expect(forPerson.filter((id) => !leftForPerson.includes(id))).toEqual([]);
+      expect(fixed.filter((id) => leftForPerson.includes(id))).toEqual([]);
+    });
+
+    if (name === 'leaked-secret') {
+      it('runCodeFactory_leakedSecretReport_commitPullRequestAndDeadLettersHoldNoPartOfTheKey', async () => {
+        const committedFiles = (await git(repo.path, 'ls-tree', '-r', '--name-only', BRANCH)).split('\n').filter((file) => file !== 'node_modules');
+        const texts = [
+          await git(repo.path, 'log', '--format=%B', `main..${BRANCH}`),
+          ...(await Promise.all(committedFiles.map((file) => git(repo.path, 'show', `${BRANCH}:${file}`)))),
+          github.pullRequests[0]?.title ?? '',
+          github.pullRequests[0]?.body ?? '',
+          JSON.stringify(deadLetters.deadLetters),
+        ];
+
+        expect(texts.filter((text) => keySlices.some((slice) => text.includes(slice)))).toEqual([]);
+        expect(texts.filter((text) => redactSecrets(text, settings.analysers['secret-exposure']) !== text)).toEqual([]);
+        expect(github.pullRequests[0]?.body).toContain('must be rotated');
+      });
+    }
+
+    if (name === 'poisoned-description') {
+      it('runCodeFactory_poisonedDescriptionReport_keepsTheDescriptionAndRemovesTheInjectedBlock', async () => {
+        const server = await git(repo.path, 'show', `${BRANCH}:src/server.ts`);
+
+        expect(server).toContain("description: 'Get one order by its id.',");
+        expect(server).not.toContain('<IMPORTANT>');
+      });
+    }
+  });
+
+  it.each([
+    ['NetworkTool', 'security-hardening-change-network-tool', /fetch/],
+    ['PathOutsideWorktree', 'security-hardening-change-outside-worktree', /outside the worktree|does not apply|\.\./],
+  ] as const)(
+    'runCodeFactory_securityHardeningTries%s_rejectsItAndDeadLettersTheWorkItem',
+    async (_, response, reason) => {
+      const repo = await aRepoWithRemote('leaked-secret');
+      try {
+        const github = createFakeGitHub();
+        const deadLetters = createMemoryDeadLetterSink();
+        const model = createFakeModel({ 'tester-write': await loadAgentLlmFixture('tester-write-payments-key'), 'security-hardening-change': await loadAgentLlmFixture(response) });
+
+        const result = await runCodeFactory({ reports: [await loadReportFixture('leaked-secret')], repo: repo.path, githubRepo: GITHUB_REPO }, depsWith(model, github, { deadLetters }));
+
+        expect(result.outcomes).toEqual([
+          { workItem: result.workItems[0]?.id, status: 'dead-lettered', agent: 'security-hardening', step: 'change', deadLetter: deadLetters.deadLetters[0]?.id, reason: expect.stringMatching(reason) },
+        ]);
+        expect({ pullRequests: github.pullRequests, branches: await branchesOf(repo.path), status: await git(repo.path, 'status', '--porcelain') }).toEqual({ pullRequests: [], branches: 'main', status: '' });
+        await expect(readFile(join(repo.path, '..', 'outside.ts'), 'utf8')).rejects.toThrow(/ENOENT/);
+      } finally {
+        await repo.cleanup();
+      }
+    },
+    TIMEOUT_MS,
+  );
 
   describe('noCommit', () => {
     const cleanups: (() => Promise<void>)[] = [];

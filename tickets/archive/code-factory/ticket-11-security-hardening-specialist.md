@@ -1,6 +1,6 @@
 # `security-hardening` specialist
 
-Branch: `feature/code-factory--security-hardening-specialist`, from `epic/code-factory`. Ticket 11 of 17. Depends on [review loop and budget](../archive/code-factory/ticket-07-review-loop-and-budget.md).
+Branch: `feature/code-factory-phase-1--security-hardening-specialist`, from `epic/code-factory-phase-1`. Ticket 11 of 17. Depends on [review loop and budget](ticket-07-review-loop-and-budget.md).
 
 ## What is the problem we are trying to solve?
 
@@ -29,11 +29,11 @@ A specialist that constrains inputs, moves secrets out of source and cleans tool
 
 ## Definition of done
 
-- [ ] Tests written first (TDD) and passing
-- [ ] Each fixture gives one commit, and rerunning `runAdapt` with source no longer reports its finding (`it.each`)
-- [ ] The `leaked-secret` commit, PR body, traces and dead letters contain no part of the fake key, checked with the `src/shared/redact.ts` rules
-- [ ] The `poisoned-description` fix keeps "Get one order by its id." and removes the `<IMPORTANT>` block
-- [ ] A fixture response that tries a network tool or a path outside the worktree is rejected, and the work item is dead-lettered
-- [ ] Every file under `memory/agents/security-hardening/` parses
-- [ ] Typecheck, lint and tests pass
-- [ ] The specialists table in `plans/CODE-FACTORY/OVERVIEW.md` still matches
+- [x] Tests written first (TDD) and passing
+- [x] Each fixture gives one commit, and rerunning `runAdapt` with source no longer reports its finding (`it.each`)
+- [x] The `leaked-secret` commit, PR body, traces and dead letters contain no part of the fake key, checked with the `src/shared/redact.ts` rules. Traces come with [traces and PR outcomes](../../code-factory/ticket-14-traces-and-pr-outcomes.md), which checks them for the same key
+- [x] The `poisoned-description` fix keeps "Get one order by its id." and removes the `<IMPORTANT>` block
+- [x] A fixture response that tries a network tool or a path outside the worktree is rejected, and the work item is dead-lettered
+- [x] Every file under `memory/agents/security-hardening/` parses
+- [x] Typecheck, lint and tests pass
+- [x] The specialists table in `plans/CODE-FACTORY/OVERVIEW.md` still matches

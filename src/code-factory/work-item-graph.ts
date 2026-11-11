@@ -9,6 +9,7 @@ import type { GitClient } from './git-client.js';
 import type { WorkItem } from './intake.js';
 import type { MemoryAgent, MemoryStore } from './memory-store.js';
 import { type AgentPrompt, loadInstructions, REVIEWER_REVIEW, SPECIALIST_CHANGE, TESTER_WRITE } from './prompts.js';
+import { isTestPath } from './repo-config.js';
 import { type RerunDeps, type RerunResult, rerunAnalysers } from './rerun.js';
 import { SPECIALIST_NAMES } from './routing.js';
 import type { WorkspaceTools } from './tools.js';
@@ -205,5 +206,3 @@ function patchPaths(patch: string): string[] {
   }
   return [...paths];
 }
-
-const isTestPath = (path: string): boolean => /(^|\/)(test|tests|__tests__)\//.test(path) || /\.(test|spec)\.[cm]?[jt]sx?$/.test(path);
