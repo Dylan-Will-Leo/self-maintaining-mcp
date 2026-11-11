@@ -125,6 +125,9 @@ describe('parseAdaptSettings', () => {
 
   it.each([
     ['a pattern that does not compile', "pattern: '<([A-Za-z]", "pattern: '(<([A-Za-z]", 'at analysers["prompt-injection"].rules[1].pattern'],
+    ['a prompt-injection rule without an id', '{ id: tag-block, ', '{ ', 'at analysers["prompt-injection"].rules[1].id'],
+    ['a prompt-injection rule id with spaces', 'id: tag-block', "id: 'tag block'", 'at analysers["prompt-injection"].rules[1].id'],
+    ['two prompt-injection rules with one id', 'id: ignore-previous', 'id: tag-block', 'at analysers["prompt-injection"].rules'],
     ['a quote limit over 200', 'quotedSpanChars: 80', 'quotedSpanChars: 100000', 'at report.quotedSpanChars'],
     ['a dead letter limit over 20000', 'deadLetterOutputChars: 4000', 'deadLetterOutputChars: 1000000', 'at report.deadLetterOutputChars'],
     ['a temperature over 1', 'temperature: 0', 'temperature: 2', 'at model.temperature'],

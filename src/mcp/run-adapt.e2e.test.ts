@@ -185,6 +185,7 @@ describe('runAdapt end to end', () => {
         ['usage-anomaly', 'model', 'support-bot'],
       ],
     ],
+    ['logsInjectedOutput', { ...healthy, logs: 'injected-output' }, {}, [['prompt-injection', 'rules', 'get_order']]],
     [
       'mcpPoisonedDescription',
       { ...healthy, mcp: 'poisoned-description' },

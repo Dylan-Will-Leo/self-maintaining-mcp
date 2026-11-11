@@ -12,6 +12,7 @@ export const UsageEventSchema = z
     outcome: z.enum(['ok', 'error', 'denied']),
     errorCode: z.string().min(1).optional(),
     outputBytes: z.int().nonnegative(),
+    outputFlags: z.array(z.string().min(1)).min(1).optional(),
   })
   .readonly();
 

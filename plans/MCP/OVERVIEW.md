@@ -85,9 +85,9 @@ Each analyser is one subagent of the orchestrator. Method: `Rules`, `LLM`, or bo
 | `api-keys` | Keys accepted in the query string, keys with no maximum age or one over `maxKeyAgeDays`. One key shared by several users needs a key ID on `UsageEvent`, later ticket | Rules | 2 |
 | `mcp-oauth` | Applies only when `auth.kind` is `oauth`. Gaps against the MCP authorization spec, one finding per `auth.oauth` field: no audience check and token passthrough (`critical`), PKCE not `S256` and redirect URIs with `*`, not a URL or `http` on a non-loopback host (`high`), access tokens valid over `maxAccessTokenTtlSeconds` and no protected resource metadata (`medium`) | Rules | 4 |
 | `rug-pull` | Tool names, descriptions or schemas changed since the tool snapshot | Rules | 1 |
-| `prompt-injection` | Instructions hidden in tool and parameter descriptions: hidden Unicode, `<IMPORTANT>`-style tag blocks, "ignore previous", secret paths, "do not tell" the user. The model gets every description, with hidden characters shown as `U+XXXX`, and flags injections the rules miss. Evidence quotes at most `report.quotedSpanChars` characters. Phase 3 checks descriptions only: tool outputs need more than `outputBytes` on `UsageEvent` | Rules + LLM | 3 |
+| `prompt-injection` | Instructions hidden in tool and parameter descriptions or tool outputs: hidden Unicode, `<IMPORTANT>`-style tag blocks, "ignore previous", secret paths, "do not tell" the user. Each rule in `rules` has a stable `id`. Descriptions: evidence quotes at most `report.quotedSpanChars` characters. Outputs: `withUsage` scans them with the same `rules` and records matched ids as `outputFlags`, so evidence is one `logs` line per rule id with a count and the first and last `ts`, never output text. Both land in one finding per tool. The model gets every description, with hidden characters shown as `U+XXXX`, and flags injections the rules miss. It never sees outputs | Rules + LLM | 3 |
 | `transport-exposure` | Applies only to `http` servers. Bound to an address in `allInterfaces` (`0.0.0.0` or `::`), no `Origin` allow-list or `*` in it (DNS rebinding). Session ID used as authentication is phase 5 | Rules | 2 |
-| `secret-exposure` | Secrets hard-coded in source: a literal of `minSecretLength` or more characters named like one of `secretNames`, or shaped like a known key in `keyShapes`. Evidence never repeats the secret. Config holds no secrets, and logs store only `argsHash` and `outputBytes` | Rules | 2 |
+| `secret-exposure` | Secrets hard-coded in source: a literal of `minSecretLength` or more characters named like one of `secretNames`, or shaped like a known key in `keyShapes`. Evidence never repeats the secret. Config holds no secrets, and logs store only `argsHash`, `outputBytes` and `outputFlags` | Rules | 2 |
 | `usage-anomaly` | Per-user spikes, scraping patterns, calls from a user to tools they've never used before. Rule: an hour with at least `spikeFactor` times the user's median calls per hour and at least `minSpikeCalls` calls, one evidence line per spike hour. The model gets each user's hourly counts and per-tool calls with first call, and flags scraping and new tools | Rules + LLM | 3 |
 | `input-injection` | Tool arguments passed in source to a shell, SQL, file path or URL without validation (command injection, path traversal, SSRF). Rule: inside a `registerTool` handler, a template literal interpolates a handler argument and is shaped like a shell command (command word, `\|`, `&&` or `;`), SQL (`SELECT`, `INSERT`, `UPDATE`, `DELETE`), a URL (`http(s)://`) or a file path (`/` or an extension next to the argument), and the argument's zod schema has no `.regex`, `.enum` or `.max` and isn't `z.enum`, a number or a boolean. The model gets each handler's numbered source and follows arguments through other functions and variables | Rules + LLM | 3 |
 
@@ -116,6 +116,7 @@ type UsageEvent = {
   outcome: 'ok' | 'error' | 'denied';
   errorCode?: string;         // see withUsage
   outputBytes: number;
+  outputFlags?: string[];     // prompt-injection rule ids the output matched, sorted. Left out when none
 };
 
 type Grant = { userId: string; scopes: string[]; expires?: string };
@@ -248,12 +249,12 @@ Wraps an MCP server so every tool call is authenticated, checked against the per
 
 | | |
 |---|---|
-| Input | `(server: McpServer, deps: { permissions: PermissionFile; authenticate: (apiKey: string) => Promise<string \| undefined>; sink: UsageSink; clock: Clock })`. `authenticate` resolves an API key to a `userId` |
+| Input | `(server: McpServer, deps: { permissions: PermissionFile; authenticate: (apiKey: string) => Promise<string \| undefined>; sink: UsageSink; clock: Clock; scanOutput: (text: string) => string[] })`. `authenticate` resolves an API key to a `userId`. `scanOutput` returns the matched rule ids, built from `scanForInjection(settings.analysers['prompt-injection'].rules, text)` |
 | Output | `McpServer` — the same instance, wrapped in place |
 | Errors | `Unauthenticated` — missing or unknown API key, a JSON-RPC error with code `-32001`, recorded as `userId: 'anonymous'`; `PermissionDenied` — no unexpired grant covers the tool, returned as an `isError` tool result and recorded with `outcome: 'denied'` |
 | Side effects | Writes one `UsageEvent` per call to `sink`. Never writes to stdout |
 
-Checks run in order: API key, unknown tool, grant. `errorCode` is `unauthenticated`, `unknown_tool`, `tool_error` (an `isError` result, including invalid arguments) or `protocol_error` (the server threw).
+Checks run in order: API key, unknown tool, grant. For an `ok` or `tool_error` result, `scanOutput` scans each `text` content block and `structuredContent` as canonical JSON, and the event records the matched ids as `outputFlags`. Denied, `unknown_tool`, `unauthenticated` and `protocol_error` calls aren't scanned. `errorCode` is `unauthenticated`, `unknown_tool`, `tool_error` (an `isError` result, including invalid arguments) or `protocol_error` (the server threw).
 
 ### Usage log
 JSONL, one `UsageEvent` per line, validated by `UsageEventSchema`. Produced by `withUsage`, read by `runAdapt`.
@@ -317,6 +318,7 @@ fixtures/
   mcp/injectable-tool/      # one tool passes an argument to a shell unvalidated
   mcp/leaked-secret/        # a hard-coded fake key in server.ts
   mcp/long-description/     # get_order description over 2,000 bytes
+  mcp/injected-output/      # ord_1003's customer holds an <IMPORTANT> block that only get_order returns
   config/healthy/           # server.yaml, permissions.yaml, tool-snapshot.yaml: least privilege, nothing expired
   config/expired-grant/     # one alice grant expired before the log window
   config/wildcard-grant/    # support-bot has tools:*
@@ -333,7 +335,7 @@ fixtures/
   logs/confused-agent.jsonl
   logs/chained-calls.jsonl
   logs/unknown-tool.jsonl
-  logs/injected-output.jsonl # not built: see open questions
+  logs/injected-output.jsonl # healthy scenario against mcp/injected-output: get_order outputs flagged tag-block
   logs/usage-spike.jsonl
   llm/<analyser>-valid.json
   llm/<analyser>-malformed.json
@@ -358,7 +360,7 @@ Phase 0 unblocks everything and runs first, as epic `epic/adapt-fixtures`. Withi
 8. Build phase 2 analysers, as epic `epic/adapt-phase-2` — same rule as step 7. Their model steps land in phase 3, with the model. Tickets: [shared grant rules](../../tickets/archive/mcp/ticket-11-shared-grant-rules.md), [session signals](../../tickets/archive/mcp/ticket-12-session-signals.md), [`tool-schema`](../../tickets/archive/mcp/ticket-13-tool-schema-analyser.md), [`overused-tools`](../../tickets/archive/mcp/ticket-14-overused-tools-analyser.md), [`tool-confusion`](../../tickets/archive/mcp/ticket-15-tool-confusion-analyser.md), [`context-footprint`](../../tickets/archive/mcp/ticket-16-context-footprint-analyser.md), [`middleware-audit`](../../tickets/archive/mcp/ticket-17-middleware-audit-analyser.md), [`api-keys`](../../tickets/archive/mcp/ticket-18-api-keys-analyser.md), [`transport-exposure`](../../tickets/archive/mcp/ticket-19-transport-exposure-analyser.md), [`secret-exposure`](../../tickets/archive/mcp/ticket-20-secret-exposure-analyser.md), [acceptance](../../tickets/archive/mcp/ticket-21-phase-2-acceptance.md).
 9. Write demo LLM fixtures and build phase 3 analysers, as epic `epic/adapt-phase-3` — a failed model step is dead-lettered and its rule findings stay, non-security analysers never receive `source`, and `healthy` yields zero findings. Tickets: [model factory](../../tickets/archive/mcp/ticket-22-model-factory.md), [model step](../../tickets/archive/mcp/ticket-23-model-step.md), [dead letter queue](../../tickets/archive/mcp/ticket-24-dead-letter-queue.md), [`tool-naming`](../../tickets/archive/mcp/ticket-25-tool-naming-analyser.md), [`tool-overlap`](../../tickets/archive/mcp/ticket-26-tool-overlap-analyser.md), [`overused-tools` and `tool-confusion` model steps](../../tickets/archive/mcp/ticket-27-overused-tools-and-tool-confusion-model-steps.md), [`chaining-patterns`](../../tickets/archive/mcp/ticket-28-chaining-patterns-analyser.md), [`missing-tools`](../../tickets/archive/mcp/ticket-29-missing-tools-analyser.md), [`prompt-injection`](../../tickets/archive/mcp/ticket-30-prompt-injection-analyser.md), [`usage-anomaly`](../../tickets/archive/mcp/ticket-31-usage-anomaly-analyser.md), [`input-injection`](../../tickets/archive/mcp/ticket-32-input-injection-analyser.md), [acceptance](../../tickets/archive/mcp/ticket-33-phase-3-acceptance.md).
 10. Build `mcp-oauth`, as epic `epic/adapt-phase-4` — `config/oauth-healthy` yields zero findings, and `api-keys` and `mcp-oauth` each run only on their own kind of auth. Tickets: [OAuth server config](../../tickets/archive/mcp/ticket-37-oauth-server-config.md), [`mcp-oauth`](../../tickets/archive/mcp/ticket-38-mcp-oauth-analyser.md), [acceptance](../../tickets/archive/mcp/ticket-39-phase-4-acceptance.md).
-11. Close the phase 2 and 3 gaps that need more on `UsageEvent`, on the same epic — no finding on any existing log fixture changes. Tickets: [tool output injection flags](../../tickets/mcp/ticket-40-tool-output-injection-flags.md), [shared API keys](../../tickets/mcp/ticket-41-shared-api-keys.md).
+11. Close the phase 2 and 3 gaps that need more on `UsageEvent`, on the same epic — no finding on any existing log fixture changes. Tickets: [tool output injection flags](../../tickets/archive/mcp/ticket-40-tool-output-injection-flags.md), [shared API keys](../../tickets/mcp/ticket-41-shared-api-keys.md).
 12. Phase 5, deferred from phase 4 and not ticketed yet. Each needs a decision first. **The MCP area isn't finished until all seven are built or dropped.**
     - Session ID used as authentication (`transport-exposure`): check it through a `server.yaml` field such as `http.sessionAuth`, or through a hosting entry point in source.
     - `tool-shadowing`: needs a list of the other servers a client uses, such as a maintained `neighbours.yaml`, or drop it.
@@ -372,7 +374,3 @@ Phase 0 unblocks everything and runs first, as epic `epic/adapt-fixtures`. Withi
       - Output: proposals only, never applied. New patterns or tighter thresholds in `config/adapt.yaml` open as a PR. New rules or analysers become tickets.
       - Guardrails: fetched content is untrusted input, so the model output is validated with zod. A proposal may only make a security analyser stricter, by the strictness table in `src/mcp/adapt-settings.ts`. Each proposal brings a fixture of the new attack and a test that it's flagged while `healthy` stays clean. A human merges every PR. Fetching stays in a collector at the edge, tested against recorded fixture pages. Check whether the `API` area's spec source collectors can be reused.
       - Order: provenance first, then a deterministic watch for new MCP spec versions, then the model step that drafts proposals.
-
-## Open questions
-
-- `prompt-injection` should check tool outputs, but `UsageEvent` stores only `outputBytes`, so `logs/injected-output.jsonl` can't show one. Store a truncated, redacted output excerpt? — decided: `withUsage` records matched rule ids only, [ticket 40](../../tickets/mcp/ticket-40-tool-output-injection-flags.md), which removes this question.

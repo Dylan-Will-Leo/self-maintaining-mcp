@@ -32,15 +32,15 @@ Injection through tool output is the common case in practice: descriptions are w
 
 ## Definition of done
 
-- [ ] Tests written first (TDD) and passing for new or changed behavior
-- [ ] `scanForInjection` covers each rule id, and clean text gives `[]` (`it.each`)
-- [ ] `withUsage` records `outputFlags` for a matching `ok` and `tool_error` output, and leaves it out for a clean output and for denied calls
-- [ ] No usage event or finding contains output text: evidence holds rule ids and counts only
-- [ ] `healthy` + `config/healthy` + `logs/injected-output` gives one `prompt-injection` rules finding on `get_order`, `critical`
-- [ ] `poisoned-description` + `injected-output` logs gives one merged finding on `get_order` with `tools` and `logs` evidence
-- [ ] Every existing log fixture is unchanged after regeneration, and `logs/healthy` gives no `prompt-injection` finding
-- [ ] Typecheck, lint and tests pass
-- [ ] `plans/MCP/OVERVIEW.md`: `UsageEvent` type, `withUsage` contract, `prompt-injection` row and the fixtures list updated, and the open question removed
+- [x] Tests written first (TDD) and passing for new or changed behavior
+- [x] `scanForInjection` covers each rule id, and clean text gives `[]` (`it.each`)
+- [x] `withUsage` records `outputFlags` for a matching `ok` and `tool_error` output, and leaves it out for a clean output and for denied calls
+- [x] No usage event or finding contains output text: evidence holds rule ids and counts only
+- [x] `healthy` + `config/healthy` + `logs/injected-output` gives one `prompt-injection` rules finding on `get_order`, `critical`
+- [x] `poisoned-description` + `injected-output` logs gives one merged finding on `get_order` with `tools` and `logs` evidence
+- [x] Every existing log fixture is unchanged after regeneration, and `logs/healthy` gives no `prompt-injection` finding
+- [x] Typecheck, lint and tests pass
+- [x] `plans/MCP/OVERVIEW.md`: `UsageEvent` type, `withUsage` contract, `prompt-injection` row and the fixtures list updated, and the open question removed
 
 ## Out of scope
 

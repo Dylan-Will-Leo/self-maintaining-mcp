@@ -149,6 +149,20 @@ describe('problem logs', () => {
     expect(spike).toBeGreaterThanOrEqual(50 * usual);
   });
 
+  it('injectedOutput_flags_areTagBlockOnGetOrderOnly', () => {
+    const flagged = log('injected-output').filter((e) => e.outputFlags !== undefined);
+
+    expect(flagged.length).toBeGreaterThan(1);
+    expect(new Set(flagged.map((e) => `${e.tool} ${e.outputFlags?.join(',') ?? ''}`))).toEqual(new Set(['get_order tag-block']));
+  });
+
+  it('injectedOutput_withoutFlags_matchesHealthy', () => {
+    const withoutOutput = (events: readonly UsageEvent[]) =>
+      events.map(({ ts, userId, sessionId, tool, argsHash, durationMs, outcome }) => ({ ts, userId, sessionId, tool, argsHash, durationMs, outcome }));
+
+    expect(withoutOutput(log('injected-output'))).toEqual(withoutOutput(log('healthy')));
+  });
+
   it.each(['unused-tool', 'overused-tool', 'slow-tool', 'chained-calls', 'unknown-tool', 'usage-spike'] as const)(
     '%s_outsideItsProblem_hasNoDeniedOrToolErrors',
     (name) => {

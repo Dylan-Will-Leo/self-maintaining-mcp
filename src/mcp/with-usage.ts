@@ -31,11 +31,12 @@ export type UsageDeps = {
   readonly authenticate: (apiKey: string) => Promise<string | undefined>;
   readonly sink: UsageSink;
   readonly clock: Clock;
+  readonly scanOutput: (text: string) => string[];
 };
 
 type Extra = RequestHandlerExtra<ServerRequest, ServerNotification>;
 type RequestHandler = (request: unknown, extra: Extra) => Promise<unknown>;
-type Recorded = Pick<UsageEvent, 'userId' | 'outcome' | 'errorCode' | 'outputBytes'>;
+type Recorded = Pick<UsageEvent, 'userId' | 'outcome' | 'errorCode' | 'outputBytes' | 'outputFlags'>;
 
 export function withUsage(server: McpServer, deps: UsageDeps): McpServer {
   const handlers = requestHandlers(server);
@@ -63,7 +64,7 @@ export function withUsage(server: McpServer, deps: UsageDeps): McpServer {
 
     const started = deps.clock();
     const { name: tool, arguments: args = {} } = parsed.data.params;
-    const record = ({ errorCode, ...rest }: Recorded) =>
+    const record = ({ errorCode, outputFlags, ...rest }: Recorded) =>
       deps.sink.write({
         ts: started.toISOString(),
         sessionId: extra.sessionId ?? `connection-${connections}`,
@@ -72,6 +73,7 @@ export function withUsage(server: McpServer, deps: UsageDeps): McpServer {
         durationMs: deps.clock().getTime() - started.getTime(),
         ...rest,
         ...(errorCode === undefined ? {} : { errorCode }),
+        ...(outputFlags === undefined || outputFlags.length === 0 ? {} : { outputFlags }),
       });
 
     const apiKey = extra.authInfo?.token;
@@ -100,11 +102,8 @@ export function withUsage(server: McpServer, deps: UsageDeps): McpServer {
       await record({ userId, outcome: 'error', errorCode: 'protocol_error', outputBytes: 0 });
       throw error;
     }
-    await record(
-      result.isError === true
-        ? { userId, outcome: 'error', errorCode: 'tool_error', outputBytes: outputBytes(result) }
-        : { userId, outcome: 'ok', outputBytes: outputBytes(result) },
-    );
+    const output = { outputBytes: outputBytes(result), outputFlags: outputFlags(result, deps.scanOutput) };
+    await record(result.isError === true ? { userId, outcome: 'error', errorCode: 'tool_error', ...output } : { userId, outcome: 'ok', ...output });
     return result;
   });
 
@@ -136,3 +135,11 @@ const permissionDenied = (userId: string, tool: string): CallToolResult => ({
 });
 
 const outputBytes = (result: CallToolResult) => Buffer.byteLength(JSON.stringify(result.content), 'utf8');
+
+function outputFlags(result: CallToolResult, scan: UsageDeps['scanOutput']): string[] {
+  const texts = [
+    ...result.content.flatMap((block) => (block.type === 'text' ? [block.text] : [])),
+    ...(result.structuredContent === undefined ? [] : [canonicalJson(result.structuredContent)]),
+  ];
+  return [...new Set(texts.flatMap((text) => scan(text)))].sort();
+}
