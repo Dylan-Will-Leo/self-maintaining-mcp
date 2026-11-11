@@ -1,6 +1,6 @@
 # Server memory
 
-Branch: `feature/code-factory--server-memory`, from `epic/code-factory`. Ticket 15 of 17. Depends on [memory store](../archive/code-factory/ticket-05-memory-store.md).
+Branch: `feature/code-factory-phase-1--server-memory`, from `epic/code-factory-phase-1`. Ticket 15 of 17. Depends on [memory store](ticket-05-memory-store.md).
 
 ## What is the problem we are trying to solve?
 
@@ -27,10 +27,10 @@ A memory folder per MCP server, with an index that says which agents need each e
 
 ## Definition of done
 
-- [ ] Tests written first (TDD) and passing
-- [ ] `load('tool-design', 'orders')` returns only the `tool-design` entry, and `load('reviewer', 'orders')` only the reviewer one
-- [ ] A server with no folder returns `server: []`
-- [ ] An index line pointing at a missing file, or with mismatched `agents`, throws `InvalidMemoryFile` (`it.each`)
-- [ ] Traces record the server memory version an agent loaded
-- [ ] Typecheck, lint and tests pass
-- [ ] Server memory in `plans/CODE-FACTORY/OVERVIEW.md` and the glossary entry in `plans/OVERVIEW.md` match what was built
+- [x] Tests written first (TDD) and passing
+- [x] `load('tool-design', 'orders')` returns only the `tool-design` entry, and `load('reviewer', 'orders')` only the reviewer one
+- [x] A server with no folder returns `server: []`
+- [x] An index line pointing at a missing file, or with mismatched `agents`, throws `InvalidMemoryFile` (`it.each`)
+- [x] Traces record the server memory version an agent loaded: `AgentMemory.versions.server`, the `INDEX.md` version, which [traces](../../code-factory/ticket-14-traces-and-pr-outcomes.md) copy into `Trace.versions.server`
+- [x] Typecheck, lint and tests pass
+- [x] Server memory in `plans/CODE-FACTORY/OVERVIEW.md` and the glossary entry in `plans/OVERVIEW.md` match what was built

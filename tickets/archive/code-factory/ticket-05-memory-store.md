@@ -24,7 +24,7 @@ Add the `memory/` folder with the first agents' skills, and a store that loads o
 - `SKILL.md` holds the agent's role, rules, the tools it may use and its budget. The reviewer's skill says to check the target repo's `CLAUDE.md` or `AGENTS.md` and lint config, not our `.claude/skills/review`.
 - `src/code-factory/memory-store.ts` exports `createFileMemoryStore(root)`, implementing `MemoryStore`:
   - `load(agent, server, analyser?)` returns the agent's `SKILL.md`, the analyser skill if there is one, the lessons and their versions.
-  - It returns `server: []` until [server memory](../../code-factory/ticket-15-server-memory.md).
+  - It returns `server: []` until [server memory](ticket-15-server-memory.md).
   - It throws `InvalidMemoryFile` naming the file and the zod path.
 - Reading only: nothing in the code factory writes `memory/` except the learning loop's PR.
 
