@@ -25,6 +25,7 @@ import { createGitClient } from './git-client.js';
 import { InvalidReport } from './intake.js';
 import { createFileMemoryStore, type MemoryAgent, type MemoryStore } from './memory-store.js';
 import { readRepoConfig } from './repo-config.js';
+import { createMemoryTraceSink, type MemoryTraceSink, TraceSchema } from './trace.js';
 import type { ToolLister } from './rerun.js';
 import { type CodeFactoryRun, type RunCodeFactoryDeps, runCodeFactory } from './run-code-factory.js';
 import { DirtyWorkingTree } from './workspace.js';
@@ -116,6 +117,7 @@ const depsWith = (model: BaseChatModel, github: FakeGitHub, overrides: Partial<R
   adapt: { settings, model: unusedModel(), events },
   clock,
   deadLetters: createMemoryDeadLetterSink(),
+  traces: createMemoryTraceSink(),
   ...overrides,
 });
 
@@ -179,13 +181,15 @@ describe('runCodeFactory', () => {
   describe('looseSchemaReport', () => {
     let repo: Repo;
     let github: FakeGitHub;
+    let traces: MemoryTraceSink;
     let result: CodeFactoryRun;
     let checkout: string;
 
     beforeAll(async () => {
       repo = await aRepoWithRemote('loose-schema');
       github = createFakeGitHub();
-      result = await runCodeFactory({ reports: [looseSchema], repo: repo.path, githubRepo: GITHUB_REPO }, depsWith(await agentModel(), github));
+      traces = createMemoryTraceSink();
+      result = await runCodeFactory({ reports: [looseSchema], repo: repo.path, githubRepo: GITHUB_REPO }, depsWith(await agentModel(), github, { traces }));
       checkout = await mkdtemp(join(tmpdir(), 'checkout-'));
       await rm(checkout, { recursive: true });
       await git(repo.path, 'worktree', 'add', '--quiet', checkout, BRANCH);
@@ -250,6 +254,42 @@ describe('runCodeFactory', () => {
       expect(fixed).toContain(TOOL_SCHEMA_FINDING);
       expect(fixed).not.toContain(RUG_PULL_FINDING);
       expect(leftForPerson).toContain(RUG_PULL_FINDING);
+    });
+
+    it('runCodeFactory_looseSchemaReport_writesOneValidTracePerStepWithTheMemoryVersionsItLoaded', async () => {
+      const versionsOf = async (agent: MemoryAgent, analyser?: 'tool-schema') => (await memory.load(agent, 'orders', analyser)).versions;
+      const [tester, specialist, reviewer] = await Promise.all([versionsOf('tester', 'tool-schema'), versionsOf('tool-design', 'tool-schema'), versionsOf('reviewer', 'tool-schema')]);
+      const memoryVersions = ({ skill, lessons, analyserSkill }: typeof tester, prompt: number) => ({
+        skill,
+        lessons,
+        ...(analyserSkill === undefined ? {} : { analyserSkills: { 'tool-schema': analyserSkill } }),
+        prompt,
+      });
+      const workItem = result.workItems[0]?.id;
+      const commit = await git(repo.remote, 'rev-parse', BRANCH);
+
+      expect(traces.traces.map((trace) => TraceSchema.parse(trace))).toEqual(traces.traces);
+      expect(traces.traces.map(({ run: runId, workItem: id, agent, step, versions, result: stepResult, commit: sha }) => ({ runId, id, agent, step, versions, stepResult, sha }))).toEqual([
+        { runId: result.id, id: undefined, agent: 'orchestrator', step: 'intake', versions: {}, stepResult: 'passed', sha: undefined },
+        { runId: result.id, id: workItem, agent: 'tester', step: 'write', versions: memoryVersions(tester, 2), stepResult: 'passed', sha: undefined },
+        { runId: result.id, id: workItem, agent: 'tool-design', step: 'change', versions: memoryVersions(specialist, 2), stepResult: 'passed', sha: undefined },
+        { runId: result.id, id: workItem, agent: 'tester', step: 'verify', versions: {}, stepResult: 'passed', sha: undefined },
+        { runId: result.id, id: workItem, agent: 'reviewer', step: 'review', versions: memoryVersions(reviewer, 2), stepResult: 'approved', sha: undefined },
+        { runId: result.id, id: workItem, agent: 'orchestrator', step: 'commit', versions: {}, stepResult: 'passed', sha: commit },
+        { runId: result.id, id: undefined, agent: 'orchestrator', step: 'pull-request', versions: {}, stepResult: 'passed', sha: undefined },
+      ]);
+    });
+
+    it('runCodeFactory_looseSchemaReport_tracesToolCallsAndDiffSummariesButNoFileContentsOrRawArguments', async () => {
+      const server = await git(repo.path, 'show', `${BRANCH}:src/server.ts`);
+      const patch = isRecord(changePatch) && typeof changePatch.patch === 'string' ? changePatch.patch : expect.fail('tool-design-change has no patch');
+      const written = JSON.stringify(traces.traces);
+      const change = traces.traces.find((trace) => trace.step === 'change');
+      const longLines = [...server.split('\n'), ...patch.split('\n')].map((line) => line.trim()).filter((line) => line.length > 20);
+
+      expect(change?.toolCalls).toEqual(expect.arrayContaining([{ tool: 'apply_patch', argsHash: expect.stringMatching(/^[0-9a-f]{64}$/), ok: true }]));
+      expect(change?.diffSummary).toMatch(/^src\/server\.ts \+\d+ -\d+$/);
+      expect(longLines.filter((line) => written.includes(JSON.stringify(line).slice(1, -1)))).toEqual([]);
     });
 
     it('runCodeFactory_looseSchemaReport_leavesRepoOnMainAndClean', async () => {

@@ -18,7 +18,7 @@ A small GitHub client that can only open a draft PR and read a PR's outcome.
 
 - `src/code-factory/github-client.ts` exports `createGitHubClient({ token, fetch })`, implementing `GitHubClient`:
   - `openPullRequest` calls `POST /repos/{owner}/{repo}/pulls` with `draft: true`, so a person marks it ready.
-  - `getPullRequest` returns its state, merged flag and review comments, for [traces](../../code-factory/ticket-14-traces-and-pr-outcomes.md).
+  - `getPullRequest` returns its state, merged flag and review comments, for [traces](ticket-14-traces-and-pr-outcomes.md).
   - **There is no merge, approve or delete method.**
 - Requests have a 10-second timeout and retry with backoff on 5xx and on `429` and secondary rate limits, honouring `retry-after`.
 - `AgentConfig` gains `githubToken`, read from `GITHUB_TOKEN` at the entry point, and never logged or traced.

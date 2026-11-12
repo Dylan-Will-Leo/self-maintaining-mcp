@@ -15,7 +15,9 @@ export type PullRequestRequest = {
   readonly body: string;
 };
 
-export type PullRequestStatus = { readonly state: 'open' | 'merged' | 'closed'; readonly comments: readonly string[] };
+export type ReviewComment = { readonly body: string; readonly commitId: string; readonly path: string };
+
+export type PullRequestStatus = { readonly state: 'open' | 'merged' | 'closed'; readonly comments: readonly ReviewComment[] };
 
 // No merge, approve or delete: a person does those.
 export type GitHubClient = {
@@ -66,15 +68,20 @@ export class GitHubRequestFailed extends Error {
 
 const CreatedSchema = z.object({ html_url: z.string() });
 const PullSchema = z.object({ state: z.enum(['open', 'closed']), merged: z.boolean() });
-const CommentsSchema = z.array(z.object({ body: z.string() }));
+const CommentsSchema = z.array(z.object({ body: z.string(), commit_id: z.string(), path: z.string() }));
 const ErrorBodySchema = z.object({ message: z.string() });
 
 export function createGitHubClient({ token, fetch, sleep }: GitHubClientDeps): GitHubClient {
   const scrub = (text: string) => text.replaceAll(token, '[redacted]');
 
   async function send<T>(path: string, schema: z.ZodType<T>, init: { method: string; body?: unknown } = { method: 'GET' }): Promise<T> {
+    return (await sendTo(`${API}${path}`, schema, init)).data;
+  }
+
+  // Returns the parsed body and the link header's rel="next" URL, if any.
+  async function sendTo<T>(url: string, schema: z.ZodType<T>, init: { method: string; body?: unknown } = { method: 'GET' }): Promise<{ data: T; next: string | undefined }> {
     for (let attempt = 1; ; attempt++) {
-      const response = await fetch(`${API}${path}`, {
+      const response = await fetch(url, {
         method: init.method,
         headers: {
           accept: 'application/vnd.github+json',
@@ -87,11 +94,11 @@ export function createGitHubClient({ token, fetch, sleep }: GitHubClientDeps): G
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       });
       const text = await response.text();
-      if (response.ok) return parse(schema, response.status, text);
+      if (response.ok) return { data: parse(schema, response.status, text), next: nextPage(response) };
 
       const limited = isRateLimited(response);
       const wait = limited || response.status >= 500 ? waitBeforeRetry(response, attempt) : undefined;
-      if (wait === undefined || attempt === MAX_ATTEMPTS) throw failure(response.status, limited, path, text);
+      if (wait === undefined || attempt === MAX_ATTEMPTS) throw failure(response.status, limited, url.slice(API.length), text);
       await sleep(wait);
     }
   }
@@ -122,11 +129,20 @@ export function createGitHubClient({ token, fetch, sleep }: GitHubClientDeps): G
       const [, repo, number] = PULL_REQUEST_URL.exec(url) ?? [];
       if (repo === undefined || number === undefined) throw new GitHubNotFound(`pull request at ${url}`);
       const pull = await send(`/repos/${repo}/pulls/${number}`, PullSchema);
-      const comments = await send(`/repos/${repo}/pulls/${number}/comments?per_page=100`, CommentsSchema);
-      return { state: pull.merged ? 'merged' : pull.state, comments: comments.map((comment) => comment.body) };
+      const comments: ReviewComment[] = [];
+      for (let page: string | undefined = `${API}/repos/${repo}/pulls/${number}/comments?per_page=100`; page !== undefined; ) {
+        // The token goes with every request, so a next page must stay on the GitHub API.
+        if (!page.startsWith(`${API}/`)) throw new GitHubRequestFailed(200, 'the next page of review comments is not on api.github.com');
+        const { data, next }: { data: z.infer<typeof CommentsSchema>; next: string | undefined } = await sendTo(page, CommentsSchema);
+        comments.push(...data.map(({ body, commit_id, path }) => ({ body, commitId: commit_id, path })));
+        page = next;
+      }
+      return { state: pull.merged ? 'merged' : pull.state, comments };
     },
   };
 }
+
+const nextPage = ({ headers }: Response): string | undefined => /<([^>]+)>;\s*rel="next"/.exec(headers.get('link') ?? '')?.[1];
 
 // GitHub sends secondary rate limits as 403 with retry-after, and an exhausted primary limit as 403 with no requests left.
 const isRateLimited = ({ status, headers }: Response): boolean =>

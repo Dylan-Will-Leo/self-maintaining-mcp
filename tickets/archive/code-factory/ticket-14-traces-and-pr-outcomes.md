@@ -1,6 +1,6 @@
 # Traces and PR outcomes
 
-Branch: `feature/code-factory--traces-and-pr-outcomes`, from `epic/code-factory`. Ticket 14 of 17. Depends on [review loop and budget](../archive/code-factory/ticket-07-review-loop-and-budget.md) and [GitHub client](../archive/code-factory/ticket-08-github-client.md).
+Branch: `feature/code-factory--traces-and-pr-outcomes`, from `epic/code-factory`. Ticket 14 of 17. Depends on [review loop and budget](ticket-07-review-loop-and-budget.md) and [GitHub client](ticket-08-github-client.md).
 
 ## What is the problem we are trying to solve?
 
@@ -33,11 +33,11 @@ Record one trace for every agent step, and add the PR's outcome and review comme
 
 ## Definition of done
 
-- [ ] Tests written first (TDD) and passing
-- [ ] A `loose-schema` run writes one valid trace per agent step, each with the memory versions it loaded
-- [ ] No trace holds file contents, raw tool arguments or a fake secret from `mcp/leaked-secret`
-- [ ] A merged fake PR adds one outcome trace per commit, and an open PR adds none
-- [ ] `getPullRequest` returns the review comments from every page, against an injected fake `fetch` (`it.each` over one page and three pages)
-- [ ] Each review comment carries its `commitId` and `path`, and an outcome trace holds only the comments on its own commit
-- [ ] Typecheck, lint and tests pass
-- [ ] The `Trace` type and trace log contract in `plans/CODE-FACTORY/OVERVIEW.md` match what was built
+- [x] Tests written first (TDD) and passing
+- [x] A `loose-schema` run writes one valid trace per agent step, each with the memory versions it loaded
+- [x] No trace holds file contents, raw tool arguments or a fake secret from `mcp/leaked-secret`
+- [x] A merged fake PR adds one outcome trace per commit, and an open PR adds none
+- [x] `getPullRequest` returns the review comments from every page, against an injected fake `fetch` (`it.each` over one page and three pages)
+- [x] Each review comment carries its `commitId` and `path`, and an outcome trace holds only the comments on its own commit
+- [x] Typecheck, lint and tests pass
+- [x] The `Trace` type and trace log contract in `plans/CODE-FACTORY/OVERVIEW.md` match what was built
