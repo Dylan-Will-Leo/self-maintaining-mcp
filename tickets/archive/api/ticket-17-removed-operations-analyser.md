@@ -27,8 +27,8 @@ Report each operation in the spec snapshot that the new spec doesn't have, namin
 
 ## Definition of done
 
-- [ ] Tests written first (TDD) and passing
-- [ ] `v2-removed-endpoint` gives one `critical` finding on `deleteOrder` naming `delete_order`
-- [ ] `api/v1` against itself, and `v2-renamed-operation`, give no finding
-- [ ] `v2-removed-endpoint` with `delete_order` unbound gives `medium`
-- [ ] Typecheck, lint and tests pass
+- [x] Tests written first (TDD) and passing
+- [x] `v2-removed-endpoint` gives one `critical` finding on `deleteOrder` naming `delete_order`
+- [x] `api/v1` against itself, and `v2-renamed-operation`, give no finding
+- [x] `v2-removed-endpoint` with `delete_order` unbound gives `medium`
+- [x] Typecheck, lint and tests pass
