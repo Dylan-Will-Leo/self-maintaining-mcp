@@ -13,7 +13,7 @@ import {
 import { canonicalJson } from './canonical-json.js';
 import type { Clock } from './clock.js';
 import { grantCovers, isGrantExpired, type PermissionFile } from './permission-file.js';
-import type { UsageEvent } from './usage-event.js';
+import { CLIENT_NAME_MAX_CHARS, type UsageEvent } from './usage-event.js';
 import type { UsageSink } from './usage-sink.js';
 
 const ANONYMOUS = 'anonymous';
@@ -85,7 +85,7 @@ export function withUsage(server: McpServer, deps: UsageDeps): McpServer {
       throw new Unauthenticated();
     }
     const clientName = server.server.getClientVersion()?.name;
-    const who = { userId, keyId: keyIdOf(apiKey), ...(clientName === undefined || clientName === '' ? {} : { clientName }) };
+    const who = { userId, keyId: keyIdOf(apiKey), ...(clientName === undefined || clientName === '' ? {} : { clientName: cut(clientName) }) };
 
     if (!(await knownTools(extra)).has(tool)) {
       const result = CallToolResultSchema.parse(await callTool(request, extra));
@@ -140,6 +140,9 @@ const permissionDenied = (userId: string, tool: string): CallToolResult => ({
 
 // A short hash that tells keys apart in the log without the key being recoverable from it.
 const keyIdOf = (apiKey: string) => createHash('sha256').update(apiKey).digest('hex').slice(0, KEY_ID_CHARS);
+
+// The caller chooses its name, so it's cut to fit the log. Cut, not dropped, so a long name still counts as a client.
+const cut = (clientName: string) => Array.from(clientName).slice(0, CLIENT_NAME_MAX_CHARS).join('');
 
 const outputBytes = (result: CallToolResult) => Buffer.byteLength(JSON.stringify(result.content), 'utf8');
 

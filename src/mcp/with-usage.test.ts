@@ -114,6 +114,19 @@ describe('withUsage', () => {
     if (clientName === '') expect(events[0]).not.toHaveProperty('clientName');
   });
 
+  it.each([
+    ['long', 'x'.repeat(5000), 'x'.repeat(200)],
+    ['short', 'support-desk', 'support-desk'],
+    ['emojiAtCut', `${'x'.repeat(199)}\u{1F600}y`, `${'x'.repeat(199)}\u{1F600}`],
+  ])('callTool_%sClientName_recordsAtMost200Characters', async (_, clientName, recorded) => {
+    const { client, events } = await healthyWithUsage({ ...SUPPORT_BOT, clientName });
+
+    await client.callTool({ name: 'get_order', arguments: { orderId: 'ord_1001' } });
+
+    expect(events.map((e) => e.clientName)).toEqual([recorded]);
+    expect(UsageEventSchema.parse(events[0])).toEqual(events[0]);
+  });
+
   it('callTool_toolReturnsIsError_recordsToolError', async () => {
     const { client, events } = await healthyWithUsage(ALICE);
 

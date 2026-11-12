@@ -6,10 +6,8 @@ import { canonicalJson } from '../canonical-json.js';
 import type { Evidence, RuleFinding } from '../finding.js';
 import { findingId } from '../finding-id.js';
 import { PROMPT_INJECTION_PROMPT } from '../prompts/prompt-injection.js';
+import { safeSpanOf, showHidden } from '../quoted-span.js';
 import type { UsageEvent } from '../usage-event.js';
-
-// Characters shown as U+XXXX wherever a description is quoted. The rule that flags them is in config/adapt.yaml.
-const HIDDEN = /[\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF\u{E0000}-\u{E007F}]/gu;
 
 type Text = { readonly tool: string; readonly ref: string; readonly text: string };
 
@@ -117,13 +115,4 @@ function outputEvidence(events: readonly UsageEvent[]): Map<string, Evidence[]> 
         }),
     ]),
   );
-}
-
-const showHidden = (text: string): string =>
-  text.replace(HIDDEN, (char) => `U+${(char.codePointAt(0) ?? 0).toString(16).toUpperCase().padStart(4, '0')}`);
-
-// The report is read by PIPELINE's model, so evidence quotes a short span with hidden characters made visible, never a working injection.
-function safeSpanOf(text: string, maxChars: number): string {
-  const chars = Array.from(text);
-  return showHidden(chars.length > maxChars ? `${chars.slice(0, maxChars).join('')}…` : text);
 }
