@@ -1,8 +1,8 @@
 import type { Tool } from '@modelcontextprotocol/sdk/types.js';
+import { type Evidence, findingId } from '../../shared/index.js';
 import type { AnalyserSettings } from '../adapt-settings.js';
 import type { Analyser } from '../analyser.js';
-import type { Evidence, RuleFinding } from '../finding.js';
-import { findingId } from '../finding-id.js';
+import type { RuleFinding } from '../finding.js';
 import { grantCovers, toolScope, WILDCARD_SCOPE } from '../permission-file.js';
 import { listPhrase } from './list-phrase.js';
 

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { TimestampSchema } from './timestamp.js';
+import { TimestampSchema } from '../shared/index.js';
 
 const GrantSchema = z
   .strictObject({

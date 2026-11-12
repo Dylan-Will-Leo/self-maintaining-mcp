@@ -1,8 +1,7 @@
+import { type Evidence, findingId, keyShapeOf, redact, secretNamePattern } from '../../shared/index.js';
 import type { AnalyserSettings } from '../adapt-settings.js';
 import type { Analyser } from '../analyser.js';
-import type { Evidence, RuleFinding } from '../finding.js';
-import { findingId } from '../finding-id.js';
-import { keyShapeOf, redact, secretNamePattern } from '../redact.js';
+import type { RuleFinding } from '../finding.js';
 import type { SourceFile } from '../source-file.js';
 
 const QUOTED_LITERAL = /(['"`])([^'"`]+)\1/g;

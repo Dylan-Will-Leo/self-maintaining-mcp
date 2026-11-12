@@ -1,6 +1,6 @@
 # `access-control` specialist
 
-Branch: `feature/code-factory--access-control-specialist`, from `epic/code-factory`. Ticket 10 of 17. Depends on [review loop and budget](ticket-07-review-loop-and-budget.md).
+Branch: `feature/code-factory--access-control-specialist`, from `epic/code-factory`. Ticket 10 of 17. Depends on [review loop and budget](../archive/code-factory/ticket-07-review-loop-and-budget.md).
 
 ## What is the problem we are trying to solve?
 

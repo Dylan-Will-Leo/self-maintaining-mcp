@@ -274,7 +274,7 @@ describe('runAdapt end to end', () => {
     const { report, deadLetters } = await run(row.fixture, { ...validFor(name), [name]: 'malformed' });
 
     expect(triples(report)).toEqual(triples(valid.report).filter(([analyser, method]) => !(analyser === name && method === 'model')));
-    expect(deadLetters.map((d) => d.analyser)).toEqual([name]);
+    expect(deadLetters.map((d) => (d.method === 'work-item' ? d.workItem : d.analyser))).toEqual([name]);
     expect(report.deadLetters).toEqual([{ analyser: name, method: 'model', id: deadLetters[0]?.id, reason: deadLetters[0]?.reason }]);
   });
 

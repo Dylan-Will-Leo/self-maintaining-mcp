@@ -1,7 +1,7 @@
+import { type Evidence, findingId } from '../../shared/index.js';
 import type { AdaptSettings, AnalyserSettings } from '../adapt-settings.js';
 import type { Analyser } from '../analyser.js';
-import type { Evidence, RuleFinding } from '../finding.js';
-import { findingId } from '../finding-id.js';
+import type { RuleFinding } from '../finding.js';
 import { safeSpanOf } from '../quoted-span.js';
 import type { UsageEvent } from '../usage-event.js';
 

@@ -1,6 +1,6 @@
 # `api-compatibility` specialist
 
-Branch: `feature/code-factory--api-compatibility-specialist`, from `epic/code-factory`. Ticket 12 of 17. Depends on [review loop and budget](ticket-07-review-loop-and-budget.md), and on `API` steps 1 to 5: `runSpecAgent`, the spec report and the `api/` fixtures.
+Branch: `feature/code-factory--api-compatibility-specialist`, from `epic/code-factory`. Ticket 12 of 17. Depends on [review loop and budget](../archive/code-factory/ticket-07-review-loop-and-budget.md), and on `API` steps 1 to 5: `runSpecAgent`, the spec report and the `api/` fixtures.
 
 ## What is the problem we are trying to solve?
 

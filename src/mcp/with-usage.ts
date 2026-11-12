@@ -10,8 +10,7 @@ import {
   type ServerNotification,
   type ServerRequest,
 } from '@modelcontextprotocol/sdk/types.js';
-import { canonicalJson } from './canonical-json.js';
-import type { Clock } from './clock.js';
+import { canonicalJson, type Clock } from '../shared/index.js';
 import { grantCovers, isGrantExpired, type PermissionFile } from './permission-file.js';
 import { CLIENT_NAME_MAX_CHARS, type UsageEvent } from './usage-event.js';
 import type { UsageSink } from './usage-sink.js';

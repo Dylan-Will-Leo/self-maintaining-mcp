@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { TimestampSchema } from './timestamp.js';
+import { TimestampSchema } from '../shared/index.js';
 
 export const CLIENT_NAME_MAX_CHARS = 200;
 

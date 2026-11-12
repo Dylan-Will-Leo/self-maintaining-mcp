@@ -1,0 +1,72 @@
+import { ChatOpenAI } from '@langchain/openai';
+import { describe, expect, it } from 'vitest';
+import { type AgentConfig, createModel, InvalidAgentConfig, type ModelRole } from './index.js';
+
+const anAgentConfig = (): AgentConfig => ({
+  openRouterApiKey: 'sk-or-fake-0000',
+  models: { analyser: 'vendor/fake-model' },
+  prices: {},
+});
+
+const agentConfigWithEveryRole = (): AgentConfig => ({
+  openRouterApiKey: 'sk-or-fake-0000',
+  models: {
+    analyser: 'vendor/fake-analyser',
+    coder: 'vendor/fake-coder',
+    tester: 'vendor/fake-tester',
+    reviewer: 'vendor/fake-reviewer',
+  },
+  prices: {},
+});
+
+const settingsOf = (model: unknown) => {
+  if (!(model instanceof ChatOpenAI)) {
+    expect.fail('createModel did not return a ChatOpenAI');
+  }
+  expect(model.caller).toMatchObject({ maxRetries: 2 });
+  return {
+    model: model.model,
+    apiKey: model.apiKey,
+    baseURL: model.clientConfig.baseURL,
+    timeout: model.timeout,
+    maxTokens: model.maxTokens,
+    temperature: model.temperature,
+  };
+};
+
+describe('createModel', () => {
+  it('createModel_analyserRole_buildsOpenRouterModelFromConfig', () => {
+    expect(settingsOf(createModel(anAgentConfig(), 'analyser'))).toEqual({
+      model: 'vendor/fake-model',
+      apiKey: 'sk-or-fake-0000',
+      baseURL: 'https://openrouter.ai/api/v1',
+      timeout: 30_000,
+      maxTokens: 1_000,
+      temperature: 0,
+    });
+  });
+
+  it.each<[ModelRole, number]>([
+    ['analyser', 1_000],
+    ['coder', 16_000],
+    ['tester', 8_000],
+    ['reviewer', 8_000],
+  ])('createModel_%sRole_usesRoleModelAndMaxTokens', (role, maxTokens) => {
+    expect(settingsOf(createModel(agentConfigWithEveryRole(), role))).toMatchObject({ model: `vendor/fake-${role}`, maxTokens });
+  });
+
+  it('createModel_settingsGiven_overridesRoleDefaults', () => {
+    const settings = { timeoutMs: 5_000, maxRetries: 2, maxTokens: 500, temperature: 0.5 };
+
+    expect(settingsOf(createModel(anAgentConfig(), 'analyser', settings))).toMatchObject({ timeout: 5_000, maxTokens: 500, temperature: 0.5 });
+  });
+
+  it.each<[ModelRole, string]>([
+    ['coder', 'ADAPT_MODEL_CODER'],
+    ['tester', 'ADAPT_MODEL_TESTER'],
+    ['reviewer', 'ADAPT_MODEL_REVIEWER'],
+  ])('createModel_%sModelNotSet_throwsInvalidAgentConfig', (role, variable) => {
+    expect(() => createModel(anAgentConfig(), role)).toThrow(InvalidAgentConfig);
+    expect(() => createModel(anAgentConfig(), role)).toThrow(variable);
+  });
+});

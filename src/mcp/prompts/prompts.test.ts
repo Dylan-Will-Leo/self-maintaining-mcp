@@ -11,7 +11,8 @@ import { createToolNamingAnalyser } from '../analysers/tool-naming.js';
 import { createToolOverlapAnalyser } from '../analysers/tool-overlap.js';
 import { createUsageAnomalyAnalyser } from '../analysers/usage-anomaly.js';
 import { computeSignals } from '../signals.js';
-import { DATA_RULES, OUTPUT_RULES, RULE_FINDINGS_KEY } from './shared.js';
+import { DATA_RULES } from '../../shared/index.js';
+import { OUTPUT_RULES, RULE_FINDINGS_KEY } from './shared.js';
 
 const settings = await loadAdaptSettingsFixture();
 

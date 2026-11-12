@@ -1,0 +1,6 @@
+{
+  "verdict": "approve",
+  "comments": [
+    "Types status with the ORDER_STATUSES enum the handler already checks, and marks list_orders read-only. The handler changes no state."
+  ]
+}
