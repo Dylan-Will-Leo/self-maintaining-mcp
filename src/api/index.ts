@@ -43,3 +43,5 @@ export type { SpecContext } from './spec-context.js';
 export { type SpecReport, SpecReportSchema } from './spec-report.js';
 export { renderSpecReport } from './render-spec-report.js';
 export { createRemovedOperationsAnalyser } from './analysers/removed-operations.js';
+export { createNewFieldsAnalyser } from './analysers/new-fields.js';
+export { createNewOperationsAnalyser } from './analysers/new-operations.js';
