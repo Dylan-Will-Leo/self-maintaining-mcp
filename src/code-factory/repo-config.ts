@@ -1,10 +1,11 @@
-import { readFile, writeFile } from 'node:fs/promises';
+import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { parse as parseYaml, stringify as stringifyYaml } from 'yaml';
 import type { z } from 'zod';
 import {
   parseAdaptInput,
   type PermissionFile,
+  type SourceFile,
   PermissionFileSchema,
   type ServerConfig,
   ServerConfigSchema,
@@ -23,6 +24,24 @@ export async function readRepoConfig(worktree: string): Promise<RepoConfig> {
     readToolSnapshot(worktree),
   ]);
   return toolSnapshot === undefined ? { config, permissions } : { config, permissions, toolSnapshot };
+}
+
+const SOURCE_DIR = 'src';
+const SOURCE_FILE = /\.[cm]?[jt]s$/;
+
+export const isTestPath = (path: string): boolean => /(^|\/)(test|tests|__tests__)\//.test(path) || /\.(test|spec)\.[cm]?[jt]sx?$/.test(path);
+
+// The server's code under src/, without tests, for the analysers that read source. None when there is no src/.
+export async function readRepoSource(worktree: string): Promise<SourceFile[]> {
+  let files: string[];
+  try {
+    files = await readdir(join(worktree, SOURCE_DIR), { recursive: true });
+  } catch (error) {
+    if (isNotFound(error)) return [];
+    throw error;
+  }
+  const paths = files.map((file) => `${SOURCE_DIR}/${file.replaceAll('\\', '/')}`).filter((path) => SOURCE_FILE.test(path) && !isTestPath(path)).sort();
+  return Promise.all(paths.map(async (path) => ({ path, content: await readFile(join(worktree, path), 'utf8') })));
 }
 
 export async function readToolSnapshot(worktree: string): Promise<ToolSnapshot | undefined> {

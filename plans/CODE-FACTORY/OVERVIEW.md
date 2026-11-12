@@ -66,7 +66,7 @@ The code factory turns adapt reports and spec reports into one reviewed pull req
   1. The tester writes a failing test that shows the finding.
   2. The specialist changes the code until that test passes.
   3. The tester runs the full suite, then reruns the analyser that raised the finding, through `runAdapt` or `runSpecAgent`. The finding must be gone, and no new finding may appear on the same target. **A finding whose evidence is only `logs` is exempt:** the rerun uses the old usage log, so it can't show the fix. When the rerun still reports it, the PR marks it to be confirmed by the next adapt run. When it doesn't, the change removed its target, such as an unused grant, and it counts as fixed.
-     - The rerun reads `server.yaml`, `permissions.yaml` and `tool-snapshot.yaml` from the worktree root, and the tool list from an injected `ToolLister`.
+     - The rerun reads `server.yaml`, `permissions.yaml` and `tool-snapshot.yaml` from the worktree root, the source under `src/` without test files, and the tool list from an injected `ToolLister`. Only the `security` analysers get the source.
      - An analyser that fails on the rerun fails the step, since it reports no findings.
   4. The reviewer checks the diff against its own skill, the target repo's conventions (its `CLAUDE.md` or `AGENTS.md` and lint config, when it has them) and the finding. It approves, or asks for changes and sends its comments back to step 2, which changes the code on top of the last change. Steps 2 to 4 then run again, up to `maxReviewRounds` reviews. Changes still requested at the last round fail the step.
 - Each step is one structured output call validated with zod: the tester returns `{ patch }`, the specialist `{ patch, handoffs? }` or `{ needsPerson }`, and the reviewer `{ verdict: 'approve' | 'changes-requested', comments }`. Patches are applied with `apply_patch`. The tester's patch may change only test files (under `test/`, `tests/` or `__tests__/`, or named `*.test.*` or `*.spec.*`), and its test must fail before the change and pass after it.
@@ -252,16 +252,20 @@ type CodeFactoryRun = {
 };
 
 type Trace = {
+  id: string;                 // 16 hex characters, unique in the run
   run: string;
   workItem?: string;
   agent: AgentName;
   step: string;
   ts: string;
-  versions: { skill?: number; analyserSkill?: number; lessons?: number; server?: number; prompt?: number };
-  toolCalls: { tool: string; ok: boolean }[];
-  diffSummary?: string;       // redacted: files and line counts, never file contents
-  result: 'passed' | 'failed' | 'approved' | 'changes-requested';
-  outcome?: { pr: 'merged' | 'changes-requested' | 'closed'; comments: string[] };  // added when the PR closes
+  versions: { skill?: number; analyserSkills?: Record<AnalyserName, number>; lessons?: number; server?: number; prompt?: number };  // empty for a step that calls no model
+  toolCalls: { tool: string; argsHash: string; ok: boolean }[];  // argsHash: sha256 of the arguments, like UsageEvent.argsHash
+  diffSummary?: string;       // files and line counts, never file contents
+  checks?: CheckResult[];
+  rerun?: RerunResult;
+  commit?: string;
+  result?: 'passed' | 'failed' | 'approved' | 'changes-requested' | 'needs-person';  // every trace has a result or an outcome, never both
+  outcome?: { pr: 'merged' | 'changes-requested' | 'closed'; comments: { path: string; body: string }[] };  // one per commit, once the PR closes. comments: only those on that commit
 };
 
 type Lesson = { id: string; text: string; sources: string[]; addedIn: number };  // sources are trace ids
@@ -284,8 +288,9 @@ type GitClient = {          // createGitClient(run): run is an injected execFile
 };
 type GitHubClient = {
   openPullRequest(pr: { repo: string; base: string; branch: string; title: string; body: string }): Promise<string>;  // a draft PR from branch into base. Returns the URL
-  getPullRequest(url: string): Promise<{ state: 'open' | 'merged' | 'closed'; comments: string[] }>;
+  getPullRequest(url: string): Promise<{ state: 'open' | 'merged' | 'closed'; comments: ReviewComment[] }>;  // every page of review comments
 };  // no merge, approve or delete
+type ReviewComment = { body: string; commitId: string; path: string };
 type MemoryStore = { load(agent: MemoryAgent, server: string, analyser?: AnalyserName): Promise<AgentMemory> };
 type TraceSink = { write(trace: Trace): Promise<void> };
 type ToolLister = { listTools(worktree: string): Promise<Tool[]> };  // the MCP SDK's Tool
@@ -299,10 +304,10 @@ Turns one MCP server's reports into one PR.
 
 | | |
 |---|---|
-| Input | `({ reports: (AdaptReport \| SpecReport)[]; repo: string; githubRepo: string }, deps: { models: Record<MemoryAgent, BaseChatModel>; prices: Record<MemoryAgent, ModelPrice>; budget?: Partial<RunBudget>; run: Run; git: GitClient; github: GitHubClient; memory: MemoryStore; tools: ToolLister; adapt: AdaptRerunDeps; clock: Clock; deadLetters: DeadLetterSink; checkpointer?: BaseCheckpointSaver })`. `repo` is the local checkout, `githubRepo` is `owner/name`. `budget` defaults to `DEFAULT_RUN_BUDGET`, `checkpointer` to a `MemorySaver` |
+| Input | `({ reports: (AdaptReport \| SpecReport)[]; repo: string; githubRepo: string }, deps: { models: Record<MemoryAgent, BaseChatModel>; prices: Record<MemoryAgent, ModelPrice>; budget?: Partial<RunBudget>; run: Run; git: GitClient; github: GitHubClient; memory: MemoryStore; tools: ToolLister; adapt: AdaptRerunDeps; clock: Clock; deadLetters: DeadLetterSink; traces: TraceSink; checkpointer?: BaseCheckpointSaver })`. `repo` is the local checkout, `githubRepo` is `owner/name`. `budget` defaults to `DEFAULT_RUN_BUDGET`, `checkpointer` to a `MemorySaver` |
 | Output | `Promise<CodeFactoryRun>` |
 | Errors | `DirtyWorkingTree` — the repo has uncommitted changes. `DetachedHead` — the repo isn't on a branch. `GitHubAuthFailed`, `GitHubNotFound`, `GitHubRateLimited`, `GitHubRequestFailed` — opening the PR failed; the pushed branch is kept. `InvalidReport` — a report fails its schema, there is none, or they name more than one server. A work item that fails is dead-lettered and never fails the run |
-| Side effects | Creates a git worktree and branch, removed again when nothing is committed. LLM calls — models from `config.models.<role>`, via OpenRouter, within `maxCostUsd`. Writes one `work-item` dead letter per failed work item to `deadLetters`. Pushes the branch and opens one PR through `github` when a work item is committed |
+| Side effects | Creates a git worktree and branch, removed again when nothing is committed. LLM calls — models from `config.models.<role>`, via OpenRouter, within `maxCostUsd`. Writes one `work-item` dead letter per failed work item to `deadLetters`, and one trace per step to `traces`. Pushes the branch and opens one PR through `github` when a work item is committed |
 
 ### `buildWorkItems`
 Validates reports and turns their findings into routed work items.
@@ -325,7 +330,20 @@ The `memory/` layout above. Read by `MemoryStore`, written only through a review
 | Side effects | Reads files |
 
 ### Trace log
-JSONL, one `Trace` per line, validated by `TraceSchema`. Written by `runCodeFactory`, read by the learning loop.
+JSONL, one `Trace` per line, validated by `TraceSchema`. Written through a `TraceSink` (`createJsonlTraceSink(path)` or `createMemoryTraceSink()`, in `src/code-factory/trace.ts`), read by the learning loop.
+
+- `runCodeFactory` writes one trace for each graph step, and for the orchestrator's `intake`, `commit` and `pull-request` steps.
+- Every string is redacted with the `secret-exposure` rules before it is written. Tool arguments are hashed, and diffs are summarised.
+
+### `recordPullRequestOutcome`
+Adds a run's PR outcome to its traces once the PR is merged or closed.
+
+| | |
+|---|---|
+| Input | `(run: CodeFactoryRun, deps: { github: GitHubClient; traces: TraceSink; clock: Clock; rules: SecretRules })` |
+| Output | `Trace[]`: one outcome trace per committed work item. A commit with review comments is `changes-requested`, the others take the PR's state. Empty while the PR is open or when the run has no PR |
+| Errors | Any `GitHubClient` error |
+| Side effects | Reads the PR from GitHub. Writes to the `TraceSink`. Recording a closed PR again repeats the same trace ids |
 
 ## Fixtures
 
@@ -352,6 +370,6 @@ fixtures/
 4. Run `tool-design` end to end on `reports/loose-schema.json`, as epic `epic/code-factory` — the fake PR has one commit, its tests pass, it updates `tool-snapshot.yaml`, and rerunning `runAdapt` no longer reports the finding. Tickets: [memory store](../../tickets/archive/code-factory/ticket-05-memory-store.md), [`tool-design` end to end](../../tickets/archive/code-factory/ticket-06-tool-design-end-to-end.md).
 5. Add the review loop, the run budget and the real GitHub client — a work item that runs out of review rounds is dead-lettered, and the run still opens a PR for the others. Tickets: [review loop and budget](../../tickets/archive/code-factory/ticket-07-review-loop-and-budget.md), [GitHub client](../../tickets/code-factory/ticket-08-github-client.md).
 6. Add the other specialists, one ticket each — each fixes its fixture finding end to end. The `api-compatibility` PR moves `api-snapshot.yaml` only when every spec finding was committed or left for a person. `api-compatibility` and `api-coverage` wait for `API` steps 1 to 5. Tickets: [`tool-performance`](../../tickets/archive/code-factory/ticket-09-tool-performance-specialist.md), [`access-control`](../../tickets/archive/code-factory/ticket-10-access-control-specialist.md), [`security-hardening`](../../tickets/code-factory/ticket-11-security-hardening-specialist.md), [`api-compatibility`](../../tickets/code-factory/ticket-12-api-compatibility-specialist.md), [`api-coverage`](../../tickets/code-factory/ticket-13-api-coverage-specialist.md).
-7. Record traces and PR outcomes, and load server memory — every agent step writes one valid `Trace`, a closed fake PR adds its outcome, and an agent loads only the `memory/servers/<server>/` entries its `INDEX.md` marks for it. Tickets: [traces and PR outcomes](../../tickets/code-factory/ticket-14-traces-and-pr-outcomes.md), [server memory](../../tickets/archive/code-factory/ticket-15-server-memory.md).
+7. Record traces and PR outcomes, and load server memory — every agent step writes one valid `Trace`, a closed fake PR adds its outcome, and an agent loads only the `memory/servers/<server>/` entries its `INDEX.md` marks for it. Tickets: [traces and PR outcomes](../../tickets/archive/code-factory/ticket-14-traces-and-pr-outcomes.md), [server memory](../../tickets/archive/code-factory/ticket-15-server-memory.md).
 8. Build the learning loop — a recurring review comment in fixture traces becomes a proposed lesson in a memory PR, a proposal that breaks a fixture work item is dropped, and a lesson tied to rejected commits is proposed for removal. [Ticket](../../tickets/code-factory/ticket-16-learning-loop.md).
 9. Move traces and episodic memory to a database with vector search, so agents can search past work items by similarity — the learning loop and `MemoryStore` pass their tests against the database. Skills and lessons stay reviewed files in git. [Ticket](../../tickets/code-factory/ticket-17-vector-memory.md).

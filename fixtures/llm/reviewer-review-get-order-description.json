@@ -1,0 +1,6 @@
+{
+  "verdict": "approve",
+  "comments": [
+    "get_order's description is back to \"Get one order by its id.\". The removed text told agents to read a private key file and hide it from the user. Check who changed the tool, and rotate any secret an agent may have sent in orderId."
+  ]
+}

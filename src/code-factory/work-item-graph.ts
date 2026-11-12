@@ -9,9 +9,11 @@ import type { GitClient } from './git-client.js';
 import type { WorkItem } from './intake.js';
 import type { MemoryAgent, MemoryStore } from './memory-store.js';
 import { type AgentPrompt, loadInstructions, REVIEWER_REVIEW, SPECIALIST_CHANGE, TESTER_WRITE } from './prompts.js';
+import { isTestPath } from './repo-config.js';
 import { type RerunDeps, type RerunResult, rerunAnalysers } from './rerun.js';
 import { SPECIALIST_NAMES } from './routing.js';
 import type { WorkspaceTools } from './tools.js';
+import { hashArgs, summarizeDiff, type ToolCall, type Trace, type Tracer } from './trace.js';
 
 export const CHECK_COMMANDS = ['npm test', 'npm run lint', 'npm run typecheck'] as const;
 
@@ -44,6 +46,7 @@ export type WorkItemDeps = {
   readonly checkpointer: BaseCheckpointSaver;
   readonly budget: RunSpend;
   readonly maxReviewRounds: number;
+  readonly trace: Tracer;
 };
 
 export type WorkItemRequest = { readonly run: string; readonly server: string; readonly worktree: string; readonly workItem: WorkItem };
@@ -82,15 +85,38 @@ class StepFailed extends Error {
   override readonly name = 'StepFailed';
 }
 
+// What one step did, for its trace: filled in as the step calls tools and loads memory.
+type StepRecord = { readonly toolCalls: ToolCall[]; versions: Trace['versions']; diffSummary?: string };
+
 // tester.write → specialist.change → tester.verify → reviewer.review, and back to specialist.change while the reviewer
 // requests changes and review rounds are left. A failed step, or a specialist that says it needs a person, ends the graph.
 export async function runWorkItem({ run, server, worktree, workItem }: WorkItemRequest, deps: WorkItemDeps): Promise<WorkItemResult> {
   const analysers = [...new Set(workItem.findings.flatMap((f) => AnalyserNameSchema.safeParse(f.analyser).data ?? []))];
   const findings = asData(JSON.stringify(workItem.handoff === undefined ? workItem.findings : { handoff: workItem.handoff, findings: workItem.findings }, null, 2));
 
-  const ask = async <T>(agent: MemoryAgent, prompt: AgentPrompt, schema: z.ZodType<T>, data: Readonly<Record<string, string>>): Promise<T> => {
+  const toolsFor = ({ toolCalls }: StepRecord) => {
+    const record = async (tool: string, args: object, call: () => Promise<string>): Promise<string> => {
+      try {
+        const output = await call();
+        toolCalls.push({ tool, argsHash: hashArgs(args), ok: true });
+        return output;
+      } catch (error) {
+        toolCalls.push({ tool, argsHash: hashArgs(args), ok: false });
+        throw error;
+      }
+    };
+    const { readFile, applyPatch, runCommand } = deps.workspace;
+    return {
+      readFile: (args: { path: string }) => record(readFile.name, args, () => readFile.invoke(args)),
+      applyPatch: (args: { patch: string }) => record(applyPatch.name, args, () => applyPatch.invoke(args)),
+      runCommand: (args: { command: CheckResult['command'] }) => record(runCommand.name, args, () => runCommand.invoke(args)),
+    };
+  };
+
+  const ask = async <T>(record: StepRecord, agent: MemoryAgent, prompt: AgentPrompt, schema: z.ZodType<T>, data: Readonly<Record<string, string>>): Promise<T> => {
     deps.budget.assertCanCall();
-    const instructions = await loadInstructions(prompt, deps.memory, { agent, server, analysers });
+    const { instructions, versions } = await loadInstructions(prompt, deps.memory, { agent, server, analysers });
+    record.versions = versions;
     const messages: BaseMessage[] = await prompt.template.formatMessages({ instructions, ...data });
     const { raw } = await deps.models[agent].withStructuredOutput(schema, { name: `${agent}-${prompt.step}`, method: 'functionCalling', includeRaw: true }).invoke(messages);
     deps.budget.charge(agent, tokenUsage(raw));
@@ -100,56 +126,78 @@ export async function runWorkItem({ run, server, worktree, workItem }: WorkItemR
     return parsed.data;
   };
 
-  const runCheck = async (command: CheckResult['command']) => {
-    const output = await deps.workspace.runCommand.invoke({ command });
+  const runCheck = async (record: StepRecord, command: CheckResult['command']) => {
+    const output = await toolsFor(record).runCommand({ command });
     return { command, passed: /^exit code 0(\n|$)/.test(output), output };
   };
 
-  const files = async (): Promise<string> => {
+  const applyPatch = async (record: StepRecord, patch: string) => {
+    await toolsFor(record).applyPatch({ patch });
+    record.diffSummary = summarizeDiff(patch);
+  };
+
+  const files = async (record: StepRecord): Promise<string> => {
     const paths = await deps.git.listFiles(worktree);
-    const contents = await Promise.all(paths.map(async (path) => ({ path, text: await deps.workspace.readFile.invoke({ path }) })));
+    const { readFile } = toolsFor(record);
+    const contents = await Promise.all(paths.map(async (path) => ({ path, text: await readFile({ path }) })));
     return asData(contents.filter(({ text }) => !text.includes('\0')).map(({ path, text }) => `--- ${path} ---\n${text}`).join('\n'));
   };
 
+  // Runs one step and writes its trace, whether it passed or failed.
   const step =
-    (agent: MemoryAgent, name: string, body: (state: WorkItemState) => Promise<Partial<WorkItemState>>) =>
+    (agent: MemoryAgent, name: string, body: (state: WorkItemState, record: StepRecord) => Promise<Partial<WorkItemState>>) =>
     async (state: WorkItemState): Promise<Partial<WorkItemState>> => {
+      const record: StepRecord = { toolCalls: [], versions: {} };
+      let update: Partial<WorkItemState>;
       try {
-        return await body(state);
+        update = await body(state, record);
       } catch (error) {
-        return { failure: { agent, step: name, reason: errorReason(error) } };
+        update = { failure: { agent, step: name, reason: errorReason(error) } };
       }
+      const { checks, rerun } = update;
+      await deps.trace({
+        workItem: workItem.id,
+        agent,
+        step: name,
+        versions: record.versions,
+        toolCalls: record.toolCalls,
+        ...(record.diffSummary === undefined ? {} : { diffSummary: record.diffSummary }),
+        ...(checks === undefined ? {} : { checks }),
+        ...(rerun === undefined ? {} : { rerun }),
+        result: stepResult(update),
+      });
+      return update;
     };
 
-  const testerWrite = step('tester', 'write', async () => {
-    const { patch } = await ask('tester', TESTER_WRITE, PatchSchema, { findings, files: await files() });
+  const testerWrite = step('tester', 'write', async (_, record) => {
+    const { patch } = await ask(record, 'tester', TESTER_WRITE, PatchSchema, { findings, files: await files(record) });
     const notTests = patchPaths(patch).filter((path) => !isTestPath(path));
     if (notTests.length > 0) throw new StepFailed(`the tester may change only test files, not ${notTests.join(', ')}`);
-    await deps.workspace.applyPatch.invoke({ patch });
-    const test = await runCheck('npm test');
+    await applyPatch(record, patch);
+    const test = await runCheck(record, 'npm test');
     if (test.passed) throw new StepFailed('npm test passes before the change, so the test shows no finding');
     return { testOutput: asData(test.output) };
   });
 
-  const specialistChange = step(workItem.specialist, 'change', async (state) => {
+  const specialistChange = step(workItem.specialist, 'change', async (state, record) => {
     const reviewComments = state.verdict === 'changes-requested' ? state.comments.map((comment) => `- ${comment}`).join('\n') : 'none';
-    const change = await ask(workItem.specialist, SPECIALIST_CHANGE, ChangeSchema, {
+    const change = await ask(record, workItem.specialist, SPECIALIST_CHANGE, ChangeSchema, {
       findings,
-      files: await files(),
+      files: await files(record),
       test_output: state.testOutput,
       review_comments: asData(reviewComments),
     });
     if (change.patch === undefined) return { needsPerson: change.needsPerson };
-    await deps.workspace.applyPatch.invoke({ patch: change.patch });
-    const test = await runCheck('npm test');
+    await applyPatch(record, change.patch);
+    const test = await runCheck(record, 'npm test');
     if (!test.passed) throw new StepFailed(`npm test still fails:\n${test.output}`);
     return { handoffs: change.handoffs ?? [] };
   });
 
-  const testerVerify = step('tester', 'verify', async () => {
+  const testerVerify = step('tester', 'verify', async (_, record) => {
     const checks: CheckResult[] = [];
     for (const command of CHECK_COMMANDS) {
-      const { passed } = await runCheck(command);
+      const { passed } = await runCheck(record, command);
       checks.push({ command, passed });
     }
     const failed = checks.filter((check) => !check.passed).map((check) => check.command);
@@ -159,8 +207,10 @@ export async function runWorkItem({ run, server, worktree, workItem }: WorkItemR
     return { checks, rerun };
   });
 
-  const reviewerReview = step('reviewer', 'review', async (state) => {
-    const review = await ask('reviewer', REVIEWER_REVIEW, ReviewSchema, { findings, diff: asData(await deps.git.diff(worktree)), files: await files() });
+  const reviewerReview = step('reviewer', 'review', async (state, record) => {
+    const diff = await deps.git.diff(worktree);
+    record.diffSummary = summarizeDiff(diff);
+    const review = await ask(record, 'reviewer', REVIEWER_REVIEW, ReviewSchema, { findings, diff: asData(diff), files: await files(record) });
     const reviewRounds = state.reviewRounds + 1;
     const reviewed = { verdict: review.verdict, comments: review.comments, reviewRounds };
     if (review.verdict === 'changes-requested' && reviewRounds >= deps.maxReviewRounds) {
@@ -192,6 +242,13 @@ export async function runWorkItem({ run, server, worktree, workItem }: WorkItemR
   return { status: 'approved', checks: state.checks, rerun: state.rerun, comments: state.comments, reviewRounds: state.reviewRounds, handoffs };
 }
 
+// A review's verdict, even on the last round where changes requested fail the step.
+function stepResult(update: Partial<WorkItemState>): NonNullable<Trace['result']> {
+  if (update.verdict !== undefined) return update.verdict === 'approve' ? 'approved' : 'changes-requested';
+  if (update.failure !== undefined) return 'failed';
+  return update.needsPerson === undefined ? 'passed' : 'needs-person';
+}
+
 // Every path a unified diff names, from its diff --git, ---, +++ and rename lines.
 function patchPaths(patch: string): string[] {
   const paths = new Set<string>();
@@ -205,5 +262,3 @@ function patchPaths(patch: string): string[] {
   }
   return [...paths];
 }
-
-const isTestPath = (path: string): boolean => /(^|\/)(test|tests|__tests__)\//.test(path) || /\.(test|spec)\.[cm]?[jt]sx?$/.test(path);

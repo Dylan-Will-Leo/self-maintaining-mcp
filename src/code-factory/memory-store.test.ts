@@ -81,6 +81,18 @@ describe('createFileMemoryStore', () => {
     },
   );
 
+  it.each(['input-injection', 'secret-exposure', 'prompt-injection'] as const)('load_securityHardeningWith %s_returnsItsPlaybook', async (analyser) => {
+    const memory = await createFileMemoryStore(MEMORY).load('security-hardening', 'orders', analyser);
+
+    expect(memory).toEqual({
+      skill: expect.stringContaining('# security-hardening'),
+      analyserSkill: expect.stringContaining(`# ${analyser}`),
+      lessons: [],
+      server: [],
+      versions: { skill: 1, analyserSkill: 1, lessons: 1 },
+    });
+  });
+
   it('load_analyserWithNoPlaybook_returnsNoAnalyserSkill', async () => {
     const memory = await createFileMemoryStore(MEMORY).load('tool-design', 'orders', 'tool-naming');
 

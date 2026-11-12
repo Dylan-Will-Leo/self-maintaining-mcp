@@ -62,14 +62,31 @@ function agentPrompt(spec: AgentPromptSpec): AgentPrompt {
   };
 }
 
+export type Instructions = {
+  readonly instructions: string;
+  readonly versions: { readonly skill: number; readonly lessons: number; readonly analyserSkills?: Readonly<Record<string, number>>; readonly server?: number; readonly prompt: number };
+};
+
 export type InstructionsRequest = { readonly agent: MemoryAgent; readonly server: string; readonly analysers: readonly AnalyserName[] };
 
-// A work item can group findings from several analysers, so the agent gets the skill for each.
-export async function loadInstructions(prompt: AgentPrompt, store: MemoryStore, { agent, server, analysers }: InstructionsRequest): Promise<string> {
+// A work item can group findings from several analysers, so the agent gets the skill for each. The versions of what it
+// loaded go in the step's trace.
+export async function loadInstructions(prompt: AgentPrompt, store: MemoryStore, { agent, server, analysers }: InstructionsRequest): Promise<Instructions> {
   const memories = await Promise.all(analysers.length === 0 ? [store.load(agent, server)] : analysers.map((analyser) => store.load(agent, server, analyser)));
   const [memory] = memories;
   if (memory === undefined) throw new Error(`no memory loaded for ${agent}`);
-  return [
+  const analyserSkills = Object.fromEntries(analysers.flatMap((analyser, i) => {
+    const version = memories[i]?.versions.analyserSkill;
+    return version === undefined ? [] : [[analyser, version] as const];
+  }));
+  const versions = {
+    skill: memory.versions.skill,
+    lessons: memory.versions.lessons,
+    ...(Object.keys(analyserSkills).length === 0 ? {} : { analyserSkills }),
+    ...(memory.versions.server === undefined ? {} : { server: memory.versions.server }),
+    prompt: prompt.version,
+  };
+  const instructions = [
     memory.skill,
     ...memories.flatMap((m) => (m.analyserSkill === undefined ? [] : [m.analyserSkill])),
     ...(memory.lessons.length === 0 ? [] : [`Lessons:\n${bullets(memory.lessons.map((lesson) => lesson.text))}`]),
@@ -78,4 +95,5 @@ export async function loadInstructions(prompt: AgentPrompt, store: MemoryStore, 
     `Data blocks:\n${bullets(Object.entries(prompt.data).map(([key, line]) => `${key}: ${line}`))}`,
     DATA_RULES,
   ].join('\n\n');
+  return { instructions, versions };
 }
