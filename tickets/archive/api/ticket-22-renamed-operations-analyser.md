@@ -28,8 +28,8 @@ Report operations renamed in place. Also flag a removed and an added operation t
 
 ## Definition of done
 
-- [ ] Tests written first (TDD) and passing
-- [ ] `v2-renamed-operation` gives one `critical` finding on `listOrders` naming `list_orders` and `searchOrders`
-- [ ] An inline spec moving `GET /orders` to `GET /purchases` gives one candidate with confidence `0.6`, related to the `removed-operations` finding
-- [ ] `api/v1` against itself, `v2-removed-endpoint` and `v2-added-endpoint` give no finding
-- [ ] Typecheck, lint and tests pass
+- [x] Tests written first (TDD) and passing
+- [x] `v2-renamed-operation` gives one `critical` finding on `listOrders` naming `list_orders` and `searchOrders`
+- [x] An inline spec moving `GET /orders` to `GET /purchases` gives one candidate with confidence `0.6`, related to the `removed-operations` finding
+- [x] `api/v1` against itself, `v2-removed-endpoint` and `v2-added-endpoint` give no finding
+- [x] Typecheck, lint and tests pass
