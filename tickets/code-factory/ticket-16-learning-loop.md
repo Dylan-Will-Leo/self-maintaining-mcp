@@ -1,6 +1,6 @@
 # Learning loop
 
-Branch: `feature/code-factory--learning-loop`, from `epic/code-factory`. Ticket 16 of 17. Depends on [traces and PR outcomes](ticket-14-traces-and-pr-outcomes.md) and [server memory](ticket-15-server-memory.md).
+Branch: `feature/code-factory--learning-loop`, from `epic/code-factory`. Ticket 16 of 17. Depends on [traces and PR outcomes](../archive/code-factory/ticket-14-traces-and-pr-outcomes.md) and [server memory](ticket-15-server-memory.md).
 
 ## What is the problem we are trying to solve?
 

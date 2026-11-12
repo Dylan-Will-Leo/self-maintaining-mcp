@@ -14,6 +14,7 @@ import { readToolSnapshot, writeToolSnapshot } from './repo-config.js';
 import type { AdaptRerunDeps, RerunResult, ToolLister } from './rerun.js';
 import { createWorkspaceTools } from './tools.js';
 import type { AgentName } from './routing.js';
+import { createTracer, summarizeDiff, type Tracer, type TraceSink } from './trace.js';
 import { type CheckResult, type Handoff, runWorkItem, type WorkItemDeps, type WorkItemRequest } from './work-item-graph.js';
 import { openWorkspace, runBranch } from './workspace.js';
 
@@ -57,6 +58,7 @@ export type RunCodeFactoryDeps = {
   readonly adapt: AdaptRerunDeps;
   readonly clock: Clock;
   readonly deadLetters: DeadLetterSink;
+  readonly traces: TraceSink;
   readonly checkpointer?: BaseCheckpointSaver;
 };
 
@@ -65,6 +67,9 @@ export async function runCodeFactory({ reports, repo, githubRepo }: RunCodeFacto
   const { server, window } = firstReport(reports);
   const startedAt = deps.clock();
   const id = hash(`${server}:${startedAt.toISOString()}`);
+  const trace = createTracer({ run: id, sink: deps.traces, clock: deps.clock, rules: deps.adapt.settings.analysers['secret-exposure'] });
+  const orchestrator = { agent: 'orchestrator', versions: {}, toolCalls: [] } as const;
+  await trace({ ...orchestrator, step: 'intake', result: 'passed' });
   const run = {
     id,
     server,
@@ -91,6 +96,7 @@ export async function runCodeFactory({ reports, repo, githubRepo }: RunCodeFacto
       checkpointer: deps.checkpointer ?? new MemorySaver(),
       budget: spend,
       maxReviewRounds: budget.maxReviewRounds,
+      trace,
     };
     const queue = [...intake.workItems];
     for (let workItem = queue.shift(); workItem !== undefined; workItem = queue.shift()) {
@@ -99,7 +105,7 @@ export async function runCodeFactory({ reports, repo, githubRepo }: RunCodeFacto
         outcomes.push({ workItem: workItem.id, status: 'not-attempted', reason: stop });
         continue;
       }
-      const outcome = await runOne({ run: id, server, worktree, workItem }, workItemDeps, deps);
+      const outcome = await runOne({ run: id, server, worktree, workItem }, workItemDeps, { ...deps, trace });
       outcomes.push(outcome);
       // A follow-up runs next, so it starts from the commit that handed off.
       if (outcome.status === 'committed') {
@@ -118,19 +124,26 @@ export async function runCodeFactory({ reports, repo, githubRepo }: RunCodeFacto
   const finished = { ...run, branch, workItems, outcomes };
   if (!hasCommit(outcomes)) return finished;
   const committed = outcomes.filter((outcome) => outcome.status === 'committed').length;
-  const pullRequest = await deps.github.openPullRequest({
-    repo: githubRepo,
-    base,
-    branch,
-    title: `code-factory: ${committed} ${committed === 1 ? 'fix' : 'fixes'} for ${server}`,
-    body: renderPullRequest(finished),
-  });
+  let pullRequest: string;
+  try {
+    pullRequest = await deps.github.openPullRequest({
+      repo: githubRepo,
+      base,
+      branch,
+      title: `code-factory: ${committed} ${committed === 1 ? 'fix' : 'fixes'} for ${server}`,
+      body: renderPullRequest(finished),
+    });
+  } catch (error) {
+    await trace({ ...orchestrator, step: 'pull-request', result: 'failed' });
+    throw error;
+  }
+  await trace({ ...orchestrator, step: 'pull-request', result: 'passed' });
   return { ...finished, pullRequest };
 }
 
 // Commits a work item that passed, or resets the worktree and dead-letters it or leaves it for a person. Nothing a work
 // item does fails the run, and a reset work item leaves nothing behind for the next one.
-async function runOne(request: WorkItemRequest, workItemDeps: WorkItemDeps, deps: RunCodeFactoryDeps): Promise<WorkItemOutcome> {
+async function runOne(request: WorkItemRequest, workItemDeps: WorkItemDeps, deps: RunCodeFactoryDeps & { readonly trace: Tracer }): Promise<WorkItemOutcome> {
   const { worktree, workItem } = request;
   const deadLettered = async ({ agent, step, reason }: { agent: AgentName; step: string; reason: string }): Promise<WorkItemOutcome> => {
     await deps.git.reset(worktree);
@@ -152,15 +165,20 @@ async function runOne(request: WorkItemRequest, workItemDeps: WorkItemDeps, deps
     await deps.git.reset(worktree);
     return { workItem: workItem.id, status: 'needs-person', reason: result.reason };
   }
+  const commitTrace = { workItem: workItem.id, agent: 'orchestrator', step: 'commit', versions: {}, toolCalls: [] } as const;
+  let committed: { diffSummary: string; commit: string };
   try {
     await updateToolSnapshot(worktree, toolsBefore, deps);
-    const commit = await deps.git.commit(worktree, commitMessage(workItem));
-    const { checks, rerun, comments, reviewRounds } = result;
-    const handoffs = workItem.handoff === undefined ? result.handoffs : [];
-    return { workItem: workItem.id, status: 'committed', commit, reviewRounds, checks, rerun, comments, handoffs };
+    const diffSummary = summarizeDiff(await deps.git.diff(worktree));
+    committed = { diffSummary, commit: await deps.git.commit(worktree, commitMessage(workItem)) };
   } catch (error) {
+    await deps.trace({ ...commitTrace, result: 'failed' });
     return orchestrator('commit', error);
   }
+  await deps.trace({ ...commitTrace, ...committed, result: 'passed' });
+  const { checks, rerun, comments, reviewRounds } = result;
+  const handoffs = workItem.handoff === undefined ? result.handoffs : [];
+  return { workItem: workItem.id, status: 'committed', commit: committed.commit, reviewRounds, checks, rerun, comments, handoffs };
 }
 
 // A follow-up has no findings of its own: its handoff says what to do. It takes the urgency of the work item that handed off.
