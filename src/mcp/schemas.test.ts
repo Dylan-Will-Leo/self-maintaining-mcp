@@ -33,6 +33,28 @@ const aServerConfig = () => ({
   rateLimit: { perUserPerMinute: 60 },
 });
 
+const anOAuthServerConfig = () => ({
+  ...aServerConfig(),
+  auth: {
+    kind: 'oauth',
+    oauth: {
+      resource: 'https://orders.example.test/mcp',
+      authorizationServers: ['https://auth.example.test'],
+      protectedResourceMetadata: true,
+      audienceCheck: true,
+      tokenPassthrough: false,
+      pkce: 'S256',
+      redirectUris: ['http://127.0.0.1/callback'],
+      accessTokenTtlSeconds: 900,
+    },
+  },
+});
+
+const withOAuth = (oauth: Record<string, unknown>) => {
+  const config = anOAuthServerConfig();
+  return { ...config, auth: { ...config.auth, oauth: { ...config.auth.oauth, ...oauth } } };
+};
+
 const aToolSnapshot = () => ({
   approvedAt: '2026-08-15T00:00:00Z',
   tools: [{ name: 'get_order', description: 'Get one order by id.', inputSchema: { type: 'object' } }],
@@ -59,8 +81,12 @@ type Case = { schema: z.ZodType; valid: () => Record<string, unknown> };
 
 const cases: Record<string, Case> = {
   UsageEventSchema: { schema: UsageEventSchema, valid: aUsageEvent },
+  UsageEventWithOutputFlags: { schema: UsageEventSchema, valid: () => ({ ...aUsageEvent(), outputFlags: ['tag-block'] }) },
+  UsageEventWith200CharClientName: { schema: UsageEventSchema, valid: () => ({ ...aUsageEvent(), clientName: 'x'.repeat(200) }) },
+  UsageEventWith200EmojiClientName: { schema: UsageEventSchema, valid: () => ({ ...aUsageEvent(), clientName: '\u{1F600}'.repeat(200) }) },
   PermissionFileSchema: { schema: PermissionFileSchema, valid: aPermissionFile },
   ServerConfigSchema: { schema: ServerConfigSchema, valid: aServerConfig },
+  OAuthServerConfigSchema: { schema: ServerConfigSchema, valid: anOAuthServerConfig },
   ToolSnapshotSchema: { schema: ToolSnapshotSchema, valid: aToolSnapshot },
   FindingSchema: { schema: FindingSchema, valid: aFinding },
 };
@@ -71,6 +97,9 @@ const invalid: [string, string, (valid: Record<string, unknown>) => unknown][] =
   ['UsageEventSchema', 'bad timestamp', (v) => ({ ...v, ts: '1 September 2026' })],
   ['UsageEventSchema', 'non-UTC timestamp', (v) => ({ ...v, ts: '2026-09-01T10:00:00+02:00' })],
   ['UsageEventSchema', 'negative duration', (v) => ({ ...v, durationMs: -1 })],
+  ['UsageEventSchema', 'empty output flags', (v) => ({ ...v, outputFlags: [] })],
+  ['UsageEventSchema', 'empty output flag id', (v) => ({ ...v, outputFlags: [''] })],
+  ['UsageEventSchema', 'client name over 200 characters', (v) => ({ ...v, clientName: 'x'.repeat(201) })],
   ['PermissionFileSchema', 'missing field', () => ({ grants: [{ scopes: ['tools:get_order'] }] })],
   ['PermissionFileSchema', 'bad timestamp', () => ({ grants: [{ userId: 'alice', scopes: [], expires: 'soon' }] })],
   ['ServerConfigSchema', 'missing field', (v) => without(v, 'name')],
@@ -99,5 +128,17 @@ describe('adapt input schemas', () => {
 
   it('parseAdaptInput_invalidInput_namesSourceInMessage', () => {
     expect(() => parseAdaptInput(UsageEventSchema, {}, 'logs/healthy.jsonl')).toThrow(/^logs\/healthy\.jsonl: /);
+  });
+
+  it.each<[string, unknown, readonly PropertyKey[]]>([
+    ['oauthOnStdio', { ...without(anOAuthServerConfig(), 'http'), transport: 'stdio' }, ['auth']],
+    ['unknownPkce', withOAuth({ pkce: 'S512' }), ['auth', 'oauth', 'pkce']],
+    ['emptyAuthorizationServers', withOAuth({ authorizationServers: [] }), ['auth', 'oauth', 'authorizationServers']],
+    ['nonUrlResource', withOAuth({ resource: 'orders' }), ['auth', 'oauth', 'resource']],
+    ['unknownOAuthKey', withOAuth({ clientSecret: 'fake-secret' }), ['auth', 'oauth']],
+  ])('parse_%s_rejectsWithKeyPath', (_, input, path) => {
+    const result = ServerConfigSchema.safeParse(input);
+
+    expect(result.error?.issues.map((issue) => issue.path)).toEqual([path]);
   });
 });

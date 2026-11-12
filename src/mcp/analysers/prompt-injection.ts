@@ -1,12 +1,12 @@
 import type { Tool } from '@modelcontextprotocol/sdk/types.js';
 import { canonicalJson, type Evidence, findingId } from '../../shared/index.js';
+import type { AdaptContext } from '../adapt-context.js';
 import type { AdaptSettings, AnalyserSettings } from '../adapt-settings.js';
 import type { Analyser } from '../analyser.js';
 import type { RuleFinding } from '../finding.js';
 import { PROMPT_INJECTION_PROMPT } from '../prompts/prompt-injection.js';
-
-// Characters shown as U+XXXX wherever a description is quoted. The rule that flags them is in config/adapt.yaml.
-const HIDDEN = /[\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF\u{E0000}-\u{E007F}]/gu;
+import { safeSpanOf, showHidden } from '../quoted-span.js';
+import type { UsageEvent } from '../usage-event.js';
 
 type Text = { readonly tool: string; readonly ref: string; readonly text: string };
 
@@ -19,7 +19,7 @@ export function createPromptInjectionAnalyser(
     name: 'prompt-injection',
     category: 'security',
     appliesTo: (ctx) => ctx.tools.length > 0,
-    analyse: (ctx) => Promise.resolve(ctx.tools.flatMap((tool) => check(tool, settings, safeSpan))),
+    analyse: (ctx) => Promise.resolve(check(ctx, settings, safeSpan)),
     modelStep: {
       prompt: PROMPT_INJECTION_PROMPT,
       targetKind: 'tool',
@@ -39,40 +39,79 @@ function texts(tool: Tool): Text[] {
 }
 
 function check(
-  tool: Tool,
+  ctx: AdaptContext,
   { rules, urgency, confidence }: AnalyserSettings<'prompt-injection'>,
   safeSpan: (text: string) => string,
 ): RuleFinding[] {
-  const evidence = texts(tool).flatMap(({ ref, text }) =>
-    rules.flatMap(({ label, pattern }): Evidence[] => {
-      const match = pattern.exec(text);
-      return match === null ? [] : [{ source: 'tools', ref, detail: `${label}: "${safeSpan(match[0])}"` }];
-    }),
+  const descriptions = new Map(
+    ctx.tools.map((tool) => [
+      tool.name,
+      texts(tool).flatMap(({ ref, text }) =>
+        rules.flatMap(({ label, pattern }): Evidence[] => {
+          const match = pattern.exec(text);
+          return match === null ? [] : [{ source: 'tools', ref, detail: `${label}: "${safeSpan(match[0])}"` }];
+        }),
+      ),
+    ]),
   );
-  if (evidence.length === 0) return [];
+  const outputs = outputEvidence(ctx.events);
+  const names = [...new Set([...descriptions.keys(), ...outputs.keys()])];
 
-  const target = { kind: 'tool', name: tool.name } as const;
-  return [
-    {
-      id: findingId('prompt-injection', target),
-      analyser: 'prompt-injection',
-      category: 'security',
-      urgency,
-      confidence,
-      target,
-      title: `${tool.name} carries instructions aimed at the agent`,
-      evidence,
-      suggestion: `Remove the injected text from ${tool.name}, check who changed the tool, and rotate any secret an agent may have sent.`,
-      related: [],
-    },
-  ];
+  return names.flatMap((name): RuleFinding[] => {
+    const fromDescriptions = descriptions.get(name) ?? [];
+    const fromOutputs = outputs.get(name) ?? [];
+    if (fromDescriptions.length === 0 && fromOutputs.length === 0) return [];
+
+    const target = { kind: 'tool', name } as const;
+    const suggestions = [
+      ...(fromDescriptions.length === 0
+        ? []
+        : [`Remove the injected text from ${name}, check who changed the tool, and rotate any secret an agent may have sent.`]),
+      ...(fromOutputs.length === 0
+        ? []
+        : [
+            `Treat the third-party text ${name} returns as untrusted data: strip or escape markup before returning it, and say in the tool description which fields hold third-party text.`,
+          ]),
+    ];
+    return [
+      {
+        id: findingId('prompt-injection', target),
+        analyser: 'prompt-injection',
+        category: 'security',
+        urgency,
+        confidence,
+        target,
+        title:
+          fromDescriptions.length === 0
+            ? `${name} returns text carrying instructions aimed at the agent`
+            : `${name} carries instructions aimed at the agent`,
+        evidence: [...fromDescriptions, ...fromOutputs],
+        suggestion: suggestions.join(' '),
+        related: [],
+      },
+    ];
+  });
 }
 
-const showHidden = (text: string): string =>
-  text.replace(HIDDEN, (char) => `U+${(char.codePointAt(0) ?? 0).toString(16).toUpperCase().padStart(4, '0')}`);
-
-// The report is read by PIPELINE's model, so evidence quotes a short span with hidden characters made visible, never a working injection.
-function safeSpanOf(text: string, maxChars: number): string {
-  const chars = Array.from(text);
-  return showHidden(chars.length > maxChars ? `${chars.slice(0, maxChars).join('')}…` : text);
+function outputEvidence(events: readonly UsageEvent[]): Map<string, Evidence[]> {
+  const byTool = new Map<string, Map<string, string[]>>();
+  for (const { tool, ts, outputFlags = [] } of events) {
+    for (const id of outputFlags) {
+      const byId = byTool.get(tool) ?? new Map<string, string[]>();
+      byId.set(id, [...(byId.get(id) ?? []), ts]);
+      byTool.set(tool, byId);
+    }
+  }
+  return new Map(
+    [...byTool].map(([tool, byId]) => [
+      tool,
+      [...byId]
+        .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+        .map(([id, stamps]): Evidence => {
+          const sorted = [...stamps].sort();
+          const count = sorted.length;
+          return { source: 'logs', ref: `${sorted[0]}..${sorted.at(-1)}`, detail: `${count} ${count === 1 ? 'output' : 'outputs'} matched ${id}` };
+        }),
+    ]),
+  );
 }

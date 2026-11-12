@@ -12,7 +12,7 @@ import {
 } from '@modelcontextprotocol/sdk/types.js';
 import { canonicalJson, type Clock } from '../shared/index.js';
 import { grantCovers, isGrantExpired, type PermissionFile } from './permission-file.js';
-import type { UsageEvent } from './usage-event.js';
+import { CLIENT_NAME_MAX_CHARS, type UsageEvent } from './usage-event.js';
 import type { UsageSink } from './usage-sink.js';
 
 const ANONYMOUS = 'anonymous';
@@ -30,11 +30,14 @@ export type UsageDeps = {
   readonly authenticate: (apiKey: string) => Promise<string | undefined>;
   readonly sink: UsageSink;
   readonly clock: Clock;
+  readonly scanOutput: (text: string) => string[];
 };
 
 type Extra = RequestHandlerExtra<ServerRequest, ServerNotification>;
 type RequestHandler = (request: unknown, extra: Extra) => Promise<unknown>;
-type Recorded = Pick<UsageEvent, 'userId' | 'outcome' | 'errorCode' | 'outputBytes'>;
+type Recorded = Pick<UsageEvent, 'userId' | 'outcome' | 'errorCode' | 'outputBytes' | 'outputFlags' | 'keyId' | 'clientName'>;
+
+const KEY_ID_CHARS = 12;
 
 export function withUsage(server: McpServer, deps: UsageDeps): McpServer {
   const handlers = requestHandlers(server);
@@ -62,7 +65,7 @@ export function withUsage(server: McpServer, deps: UsageDeps): McpServer {
 
     const started = deps.clock();
     const { name: tool, arguments: args = {} } = parsed.data.params;
-    const record = ({ errorCode, ...rest }: Recorded) =>
+    const record = ({ errorCode, outputFlags, ...rest }: Recorded) =>
       deps.sink.write({
         ts: started.toISOString(),
         sessionId: extra.sessionId ?? `connection-${connections}`,
@@ -71,24 +74,27 @@ export function withUsage(server: McpServer, deps: UsageDeps): McpServer {
         durationMs: deps.clock().getTime() - started.getTime(),
         ...rest,
         ...(errorCode === undefined ? {} : { errorCode }),
+        ...(outputFlags === undefined || outputFlags.length === 0 ? {} : { outputFlags }),
       });
 
     const apiKey = extra.authInfo?.token;
     const userId = apiKey === undefined ? undefined : await deps.authenticate(apiKey);
-    if (userId === undefined) {
+    if (apiKey === undefined || userId === undefined) {
       await record({ userId: ANONYMOUS, outcome: 'denied', errorCode: 'unauthenticated', outputBytes: 0 });
       throw new Unauthenticated();
     }
+    const clientName = server.server.getClientVersion()?.name;
+    const who = { userId, keyId: keyIdOf(apiKey), ...(clientName === undefined || clientName === '' ? {} : { clientName: cut(clientName) }) };
 
     if (!(await knownTools(extra)).has(tool)) {
       const result = CallToolResultSchema.parse(await callTool(request, extra));
-      await record({ userId, outcome: 'error', errorCode: 'unknown_tool', outputBytes: outputBytes(result) });
+      await record({ ...who, outcome: 'error', errorCode: 'unknown_tool', outputBytes: outputBytes(result) });
       return result;
     }
 
     if (!isGranted(deps.permissions, userId, tool, started)) {
       const result = permissionDenied(userId, tool);
-      await record({ userId, outcome: 'denied', outputBytes: outputBytes(result) });
+      await record({ ...who, outcome: 'denied', outputBytes: outputBytes(result) });
       return result;
     }
 
@@ -96,14 +102,11 @@ export function withUsage(server: McpServer, deps: UsageDeps): McpServer {
     try {
       result = CallToolResultSchema.parse(await callTool(request, extra));
     } catch (error) {
-      await record({ userId, outcome: 'error', errorCode: 'protocol_error', outputBytes: 0 });
+      await record({ ...who, outcome: 'error', errorCode: 'protocol_error', outputBytes: 0 });
       throw error;
     }
-    await record(
-      result.isError === true
-        ? { userId, outcome: 'error', errorCode: 'tool_error', outputBytes: outputBytes(result) }
-        : { userId, outcome: 'ok', outputBytes: outputBytes(result) },
-    );
+    const output = { outputBytes: outputBytes(result), outputFlags: outputFlags(result, deps.scanOutput) };
+    await record(result.isError === true ? { ...who, outcome: 'error', errorCode: 'tool_error', ...output } : { ...who, outcome: 'ok', ...output });
     return result;
   });
 
@@ -134,4 +137,18 @@ const permissionDenied = (userId: string, tool: string): CallToolResult => ({
   isError: true,
 });
 
+// A short hash that tells keys apart in the log without the key being recoverable from it.
+const keyIdOf = (apiKey: string) => createHash('sha256').update(apiKey).digest('hex').slice(0, KEY_ID_CHARS);
+
+// The caller chooses its name, so it's cut to fit the log. Cut, not dropped, so a long name still counts as a client.
+const cut = (clientName: string) => Array.from(clientName).slice(0, CLIENT_NAME_MAX_CHARS).join('');
+
 const outputBytes = (result: CallToolResult) => Buffer.byteLength(JSON.stringify(result.content), 'utf8');
+
+function outputFlags(result: CallToolResult, scan: UsageDeps['scanOutput']): string[] {
+  const texts = [
+    ...result.content.flatMap((block) => (block.type === 'text' ? [block.text] : [])),
+    ...(result.structuredContent === undefined ? [] : [canonicalJson(result.structuredContent)]),
+  ];
+  return [...new Set(texts.flatMap((text) => scan(text)))].sort();
+}

@@ -53,15 +53,15 @@ Flag OAuth settings in `server.yaml` that break the MCP authorization spec, one 
 
 ## Definition of done
 
-- [ ] Tests written first (TDD) and passing
-- [ ] `config/oauth-weak` gives exactly six findings, one per field, with the urgencies above
-- [ ] `config/oauth-healthy` gives no findings
-- [ ] An `api-key` config is skipped with reason `does not apply`
-- [ ] Each redirect URI case is covered: wildcard, non-URL, `http` on a remote host, and `http` on `localhost`, `127.0.0.1` and `[::1]` not flagged (`it.each`)
-- [ ] Token lifetime at, over and under the threshold, and a custom threshold, are covered (`it.each`)
-- [ ] `pkce` `plain` and `none` are covered (`it.each`)
-- [ ] Typecheck, lint and tests pass
-- [ ] `mcp-oauth` row in `plans/MCP/OVERVIEW.md` matches the rules built
+- [x] Tests written first (TDD) and passing
+- [x] `config/oauth-weak` gives exactly six findings, one per field, with the urgencies above
+- [x] `config/oauth-healthy` gives no findings
+- [x] An `api-key` config is skipped with reason `does not apply`
+- [x] Each redirect URI case is covered: wildcard, non-URL, `http` on a remote host, and `http` on `localhost`, `127.0.0.1` and `[::1]` not flagged (`it.each`)
+- [x] Token lifetime at, over and under the threshold, and a custom threshold, are covered (`it.each`)
+- [x] `pkce` `plain` and `none` are covered (`it.each`)
+- [x] Typecheck, lint and tests pass
+- [x] `mcp-oauth` row in `plans/MCP/OVERVIEW.md` matches the rules built
 
 ## Out of scope
 
