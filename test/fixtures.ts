@@ -92,6 +92,9 @@ export async function loadGatewayLogFixture(name: string): Promise<string> {
   return readFile(fixturePath(`gateway/${name}.jsonl`), 'utf8');
 }
 
+// A small memory/ tree: tool-design and reviewer agents, and the orders server's memory.
+export const MEMORY_FIXTURE_ROOT = fixturePath('memory');
+
 export type LlmFixtureKind = 'valid' | 'malformed';
 
 export async function loadLlmFixture(analyser: AnalyserName, kind: LlmFixtureKind): Promise<unknown> {

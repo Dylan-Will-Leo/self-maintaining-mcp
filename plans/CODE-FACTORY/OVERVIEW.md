@@ -135,8 +135,8 @@ memory/
     lessons.md              # short learned rules, each citing the traces it came from, as a lessons list in its frontmatter
     examples/<id>.md        # worked examples from merged PRs
   servers/<server>/
-    INDEX.md                # one line per entry: what it covers, and which agents need it
-    <topic>.md              # what holds for one MCP server's repo: layout, conventions, gotchas
+    INDEX.md                # one line per entry: - [Title](file.md) — agents: tool-design, reviewer — one-line hook
+    <topic>.md              # one fact about one MCP server's repo: layout, conventions, gotchas; frontmatter also lists its agents
 ```
 
 - An agent loads only these, so its context stays small and specific:
@@ -144,6 +144,11 @@ memory/
   - the skill for the work item's analyser;
   - its lessons;
   - the target server's `INDEX.md`, followed by only the entries the index marks for that agent.
+- Server memory rules:
+  - A server with no `memory/servers/<server>/` folder loads no server memory.
+  - An index line that names a missing file, or whose agents differ from the file's `agents`, throws `InvalidMemoryFile`.
+  - The server name must be one folder name, so a report can't point the store outside `memory/servers/`.
+  - `versions.server` is the version of the server's `INDEX.md`. **Changing any entry bumps the index's version.**
 - `lessons.md` is capped, at 50 lessons to start. A new lesson replaces the weakest one, so memory stays within the context window.
 - Every file starts with frontmatter: `name`, `version` and `description`. Skills, lessons and server entries are versioned like the prompts in `src/mcp/prompts/`, and every trace records the versions it used.
 - `createFileMemoryStore(root)` in `src/code-factory/memory-store.ts` reads them. It never writes.
@@ -265,7 +270,7 @@ type Trace = {
 
 type Lesson = { id: string; text: string; sources: string[]; addedIn: number };  // sources are trace ids
 type MemoryAgent = Exclude<AgentName, 'orchestrator'>;  // the orchestrator has no memory
-type MemoryVersions = { skill: number; analyserSkill?: number; lessons: number };
+type MemoryVersions = { skill: number; analyserSkill?: number; lessons: number; server?: number };  // server: the INDEX.md version, absent when the server has no memory
 type AgentMemory = { skill: string; analyserSkill?: string; lessons: Lesson[]; server: string[]; versions: MemoryVersions };  // skills without frontmatter. server: the INDEX.md entries marked for this agent
 
 type GitClient = {          // createGitClient(run): run is an injected execFile
@@ -347,7 +352,7 @@ fixtures/
   repos/template/           # package.json, tsconfig.json, eslint.config.js and a tools test, shared by every fixture repo
   reports/<name>.json       # adapt and spec reports, each equal to a fresh runAdapt or runSpecAgent output. npm run fixtures:reports
   llm/<agent>-<step>.json   # demo model responses, same exception as MCP
-  memory/                   # a small memory/ tree: one agent's skills and lessons, one server's INDEX.md
+  memory/                   # a small memory/ tree: tool-design and reviewer skills and lessons, and servers/orders/ with one entry for each
   traces/                   # recorded traces and PR outcomes for the learning loop
 ```
 
@@ -365,6 +370,6 @@ fixtures/
 4. Run `tool-design` end to end on `reports/loose-schema.json`, as epic `epic/code-factory` — the fake PR has one commit, its tests pass, it updates `tool-snapshot.yaml`, and rerunning `runAdapt` no longer reports the finding. Tickets: [memory store](../../tickets/archive/code-factory/ticket-05-memory-store.md), [`tool-design` end to end](../../tickets/archive/code-factory/ticket-06-tool-design-end-to-end.md).
 5. Add the review loop, the run budget and the real GitHub client — a work item that runs out of review rounds is dead-lettered, and the run still opens a PR for the others. Tickets: [review loop and budget](../../tickets/archive/code-factory/ticket-07-review-loop-and-budget.md), [GitHub client](../../tickets/code-factory/ticket-08-github-client.md).
 6. Add the other specialists, one ticket each — each fixes its fixture finding end to end. The `api-compatibility` PR moves `api-snapshot.yaml` only when every spec finding was committed or left for a person. `api-compatibility` and `api-coverage` wait for `API` steps 1 to 5. Tickets: [`tool-performance`](../../tickets/archive/code-factory/ticket-09-tool-performance-specialist.md), [`access-control`](../../tickets/archive/code-factory/ticket-10-access-control-specialist.md), [`security-hardening`](../../tickets/code-factory/ticket-11-security-hardening-specialist.md), [`api-compatibility`](../../tickets/code-factory/ticket-12-api-compatibility-specialist.md), [`api-coverage`](../../tickets/code-factory/ticket-13-api-coverage-specialist.md).
-7. Record traces and PR outcomes, and load server memory — every agent step writes one valid `Trace`, a closed fake PR adds its outcome, and an agent loads only the `memory/servers/<server>/` entries its `INDEX.md` marks for it. Tickets: [traces and PR outcomes](../../tickets/archive/code-factory/ticket-14-traces-and-pr-outcomes.md), [server memory](../../tickets/code-factory/ticket-15-server-memory.md).
+7. Record traces and PR outcomes, and load server memory — every agent step writes one valid `Trace`, a closed fake PR adds its outcome, and an agent loads only the `memory/servers/<server>/` entries its `INDEX.md` marks for it. Tickets: [traces and PR outcomes](../../tickets/archive/code-factory/ticket-14-traces-and-pr-outcomes.md), [server memory](../../tickets/archive/code-factory/ticket-15-server-memory.md).
 8. Build the learning loop — a recurring review comment in fixture traces becomes a proposed lesson in a memory PR, a proposal that breaks a fixture work item is dropped, and a lesson tied to rejected commits is proposed for removal. [Ticket](../../tickets/code-factory/ticket-16-learning-loop.md).
 9. Move traces and episodic memory to a database with vector search, so agents can search past work items by similarity — the learning loop and `MemoryStore` pass their tests against the database. Skills and lessons stay reviewed files in git. [Ticket](../../tickets/code-factory/ticket-17-vector-memory.md).

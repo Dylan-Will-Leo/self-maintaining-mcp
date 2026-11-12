@@ -64,7 +64,7 @@ function agentPrompt(spec: AgentPromptSpec): AgentPrompt {
 
 export type Instructions = {
   readonly instructions: string;
-  readonly versions: { readonly skill: number; readonly lessons: number; readonly analyserSkills?: Readonly<Record<string, number>>; readonly prompt: number };
+  readonly versions: { readonly skill: number; readonly lessons: number; readonly analyserSkills?: Readonly<Record<string, number>>; readonly server?: number; readonly prompt: number };
 };
 
 export type InstructionsRequest = { readonly agent: MemoryAgent; readonly server: string; readonly analysers: readonly AnalyserName[] };
@@ -83,12 +83,14 @@ export async function loadInstructions(prompt: AgentPrompt, store: MemoryStore, 
     skill: memory.versions.skill,
     lessons: memory.versions.lessons,
     ...(Object.keys(analyserSkills).length === 0 ? {} : { analyserSkills }),
+    ...(memory.versions.server === undefined ? {} : { server: memory.versions.server }),
     prompt: prompt.version,
   };
   const instructions = [
     memory.skill,
     ...memories.flatMap((m) => (m.analyserSkill === undefined ? [] : [m.analyserSkill])),
     ...(memory.lessons.length === 0 ? [] : [`Lessons:\n${bullets(memory.lessons.map((lesson) => lesson.text))}`]),
+    ...(memory.server.length === 0 ? [] : [`Server memory:\n${memory.server.map((entry) => entry.trimEnd()).join('\n\n')}`]),
     `Task: ${prompt.task}`,
     `Data blocks:\n${bullets(Object.entries(prompt.data).map(([key, line]) => `${key}: ${line}`))}`,
     DATA_RULES,
