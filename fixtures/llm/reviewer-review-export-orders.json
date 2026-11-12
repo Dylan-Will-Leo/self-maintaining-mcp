@@ -1,0 +1,6 @@
+{
+  "verdict": "approve",
+  "comments": [
+    "export_orders.filename now takes only letters, digits, _ and -, up to 100 characters, and reaches tar as its own argument, not inside a command string. A client that sends a name with spaces or dots now gets an error."
+  ]
+}

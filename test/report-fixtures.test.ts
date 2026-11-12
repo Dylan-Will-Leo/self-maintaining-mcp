@@ -16,6 +16,9 @@ describe('report fixtures', () => {
     ['weak-api-keys', [['api-keys', 'auth.keysInQuery'], ['api-keys', 'auth.maxKeyAgeDays']]],
     ['exposed-transport', [['transport-exposure', 'http.allowedOrigins'], ['transport-exposure', 'http.host']]],
     ['no-rate-limit', [['middleware-audit', 'rateLimit']]],
+    ['injectable-tool', [['input-injection', 'export_orders'], ['rug-pull', 'export_orders'], ['unused-tools', 'export_orders']]],
+    ['leaked-secret', [['secret-exposure', 'src/server.ts']]],
+    ['poisoned-description', [['rug-pull', 'get_order'], ['prompt-injection', 'get_order']]],
   ] as const)('loadReportFixture_%s_holdsItsFindings', async (name, findings) => {
     const report = await loadReportFixture(name);
 

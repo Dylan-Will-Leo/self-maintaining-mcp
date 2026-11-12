@@ -10,7 +10,7 @@ import {
 } from '../mcp/index.js';
 import type { Clock, Finding } from '../shared/index.js';
 import type { WorkItem } from './intake.js';
-import { readRepoConfig } from './repo-config.js';
+import { readRepoConfig, readRepoSource } from './repo-config.js';
 
 export type ToolLister = { listTools(worktree: string): Promise<Tool[]> };
 
@@ -32,9 +32,9 @@ export type RerunDeps = {
 
 export async function rerunAnalysers(worktree: string, workItem: WorkItem, deps: RerunDeps): Promise<RerunResult> {
   const names = new Set(workItem.findings.map((f) => f.analyser));
-  const [tools, repoConfig] = await Promise.all([deps.tools.listTools(worktree), readRepoConfig(worktree)]);
+  const [tools, repoConfig, source] = await Promise.all([deps.tools.listTools(worktree), readRepoConfig(worktree), readRepoSource(worktree)]);
   const report = await runAdapt(
-    { window: deps.window, tools, events: deps.adapt.events, ...repoConfig },
+    { window: deps.window, tools, events: deps.adapt.events, ...repoConfig, source },
     {
       settings: deps.adapt.settings,
       analysers: defaultAnalysers(deps.adapt.settings).filter((analyser) => names.has(analyser.name)),
