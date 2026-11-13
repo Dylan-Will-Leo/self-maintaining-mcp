@@ -2,19 +2,26 @@ import { findingId } from '../../shared/index.js';
 import type { RuleFinding } from '../finding.js';
 import type { SpecAnalyser } from '../spec-analyser.js';
 import type { FieldChange, OperationDelta } from '../spec-delta.js';
+import { fieldPath, responseSegments, unescapePointer } from './response-field.js';
 
 const NAME = 'new-fields';
 const CONFIDENCE = 1;
 
-type Widening = FieldChange & { readonly change: 'added' | 'enum-added' | 'enum-removed' };
+type Change = FieldChange & { readonly change: 'added' | 'enum-added' | 'enum-removed' };
+type Widening = Change & { readonly field: string };
 
-const unescapePointer = (segment: string) => segment.replaceAll('~1', '/').replaceAll('~0', '~');
-
-const fieldName = ({ location, change }: Widening) => {
+const lastSegmentName = ({ location, change }: Change) => {
   const segments = location.split('/');
   const index = change === 'added' ? segments.length - 1 : segments.lastIndexOf('enum') - 1;
   const segment = segments[index] === 'schema' ? segments[index - 1] : segments[index];
   return unescapePointer(segment ?? location);
+};
+
+// Response segments are `[status, 'content', media, 'schema', ...schema]`.
+const fieldName = (delta: OperationDelta, change: Change) => {
+  const schema = responseSegments(delta, change.location)?.slice(4);
+  const path = schema === undefined ? '' : fieldPath(change.change === 'added' ? schema : schema.slice(0, -1));
+  return path === '' ? lastSegmentName(change) : path;
 };
 
 // `computeSpecDelta` follows an added required field with a `required` change at the same location.
@@ -25,9 +32,9 @@ const isField = (change: FieldChange) => change.location.includes('/parameters/'
 
 function widenings(delta: OperationDelta): readonly Widening[] {
   const request = [...delta.parameters, ...delta.requestBody];
-  const fromRequest = request.filter((c): c is Widening => (isOptionalAdd(c, request) && isField(c)) || c.change === 'enum-added');
-  const fromResponses = delta.responses.filter((c): c is Widening => (c.change === 'added' && isField(c)) || c.change === 'enum-removed');
-  return [...fromRequest, ...fromResponses];
+  const fromRequest = request.filter((c): c is Change => (isOptionalAdd(c, request) && isField(c)) || c.change === 'enum-added');
+  const fromResponses = delta.responses.filter((c): c is Change => (c.change === 'added' && isField(c)) || c.change === 'enum-removed');
+  return [...fromRequest, ...fromResponses].map((c) => ({ ...c, field: fieldName(delta, c) }));
 }
 
 const enumValue = (change: Widening) => (change.change === 'enum-added' ? change.after : change.before) ?? '';
@@ -44,7 +51,7 @@ function detail(change: Widening): string {
 }
 
 function phrase(change: Widening): string {
-  const field = `\`${fieldName(change)}\``;
+  const field = `\`${change.field}\``;
   switch (change.change) {
     case 'added':
       return `new ${field}`;
@@ -60,7 +67,7 @@ function suggestion(changes: readonly Widening[], tools: string): string {
   const dropped = changes.filter((c) => c.change === 'enum-removed');
   return [
     ...(exposable.length === 0 ? [] : [`Consider exposing ${exposable.join(', ')} in ${tools}.`]),
-    ...dropped.map((c) => `Drop ${enumValue(c)} from the \`${fieldName(c)}\` enum and description in ${tools}.`),
+    ...dropped.map((c) => `Drop ${enumValue(c)} from the \`${c.field}\` enum and description in ${tools}.`),
   ].join(' ');
 }
 
@@ -75,7 +82,7 @@ function toFinding(delta: OperationDelta, changes: readonly Widening[]): RuleFin
     urgency: 'low',
     confidence: CONFIDENCE,
     target,
-    title: `Operation \`${name}\` widened: ${[...new Set(changes.map(phrase))].join(', ')}.`,
+    title: `Operation \`${name}\` changed: ${[...new Set(changes.map(phrase))].join(', ')}.`,
     evidence: [
       ...changes.map((c) => ({ source: 'spec' as const, ref: c.location, detail: detail(c) })),
       ...delta.tools.map((tool) => ({ source: 'config' as const, ref: 'api-bindings.yaml', detail: `\`${tool}\` calls \`${name}\`` })),

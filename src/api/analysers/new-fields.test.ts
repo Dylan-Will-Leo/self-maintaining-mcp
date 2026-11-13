@@ -50,8 +50,29 @@ describe('newFieldsAnalyser', () => {
       expect(finding.evidence[0]).toMatchObject({ source: 'spec', detail: 'enum value "refunded" removed' });
       expect(finding.evidence.filter((e) => e.source === 'spec')).toHaveLength(1);
       expect(finding.title).toContain('"refunded"');
-      expect(finding.suggestion).toMatch(/drop "refunded" from the `status` enum and description/i);
+      expect(finding.title).not.toContain('widened');
     }
+  });
+
+  it.each([
+    ['getOrder', '`status`'],
+    ['listOrders', '`orders[].status`'],
+  ])('analyse_responseEnumValueRemovedFrom_%s_namesTheFieldByItsPath', async (operation, field) => {
+    const finding = (await reportFor('v2-enum-changes')).findings.find((f) => f.target.name === operation);
+
+    expect(finding?.title).toBe(`Operation \`${operation}\` changed: ${field} no longer returns "refunded".`);
+    expect(finding?.suggestion).toContain(`Drop "refunded" from the ${field} enum and description`);
+  });
+
+  it('analyse_nestedResponseFieldAdded_namesTheFieldByItsPath', async () => {
+    const text = (await loadApiFixture('v1')).replace(
+      '        customer:\n          type: string\n          example: Fake Customer A',
+      '        customer:\n          type: string\n          example: Fake Customer A\n        trackingUrl:\n          type: string',
+    );
+
+    const finding = (await reportFor(await loadSpec(text))).findings.find((f) => f.target.name === 'listOrders');
+
+    expect(finding?.title).toBe('Operation `listOrders` changed: new `orders[].trackingUrl`.');
   });
 
   it('analyse_requestEnumValueAdded_reportsTheNewValue', async () => {

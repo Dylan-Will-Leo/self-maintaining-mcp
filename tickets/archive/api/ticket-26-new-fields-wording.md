@@ -1,6 +1,6 @@
 # Word `new-fields` findings for removed enum values and nested fields
 
-Branch: `feature/api-phase-1--new-fields-wording`, from `epic/api-phase-1`. Phase 1, ticket 26. Follows the [phase 1 acceptance](../archive/api/ticket-24-phase-1-acceptance.md).
+Branch: `feature/api-phase-1--new-fields-wording`, from `epic/api-phase-1`. Phase 1, ticket 26. Follows the [phase 1 acceptance](ticket-24-phase-1-acceptance.md).
 
 ## What is the problem we are trying to solve?
 
@@ -46,10 +46,10 @@ Found reviewing the snapshot in PR 122.
 
 ## Definition of done
 
-- [ ] Tests written first (TDD) and passing
-- [ ] `v2-enum-changes` gives a `listOrders` `new-fields` finding that names `orders[].status` and doesn't say "widened"
-- [ ] `v2-new-field` and `v2-added-endpoint` findings still read correctly, and `v1` against itself still gives no findings
-- [ ] `breaking-responses` and `new-fields` name a response field with the same path helper
-- [ ] Demo snapshot in `run-spec-agent.e2e.test.ts` reviewed and updated
-- [ ] Typecheck, lint and tests pass
-- [ ] `plans/API/OVERVIEW.md` updated if the `new-fields` row's wording changes
+- [x] Tests written first (TDD) and passing
+- [x] `v2-enum-changes` gives a `listOrders` `new-fields` finding that names `orders[].status` and doesn't say "widened"
+- [x] `v2-new-field` and `v2-added-endpoint` findings still read correctly, and `v1` against itself still gives no findings
+- [x] `breaking-responses` and `new-fields` name a response field with the same path helper
+- [x] Demo snapshot in `run-spec-agent.e2e.test.ts` reviewed and updated
+- [x] Typecheck, lint and tests pass
+- [x] `plans/API/OVERVIEW.md` updated if the `new-fields` row's wording changes
