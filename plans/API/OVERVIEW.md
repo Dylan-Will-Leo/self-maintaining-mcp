@@ -92,9 +92,9 @@ Each analyser is one subagent of the orchestrator. Method: `Rules`, `LLM`, or bo
 | `removed-operations` | Operations in the spec snapshot but not in the new spec | Rules | 1 |
 | `breaking-requests` | Parameters or request body fields removed, newly required, changed type, or with an enum value removed | Rules | 1 |
 | `breaking-responses` | Response fields removed or changed type, response statuses removed, response enum values added | Rules | 1 |
-| `auth-changes` | Security requirements or schemes changed on an operation, or `servers` URLs changed | Rules | 1 |
+| `auth-changes` | Security requirements or schemes changed on an operation, or `servers` URLs removed | Rules | 1 |
 | `deprecated-operations` | Operations newly marked `deprecated`, with any sunset date from `x-sunset` | Rules | 1 |
-| `renamed-operations` | A removed and an added operation that are the same operation renamed. Rules pair candidates by method and path shape in phase 1, the model step confirms and words the suggestion in phase 2 | Rules + LLM | 1 |
+| `renamed-operations` | A matched operation whose `operationId` changed, and a removed and an added operation that are the same operation renamed. Rules pair candidates by method and path shape in phase 1, the model step confirms and words the suggestion in phase 2 | Rules + LLM | 1 |
 | `spec-drift` | Probe responses whose status or shape the newest spec doesn't describe: missing fields, extra fields, changed types, undocumented statuses | Rules | 2 |
 | `deprecation-headers` | `Deprecation` or `Sunset` headers on probe responses for operations the spec doesn't mark deprecated | Rules | 2 |
 | `changelog-review` | Applies only when a changelog is given. Breaking behaviour the spec doesn't show: new rate limits, changed defaults, changed meaning of a field | LLM | 2 |
@@ -255,7 +255,7 @@ Example finding, as rendered in the Markdown report:
 ```md
 ### critical · `breaking-requests` · operation `createRefund`
 Body field `reason` is now required. `create_refund` doesn't send it.
-- spec `/paths/~1orders~1{orderId}~1refunds/post/requestBody/content/application~1json/schema/required`: `["amountCents"]` → `["amountCents","reason"]`
+- spec `/paths/~1orders~1{orderId}~1refunds/post/requestBody/content/application~1json/schema/properties/reason`: added, required
 - config `api-bindings.yaml`: `create_refund` calls `createRefund`
 Suggestion: add a required `reason` parameter to `create_refund` and pass it through.
 ```
@@ -415,7 +415,7 @@ Phase 0 builds the collectors, as epic `epic/api-phase-0`. Phase 1 builds the sp
    2. Add tool bindings and the problem `api/v2-*` fixtures — tickets: [tool bindings](../../tickets/archive/api/ticket-11-tool-bindings.md), [fixtures](../../tickets/archive/api/ticket-12-spec-problem-fixtures.md).
    3. Build `SpecDelta` — tickets: [operations](../../tickets/archive/api/ticket-13-spec-delta-operations.md), [schema changes](../../tickets/archive/api/ticket-14-spec-delta-schemas.md).
    4. Build [`runSpecAgent`](../../tickets/api/ticket-15-run-spec-agent.md) and [`renderSpecReport`](../../tickets/api/ticket-16-render-spec-report.md).
-   5. Build the phase 1 analysers — tickets: [`removed-operations`](../../tickets/api/ticket-17-removed-operations-analyser.md), [`breaking-requests`](../../tickets/api/ticket-18-breaking-requests-analyser.md), [`breaking-responses`](../../tickets/api/ticket-19-breaking-responses-analyser.md), [`auth-changes`](../../tickets/api/ticket-20-auth-changes-analyser.md), [`deprecated-operations`](../../tickets/api/ticket-21-deprecated-operations-analyser.md), [`renamed-operations`](../../tickets/api/ticket-22-renamed-operations-analyser.md), [`new-operations` and `new-fields`](../../tickets/archive/api/ticket-23-coverage-analysers.md).
+   5. Build the phase 1 analysers — tickets: [`removed-operations`](../../tickets/api/ticket-17-removed-operations-analyser.md), [`breaking-requests`](../../tickets/archive/api/ticket-18-breaking-requests-analyser.md), [`breaking-responses`](../../tickets/api/ticket-19-breaking-responses-analyser.md), [`auth-changes`](../../tickets/api/ticket-20-auth-changes-analyser.md), [`deprecated-operations`](../../tickets/api/ticket-21-deprecated-operations-analyser.md), [`renamed-operations`](../../tickets/api/ticket-22-renamed-operations-analyser.md), [`new-operations` and `new-fields`](../../tickets/api/ticket-23-coverage-analysers.md).
    6. Check phase 1 end to end — [ticket](../../tickets/api/ticket-24-phase-1-acceptance.md).
 7. Phase 2: add `ObservationSignals`, the observation analysers, `changelog-review` and the model steps, reusing the shared model step — `api/v1` with `gateway/healthy` yields zero findings, and a failed model step is dead-lettered and its rule findings stay.
 
