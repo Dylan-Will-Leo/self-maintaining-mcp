@@ -45,5 +45,6 @@ export { renderSpecReport } from './render-spec-report.js';
 export { createDeprecatedOperationsAnalyser, type DeprecatedOperationsOptions } from './analysers/deprecated-operations.js';
 export { createBreakingRequestsAnalyser } from './analysers/breaking-requests.js';
 export { createRemovedOperationsAnalyser } from './analysers/removed-operations.js';
+export { createRenamedOperationsAnalyser, type RenamedOperationsOptions } from './analysers/renamed-operations.js';
 export { createAuthChangesAnalyser } from './analysers/auth-changes.js';
 export { createBreakingResponsesAnalyser } from './analysers/breaking-responses.js';
