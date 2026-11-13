@@ -30,9 +30,9 @@ Two rules-only coverage analysers. One lists new operations, the other lists new
 
 ## Definition of done
 
-- [ ] Tests written first (TDD) and passing
-- [ ] `v2-added-endpoint` gives one `new-operations` finding on `cancelOrder`
-- [ ] `v2-new-field` gives one `new-fields` finding on `listOrders` naming `currency`
-- [ ] `v2-enum-changes` gives `new-fields` findings on `getOrder` and `listOrders` for `refunded` removed
-- [ ] `api/v1` against itself, `v2-required-field` and `v2-unbound-change` give no finding
-- [ ] Typecheck, lint and tests pass
+- [x] Tests written first (TDD) and passing
+- [x] `v2-added-endpoint` gives one `new-operations` finding on `cancelOrder`
+- [x] `v2-new-field` gives one `new-fields` finding on `listOrders` naming `currency`
+- [x] `v2-enum-changes` gives `new-fields` findings on `getOrder` and `listOrders` for `refunded` removed
+- [x] `api/v1` against itself, `v2-required-field` and `v2-unbound-change` give no finding
+- [x] Typecheck, lint and tests pass
