@@ -1,6 +1,6 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import { type Document, isMap, isSeq, parseDocument } from 'yaml';
+import { type Document, isMap, isScalar, isSeq, parseDocument } from 'yaml';
 
 const API_DIR = fileURLToPath(new URL('../', import.meta.url));
 
@@ -73,6 +73,15 @@ const SCENARIOS: Readonly<Record<string, Scenario>> = {
     change: '`listOrders` renamed `searchOrders`, same method and path.',
     edit: (doc) => {
       doc.setIn([...ORDERS, 'get', 'operationId'], 'searchOrders');
+    },
+  },
+  'v2-moved-operation': {
+    change: '`listOrders` moved from `/orders` to `/purchases`, same `operationId` and method.',
+    edit: (doc) => {
+      const paths = doc.get('paths');
+      const orders = isMap(paths) ? paths.items.find((pair) => isScalar(pair.key) && pair.key.value === '/orders') : undefined;
+      if (orders === undefined || !isScalar(orders.key)) throw new Error('api/v1/openapi.yaml has no /orders path');
+      orders.key.value = '/purchases';
     },
   },
   'v2-added-endpoint': {

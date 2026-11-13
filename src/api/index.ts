@@ -42,6 +42,7 @@ export type { AnalyserDeps, SpecAnalyser } from './spec-analyser.js';
 export type { SpecContext } from './spec-context.js';
 export { type SpecReport, SpecReportSchema } from './spec-report.js';
 export { renderSpecReport } from './render-spec-report.js';
+export { phase1SpecAnalysers } from './analysers/index.js';
 export { createDeprecatedOperationsAnalyser, type DeprecatedOperationsOptions } from './analysers/deprecated-operations.js';
 export { createBreakingRequestsAnalyser } from './analysers/breaking-requests.js';
 export { createRemovedOperationsAnalyser } from './analysers/removed-operations.js';

@@ -386,6 +386,7 @@ fixtures/
   api/v2-auth-changed/           # getOrder needs OAuth
   api/v2-deprecated-endpoint/    # listOrders deprecated, x-sunset 2026-11-15
   api/v2-renamed-operation/      # listOrders renamed searchOrders, same path
+  api/v2-moved-operation/        # listOrders moved from /orders to /purchases, same operationId
   api/v2-added-endpoint/         # cancelOrder added
   api/v2-new-field/              # optional currency filter on listOrders
   api/v2-unbound-change/         # deleteOrder needs a reason, and its own api-bindings.yaml leaves delete_order unbound
@@ -411,12 +412,14 @@ Phase 0 builds the collectors, as epic `epic/api-phase-0`. Phase 1 builds the sp
 4. Build the collectors — tickets: [`spec-source`](../../tickets/archive/api/ticket-04-spec-source-collector.md), [response shapes](../../tickets/archive/api/ticket-05-response-shape.md), [`sandbox-probe`](../../tickets/archive/api/ticket-06-sandbox-probe-collector.md), [`production-probe`](../../tickets/archive/api/ticket-07-production-probe-collector.md), [`gateway-logs`](../../tickets/archive/api/ticket-08-gateway-logs-collector.md).
 5. Build `runCollectors` and check phase 0 end to end — every collector writes valid observations for `api/v1`, no probe exceeds its budget or sends an untagged request, and no observation holds a response value — [ticket](../../tickets/archive/api/ticket-09-run-collectors.md). Done: the collectors table matches what was built.
 6. Phase 1, as epic `epic/api-phase-1`, created from `main` once `epic/code-factory-phase-0` has moved the shared code there — `v1` against itself yields zero findings and each phase 1 fixture yields exactly its findings:
-   1. Widen the shared finding for API and share merge, dedupe and rank — [ticket](../../tickets/api/ticket-10-shared-findings-for-api.md).
+   1. Widen the shared finding for API and share merge, dedupe and rank — [ticket](../../tickets/archive/api/ticket-10-shared-findings-for-api.md).
    2. Add tool bindings and the problem `api/v2-*` fixtures — tickets: [tool bindings](../../tickets/archive/api/ticket-11-tool-bindings.md), [fixtures](../../tickets/archive/api/ticket-12-spec-problem-fixtures.md).
    3. Build `SpecDelta` — tickets: [operations](../../tickets/archive/api/ticket-13-spec-delta-operations.md), [schema changes](../../tickets/archive/api/ticket-14-spec-delta-schemas.md).
-   4. Build [`runSpecAgent`](../../tickets/api/ticket-15-run-spec-agent.md) and [`renderSpecReport`](../../tickets/api/ticket-16-render-spec-report.md).
-   5. Build the phase 1 analysers — tickets: [`removed-operations`](../../tickets/api/ticket-17-removed-operations-analyser.md), [`breaking-requests`](../../tickets/archive/api/ticket-18-breaking-requests-analyser.md), [`breaking-responses`](../../tickets/api/ticket-19-breaking-responses-analyser.md), [`auth-changes`](../../tickets/api/ticket-20-auth-changes-analyser.md), [`deprecated-operations`](../../tickets/api/ticket-21-deprecated-operations-analyser.md), [`renamed-operations`](../../tickets/api/ticket-22-renamed-operations-analyser.md), [`new-operations` and `new-fields`](../../tickets/api/ticket-23-coverage-analysers.md), [moved operations](../../tickets/archive/api/ticket-25-moved-operations.md).
-   6. Check phase 1 end to end — [ticket](../../tickets/api/ticket-24-phase-1-acceptance.md).
+   4. Build [`runSpecAgent`](../../tickets/archive/api/ticket-15-run-spec-agent.md) and [`renderSpecReport`](../../tickets/archive/api/ticket-16-render-spec-report.md).
+   5. Build the phase 1 analysers — tickets: [`removed-operations`](../../tickets/archive/api/ticket-17-removed-operations-analyser.md), [`breaking-requests`](../../tickets/archive/api/ticket-18-breaking-requests-analyser.md), [`breaking-responses`](../../tickets/archive/api/ticket-19-breaking-responses-analyser.md), [`auth-changes`](../../tickets/archive/api/ticket-20-auth-changes-analyser.md), [`deprecated-operations`](../../tickets/archive/api/ticket-21-deprecated-operations-analyser.md), [`renamed-operations`](../../tickets/archive/api/ticket-22-renamed-operations-analyser.md), [`new-operations` and `new-fields`](../../tickets/archive/api/ticket-23-coverage-analysers.md), [moved operations](../../tickets/archive/api/ticket-25-moved-operations.md).
+   6. Check phase 1 end to end — [ticket](../../tickets/archive/api/ticket-24-phase-1-acceptance.md).
+
+   Done: `phase1SpecAnalysers()` runs every phase 1 fixture end to end in `src/api/run-spec-agent.e2e.test.ts`, and the analysers tables match what was built.
 7. Phase 2: add `ObservationSignals`, the observation analysers, `changelog-review` and the model steps, reusing the shared model step — `api/v1` with `gateway/healthy` yields zero findings, and a failed model step is dead-lettered and its rule findings stay.
 
 ## Open questions

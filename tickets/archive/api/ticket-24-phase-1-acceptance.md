@@ -1,6 +1,6 @@
 # API phase 1 acceptance
 
-Branch: `feature/api-phase-1--phase-1-acceptance`, from `epic/api-phase-1`. Phase 1, ticket 24 of 24. Depends on tickets 16 to 23 and [25](../archive/api/ticket-25-moved-operations.md).
+Branch: `feature/api-phase-1--phase-1-acceptance`, from `feature/api-phase-1--moved-operations` until 25 is merged into `epic/api-phase-1`. Phase 1, ticket 24 of 24. Depends on tickets 16 to 23 and [25](ticket-25-moved-operations.md).
 
 ## What is the problem we are trying to solve?
 
@@ -30,6 +30,7 @@ Add the default phase 1 analyser list and one end-to-end test over every fixture
   | `v2-auth-changed` | `auth-changes` → `getOrder`, critical |
   | `v2-deprecated-endpoint` | `deprecated-operations` → `listOrders`, high |
   | `v2-renamed-operation` | `renamed-operations` → `listOrders`, critical |
+  | `v2-moved-operation` | `renamed-operations` → `listOrders`, critical |
   | `v2-added-endpoint` | `new-operations` → `cancelOrder`, low |
   | `v2-new-field` | `new-fields` → `listOrders`, low |
   | `v2-unbound-change` (its own bindings) | `breaking-requests` → `deleteOrder`, medium |
@@ -38,8 +39,8 @@ Add the default phase 1 analyser list and one end-to-end test over every fixture
 
 ## Definition of done
 
-- [ ] Tests written first (TDD) and passing
-- [ ] Every row of the matrix passes, comparing the exact set of `(analyser, target, urgency)`
-- [ ] `renderSpecReport` snapshot reviewed and committed
-- [ ] Typecheck, lint and tests pass
-- [ ] `plans/API/OVERVIEW.md` step 6 marked done, and the analysers tables match what was built
+- [x] Tests written first (TDD) and passing
+- [x] Every row of the matrix passes, comparing the exact set of `(analyser, target, urgency)`
+- [x] `renderSpecReport` snapshot reviewed and committed
+- [x] Typecheck, lint and tests pass
+- [x] `plans/API/OVERVIEW.md` step 6 marked done, and the analysers tables match what was built
