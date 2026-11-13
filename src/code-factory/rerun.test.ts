@@ -2,7 +2,15 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { unusedModel } from '../../test/fake-model.js';
-import { createRepoFixture, fixtureToolLister, loadAdaptSettingsFixture, loadReportFixture, loadUsageLogFixture } from '../../test/fixtures.js';
+import {
+  createRepoFixture,
+  fixtureToolLister,
+  loadAdaptSettingsFixture,
+  loadApiFixture,
+  loadReportFixture,
+  loadSpecReportFixture,
+  loadUsageLogFixture,
+} from '../../test/fixtures.js';
 import type { Finding } from '../shared/index.js';
 import { buildWorkItems } from './intake.js';
 import { compareRerun, rerunAnalysers } from './rerun.js';
@@ -16,7 +24,7 @@ if (toolSchema === undefined) expect.fail('the loose-schema work item has no fin
 const leakedSecret = await loadReportFixture('leaked-secret');
 const [secretWorkItem] = buildWorkItems([leakedSecret]).workItems;
 if (secretWorkItem === undefined) expect.fail('reports/leaked-secret.json gives no work item');
-const deps = { tools: fixtureToolLister, adapt: { settings: await loadAdaptSettingsFixture(), model: unusedModel(), events: await loadUsageLogFixture('healthy') }, window: leakedSecret.window, clock: () => new Date('2026-10-01T00:00:00.000Z') };
+const deps = { server: 'orders', tools: fixtureToolLister, adapt: { settings: await loadAdaptSettingsFixture(), model: unusedModel(), events: await loadUsageLogFixture('healthy') }, window: leakedSecret.window, clock: () => new Date('2026-10-01T00:00:00.000Z') };
 
 const aFinding = (overrides: Partial<Finding> = {}): Finding => ({ ...toolSchema, ...overrides });
 
@@ -96,5 +104,74 @@ describe('rerunAnalysers', () => {
     await writeFile(join(worktree, 'src/server.test.ts'), "const PAYMENTS_KEY = 'fake-key-do-not-use-0000';\n");
 
     expect((await rerunAnalysers(worktree, secretWorkItem, deps)).remaining).toEqual([]);
+  });
+});
+
+describe('rerunAnalysers with a spec report', () => {
+  const cleanups: (() => Promise<void>)[] = [];
+
+  afterEach(async () => {
+    await Promise.all(cleanups.splice(0).map((cleanup) => cleanup()));
+  });
+
+  const specWorkItem = async (name: 'v2-removed-endpoint' | 'v2-renamed-operation' | 'v2-required-field') => {
+    const [found] = buildWorkItems([await loadSpecReportFixture(name)]).workItems;
+    if (found === undefined) expect.fail(`reports/api-${name}.json gives no work item`);
+    return found;
+  };
+
+  const specDeps = async (name: string) => ({ ...deps, api: { spec: await loadApiFixture(name) } });
+
+  const anApiRepo = async (): Promise<string> => {
+    const repo = await createRepoFixture({ mcp: 'healthy', config: 'healthy', api: 'v1' });
+    cleanups.push(repo.cleanup);
+    return repo.path;
+  };
+
+  const editBindings = async (worktree: string, edit: (bindings: string) => string) => {
+    const path = join(worktree, 'api-bindings.yaml');
+    await writeFile(path, edit(await readFile(path, 'utf8')));
+  };
+
+  it('rerunAnalysers_toolStillBoundToRemovedOperation_throwsNamingIt', async () => {
+    const worktree = await anApiRepo();
+
+    await expect(rerunAnalysers(worktree, await specWorkItem('v2-removed-endpoint'), await specDeps('v2-removed-endpoint'))).rejects.toThrow(/delete_order calls deleteOrder/);
+  });
+
+  it('rerunAnalysers_bindingToRemovedOperationDropped_reportsNothingRemaining', async () => {
+    const worktree = await anApiRepo();
+    await editBindings(worktree, (bindings) => bindings.replace('  - tool: delete_order\n    operations: [deleteOrder]\n', ''));
+
+    expect(await rerunAnalysers(worktree, await specWorkItem('v2-removed-endpoint'), await specDeps('v2-removed-endpoint'))).toEqual({
+      analysers: ['removed-operations'],
+      remaining: [],
+      toConfirm: [],
+    });
+  });
+
+  it('rerunAnalysers_bindingStillNamesTheOldOperationId_throwsNamingIt', async () => {
+    const worktree = await anApiRepo();
+
+    await expect(rerunAnalysers(worktree, await specWorkItem('v2-renamed-operation'), await specDeps('v2-renamed-operation'))).rejects.toThrow(/list_orders calls listOrders/);
+  });
+
+  it('rerunAnalysers_bindingRepointedAtTheNewOperationId_reportsNothingRemaining', async () => {
+    const worktree = await anApiRepo();
+    await editBindings(worktree, (bindings) => bindings.replace('operations: [listOrders]', 'operations: [searchOrders]'));
+
+    expect((await rerunAnalysers(worktree, await specWorkItem('v2-renamed-operation'), await specDeps('v2-renamed-operation'))).remaining).toEqual([]);
+  });
+
+  it('rerunAnalysers_requestChangeWithBindingsValid_reportsNothingRemaining', async () => {
+    const worktree = await anApiRepo();
+
+    expect((await rerunAnalysers(worktree, await specWorkItem('v2-required-field'), await specDeps('v2-required-field'))).remaining).toEqual([]);
+  });
+
+  it('rerunAnalysers_noNewSpec_throws', async () => {
+    const worktree = await anApiRepo();
+
+    await expect(rerunAnalysers(worktree, await specWorkItem('v2-required-field'), deps)).rejects.toThrow(/new API spec/);
   });
 });

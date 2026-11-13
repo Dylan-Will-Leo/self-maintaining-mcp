@@ -2,16 +2,17 @@ import { createHash } from 'node:crypto';
 import type { BaseChatModel } from '@langchain/core/language_models/chat_models';
 import { type BaseCheckpointSaver, MemorySaver } from '@langchain/langgraph';
 import type { Tool } from '@modelcontextprotocol/sdk/types.js';
-import { type AdaptReport, AdaptReportSchema, type ReportDeadLetter } from '../mcp/index.js';
+import type { SpecReport } from '../api/index.js';
+import type { AdaptReport } from '../mcp/index.js';
 import { canonicalJson, type Clock, createDeadLetter, type DeadLetterSink, errorReason, type Finding, type ModelPrice } from '../shared/index.js';
 import { createRunBudget, DEFAULT_RUN_BUDGET, type RunBudget } from './budget.js';
 import type { GitClient, Run } from './git-client.js';
 import type { GitHubClient } from './github-client.js';
-import { buildWorkItems, InvalidReport, type WorkItem } from './intake.js';
+import { buildWorkItems, InvalidReport, isSpecReport, parseReport, type ReportDeadLetter, type WorkItem } from './intake.js';
 import type { MemoryAgent, MemoryStore } from './memory-store.js';
 import { renderPullRequest } from './render-pull-request.js';
-import { readToolSnapshot, writeToolSnapshot } from './repo-config.js';
-import type { AdaptRerunDeps, RerunResult, ToolLister } from './rerun.js';
+import { readApiSnapshot, readToolSnapshot, writeApiSnapshot, writeToolSnapshot } from './repo-config.js';
+import type { AdaptRerunDeps, ApiRerunDeps, RerunResult, ToolLister } from './rerun.js';
 import { createWorkspaceTools } from './tools.js';
 import type { AgentName } from './routing.js';
 import { createTracer, summarizeDiff, type Tracer, type TraceSink } from './trace.js';
@@ -33,6 +34,14 @@ export type WorkItemOutcome =
   | { readonly workItem: string; readonly status: 'dead-lettered'; readonly agent: AgentName; readonly step: string; readonly deadLetter: string; readonly reason: string }
   | { readonly workItem: string; readonly status: 'not-attempted'; readonly reason: string };  // the run budget was spent
 
+export type ApiSnapshotMove = {
+  readonly from: string;  // the spec report's versions
+  readonly to: string;
+  readonly moved: boolean;
+  readonly open: readonly string[];  // ids of spec findings neither committed nor left for a person
+  readonly commit?: string;  // none when the snapshot already held the new spec
+};
+
 export type CodeFactoryRun = {
   readonly id: string;
   readonly server: string;
@@ -41,6 +50,7 @@ export type CodeFactoryRun = {
   readonly outcomes: readonly WorkItemOutcome[];
   readonly needsPerson: readonly Finding[];
   readonly deadLetters: readonly ReportDeadLetter[];  // the reports' own
+  readonly apiSnapshot?: ApiSnapshotMove;  // only in a run with a spec report
   readonly pullRequest?: string;
 };
 
@@ -56,6 +66,7 @@ export type RunCodeFactoryDeps = {
   readonly memory: MemoryStore;
   readonly tools: ToolLister;
   readonly adapt: AdaptRerunDeps;
+  readonly api?: ApiRerunDeps;  // needed when a report is a spec report
   readonly clock: Clock;
   readonly deadLetters: DeadLetterSink;
   readonly traces: TraceSink;
@@ -64,7 +75,8 @@ export type RunCodeFactoryDeps = {
 
 export async function runCodeFactory({ reports, repo, githubRepo }: RunCodeFactoryInput, deps: RunCodeFactoryDeps): Promise<CodeFactoryRun> {
   const intake = buildWorkItems(reports);
-  const { server, window } = firstReport(reports);
+  const { server, window, specReport } = reportHeaders(reports);
+  if (specReport !== undefined && deps.api === undefined) throw new InvalidReport('reports', 'a spec report needs the new API spec: pass deps.api');
   const startedAt = deps.clock();
   const id = hash(`${server}:${startedAt.toISOString()}`);
   const trace = createTracer({ run: id, sink: deps.traces, clock: deps.clock, rules: deps.adapt.settings.analysers['secret-exposure'] });
@@ -86,13 +98,14 @@ export async function runCodeFactory({ reports, repo, githubRepo }: RunCodeFacto
   const spend = createRunBudget(budget, deps.prices);
   const workItems = [...intake.workItems];
   const outcomes: WorkItemOutcome[] = [];
+  let apiSnapshot: ApiSnapshotMove | undefined;
   try {
     const workItemDeps = {
       models: deps.models,
       memory: deps.memory,
       git: deps.git,
       workspace: await createWorkspaceTools(worktree, deps.run),
-      rerun: { tools: deps.tools, adapt: deps.adapt, window, clock: deps.clock },
+      rerun: { server, tools: deps.tools, adapt: deps.adapt, clock: deps.clock, ...(window === undefined ? {} : { window }), ...(deps.api === undefined ? {} : { api: deps.api }) },
       checkpointer: deps.checkpointer ?? new MemorySaver(),
       budget: spend,
       maxReviewRounds: budget.maxReviewRounds,
@@ -114,15 +127,18 @@ export async function runCodeFactory({ reports, repo, githubRepo }: RunCodeFacto
         workItems.push(...followUps);
       }
     }
-    if (hasCommit(outcomes)) await deps.git.push(worktree, branch);
+    if (specReport !== undefined && deps.api !== undefined) {
+      apiSnapshot = await moveApiSnapshot({ worktree, specReport, spec: deps.api.spec, workItems, outcomes, needsPerson: intake.needsPerson }, { ...deps, trace });
+    }
+    if (hasCommit(outcomes, apiSnapshot)) await deps.git.push(worktree, branch);
   } finally {
     await deps.git.removeWorktree(repo, worktree);
     // A branch with commits is kept even when pushing fails, so no work is lost. The next run takes a new branch name.
-    if (!hasCommit(outcomes)) await deps.git.deleteBranch(repo, branch);
+    if (!hasCommit(outcomes, apiSnapshot)) await deps.git.deleteBranch(repo, branch);
   }
 
-  const finished = { ...run, branch, workItems, outcomes };
-  if (!hasCommit(outcomes)) return finished;
+  const finished = { ...run, branch, workItems, outcomes, ...(apiSnapshot === undefined ? {} : { apiSnapshot }) };
+  if (!hasCommit(outcomes, apiSnapshot)) return finished;
   const committed = outcomes.filter((outcome) => outcome.status === 'committed').length;
   let pullRequest: string;
   try {
@@ -191,15 +207,54 @@ const followUp = (from: WorkItem, { specialist, target, reason }: Handoff): Work
   handoff: { from: from.id, reason },
 });
 
-const hasCommit = (outcomes: readonly WorkItemOutcome[]): boolean => outcomes.some((outcome) => outcome.status === 'committed');
+const hasCommit = (outcomes: readonly WorkItemOutcome[], apiSnapshot: ApiSnapshotMove | undefined): boolean =>
+  outcomes.some((outcome) => outcome.status === 'committed') || apiSnapshot?.commit !== undefined;
+
+type ReportHeaders = { readonly server: string; readonly window?: AdaptReport['window']; readonly specReport?: SpecReport };
 
 // buildWorkItems has validated every report, so this parse only reads their headers.
-function firstReport(reports: readonly unknown[]): AdaptReport {
-  const [first, ...rest] = reports.map((report) => AdaptReportSchema.parse(report));
+function reportHeaders(reports: readonly unknown[]): ReportHeaders {
+  const parsed = reports.map(parseReport);
+  const [first] = parsed;
   if (first === undefined) throw new InvalidReport('reports', 'at least one report is needed');
-  const servers = new Set([first, ...rest].map((report) => report.server));
+  const servers = new Set(parsed.map((report) => report.server));
   if (servers.size > 1) throw new InvalidReport('reports', `the reports are for more than one server: ${[...servers].join(', ')}`);
-  return first;
+  const specReports = parsed.filter(isSpecReport);
+  if (specReports.length > 1) throw new InvalidReport('reports', 'a run takes at most one spec report, for one new API spec');
+  const window = parsed.find((report): report is AdaptReport => !isSpecReport(report))?.window;
+  const [specReport] = specReports;
+  return { server: first.server, ...(window === undefined ? {} : { window }), ...(specReport === undefined ? {} : { specReport }) };
+}
+
+type ApiSnapshotRequest = {
+  readonly worktree: string;
+  readonly specReport: SpecReport;
+  readonly spec: string;
+  readonly workItems: readonly WorkItem[];
+  readonly outcomes: readonly WorkItemOutcome[];
+  readonly needsPerson: readonly Finding[];
+};
+
+// The snapshot moves only once the server has caught up with every finding of the spec report. Otherwise it stays, so
+// the spec agent reports the open findings again.
+async function moveApiSnapshot(request: ApiSnapshotRequest, deps: Pick<RunCodeFactoryDeps, 'git'> & { readonly trace: Tracer }): Promise<ApiSnapshotMove> {
+  const { worktree, specReport, spec, workItems, outcomes, needsPerson } = request;
+  const resolvedWorkItems = new Set(outcomes.filter((o) => o.status === 'committed' || o.status === 'needs-person').map((o) => o.workItem));
+  const resolved = new Set([...needsPerson, ...workItems.filter((w) => resolvedWorkItems.has(w.id)).flatMap((w) => w.findings)].map((f) => f.id));
+  const versions = { from: specReport.spec.before, to: specReport.spec.after };
+  const open = specReport.findings.map((f) => f.id).filter((id) => !resolved.has(id));
+  if (open.length > 0) return { ...versions, moved: false, open };
+  if ((await readApiSnapshot(worktree)) === spec) return { ...versions, moved: true, open };
+  const snapshotTrace = { agent: 'orchestrator', step: 'api-snapshot', versions: {}, toolCalls: [] } as const;
+  try {
+    await writeApiSnapshot(worktree, spec);
+    const commit = await deps.git.commit(worktree, `chore(api-snapshot): move to ${versions.to}\n\nEvery finding of the spec report was committed or left for a person.\n`);
+    await deps.trace({ ...snapshotTrace, commit, result: 'passed' });
+    return { ...versions, moved: true, open, commit };
+  } catch (error) {
+    await deps.trace({ ...snapshotTrace, result: 'failed' });
+    throw error;
+  }
 }
 
 // Merging the PR approves the new tools, so rug-pull doesn't flag our own change next run.

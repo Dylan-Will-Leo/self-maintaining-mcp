@@ -1,0 +1,6 @@
+{
+  "verdict": "approve",
+  "comments": [
+    "list_orders keeps its name and now binds searchOrders, the new id of listOrders. The method and path are unchanged, so no call changes."
+  ]
+}

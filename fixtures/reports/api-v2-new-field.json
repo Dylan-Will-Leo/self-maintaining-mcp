@@ -1,0 +1,40 @@
+{
+  "server": "orders",
+  "generatedAt": "2026-10-01T00:00:00.000Z",
+  "spec": {
+    "title": "Orders API",
+    "before": "1.0.0",
+    "after": "2.0.0"
+  },
+  "findings": [
+    {
+      "id": "8e92e210b97a9daf",
+      "analyser": "new-fields",
+      "category": "coverage",
+      "urgency": "low",
+      "confidence": 1,
+      "target": {
+        "kind": "operation",
+        "name": "listOrders"
+      },
+      "title": "Operation `listOrders` changed: new `currency`.",
+      "evidence": [
+        {
+          "source": "spec",
+          "ref": "/paths/~1orders/get/parameters/query/currency",
+          "detail": "added"
+        },
+        {
+          "source": "config",
+          "ref": "api-bindings.yaml",
+          "detail": "`list_orders` calls `listOrders`"
+        }
+      ],
+      "suggestion": "Consider exposing new `currency` in `list_orders`.",
+      "related": [],
+      "method": "rules"
+    }
+  ],
+  "skipped": [],
+  "deadLetters": []
+}

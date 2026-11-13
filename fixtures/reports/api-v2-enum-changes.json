@@ -1,0 +1,139 @@
+{
+  "server": "orders",
+  "generatedAt": "2026-10-01T00:00:00.000Z",
+  "spec": {
+    "title": "Orders API",
+    "before": "1.0.0",
+    "after": "2.0.0"
+  },
+  "findings": [
+    {
+      "id": "8ea7fdd2fc433029",
+      "analyser": "breaking-responses",
+      "category": "compatibility",
+      "urgency": "critical",
+      "confidence": 1,
+      "target": {
+        "kind": "operation",
+        "name": "getOrder"
+      },
+      "title": "`getOrder` can return `cancelled` in `status`. `create_refund`, `get_order` read it.",
+      "evidence": [
+        {
+          "source": "spec",
+          "ref": "/paths/~1orders~1{orderId}/get/responses/200/content/application~1json/schema/properties/status/enum",
+          "detail": "enum-added: \"cancelled\""
+        },
+        {
+          "source": "config",
+          "ref": "api-bindings.yaml",
+          "detail": "`create_refund` calls `getOrder`"
+        },
+        {
+          "source": "config",
+          "ref": "api-bindings.yaml",
+          "detail": "`get_order` calls `getOrder`"
+        }
+      ],
+      "suggestion": "In `create_refund`, `get_order`: accept `cancelled` in `status`.",
+      "related": [
+        "dc8c2afd64ff1a68"
+      ],
+      "method": "rules"
+    },
+    {
+      "id": "bec2c76df9e924bc",
+      "analyser": "breaking-responses",
+      "category": "compatibility",
+      "urgency": "critical",
+      "confidence": 1,
+      "target": {
+        "kind": "operation",
+        "name": "listOrders"
+      },
+      "title": "`listOrders` can return `cancelled` in `orders[].status`. `list_orders` reads it.",
+      "evidence": [
+        {
+          "source": "spec",
+          "ref": "/paths/~1orders/get/responses/200/content/application~1json/schema/properties/orders/items/properties/status/enum",
+          "detail": "enum-added: \"cancelled\""
+        },
+        {
+          "source": "config",
+          "ref": "api-bindings.yaml",
+          "detail": "`list_orders` calls `listOrders`"
+        }
+      ],
+      "suggestion": "In `list_orders`: accept `cancelled` in `orders[].status`.",
+      "related": [
+        "8e92e210b97a9daf"
+      ],
+      "method": "rules"
+    },
+    {
+      "id": "8e92e210b97a9daf",
+      "analyser": "new-fields",
+      "category": "coverage",
+      "urgency": "low",
+      "confidence": 1,
+      "target": {
+        "kind": "operation",
+        "name": "listOrders"
+      },
+      "title": "Operation `listOrders` changed: `orders[].status` no longer returns \"refunded\".",
+      "evidence": [
+        {
+          "source": "spec",
+          "ref": "/paths/~1orders/get/responses/200/content/application~1json/schema/properties/orders/items/properties/status/enum",
+          "detail": "enum value \"refunded\" removed"
+        },
+        {
+          "source": "config",
+          "ref": "api-bindings.yaml",
+          "detail": "`list_orders` calls `listOrders`"
+        }
+      ],
+      "suggestion": "Drop \"refunded\" from the `orders[].status` enum and description in `list_orders`.",
+      "related": [
+        "bec2c76df9e924bc"
+      ],
+      "method": "rules"
+    },
+    {
+      "id": "dc8c2afd64ff1a68",
+      "analyser": "new-fields",
+      "category": "coverage",
+      "urgency": "low",
+      "confidence": 1,
+      "target": {
+        "kind": "operation",
+        "name": "getOrder"
+      },
+      "title": "Operation `getOrder` changed: `status` no longer returns \"refunded\".",
+      "evidence": [
+        {
+          "source": "spec",
+          "ref": "/paths/~1orders~1{orderId}/get/responses/200/content/application~1json/schema/properties/status/enum",
+          "detail": "enum value \"refunded\" removed"
+        },
+        {
+          "source": "config",
+          "ref": "api-bindings.yaml",
+          "detail": "`create_refund` calls `getOrder`"
+        },
+        {
+          "source": "config",
+          "ref": "api-bindings.yaml",
+          "detail": "`get_order` calls `getOrder`"
+        }
+      ],
+      "suggestion": "Drop \"refunded\" from the `status` enum and description in `create_refund`, `get_order`.",
+      "related": [
+        "8ea7fdd2fc433029"
+      ],
+      "method": "rules"
+    }
+  ],
+  "skipped": [],
+  "deadLetters": []
+}

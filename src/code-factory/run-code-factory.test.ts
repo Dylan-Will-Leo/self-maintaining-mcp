@@ -14,17 +14,21 @@ import {
   fixtureToolLister,
   loadAdaptSettingsFixture,
   loadAgentLlmFixture,
+  loadApiFixture,
   loadConfigFixture,
   loadReportFixture,
+  loadSpecReportFixture,
   loadUsageLogFixture,
   type ReportFixture,
+  type SpecReportFixture,
 } from '../../test/fixtures.js';
+import { loadSpec, phase1SpecAnalysers, runSpecAgent } from '../api/index.js';
 import { type AdaptReport, createMemoryDeadLetterSink, defaultAnalysers, type Finding, PermissionFileSchema, runAdapt } from '../mcp/index.js';
 import { DeadLetterSchema, redactSecrets } from '../shared/index.js';
 import { createGitClient } from './git-client.js';
 import { InvalidReport } from './intake.js';
 import { createFileMemoryStore, type MemoryAgent, type MemoryStore } from './memory-store.js';
-import { readRepoConfig, readRepoSource } from './repo-config.js';
+import { readApiBindings, readRepoConfig, readRepoSource } from './repo-config.js';
 import { createMemoryTraceSink, type MemoryTraceSink, TraceSchema } from './trace.js';
 import type { ToolLister } from './rerun.js';
 import { type CodeFactoryRun, type RunCodeFactoryDeps, runCodeFactory } from './run-code-factory.js';
@@ -59,6 +63,14 @@ const SECRET_EXPOSURE_FINDING = 'a955a75b968814c0';
 const PROMPT_INJECTION_FINDING = 'dd2ba3af1af88517';
 const GET_ORDER_RUG_PULL_FINDING = 'eacf7df00dee26e4';
 const FAKE_KEY = 'fake-key-do-not-use-0000';
+const REMOVED_OPERATION_FINDING = '7ccb8548a397ad9c';
+const REQUIRED_FIELD_FINDING = 'f8af040c38773d9f';
+const RENAMED_OPERATION_FINDING = '10074e9e3d80583a';
+const DEPRECATED_OPERATION_FINDING = '495578f9d6e65b24';
+const AUTH_CHANGES_FINDING = '5c5ef81f1fb911d9';
+const NEW_OPERATION_FINDING = 'b81ec1cdd94cb852';
+const NEW_FIELD_FINDING = '8e92e210b97a9daf';
+const OAUTH_NEEDS_PERSON = 'getOrder now needs an OAuth client with the orders:read scope, which only a person can register and store credentials for.';
 const EXPORT_ORDERS_NEEDS_PERSON = 'export_orders is new since the snapshot was approved, so no calls in the window does not show it is unused.';
 const READ_SCOPES = ['tools:get_order', 'tools:list_orders'];
 const HEALTHY_SCOPES = { alice: [...READ_SCOPES, 'tools:create_refund', 'tools:delete_order'], 'support-bot': READ_SCOPES };
@@ -148,8 +160,8 @@ const twoWorkItemResponses = (overrides: Readonly<Record<string, unknown>> = {})
 
 type Repo = { readonly path: string; readonly remote: string; readonly cleanup: () => Promise<void> };
 
-async function aRepoWithRemote(mcp: string, config = 'healthy'): Promise<Repo> {
-  const repo = await createRepoFixture({ mcp, config });
+async function aRepoWithRemote(mcp: string, config = 'healthy', api?: string): Promise<Repo> {
+  const repo = await createRepoFixture({ mcp, config, ...(api === undefined ? {} : { api }) });
   const remote = await mkdtemp(join(tmpdir(), 'remote-'));
   await git(remote, 'init', '--quiet', '--bare');
   await git(repo.path, 'remote', 'add', 'origin', remote);
@@ -175,6 +187,16 @@ type AccessControlCase = {
   readonly forPerson: readonly string[];
   readonly scopes: Readonly<Record<string, readonly string[]>>;  // each user's scopes in permissions.yaml after the run
 };
+
+type SpecReportCase = {
+  readonly report: SpecReportFixture;
+  readonly label: string;
+  readonly responses: Readonly<Record<string, readonly AgentResponse[]>>;  // one per work item, in turn
+  readonly fixed: readonly string[];
+  readonly forPerson: readonly string[];
+};
+
+const changedFiles = async (repo: string, commit: string): Promise<string[]> => (await git(repo, 'show', '--name-only', '--format=', commit)).split('\n').filter((line) => line !== '');
 
 type SecurityHardeningCase = {
   readonly report: ReportFixture;
@@ -972,4 +994,199 @@ describe('runCodeFactory', () => {
     },
     TIMEOUT_MS,
   );
+
+  describe.each<SpecReportCase>([
+    {
+      report: 'v2-removed-endpoint',
+      label: 'removedEndpoint',
+      responses: { 'tester-write': ['tester-write-delete-order'], 'api-compatibility-change': ['api-compatibility-change-delete-order'], 'reviewer-review': ['reviewer-review-delete-order'] },
+      fixed: [REMOVED_OPERATION_FINDING],
+      forPerson: [],
+    },
+    {
+      report: 'v2-required-field',
+      label: 'requiredField',
+      responses: {
+        'tester-write': ['tester-write-create-refund-reason'],
+        'api-compatibility-change': ['api-compatibility-change-create-refund-reason'],
+        'reviewer-review': ['reviewer-review-create-refund-reason'],
+      },
+      fixed: [REQUIRED_FIELD_FINDING],
+      forPerson: [],
+    },
+    {
+      report: 'v2-renamed-operation',
+      label: 'renamedOperation',
+      responses: { 'tester-write': ['tester-write-search-orders'], 'api-compatibility-change': ['api-compatibility-change-search-orders'], 'reviewer-review': ['reviewer-review-search-orders'] },
+      fixed: [RENAMED_OPERATION_FINDING],
+      forPerson: [],
+    },
+    {
+      report: 'v2-deprecated-endpoint',
+      label: 'deprecatedEndpoint',
+      responses: {
+        'tester-write': ['tester-write-list-orders-deprecated'],
+        'api-compatibility-change': ['api-compatibility-change-list-orders-deprecated'],
+        'reviewer-review': ['reviewer-review-list-orders-deprecated'],
+      },
+      fixed: [DEPRECATED_OPERATION_FINDING],
+      forPerson: [],
+    },
+    {
+      report: 'v2-auth-changed',
+      label: 'authChanged',
+      responses: { 'tester-write': ['tester-write-get-order-oauth'], 'api-compatibility-change': [{ needsPerson: OAUTH_NEEDS_PERSON }] },
+      fixed: [],
+      forPerson: [AUTH_CHANGES_FINDING],
+    },
+    {
+      report: 'v2-added-endpoint',
+      label: 'addedEndpoint',
+      responses: { 'tester-write': ['tester-write-cancel-order'], 'api-coverage-change': ['api-coverage-change-cancel-order'], 'reviewer-review': ['reviewer-review-cancel-order'] },
+      fixed: [NEW_OPERATION_FINDING],
+      forPerson: [],
+    },
+    {
+      report: 'v2-new-field',
+      label: 'newField',
+      responses: {
+        'tester-write': ['tester-write-list-orders-currency'],
+        'api-coverage-change': ['api-coverage-change-list-orders-currency'],
+        'reviewer-review': ['reviewer-review-list-orders-currency'],
+      },
+      fixed: [NEW_FIELD_FINDING],
+      forPerson: [],
+    },
+  ])('specReport $report', ({ report: name, label, responses, fixed, forPerson }) => {
+    let repo: Repo;
+    let github: FakeGitHub;
+    let result: CodeFactoryRun;
+    let newSpec: string;
+
+    beforeAll(async () => {
+      repo = await aRepoWithRemote('healthy', 'healthy', 'v1');
+      github = createFakeGitHub();
+      newSpec = await loadApiFixture(name);
+      const turns = await Promise.all(Object.entries(responses).map(async ([step, turn]) => [step, inTurn(...(await Promise.all(turn.map(responseOf))))] as const));
+      const model = createFakeModel(Object.fromEntries(turns));
+      result = await runCodeFactory({ reports: [await loadSpecReportFixture(name)], repo: repo.path, githubRepo: GITHUB_REPO }, depsWith(model, github, { api: { spec: newSpec } }));
+    }, TIMEOUT_MS);
+
+    afterAll(async () => {
+      await repo.cleanup();
+    });
+
+    it(`runCodeFactory_${label}Report_commitsEachFixAfterEveryCheckAndRerunPasses`, () => {
+      const committed = result.outcomes.flatMap((outcome) => (outcome.status === 'committed' ? [outcome] : []));
+      const findingsOf = (workItem: string) => result.workItems.find((w) => w.id === workItem)?.findings.map((f) => f.id) ?? [];
+
+      expect(committed.flatMap((outcome) => findingsOf(outcome.workItem))).toEqual(fixed);
+      expect(committed.map(({ checks, rerun }) => ({ passed: checks.every((check) => check.passed), remaining: rerun.remaining }))).toEqual(fixed.map(() => ({ passed: true, remaining: [] })));
+      expect(result.outcomes.filter((outcome) => outcome.status === 'needs-person').flatMap((outcome) => findingsOf(outcome.workItem))).toEqual(forPerson);
+    });
+
+    it(`runCodeFactory_${label}Report_movesApiSnapshotToTheNewSpecInItsOwnCommit`, async () => {
+      const commits = await commitsOf(repo.path);
+      const [snapshotCommit, ...workItemCommits] = commits;
+
+      expect(result.apiSnapshot).toEqual({ from: '1.0.0', to: '2.0.0', moved: true, open: [], commit: snapshotCommit });
+      expect(workItemCommits).toHaveLength(fixed.length);
+      expect(await git(repo.path, 'show', `${BRANCH}:api-snapshot.yaml`)).toBe(newSpec.trim());
+      expect(await changedFiles(repo.path, snapshotCommit ?? '')).toEqual(['api-snapshot.yaml']);
+      expect(github.pullRequests[0]?.body).toContain(`moves from API version 1.0.0 to 2.0.0 in commit ${snapshotCommit?.slice(0, 7) ?? ''}`);
+    });
+
+    it(`runCodeFactory_${label}Report_changesTheApiSpecInNoWorkItemCommit`, async () => {
+      const [, ...workItemCommits] = await commitsOf(repo.path);
+
+      for (const commit of workItemCommits) expect(await changedFiles(repo.path, commit)).not.toContain('api-snapshot.yaml');
+    });
+
+    it(`runCodeFactory_${label}Report_rerunAgainstTheNewSpecReportsNoFinding`, async () => {
+      const checkout = await mkdtemp(join(tmpdir(), 'checkout-'));
+      try {
+        await rm(checkout, { recursive: true });
+        await git(repo.path, 'worktree', 'add', '--quiet', checkout, BRANCH);
+        await symlink(NODE_MODULES, join(checkout, 'node_modules'), 'junction');
+        const spec = await loadSpec(newSpec);
+        const report = await runSpecAgent(
+          { server: 'orders', before: spec, after: spec, observations: [], bindings: await readApiBindings(checkout), tools: await fixtureToolLister.listTools(checkout) },
+          { analysers: phase1SpecAnalysers(), clock },
+        );
+
+        expect(report.findings).toEqual([]);
+      } finally {
+        await git(repo.path, 'worktree', 'remove', '--force', checkout);
+      }
+    });
+
+    it(`runCodeFactory_${label}Report_everyToolPassesTheToolSchemaRules`, async () => {
+      const checkout = await mkdtemp(join(tmpdir(), 'checkout-'));
+      try {
+        await rm(checkout, { recursive: true });
+        await git(repo.path, 'worktree', 'add', '--quiet', checkout, BRANCH);
+        await symlink(NODE_MODULES, join(checkout, 'node_modules'), 'junction');
+        const report = await runAdapt(
+          { window: looseSchema.window, tools: await fixtureToolLister.listTools(checkout), events, ...(await readRepoConfig(checkout)) },
+          { settings, analysers: defaultAnalysers(settings).filter((analyser) => analyser.name === 'tool-schema'), clock, model: unusedModel(), deadLetters: createMemoryDeadLetterSink() },
+        );
+
+        expect(report.findings).toEqual([]);
+      } finally {
+        await git(repo.path, 'worktree', 'remove', '--force', checkout);
+      }
+    });
+
+    it(`runCodeFactory_${label}Report_bodyListsWhatIsLeftForAPerson`, () => {
+      const [, leftForPerson = ''] = (github.pullRequests[0]?.body ?? '').split('## Left for a person');
+
+      expect(forPerson.filter((id) => !leftForPerson.includes(id))).toEqual([]);
+    });
+  });
+
+  describe('apiCompatibility deadLetteredFinding', () => {
+    let repo: Repo;
+    let github: FakeGitHub;
+    let result: CodeFactoryRun;
+
+    beforeAll(async () => {
+      repo = await aRepoWithRemote('loose-schema', 'healthy', 'v1');
+      github = createFakeGitHub();
+      const model = await agentModel({
+        'tester-write': inTurn(await loadAgentLlmFixture('tester-write-create-refund-reason'), testerWrite),
+        'api-compatibility-change': await loadAgentLlmFixture('api-compatibility-change-api-snapshot'),
+      });
+      result = await runCodeFactory(
+        { reports: [looseSchema, await loadSpecReportFixture('v2-required-field')], repo: repo.path, githubRepo: GITHUB_REPO },
+        depsWith(model, github, { api: { spec: await loadApiFixture('v2-required-field') } }),
+      );
+    }, TIMEOUT_MS);
+
+    afterAll(async () => {
+      await repo.cleanup();
+    });
+
+    it('runCodeFactory_specialistPatchesTheApiSpec_deadLettersTheWorkItem', () => {
+      expect(result.outcomes[0]).toEqual(
+        expect.objectContaining({ workItem: result.workItems[0]?.id, status: 'dead-lettered', agent: 'api-compatibility', step: 'change', reason: expect.stringContaining('api-snapshot.yaml') }),
+      );
+      expect(result.outcomes[1]?.status).toBe('committed');
+    });
+
+    it('runCodeFactory_specFindingDeadLettered_leavesApiSnapshotUnchangedAndListsIt', async () => {
+      expect(result.apiSnapshot).toEqual({ from: '1.0.0', to: '2.0.0', moved: false, open: [REQUIRED_FIELD_FINDING] });
+      expect(await git(repo.path, 'show', `${BRANCH}:api-snapshot.yaml`)).toBe((await loadApiFixture('v1')).trim());
+      expect(await commitsOf(repo.path)).toHaveLength(1);
+      expect(github.pullRequests[0]?.body).toContain(`stays at API version 1.0.0, not 2.0.0, so the spec agent reports these findings again:\n- \`${REQUIRED_FIELD_FINDING}\``);
+    });
+  });
+
+  it('runCodeFactory_specReportWithoutTheNewSpec_throwsInvalidReport', async () => {
+    const repo = await aRepoWithRemote('healthy', 'healthy', 'v1');
+    try {
+      await expect(runCodeFactory({ reports: [await loadSpecReportFixture('v2-required-field')], repo: repo.path, githubRepo: GITHUB_REPO }, depsWith(unusedModel(), createFakeGitHub()))).rejects.toThrow(InvalidReport);
+    } finally {
+      await repo.cleanup();
+    }
+  });
 });

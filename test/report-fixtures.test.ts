@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { loadReportFixture, REPORT_FIXTURES, runAdaptOnReportFixture } from './fixtures.js';
+import {
+  loadReportFixture,
+  loadSpecReportFixture,
+  REPORT_FIXTURES,
+  runAdaptOnReportFixture,
+  runSpecAgentOnReportFixture,
+  SPEC_REPORT_FIXTURES,
+} from './fixtures.js';
 
 describe('report fixtures', () => {
   it.each(REPORT_FIXTURES)('loadReportFixture_%s_equalsFreshRunAdapt', async (name) => {
@@ -23,5 +30,9 @@ describe('report fixtures', () => {
     const report = await loadReportFixture(name);
 
     expect(report.findings.map((f) => [f.analyser, f.target.name])).toEqual(findings);
+  });
+
+  it.each(SPEC_REPORT_FIXTURES)('loadSpecReportFixture_%s_equalsFreshRunSpecAgent', async (name) => {
+    expect(await loadSpecReportFixture(name)).toEqual(await runSpecAgentOnReportFixture(name));
   });
 });

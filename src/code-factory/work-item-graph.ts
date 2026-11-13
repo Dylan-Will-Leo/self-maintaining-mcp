@@ -2,16 +2,15 @@ import type { BaseChatModel } from '@langchain/core/language_models/chat_models'
 import { AIMessage, type BaseMessage } from '@langchain/core/messages';
 import { Annotation, type BaseCheckpointSaver, END, START, StateGraph } from '@langchain/langgraph';
 import { z } from 'zod';
-import { AnalyserNameSchema } from '../mcp/index.js';
 import { asData, canonicalJson, errorReason, TargetSchema } from '../shared/index.js';
 import { type RunSpend, tokenUsage } from './budget.js';
 import type { GitClient } from './git-client.js';
 import type { WorkItem } from './intake.js';
 import type { MemoryAgent, MemoryStore } from './memory-store.js';
 import { type AgentPrompt, loadInstructions, REVIEWER_REVIEW, SPECIALIST_CHANGE, TESTER_WRITE } from './prompts.js';
-import { isTestPath } from './repo-config.js';
+import { API_SNAPSHOT_FILE, isTestPath } from './repo-config.js';
 import { type RerunDeps, type RerunResult, rerunAnalysers } from './rerun.js';
-import { SPECIALIST_NAMES } from './routing.js';
+import { isRoutedAnalyserName, SPECIALIST_NAMES } from './routing.js';
 import type { WorkspaceTools } from './tools.js';
 import { hashArgs, summarizeDiff, type ToolCall, type Trace, type Tracer } from './trace.js';
 
@@ -91,7 +90,7 @@ type StepRecord = { readonly toolCalls: ToolCall[]; versions: Trace['versions'];
 // tester.write → specialist.change → tester.verify → reviewer.review, and back to specialist.change while the reviewer
 // requests changes and review rounds are left. A failed step, or a specialist that says it needs a person, ends the graph.
 export async function runWorkItem({ run, server, worktree, workItem }: WorkItemRequest, deps: WorkItemDeps): Promise<WorkItemResult> {
-  const analysers = [...new Set(workItem.findings.flatMap((f) => AnalyserNameSchema.safeParse(f.analyser).data ?? []))];
+  const analysers = [...new Set(workItem.findings.flatMap((f) => (isRoutedAnalyserName(f.analyser) ? [f.analyser] : [])))];
   const findings = asData(JSON.stringify(workItem.handoff === undefined ? workItem.findings : { handoff: workItem.handoff, findings: workItem.findings }, null, 2));
 
   const toolsFor = ({ toolCalls }: StepRecord) => {
@@ -132,6 +131,7 @@ export async function runWorkItem({ run, server, worktree, workItem }: WorkItemR
   };
 
   const applyPatch = async (record: StepRecord, patch: string) => {
+    if (patchPaths(patch).includes(API_SNAPSHOT_FILE)) throw new StepFailed(`${API_SNAPSHOT_FILE} is the API spec, which only the orchestrator moves`);
     await toolsFor(record).applyPatch({ patch });
     record.diffSummary = summarizeDiff(patch);
   };

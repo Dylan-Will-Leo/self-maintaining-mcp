@@ -1,7 +1,7 @@
 import { ChatPromptTemplate } from '@langchain/core/prompts';
 import { DATA_RULES } from '../shared/index.js';
-import type { AnalyserName } from '../mcp/index.js';
 import type { MemoryAgent, MemoryStore } from './memory-store.js';
+import type { RoutedAnalyserName } from './routing.js';
 
 export type AgentPromptSpec = {
   readonly step: string;
@@ -67,7 +67,7 @@ export type Instructions = {
   readonly versions: { readonly skill: number; readonly lessons: number; readonly analyserSkills?: Readonly<Record<string, number>>; readonly server?: number; readonly prompt: number };
 };
 
-export type InstructionsRequest = { readonly agent: MemoryAgent; readonly server: string; readonly analysers: readonly AnalyserName[] };
+export type InstructionsRequest = { readonly agent: MemoryAgent; readonly server: string; readonly analysers: readonly RoutedAnalyserName[] };
 
 // A work item can group findings from several analysers, so the agent gets the skill for each. The versions of what it
 // loaded go in the step's trace.

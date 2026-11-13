@@ -1,0 +1,72 @@
+{
+  "server": "orders",
+  "generatedAt": "2026-10-01T00:00:00.000Z",
+  "spec": {
+    "title": "Orders API",
+    "before": "1.0.0",
+    "after": "2.0.0"
+  },
+  "findings": [
+    {
+      "id": "8ea7fdd2fc433029",
+      "analyser": "breaking-responses",
+      "category": "compatibility",
+      "urgency": "critical",
+      "confidence": 1,
+      "target": {
+        "kind": "operation",
+        "name": "getOrder"
+      },
+      "title": "`getOrder` returns `totalCents` as `number`, was `integer`. `create_refund`, `get_order` read it.",
+      "evidence": [
+        {
+          "source": "spec",
+          "ref": "/paths/~1orders~1{orderId}/get/responses/200/content/application~1json/schema/properties/totalCents/type",
+          "detail": "type-changed: \"integer\" → \"number\""
+        },
+        {
+          "source": "config",
+          "ref": "api-bindings.yaml",
+          "detail": "`create_refund` calls `getOrder`"
+        },
+        {
+          "source": "config",
+          "ref": "api-bindings.yaml",
+          "detail": "`get_order` calls `getOrder`"
+        }
+      ],
+      "suggestion": "In `create_refund`, `get_order`: accept `number` for `totalCents`.",
+      "related": [],
+      "method": "rules"
+    },
+    {
+      "id": "bec2c76df9e924bc",
+      "analyser": "breaking-responses",
+      "category": "compatibility",
+      "urgency": "critical",
+      "confidence": 1,
+      "target": {
+        "kind": "operation",
+        "name": "listOrders"
+      },
+      "title": "`listOrders` returns `orders[].totalCents` as `number`, was `integer`. `list_orders` reads it.",
+      "evidence": [
+        {
+          "source": "spec",
+          "ref": "/paths/~1orders/get/responses/200/content/application~1json/schema/properties/orders/items/properties/totalCents/type",
+          "detail": "type-changed: \"integer\" → \"number\""
+        },
+        {
+          "source": "config",
+          "ref": "api-bindings.yaml",
+          "detail": "`list_orders` calls `listOrders`"
+        }
+      ],
+      "suggestion": "In `list_orders`: accept `number` for `orders[].totalCents`.",
+      "related": [],
+      "method": "rules"
+    }
+  ],
+  "skipped": [],
+  "deadLetters": []
+}

@@ -93,6 +93,39 @@ describe('createFileMemoryStore', () => {
     });
   });
 
+  it.each([
+    'removed-operations',
+    'breaking-requests',
+    'breaking-responses',
+    'auth-changes',
+    'deprecated-operations',
+    'renamed-operations',
+    'changelog-review',
+    'spec-drift',
+  ] as const)('load_apiCompatibilityWith %s_returnsItsPlaybook', async (analyser) => {
+    const memory = await createFileMemoryStore(MEMORY).load('api-compatibility', 'orders', analyser);
+
+    expect(memory).toEqual({
+      skill: expect.stringContaining('# api-compatibility'),
+      analyserSkill: expect.stringContaining(`# ${analyser}`),
+      lessons: [],
+      server: [],
+      versions: { skill: 1, analyserSkill: 1, lessons: 1 },
+    });
+  });
+
+  it.each(['new-operations', 'new-fields'] as const)('load_apiCoverageWith %s_returnsItsPlaybook', async (analyser) => {
+    const memory = await createFileMemoryStore(MEMORY).load('api-coverage', 'orders', analyser);
+
+    expect(memory).toEqual({
+      skill: expect.stringContaining('# api-coverage'),
+      analyserSkill: expect.stringContaining(`# ${analyser}`),
+      lessons: [],
+      server: [],
+      versions: { skill: 1, analyserSkill: 1, lessons: 1 },
+    });
+  });
+
   it('load_analyserWithNoPlaybook_returnsNoAnalyserSkill', async () => {
     const memory = await createFileMemoryStore(MEMORY).load('tool-design', 'orders', 'tool-naming');
 

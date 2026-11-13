@@ -1,0 +1,6 @@
+{
+  "verdict": "approve",
+  "comments": [
+    "cancel_order is a new task-shaped tool for cancelOrder, bound in api-bindings.yaml. It refuses shipped and refunded orders, and cancelling twice is harmless, so it is marked idempotent. No existing tool cancels, so extending one would not fit."
+  ]
+}

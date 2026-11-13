@@ -11,9 +11,21 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { parse } from 'yaml';
 import type { z } from 'zod';
 import type { FixtureHooks } from '../fixtures/mcp/fixture-hooks.js';
+import healthyTools from '../fixtures/mcp/healthy/expected-tools.json' with { type: 'json' };
 import type { ToolLister } from '../src/code-factory/index.js';
 import { createFakeModel } from './fake-model.js';
-import { type ApiSourceConfig, ApiSourceConfigSchema, parseApiInput, type ToolBindings, ToolBindingsSchema } from '../src/api/index.js';
+import {
+  type ApiSourceConfig,
+  ApiSourceConfigSchema,
+  loadSpec,
+  parseApiInput,
+  phase1SpecAnalysers,
+  runSpecAgent,
+  type SpecReport,
+  SpecReportSchema,
+  type ToolBindings,
+  ToolBindingsSchema,
+} from '../src/api/index.js';
 import {
   type AdaptContext,
   type AdaptReport,
@@ -155,6 +167,26 @@ export const AGENT_LLM_FIXTURES = [
   'reviewer-review-get-order-description',
   'security-hardening-change-network-tool',
   'security-hardening-change-outside-worktree',
+  'tester-write-delete-order',
+  'api-compatibility-change-delete-order',
+  'reviewer-review-delete-order',
+  'tester-write-create-refund-reason',
+  'api-compatibility-change-create-refund-reason',
+  'reviewer-review-create-refund-reason',
+  'tester-write-search-orders',
+  'api-compatibility-change-search-orders',
+  'reviewer-review-search-orders',
+  'tester-write-list-orders-deprecated',
+  'api-compatibility-change-list-orders-deprecated',
+  'reviewer-review-list-orders-deprecated',
+  'tester-write-get-order-oauth',
+  'api-compatibility-change-api-snapshot',
+  'tester-write-cancel-order',
+  'api-coverage-change-cancel-order',
+  'reviewer-review-cancel-order',
+  'tester-write-list-orders-currency',
+  'api-coverage-change-list-orders-currency',
+  'reviewer-review-list-orders-currency',
 ] as const;
 
 export type AgentLlmFixture = (typeof AGENT_LLM_FIXTURES)[number];
@@ -333,6 +365,38 @@ export async function loadReportFixture(name: ReportFixture): Promise<AdaptRepor
   return parseAdaptInput(AdaptReportSchema, JSON.parse(await readFile(reportFixturePath(name), 'utf8')), `reports/${name}.json`);
 }
 
+// One spec report per api/v2-* fixture, each against api/v1 with the mcp/healthy tools.
+export const SPEC_REPORT_FIXTURES = [
+  'v2-added-endpoint',
+  'v2-auth-changed',
+  'v2-changed-type',
+  'v2-deprecated-endpoint',
+  'v2-enum-changes',
+  'v2-new-field',
+  'v2-removed-endpoint',
+  'v2-removed-response-field',
+  'v2-renamed-operation',
+  'v2-required-field',
+  'v2-unbound-change',
+] as const;
+
+export type SpecReportFixture = (typeof SPEC_REPORT_FIXTURES)[number];
+
+export const specReportFixturePath = (name: SpecReportFixture): string => fixturePath(`reports/api-${name}.json`);
+
+export async function runSpecAgentOnReportFixture(name: SpecReportFixture): Promise<SpecReport> {
+  const [before, after, bindings] = await Promise.all([
+    loadApiFixture('v1').then(loadSpec),
+    loadApiFixture(name).then(loadSpec),
+    loadBindingsFixture(name === 'v2-unbound-change' ? name : 'v1'),
+  ]);
+  return runSpecAgent({ server: 'orders', before, after, observations: [], bindings, tools: healthyTools.tools }, { analysers: phase1SpecAnalysers(), clock: REPORT_CLOCK });
+}
+
+export async function loadSpecReportFixture(name: SpecReportFixture): Promise<SpecReport> {
+  return parseApiInput(SpecReportSchema, JSON.parse(await readFile(specReportFixturePath(name), 'utf8')), `reports/api-${name}.json`);
+}
+
 export type RepoFixture = { readonly path: string; readonly cleanup: () => Promise<void> };
 
 const runFile = promisify(execFile);
@@ -346,7 +410,8 @@ const FIXTURE_GIT_CONFIG = [
   ['core.autocrlf', 'false'],
 ] as const;
 
-export async function createRepoFixture({ mcp, config }: { readonly mcp: string; readonly config: string }): Promise<RepoFixture> {
+// api: an api/ fixture whose spec becomes api-snapshot.yaml, beside its api-bindings.yaml.
+export async function createRepoFixture({ mcp, config, api }: { readonly mcp: string; readonly config: string; readonly api?: string }): Promise<RepoFixture> {
   const path = await mkdtemp(join(tmpdir(), `repo-${mcp}-`));
   const cleanup = () => rm(path, { recursive: true, force: true });
   try {
@@ -356,6 +421,10 @@ export async function createRepoFixture({ mcp, config }: { readonly mcp: string;
     await cp(fixturePath('mcp/fixture-hooks.ts'), join(path, 'fixture-hooks.ts'));
     const configDir = fixturePath(`config/${config}`);
     await Promise.all((await readdir(configDir)).map((file) => cp(join(configDir, file), join(path, file))));
+    if (api !== undefined) {
+      await cp(fixturePath(`api/${api}/openapi.yaml`), join(path, 'api-snapshot.yaml'));
+      await cp(fixturePath(`api/${api}/api-bindings.yaml`), join(path, 'api-bindings.yaml'));
+    }
     await symlink(join(REPO_ROOT, 'node_modules'), join(path, 'node_modules'), 'junction');
     await runFile('git', ['init', '--quiet', '--initial-branch=main'], { cwd: path });
     for (const [key, value] of FIXTURE_GIT_CONFIG) await runFile('git', ['config', key, value], { cwd: path });

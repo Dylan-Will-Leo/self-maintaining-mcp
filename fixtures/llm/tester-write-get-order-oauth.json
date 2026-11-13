@@ -1,0 +1,3 @@
+{
+  "patch": "diff --git a/test/get-order-oauth.test.ts b/test/get-order-oauth.test.ts\nnew file mode 100644\nindex 0000000..54fc531\n--- /dev/null\n+++ b/test/get-order-oauth.test.ts\n@@ -0,0 +1,6 @@\n+import { expect, it } from 'vitest';\n+import * as server from '../src/server.js';\n+\n+it('apiScopes_getOrderNeedsOAuth_requestsOrdersRead', () => {\n+  expect(Reflect.get(server, 'API_SCOPES')).toEqual({ getOrder: ['orders:read'] });\n+});\n"
+}
