@@ -24,6 +24,7 @@ export const TraceSchema = z
     rerun: z.strictObject({ analysers: z.array(z.string()).readonly(), remaining: z.array(z.string()).readonly(), toConfirm: z.array(z.string()).readonly() }).readonly().optional(),
     commit: z.string().min(1).optional(),
     result: z.enum(['passed', 'failed', 'approved', 'changes-requested', 'needs-person']).optional(),
+    comments: z.array(z.string()).readonly().optional(),  // the reviewer's, on a review step
     // Added once the PR closes, on an outcome trace per commit.
     outcome: z
       .strictObject({
@@ -59,6 +60,26 @@ export function createMemoryTraceSink(): MemoryTraceSink {
 
 export function createJsonlTraceSink(path: string): TraceSink {
   return { write: (trace) => appendFile(path, `${JSON.stringify(trace)}\n`, 'utf8') };
+}
+
+export class InvalidTraceLog extends Error {
+  override readonly name = 'InvalidTraceLog';
+}
+
+/** Parses a JSONL trace log, one `Trace` per line. Blank lines are skipped. */
+export function parseTraceLog(text: string): Trace[] {
+  return text.split(/\r?\n/).flatMap((line, i) => {
+    if (line.trim() === '') return [];
+    let value: unknown;
+    try {
+      value = JSON.parse(line);
+    } catch (error) {
+      throw new InvalidTraceLog(`line ${i + 1}: not JSON`, { cause: error });
+    }
+    const result = TraceSchema.safeParse(value);
+    if (!result.success) throw new InvalidTraceLog(`line ${i + 1}: ${z.prettifyError(result.error)}`, { cause: result.error });
+    return [result.data];
+  });
 }
 
 export type Tracer = (step: TraceStep, key?: string) => Promise<Trace>;  // key: what makes the trace unique in its run, in place of its count

@@ -1,6 +1,6 @@
 # Learning loop
 
-Branch: `feature/code-factory--learning-loop`, from `epic/code-factory`. Ticket 16 of 17. Depends on [traces and PR outcomes](../archive/code-factory/ticket-14-traces-and-pr-outcomes.md) and [server memory](../archive/code-factory/ticket-15-server-memory.md).
+Branch: `feature/code-factory-phase-2--learning-loop`, from `epic/code-factory-phase-2`. Ticket 16 of 17. Depends on [traces and PR outcomes](ticket-14-traces-and-pr-outcomes.md) and [server memory](ticket-15-server-memory.md).
 
 ## What is the problem we are trying to solve?
 
@@ -26,14 +26,23 @@ A job that reads one agent's traces, finds recurring patterns, proposes memory c
 - `AgentConfig.models` gains a `learner` role, with 8,000 max tokens.
 - `lessons.md` stays at 50 lessons or fewer. A proposal that would go over replaces the lesson with the fewest supporting traces.
 - **The loop never writes `memory/` directly**, only through the PR.
+- Review traces now carry the reviewer's comments, so step 2 can find comments that recur.
+- Step 4's rerun is an injected `FixtureCheck`, which gets the memory to load and returns each fixture's result and review rounds.
+
+## Out of scope
+
+Agreed with the user: this ticket builds the loop for lessons only.
+
+- Skill edits, server memory entries and worked examples as proposals. Each needs its own file format and merge rule.
+- Reverted or closed commits as a pattern for the model to word. They feed lesson removal and the rollback instead, and the comments people left on them count as review comments.
 
 ## Definition of done
 
-- [ ] Tests written first (TDD) and passing
-- [ ] Fixture traces with one review comment recurring in 3 work items give a PR proposing one lesson that cites those traces
-- [ ] A proposal that makes a fixture work item fail is dropped, and appears in the PR body as dropped
-- [ ] A lesson loaded in runs whose commits were rejected is proposed for removal
-- [ ] A worse merge rate after a version change proposes a rollback to the previous version
-- [ ] The PR changes only files under `memory/`, each with its `version` bumped
-- [ ] Typecheck, lint and tests pass
-- [ ] The learning loop section of `plans/CODE-FACTORY/OVERVIEW.md` matches what was built
+- [x] Tests written first (TDD) and passing
+- [x] Fixture traces with one review comment recurring in 3 work items give a PR proposing one lesson that cites those traces
+- [x] A proposal that makes a fixture work item fail is dropped, and appears in the PR body as dropped
+- [x] A lesson loaded in runs whose commits were rejected is proposed for removal
+- [x] A worse merge rate after a version change proposes a rollback to the previous version
+- [x] The PR changes only files under `memory/`, each with its `version` bumped
+- [x] Typecheck, lint and tests pass
+- [x] The learning loop section of `plans/CODE-FACTORY/OVERVIEW.md` matches what was built

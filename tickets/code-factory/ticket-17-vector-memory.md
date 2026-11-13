@@ -1,6 +1,6 @@
 # Database and vector search for memory
 
-Branch: `feature/code-factory--vector-memory`, from `epic/code-factory`. Ticket 17 of 17, the last. Depends on [learning loop](ticket-16-learning-loop.md).
+Branch: `feature/code-factory--vector-memory`, from `epic/code-factory`. Ticket 17 of 17, the last. Depends on [learning loop](../archive/code-factory/ticket-16-learning-loop.md).
 
 ## What is the problem we are trying to solve?
 

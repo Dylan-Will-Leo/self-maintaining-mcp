@@ -1,0 +1,216 @@
+import { execFile } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { promisify } from 'node:util';
+import { afterEach, describe, expect, it } from 'vitest';
+import { createFakeGitHub, type FakeGitHub } from '../../test/fake-github.js';
+import { createFakeModel, unusedModel } from '../../test/fake-model.js';
+import { createMemoryRepoFixture, loadAgentLlmFixture } from '../../test/fixtures.js';
+import { createGitClient } from './git-client.js';
+import { type FixtureCheck, type LearningLoopDeps, runLearningLoop } from './learning-loop.js';
+import { createFileMemoryStore, type Lesson, parseLessonsFile, renderLessonsFile } from './memory-store.js';
+import { type Trace, TraceSchema } from './trace.js';
+import { DirtyWorkingTree } from './workspace.js';
+
+const run = promisify(execFile);
+
+const git = async (cwd: string, ...args: string[]): Promise<string> => (await run('git', args, { cwd })).stdout.trim();
+
+const clock = () => new Date('2026-11-13T09:00:00.000Z');
+const BRANCH = 'learning-loop/tool-design-2026-11-13';
+const GITHUB_REPO = 'fake-org/self-maintaining-mcp';
+const LESSONS_FILE = 'agents/tool-design/lessons.md';
+const RECURRING_COMMENT = 'Say which values each parameter takes in its description.';
+
+const traceId = (...parts: string[]): string => createHash('sha256').update(parts.join(':')).digest('hex').slice(0, 16);
+
+type Review = { readonly verdict: 'approved' | 'changes-requested'; readonly comments: readonly string[] };
+
+type WorkItemTraces = {
+  readonly run: string;
+  readonly lessons: number;  // the lessons version the specialist loaded
+  readonly reviews?: readonly Review[];
+  readonly outcome?: 'merged' | 'closed' | 'changes-requested';
+  readonly peopleSaid?: readonly string[];
+};
+
+// One tool-design work item: its change step, each review, and the PR outcome once the PR closed.
+function tracesOf({ run: runId, lessons, reviews = [{ verdict: 'approved', comments: ['Looks right.'] }], outcome, peopleSaid = [] }: WorkItemTraces): Trace[] {
+  const workItem = traceId(runId, 'work-item');
+  const base = { run: runId, workItem, ts: '2026-11-01T00:00:00.000Z', toolCalls: [] };
+  return [
+    { ...base, id: traceId(runId, 'change'), agent: 'tool-design', step: 'change', versions: { skill: 1, lessons, analyserSkills: { 'tool-schema': 1 }, prompt: 2 }, result: 'passed' },
+    ...reviews.map((review, i) => ({ ...base, id: traceId(runId, 'review', String(i)), agent: 'reviewer', step: 'review', versions: { skill: 1, lessons: 1, prompt: 2 }, result: review.verdict, comments: review.comments })),
+    ...(outcome === undefined
+      ? []
+      : [{ ...base, id: traceId(runId, 'outcome'), agent: 'orchestrator', step: 'outcome', commit: traceId(runId, 'commit'), versions: {}, toolCalls: [], outcome: { pr: outcome, comments: peopleSaid.map((body) => ({ path: 'src/server.ts', body })) } }]),
+  ].map((trace) => TraceSchema.parse(trace));
+}
+
+const aLesson = (id: string, addedIn: number): Lesson => ({ id, text: `Lesson ${id}.`, sources: [traceId('earlier', id)], addedIn });
+
+const lessonsFile = (version: number, lessons: readonly Lesson[]) =>
+  renderLessonsFile({ name: 'tool-design lessons', version, description: 'Fixture lessons for tool-design.', lessons: [...lessons] });
+
+// Three work items at lessons version 2, each asked the same change once.
+const recurringComment = ['run-a', 'run-b', 'run-c'].flatMap((runId) =>
+  tracesOf({ run: runId, lessons: 2, reviews: [{ verdict: 'changes-requested', comments: [RECURRING_COMMENT] }, { verdict: 'approved', comments: ['Fixed.'] }], outcome: 'merged' }),
+);
+const recurringReviewIds = ['run-a', 'run-b', 'run-c'].map((runId) => traceId(runId, 'review', '0'));
+
+// Every fixture passes with one review round, unless a lesson's text matches failsOn.
+const fixtureCheck = (failsOn?: RegExp): FixtureCheck => async (memory) => {
+  const { lessons } = await memory.load('tool-design', 'orders');
+  const passed = failsOn === undefined || !lessons.some((lesson) => failsOn.test(lesson.text));
+  return [{ fixture: 'loose-schema', passed, reviewRounds: 1 }];
+};
+
+describe('runLearningLoop', () => {
+  const cleanups: (() => Promise<void>)[] = [];
+
+  afterEach(async () => {
+    await Promise.all(cleanups.splice(0).map((cleanup) => cleanup()));
+  });
+
+  const aMemoryRepo = async (lessons: string) => {
+    const repo = await createMemoryRepoFixture({ [LESSONS_FILE]: lessons });
+    const remote = await mkdtemp(join(tmpdir(), 'remote-'));
+    await git(remote, 'init', '--quiet', '--bare');
+    await git(repo.path, 'remote', 'add', 'origin', remote);
+    cleanups.push(repo.cleanup, () => rm(remote, { recursive: true, force: true }));
+    return repo.path;
+  };
+
+  const depsFor = (repo: string, overrides: Partial<LearningLoopDeps> & { github?: FakeGitHub } = {}): LearningLoopDeps => ({
+    traces: [],
+    model: unusedModel(),
+    memory: createFileMemoryStore(join(repo, 'memory')),
+    check: fixtureCheck(),
+    repo,
+    githubRepo: GITHUB_REPO,
+    git: createGitClient(run),
+    github: createFakeGitHub(),
+    clock,
+    ...overrides,
+  });
+
+  const branchLessons = async (repo: string) => parseLessonsFile(LESSONS_FILE, await git(repo, 'show', `${BRANCH}:memory/${LESSONS_FILE}`));
+
+  it('runLearningLoop_commentRecurringInThreeWorkItems_opensAPullRequestProposingOneLessonCitingThem', async () => {
+    const repo = await aMemoryRepo(lessonsFile(2, [aLesson('kept', 1)]));
+    const github = createFakeGitHub();
+    const model = createFakeModel({ 'learner-propose': await loadAgentLlmFixture('learner-propose') });
+
+    const result = await runLearningLoop('tool-design', depsFor(repo, { traces: recurringComment, model, github }));
+
+    expect(result.kept).toEqual([{ kind: 'add-lesson', text: expect.stringContaining('values it takes'), sources: recurringReviewIds }]);
+    expect(result.pullRequest).toBe(github.pullRequests[0]?.url);
+    expect(github.pullRequests[0]).toEqual(expect.objectContaining({ repo: GITHUB_REPO, base: 'main', branch: BRANCH }));
+    expect(await branchLessons(repo)).toEqual(
+      expect.objectContaining({ version: 3, lessons: [aLesson('kept', 1), { id: expect.stringMatching(/^lesson-[0-9a-f]{8}$/), text: result.kept[0]?.kind === 'add-lesson' ? result.kept[0].text : '', sources: recurringReviewIds, addedIn: 3 }] }),
+    );
+  });
+
+  it('runLearningLoop_pullRequest_changesOnlyMemoryFilesAndBumpsEachVersion', async () => {
+    const repo = await aMemoryRepo(lessonsFile(2, []));
+    const model = createFakeModel({ 'learner-propose': await loadAgentLlmFixture('learner-propose') });
+
+    await runLearningLoop('tool-design', depsFor(repo, { traces: recurringComment, model }));
+
+    const changed = (await git(repo, 'diff', '--name-only', 'main', BRANCH)).split('\n');
+    expect(changed).toEqual([`memory/${LESSONS_FILE}`]);
+    expect((await branchLessons(repo)).version).toBe(parseLessonsFile(LESSONS_FILE, await git(repo, 'show', `main:memory/${LESSONS_FILE}`)).version + 1);
+  });
+
+  it('runLearningLoop_proposalThatFailsAFixture_dropsItAndListsItAsDroppedInThePullRequest', async () => {
+    const repo = await aMemoryRepo(lessonsFile(2, []));
+    const github = createFakeGitHub();
+    const model = createFakeModel({ 'learner-propose': await loadAgentLlmFixture('learner-propose-two-lessons') });
+
+    const result = await runLearningLoop('tool-design', depsFor(repo, { traces: recurringComment, model, github, check: fixtureCheck(/skip the tester/i) }));
+
+    expect(result.kept.map((p) => p.kind === 'add-lesson' && p.text)).toEqual([expect.stringContaining('values it takes')]);
+    expect(result.dropped).toEqual([{ proposal: expect.objectContaining({ kind: 'add-lesson', text: expect.stringMatching(/skip the tester/i) }), reason: 'fixture loose-schema fails with it' }]);
+    const [, dropped = ''] = (github.pullRequests[0]?.body ?? '').split('## Dropped');
+    expect(dropped).toMatch(/skip the tester.*fixture loose-schema fails with it/is);
+  });
+
+  it('runLearningLoop_proposalNeedingMoreReviewRounds_dropsIt', async () => {
+    const repo = await aMemoryRepo(lessonsFile(2, []));
+    const model = createFakeModel({ 'learner-propose': await loadAgentLlmFixture('learner-propose') });
+    const slower: FixtureCheck = async (memory) => [{ fixture: 'loose-schema', passed: true, reviewRounds: (await memory.load('tool-design', 'orders')).lessons.length + 1 }];
+
+    const result = await runLearningLoop('tool-design', depsFor(repo, { traces: recurringComment, model, check: slower }));
+
+    expect(result.kept).toEqual([]);
+    expect(result.dropped.map((d) => d.reason)).toEqual(['fixture loose-schema needs 2 review rounds with it, not 1']);
+    expect(result.pullRequest).toBeUndefined();
+  });
+
+  it('runLearningLoop_lessonLoadedOnlyInRejectedRuns_proposesRemovingIt', async () => {
+    const repo = await aMemoryRepo(lessonsFile(1, [aLesson('unhelpful', 1)]));
+    const traces = ['run-x', 'run-y'].flatMap((runId) => tracesOf({ run: runId, lessons: 1, outcome: 'closed' }));
+
+    const result = await runLearningLoop('tool-design', depsFor(repo, { traces }));
+
+    expect(result.kept).toEqual([{ kind: 'remove-lesson', lesson: 'unhelpful', reason: expect.stringContaining('2 runs'), sources: ['run-x', 'run-y'].map((runId) => traceId(runId, 'outcome')) }]);
+    expect((await branchLessons(repo)).lessons).toEqual([]);
+  });
+
+  it('runLearningLoop_worseMergeRateAfterAVersionChange_proposesARollbackToThePreviousVersion', async () => {
+    const repo = await aMemoryRepo(lessonsFile(2, [aLesson('older', 1), aLesson('newer', 2)]));
+    const traces = [
+      ...['run-1', 'run-2'].flatMap((runId) => tracesOf({ run: runId, lessons: 1, outcome: 'merged' })),
+      ...['run-3', 'run-4'].flatMap((runId) => tracesOf({ run: runId, lessons: 2, outcome: 'closed' })),
+    ];
+
+    const result = await runLearningLoop('tool-design', depsFor(repo, { traces }));
+
+    expect(result.kept).toEqual([
+      { kind: 'rollback', from: 2, to: 1, lessons: ['newer'], reason: expect.stringMatching(/merge rate 0% .* 100%/), sources: ['run-3', 'run-4'].map((runId) => traceId(runId, 'outcome')) },
+    ]);
+    expect((await branchLessons(repo)).lessons).toEqual([aLesson('older', 1)]);
+  });
+
+  it('runLearningLoop_modelCitesATraceNoPatternHolds_dropsTheProposal', async () => {
+    const repo = await aMemoryRepo(lessonsFile(2, []));
+    const model = createFakeModel({ 'learner-propose': { lessons: [{ text: 'Always add a cache.', sources: ['0000000000000000'] }] } });
+
+    const result = await runLearningLoop('tool-design', depsFor(repo, { traces: recurringComment, model }));
+
+    expect(result.dropped).toEqual([{ proposal: expect.objectContaining({ text: 'Always add a cache.' }), reason: 'it cites traces no pattern holds: 0000000000000000' }]);
+  });
+
+  it('runLearningLoop_nothingToLearn_callsNoModelAndOpensNoPullRequest', async () => {
+    const repo = await aMemoryRepo(lessonsFile(2, []));
+    const github = createFakeGitHub();
+    const traces = tracesOf({ run: 'run-ok', lessons: 2, outcome: 'merged' });
+
+    const result = await runLearningLoop('tool-design', depsFor(repo, { traces, github }));
+
+    expect(result).toEqual({ agent: 'tool-design', patterns: [], kept: [], dropped: [] });
+    expect(github.pullRequests).toEqual([]);
+    expect(await git(repo, 'branch', '--list', BRANCH)).toBe('');
+  });
+
+  it('runLearningLoop_dirtyRepo_throwsDirtyWorkingTree', async () => {
+    const repo = await aMemoryRepo(lessonsFile(2, []));
+    const model = createFakeModel({ 'learner-propose': await loadAgentLlmFixture('learner-propose') });
+    await writeFile(join(repo, 'notes.txt'), 'uncommitted\n');
+
+    await expect(runLearningLoop('tool-design', depsFor(repo, { traces: recurringComment, model }))).rejects.toThrow(DirtyWorkingTree);
+  });
+
+  it('runLearningLoop_patterns_passesCommentsToTheModelAsData', async () => {
+    const repo = await aMemoryRepo(lessonsFile(2, []));
+    const model = createFakeModel({ 'learner-propose': await loadAgentLlmFixture('learner-propose') });
+
+    await runLearningLoop('tool-design', depsFor(repo, { traces: recurringComment, model }));
+
+    const [, human] = model.callsFor('learner-propose')[0]?.messages ?? [];
+    expect(human?.text).toMatch(new RegExp(`<data name="patterns">[\\s\\S]*${RECURRING_COMMENT}`));
+  });
+});
+

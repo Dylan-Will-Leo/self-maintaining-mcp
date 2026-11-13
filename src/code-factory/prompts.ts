@@ -51,6 +51,30 @@ export const REVIEWER_REVIEW = agentPrompt({
   },
 });
 
+export const LEARNER_PROPOSE = agentPrompt({
+  step: 'propose',
+  version: 1,
+  task: [
+    'Word each pattern as one lesson for the agent: one or two sentences that say what to do, so the problem stops recurring.',
+    "Skip a pattern a current lesson already covers. Cite in sources the ids of the traces each lesson comes from, only from that pattern's sources.",
+    'Return lessons, which may be empty.',
+  ].join(' '),
+  data: {
+    agent: 'the agent the lessons are for',
+    patterns: "recurring problems the rules found in the agent's traces, as JSON, each with the ids of the traces it comes from",
+    lessons: "the agent's current lessons, as JSON",
+  },
+});
+
+// The learner has no memory of its own: its instructions are its role, the task and the data rules.
+export const learnerInstructions = (prompt: AgentPrompt): string =>
+  [
+    "You are the code factory's learner. You turn patterns in one agent's traces into short lessons a person reviews before the agent loads them.",
+    `Task: ${prompt.task}`,
+    `Data blocks:\n${bullets(Object.entries(prompt.data).map(([key, line]) => `${key}: ${line}`))}`,
+    DATA_RULES,
+  ].join('\n\n');
+
 // Memory is passed as a variable, not written into the template, so braces in a skill are never read as placeholders.
 function agentPrompt(spec: AgentPromptSpec): AgentPrompt {
   return {

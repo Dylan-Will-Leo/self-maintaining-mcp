@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
-import { parse as parseYaml } from 'yaml';
+import { parse as parseYaml, stringify as stringifyYaml } from 'yaml';
 import { z } from 'zod';
 import { errorReason } from '../shared/index.js';
 import { type AgentName, type RoutedAnalyserName, SPECIALIST_NAMES } from './routing.js';
@@ -17,7 +17,7 @@ export class InvalidMemoryFile extends Error {
   }
 }
 
-const MAX_LESSONS = 50;
+export const MAX_LESSONS = 50;
 
 const MemoryFileSchema = z.strictObject({
   name: z.string().min(1),
@@ -36,6 +36,7 @@ const LessonsFileSchema = MemoryFileSchema.extend({ lessons: z.array(LessonSchem
 
 export type MemoryFile = z.infer<typeof MemoryFileSchema>;
 export type Lesson = z.infer<typeof LessonSchema>;
+export type LessonsFile = z.infer<typeof LessonsFileSchema>;
 
 // server is the version of the server's INDEX.md. Absent when the server has no memory folder.
 export type MemoryVersions = { readonly skill: number; readonly analyserSkill?: number; readonly lessons: number; readonly server?: number };
@@ -89,6 +90,10 @@ const FRONTMATTER = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/;
 export function parseMemoryFile(file: string, text: string): MemoryFile & { body: string } {
   return parseWith(file, text, basename(file) === 'lessons.md' ? LessonsFileSchema : MemoryFileSchema);
 }
+
+export const parseLessonsFile = (file: string, text: string): LessonsFile & { body: string } => parseWith(file, text, LessonsFileSchema);
+
+export const renderLessonsFile = (file: LessonsFile): string => `---\n${stringifyYaml(file).trimEnd()}\n---\n`;
 
 function parseWith<T extends object>(file: string, text: string, schema: z.ZodType<T>): T & { body: string } {
   const match = FRONTMATTER.exec(text);

@@ -15,6 +15,7 @@ const agentConfigWithEveryRole = (): AgentConfig => ({
     coder: 'vendor/fake-coder',
     tester: 'vendor/fake-tester',
     reviewer: 'vendor/fake-reviewer',
+    learner: 'vendor/fake-learner',
   },
   prices: {},
 });
@@ -51,6 +52,7 @@ describe('createModel', () => {
     ['coder', 16_000],
     ['tester', 8_000],
     ['reviewer', 8_000],
+    ['learner', 8_000],
   ])('createModel_%sRole_usesRoleModelAndMaxTokens', (role, maxTokens) => {
     expect(settingsOf(createModel(agentConfigWithEveryRole(), role))).toMatchObject({ model: `vendor/fake-${role}`, maxTokens });
   });
@@ -65,6 +67,7 @@ describe('createModel', () => {
     ['coder', 'ADAPT_MODEL_CODER'],
     ['tester', 'ADAPT_MODEL_TESTER'],
     ['reviewer', 'ADAPT_MODEL_REVIEWER'],
+    ['learner', 'ADAPT_MODEL_LEARNER'],
   ])('createModel_%sModelNotSet_throwsInvalidAgentConfig', (role, variable) => {
     expect(() => createModel(anAgentConfig(), role)).toThrow(InvalidAgentConfig);
     expect(() => createModel(anAgentConfig(), role)).toThrow(variable);

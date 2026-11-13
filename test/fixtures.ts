@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { cp, mkdir, mkdtemp, readdir, readFile, rm, symlink } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -187,6 +187,8 @@ export const AGENT_LLM_FIXTURES = [
   'tester-write-list-orders-currency',
   'api-coverage-change-list-orders-currency',
   'reviewer-review-list-orders-currency',
+  'learner-propose',
+  'learner-propose-two-lessons',
 ] as const;
 
 export type AgentLlmFixture = (typeof AGENT_LLM_FIXTURES)[number];
@@ -426,6 +428,24 @@ export async function createRepoFixture({ mcp, config, api }: { readonly mcp: st
       await cp(fixturePath(`api/${api}/api-bindings.yaml`), join(path, 'api-bindings.yaml'));
     }
     await symlink(join(REPO_ROOT, 'node_modules'), join(path, 'node_modules'), 'junction');
+    await runFile('git', ['init', '--quiet', '--initial-branch=main'], { cwd: path });
+    for (const [key, value] of FIXTURE_GIT_CONFIG) await runFile('git', ['config', key, value], { cwd: path });
+    await runFile('git', ['add', '--all'], { cwd: path });
+    await runFile('git', ['commit', '--quiet', '--message', 'Initial commit'], { cwd: path });
+    return { path, cleanup };
+  } catch (error) {
+    await cleanup();
+    throw error;
+  }
+}
+
+// A git repo holding the fixtures/memory tree as memory/, for the learning loop. files: paths under memory/ to overwrite.
+export async function createMemoryRepoFixture(files: Readonly<Record<string, string>> = {}): Promise<RepoFixture> {
+  const path = await mkdtemp(join(tmpdir(), 'memory-repo-'));
+  const cleanup = () => rm(path, { recursive: true, force: true });
+  try {
+    await cp(fixturePath('memory'), join(path, 'memory'), { recursive: true });
+    for (const [file, text] of Object.entries(files)) await writeFile(join(path, 'memory', file), text, 'utf8');
     await runFile('git', ['init', '--quiet', '--initial-branch=main'], { cwd: path });
     for (const [key, value] of FIXTURE_GIT_CONFIG) await runFile('git', ['config', key, value], { cwd: path });
     await runFile('git', ['add', '--all'], { cwd: path });

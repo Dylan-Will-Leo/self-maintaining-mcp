@@ -164,6 +164,7 @@ export async function runWorkItem({ run, server, worktree, workItem }: WorkItemR
         ...(record.diffSummary === undefined ? {} : { diffSummary: record.diffSummary }),
         ...(checks === undefined ? {} : { checks }),
         ...(rerun === undefined ? {} : { rerun }),
+        ...(update.verdict === undefined || update.comments === undefined ? {} : { comments: update.comments }),
         result: stepResult(update),
       });
       return update;
