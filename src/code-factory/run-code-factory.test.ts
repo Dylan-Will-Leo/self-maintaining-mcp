@@ -68,6 +68,8 @@ const REQUIRED_FIELD_FINDING = 'f8af040c38773d9f';
 const RENAMED_OPERATION_FINDING = '10074e9e3d80583a';
 const DEPRECATED_OPERATION_FINDING = '495578f9d6e65b24';
 const AUTH_CHANGES_FINDING = '5c5ef81f1fb911d9';
+const NEW_OPERATION_FINDING = 'b81ec1cdd94cb852';
+const NEW_FIELD_FINDING = '8e92e210b97a9daf';
 const OAUTH_NEEDS_PERSON = 'getOrder now needs an OAuth client with the orders:read scope, which only a person can register and store credentials for.';
 const EXPORT_ORDERS_NEEDS_PERSON = 'export_orders is new since the snapshot was approved, so no calls in the window does not show it is unused.';
 const READ_SCOPES = ['tools:get_order', 'tools:list_orders'];
@@ -186,7 +188,7 @@ type AccessControlCase = {
   readonly scopes: Readonly<Record<string, readonly string[]>>;  // each user's scopes in permissions.yaml after the run
 };
 
-type ApiCompatibilityCase = {
+type SpecReportCase = {
   readonly report: SpecReportFixture;
   readonly label: string;
   readonly responses: Readonly<Record<string, readonly AgentResponse[]>>;  // one per work item, in turn
@@ -993,7 +995,7 @@ describe('runCodeFactory', () => {
     TIMEOUT_MS,
   );
 
-  describe.each<ApiCompatibilityCase>([
+  describe.each<SpecReportCase>([
     {
       report: 'v2-removed-endpoint',
       label: 'removedEndpoint',
@@ -1037,7 +1039,25 @@ describe('runCodeFactory', () => {
       fixed: [],
       forPerson: [AUTH_CHANGES_FINDING],
     },
-  ])('apiCompatibility $report', ({ report: name, label, responses, fixed, forPerson }) => {
+    {
+      report: 'v2-added-endpoint',
+      label: 'addedEndpoint',
+      responses: { 'tester-write': ['tester-write-cancel-order'], 'api-coverage-change': ['api-coverage-change-cancel-order'], 'reviewer-review': ['reviewer-review-cancel-order'] },
+      fixed: [NEW_OPERATION_FINDING],
+      forPerson: [],
+    },
+    {
+      report: 'v2-new-field',
+      label: 'newField',
+      responses: {
+        'tester-write': ['tester-write-list-orders-currency'],
+        'api-coverage-change': ['api-coverage-change-list-orders-currency'],
+        'reviewer-review': ['reviewer-review-list-orders-currency'],
+      },
+      fixed: [NEW_FIELD_FINDING],
+      forPerson: [],
+    },
+  ])('specReport $report', ({ report: name, label, responses, fixed, forPerson }) => {
     let repo: Repo;
     let github: FakeGitHub;
     let result: CodeFactoryRun;
@@ -1092,6 +1112,23 @@ describe('runCodeFactory', () => {
         const report = await runSpecAgent(
           { server: 'orders', before: spec, after: spec, observations: [], bindings: await readApiBindings(checkout), tools: await fixtureToolLister.listTools(checkout) },
           { analysers: phase1SpecAnalysers(), clock },
+        );
+
+        expect(report.findings).toEqual([]);
+      } finally {
+        await git(repo.path, 'worktree', 'remove', '--force', checkout);
+      }
+    });
+
+    it(`runCodeFactory_${label}Report_everyToolPassesTheToolSchemaRules`, async () => {
+      const checkout = await mkdtemp(join(tmpdir(), 'checkout-'));
+      try {
+        await rm(checkout, { recursive: true });
+        await git(repo.path, 'worktree', 'add', '--quiet', checkout, BRANCH);
+        await symlink(NODE_MODULES, join(checkout, 'node_modules'), 'junction');
+        const report = await runAdapt(
+          { window: looseSchema.window, tools: await fixtureToolLister.listTools(checkout), events, ...(await readRepoConfig(checkout)) },
+          { settings, analysers: defaultAnalysers(settings).filter((analyser) => analyser.name === 'tool-schema'), clock, model: unusedModel(), deadLetters: createMemoryDeadLetterSink() },
         );
 
         expect(report.findings).toEqual([]);

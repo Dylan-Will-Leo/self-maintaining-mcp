@@ -181,6 +181,12 @@ export const AGENT_LLM_FIXTURES = [
   'reviewer-review-list-orders-deprecated',
   'tester-write-get-order-oauth',
   'api-compatibility-change-api-snapshot',
+  'tester-write-cancel-order',
+  'api-coverage-change-cancel-order',
+  'reviewer-review-cancel-order',
+  'tester-write-list-orders-currency',
+  'api-coverage-change-list-orders-currency',
+  'reviewer-review-list-orders-currency',
 ] as const;
 
 export type AgentLlmFixture = (typeof AGENT_LLM_FIXTURES)[number];
