@@ -44,4 +44,5 @@ export { type SpecReport, SpecReportSchema } from './spec-report.js';
 export { renderSpecReport } from './render-spec-report.js';
 export { createBreakingRequestsAnalyser } from './analysers/breaking-requests.js';
 export { createRemovedOperationsAnalyser } from './analysers/removed-operations.js';
+export { createAuthChangesAnalyser } from './analysers/auth-changes.js';
 export { createBreakingResponsesAnalyser } from './analysers/breaking-responses.js';

@@ -92,7 +92,7 @@ Each analyser is one subagent of the orchestrator. Method: `Rules`, `LLM`, or bo
 | `removed-operations` | Operations in the spec snapshot but not in the new spec | Rules | 1 |
 | `breaking-requests` | Parameters or request body fields removed, newly required, changed type, or with an enum value removed | Rules | 1 |
 | `breaking-responses` | Response fields removed or changed type, response statuses removed, response enum values added | Rules | 1 |
-| `auth-changes` | Security requirements or schemes changed on an operation, or `servers` URLs changed | Rules | 1 |
+| `auth-changes` | Security requirements or schemes changed on an operation, or `servers` URLs removed | Rules | 1 |
 | `deprecated-operations` | Operations newly marked `deprecated`, with any sunset date from `x-sunset` | Rules | 1 |
 | `renamed-operations` | A removed and an added operation that are the same operation renamed. Rules pair candidates by method and path shape in phase 1, the model step confirms and words the suggestion in phase 2 | Rules + LLM | 1 |
 | `spec-drift` | Probe responses whose status or shape the newest spec doesn't describe: missing fields, extra fields, changed types, undocumented statuses | Rules | 2 |

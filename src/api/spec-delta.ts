@@ -69,6 +69,10 @@ const effectiveSecurity = (spec: ApiSpec, operation: Raw): readonly Raw[] => {
 const requirementKey = (requirement: Raw): string =>
   canonicalJson(Object.fromEntries(Object.entries(requirement).map(([name, scopes]) => [name, Array.isArray(scopes) ? [...(scopes as readonly unknown[])].sort() : scopes])));
 
+// The operation's effective requirements as sorted canonical JSON, one string per requirement.
+export const securityRequirements = (spec: ApiSpec, operation: Operation): readonly string[] =>
+  effectiveSecurity(spec, rawOperation(spec, operation)).map(requirementKey).sort(byText);
+
 const schemeDefinition = (spec: ApiSpec, name: string): string | undefined => {
   const schemes = (spec.document.components?.securitySchemes ?? {}) as Raw;
   return name in schemes ? canonicalJson(schemes[name]) : undefined;
