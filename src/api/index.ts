@@ -50,3 +50,4 @@ export { createNewOperationsAnalyser } from './analysers/new-operations.js';
 export { createRenamedOperationsAnalyser, type RenamedOperationsOptions } from './analysers/renamed-operations.js';
 export { createAuthChangesAnalyser } from './analysers/auth-changes.js';
 export { createBreakingResponsesAnalyser } from './analysers/breaking-responses.js';
+export { phase1SpecAnalysers } from './analysers/index.js';

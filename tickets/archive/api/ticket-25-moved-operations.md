@@ -20,7 +20,7 @@ MCP server maintainers, whose bound tools break with no warning, and `CODE-FACTO
 
 ## Why it's important or urgent?
 
-It's a silent false negative on a breaking change, which the precision goal of phase 1 doesn't allow. It should land before the [phase 1 acceptance](../../api/ticket-24-phase-1-acceptance.md) so its matrix covers it.
+It's a silent false negative on a breaking change, which the precision goal of phase 1 doesn't allow. It should land before the [phase 1 acceptance](ticket-24-phase-1-acceptance.md) so its matrix covers it.
 
 ## Signals
 
