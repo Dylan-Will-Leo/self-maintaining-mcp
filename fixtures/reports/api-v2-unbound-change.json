@@ -1,0 +1,35 @@
+{
+  "server": "orders",
+  "generatedAt": "2026-10-01T00:00:00.000Z",
+  "spec": {
+    "title": "Orders API",
+    "before": "1.0.0",
+    "after": "2.0.0"
+  },
+  "findings": [
+    {
+      "id": "4a302ceca6404eab",
+      "analyser": "breaking-requests",
+      "category": "compatibility",
+      "urgency": "medium",
+      "confidence": 1,
+      "target": {
+        "kind": "operation",
+        "name": "deleteOrder"
+      },
+      "title": "Query parameter `reason` is now required. No tool calls it.",
+      "evidence": [
+        {
+          "source": "spec",
+          "ref": "/paths/~1orders~1{orderId}/delete/parameters/query/reason",
+          "detail": "added, required"
+        }
+      ],
+      "suggestion": "Nothing to change: no tool calls it.",
+      "related": [],
+      "method": "rules"
+    }
+  ],
+  "skipped": [],
+  "deadLetters": []
+}

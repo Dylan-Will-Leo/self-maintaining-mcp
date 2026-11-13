@@ -1,0 +1,6 @@
+{
+  "verdict": "approve",
+  "comments": [
+    "Accepts API keys only in the Authorization header. A client that sends its key in the query string must move it to the header before this merges."
+  ]
+}

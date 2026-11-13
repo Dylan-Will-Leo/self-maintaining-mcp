@@ -1,0 +1,6 @@
+{
+  "verdict": "approve",
+  "comments": [
+    "Replaces support-bot's tools:* with tools:get_order and tools:list_orders, the only tools its 61 calls used. It can no longer call create_refund or delete_order."
+  ]
+}

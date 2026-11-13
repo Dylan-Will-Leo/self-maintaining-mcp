@@ -16,6 +16,7 @@
     "test": "vitest run",
     "fixtures:logs": "tsx fixtures/logs/scripts/record.ts",
     "fixtures:gateway": "tsx fixtures/gateway/scripts/record.ts",
+    "fixtures:reports": "tsx fixtures/reports/scripts/record.ts",
     "fixtures:api": "tsx fixtures/api/scripts/v2.ts"
   },
   "dependencies": {

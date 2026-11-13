@@ -1,0 +1,6 @@
+{
+  "verdict": "approve",
+  "comments": [
+    "Sets maxKeyAgeDays to 90. Keys older than 90 days stop working once this merges, so rotate them first."
+  ]
+}

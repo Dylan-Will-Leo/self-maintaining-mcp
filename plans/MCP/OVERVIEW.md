@@ -157,6 +157,7 @@ type AnalyserSettings<N> = AdaptSettings['analysers'][N];  // what an analyser f
 type AgentConfig = {
   openRouterApiKey: string;  // OPENROUTER_API_KEY
   models: { analyser: string; coder?: string; tester?: string; reviewer?: string };  // ADAPT_MODEL_<ROLE>. Only analyser is required
+  githubToken?: string;      // GITHUB_TOKEN, for the code factory
 };
 
 type ToolSnapshot = { approvedAt: string; tools: Tool[] }; // tool-snapshot.yaml

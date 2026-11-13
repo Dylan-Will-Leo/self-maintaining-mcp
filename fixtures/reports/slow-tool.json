@@ -1,0 +1,57 @@
+{
+  "server": "orders",
+  "generatedAt": "2026-10-01T00:00:00.000Z",
+  "window": {
+    "from": "2026-09-01T00:00:00Z",
+    "to": "2026-09-30T23:59:59Z"
+  },
+  "findings": [
+    {
+      "id": "137bd819121252ff",
+      "analyser": "tool-performance",
+      "category": "optimisation",
+      "urgency": "medium",
+      "confidence": 0.9,
+      "target": {
+        "kind": "tool",
+        "name": "list_orders"
+      },
+      "title": "list_orders is slow and failing",
+      "evidence": [
+        {
+          "source": "logs",
+          "ref": "list_orders",
+          "detail": "p95 8000 ms over 137 calls (threshold 2000 ms)"
+        },
+        {
+          "source": "logs",
+          "ref": "list_orders",
+          "detail": "24 of 137 calls timed out (17.5%, threshold 5%)"
+        }
+      ],
+      "suggestion": "Add pagination or caching to list_orders to cut its latency. Make list_orders fail fast or raise the server timeout, so calls stop timing out.",
+      "related": [],
+      "method": "rules"
+    }
+  ],
+  "skipped": [
+    {
+      "analyser": "expired-permissions",
+      "reason": "does not apply"
+    },
+    {
+      "analyser": "secret-exposure",
+      "reason": "does not apply"
+    },
+    {
+      "analyser": "input-injection",
+      "reason": "does not apply"
+    },
+    {
+      "analyser": "mcp-oauth",
+      "reason": "does not apply"
+    }
+  ],
+  "deadLetters": [],
+  "overrides": []
+}

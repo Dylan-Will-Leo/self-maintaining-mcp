@@ -1,0 +1,52 @@
+{
+  "server": "orders",
+  "generatedAt": "2026-10-01T00:00:00.000Z",
+  "window": {
+    "from": "2026-09-01T00:00:00Z",
+    "to": "2026-09-30T23:59:59Z"
+  },
+  "findings": [
+    {
+      "id": "ff4608ddff95d7f4",
+      "analyser": "unused-permissions",
+      "category": "security",
+      "urgency": "medium",
+      "confidence": 0.9,
+      "target": {
+        "kind": "grant",
+        "name": "bob"
+      },
+      "title": "Grant for bob was not used in 30 days",
+      "evidence": [
+        {
+          "source": "logs",
+          "ref": "2026-09-01T00:00:00Z..2026-09-30T23:59:59Z",
+          "detail": "0 calls in 30 days"
+        }
+      ],
+      "suggestion": "Remove the grant for bob if it is no longer needed.",
+      "related": [],
+      "method": "rules"
+    }
+  ],
+  "skipped": [
+    {
+      "analyser": "expired-permissions",
+      "reason": "does not apply"
+    },
+    {
+      "analyser": "secret-exposure",
+      "reason": "does not apply"
+    },
+    {
+      "analyser": "input-injection",
+      "reason": "does not apply"
+    },
+    {
+      "analyser": "mcp-oauth",
+      "reason": "does not apply"
+    }
+  ],
+  "deadLetters": [],
+  "overrides": []
+}

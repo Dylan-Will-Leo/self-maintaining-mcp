@@ -2,6 +2,7 @@ import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promis
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { MEMORY_FIXTURE_ROOT } from '../../test/fixtures.js';
 import { createFileMemoryStore, InvalidMemoryFile, parseMemoryFile } from './memory-store.js';
 
 const MEMORY = resolve(import.meta.dirname, '../../memory');
@@ -47,6 +48,78 @@ describe('createFileMemoryStore', () => {
     expect(memory).toEqual({
       skill: expect.stringContaining('# tool-design'),
       analyserSkill: expect.stringContaining('# tool-schema'),
+      lessons: [],
+      server: [],
+      versions: { skill: 1, analyserSkill: 1, lessons: 1 },
+    });
+  });
+
+  it.each(['tool-performance', 'overused-tools'] as const)('load_toolPerformanceWith %s_returnsItsPlaybook', async (analyser) => {
+    const memory = await createFileMemoryStore(MEMORY).load('tool-performance', 'orders', analyser);
+
+    expect(memory).toEqual({
+      skill: expect.stringContaining('# tool-performance'),
+      analyserSkill: expect.stringContaining(`# ${analyser}`),
+      lessons: [],
+      server: [],
+      versions: { skill: 1, analyserSkill: 1, lessons: 1 },
+    });
+  });
+
+  it.each(['expired-permissions', 'dangerous-permissions', 'unused-permissions', 'api-keys', 'middleware-audit', 'transport-exposure'] as const)(
+    'load_accessControlWith %s_returnsItsPlaybook',
+    async (analyser) => {
+      const memory = await createFileMemoryStore(MEMORY).load('access-control', 'orders', analyser);
+
+      expect(memory).toEqual({
+        skill: expect.stringContaining('# access-control'),
+        analyserSkill: expect.stringContaining(`# ${analyser}`),
+        lessons: [],
+        server: [],
+        versions: { skill: 1, analyserSkill: 1, lessons: 1 },
+      });
+    },
+  );
+
+  it.each(['input-injection', 'secret-exposure', 'prompt-injection'] as const)('load_securityHardeningWith %s_returnsItsPlaybook', async (analyser) => {
+    const memory = await createFileMemoryStore(MEMORY).load('security-hardening', 'orders', analyser);
+
+    expect(memory).toEqual({
+      skill: expect.stringContaining('# security-hardening'),
+      analyserSkill: expect.stringContaining(`# ${analyser}`),
+      lessons: [],
+      server: [],
+      versions: { skill: 1, analyserSkill: 1, lessons: 1 },
+    });
+  });
+
+  it.each([
+    'removed-operations',
+    'breaking-requests',
+    'breaking-responses',
+    'auth-changes',
+    'deprecated-operations',
+    'renamed-operations',
+    'changelog-review',
+    'spec-drift',
+  ] as const)('load_apiCompatibilityWith %s_returnsItsPlaybook', async (analyser) => {
+    const memory = await createFileMemoryStore(MEMORY).load('api-compatibility', 'orders', analyser);
+
+    expect(memory).toEqual({
+      skill: expect.stringContaining('# api-compatibility'),
+      analyserSkill: expect.stringContaining(`# ${analyser}`),
+      lessons: [],
+      server: [],
+      versions: { skill: 1, analyserSkill: 1, lessons: 1 },
+    });
+  });
+
+  it.each(['new-operations', 'new-fields'] as const)('load_apiCoverageWith %s_returnsItsPlaybook', async (analyser) => {
+    const memory = await createFileMemoryStore(MEMORY).load('api-coverage', 'orders', analyser);
+
+    expect(memory).toEqual({
+      skill: expect.stringContaining('# api-coverage'),
+      analyserSkill: expect.stringContaining(`# ${analyser}`),
       lessons: [],
       server: [],
       versions: { skill: 1, analyserSkill: 1, lessons: 1 },
@@ -102,4 +175,81 @@ describe('createFileMemoryStore', () => {
 
     await expect(createFileMemoryStore(root).load('tool-design', 'orders')).rejects.toThrow(/agents\/tool-design\/lessons\.md[\s\S]*sources/);
   });
+
+  describe('server memory', () => {
+    it.each([
+      ['tool-design', 'Every tool is registered with `server.registerTool`'],
+      ['reviewer', 'Maintainers reject a change to a tool'],
+    ] as const)('load_%sOnOrders_returnsOnlyItsEntryAndTheIndexVersion', async (agent, entry) => {
+      const memory = await createFileMemoryStore(MEMORY_FIXTURE_ROOT).load(agent, 'orders');
+
+      expect(memory).toEqual({
+        skill: `# ${agent}\n`,
+        lessons: [],
+        server: [expect.stringContaining(entry)],
+        versions: { skill: 1, lessons: 1, server: 2 },
+      });
+    });
+
+    it('load_agentNoEntryNames_returnsNoServerMemoryButTheIndexVersion', async () => {
+      const root = await aMemoryRoot({
+        'agents/tool-design/SKILL.md': aSkill,
+        'agents/tool-design/lessons.md': someLessons(),
+        'servers/orders/INDEX.md': anIndex('- [Review](review.md) — agents: reviewer — review rules'),
+        'servers/orders/review.md': anEntry('reviewer'),
+      });
+
+      const memory = await createFileMemoryStore(root).load('tool-design', 'orders');
+
+      expect(memory).toEqual({ skill: '# tool-design\n', lessons: [], server: [], versions: { skill: 2, lessons: 3, server: 1 } });
+    });
+
+    it('load_serverWithNoFolder_returnsNoServerMemory', async () => {
+      const memory = await createFileMemoryStore(MEMORY_FIXTURE_ROOT).load('tool-design', 'billing');
+
+      expect(memory).toEqual({ skill: '# tool-design\n', lessons: [], server: [], versions: { skill: 1, lessons: 1 } });
+    });
+
+    it('load_entryShortAgentsList_returnsEntryBodyWithoutFrontmatter', async () => {
+      const root = await aMemoryRoot({
+        'agents/tool-design/SKILL.md': aSkill,
+        'agents/tool-design/lessons.md': someLessons(),
+        'servers/orders/INDEX.md': anIndex('- [Layout](layout.md) — agents: tool-design, reviewer — repo layout'),
+        'servers/orders/layout.md': anEntry('tool-design, reviewer', 'Tools live in src/tools/.\n'),
+      });
+
+      const memory = await createFileMemoryStore(root).load('tool-design', 'orders');
+
+      expect(memory.server).toEqual(['Tools live in src/tools/.\n']);
+    });
+
+    it.each([
+      ['a missing file', '- [Layout](missing.md) — agents: tool-design — repo layout', 'servers/orders/missing.md'],
+      ['agents that differ from the file', '- [Layout](layout.md) — agents: tool-design, reviewer — repo layout', 'servers/orders/layout.md'],
+      ['an unknown agent', '- [Layout](layout.md) — agents: tool-design, orchestrator — repo layout', 'servers/orders/INDEX.md'],
+      ['a line that is not an entry', '- layout.md for tool-design', 'servers/orders/INDEX.md'],
+      ['a file outside the server folder', '- [Layout](../billing/layout.md) — agents: tool-design — repo layout', 'servers/orders/INDEX.md'],
+    ])('load_indexLineWith %s_throwsInvalidMemoryFile', async (_case, line, file) => {
+      const root = await aMemoryRoot({
+        'agents/tool-design/SKILL.md': aSkill,
+        'agents/tool-design/lessons.md': someLessons(),
+        'servers/orders/INDEX.md': anIndex(line),
+        'servers/orders/layout.md': anEntry('tool-design'),
+        'servers/billing/layout.md': anEntry('tool-design'),
+      });
+
+      const load = createFileMemoryStore(root).load('tool-design', 'orders');
+
+      await expect(load).rejects.toThrow(InvalidMemoryFile);
+      await expect(load).rejects.toThrow(file);
+    });
+
+    it.each(['..', '../orders', 'orders/../orders', ''])('load_serverName %j_throwsInvalidMemoryFile', async (server) => {
+      await expect(createFileMemoryStore(MEMORY_FIXTURE_ROOT).load('tool-design', server)).rejects.toThrow(InvalidMemoryFile);
+    });
+  });
 });
+
+const anIndex = (...lines: string[]): string => frontmatter('name: orders server memory\nversion: 1\ndescription: The orders repo', `# orders\n\n${lines.join('\n')}\n`);
+
+const anEntry = (agents: string, body = 'A fact.\n'): string => frontmatter(`name: an entry\nversion: 1\ndescription: A fact about orders\nagents: [${agents}]`, body);

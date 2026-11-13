@@ -1,0 +1,6 @@
+{
+  "verdict": "approve",
+  "comments": [
+    "create_refund now requires reason and passes it to createRefund, which the API made required. Agents that call create_refund without a reason now get a validation error instead of a failed API call."
+  ]
+}

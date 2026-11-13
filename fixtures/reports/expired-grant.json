@@ -1,0 +1,85 @@
+{
+  "server": "orders",
+  "generatedAt": "2026-10-01T00:00:00.000Z",
+  "window": {
+    "from": "2026-09-01T00:00:00Z",
+    "to": "2026-09-30T23:59:59Z"
+  },
+  "findings": [
+    {
+      "id": "870437dae3dd5a12",
+      "analyser": "middleware-audit",
+      "category": "security",
+      "urgency": "critical",
+      "confidence": 1,
+      "target": {
+        "kind": "middleware",
+        "name": "withUsage"
+      },
+      "title": "130 calls were accepted with no valid grant",
+      "evidence": [
+        {
+          "source": "logs",
+          "ref": "2026-09-01T14:00:00.000Z..2026-09-26T14:20:00.000Z",
+          "detail": "alice: 23 create_refund calls accepted with no valid grant"
+        },
+        {
+          "source": "logs",
+          "ref": "2026-09-01T15:23:52.000Z..2026-09-19T17:49:29.000Z",
+          "detail": "alice: 12 delete_order calls accepted with no valid grant"
+        },
+        {
+          "source": "logs",
+          "ref": "2026-09-01T14:11:02.000Z..2026-09-27T12:30:49.000Z",
+          "detail": "alice: 21 get_order calls accepted with no valid grant"
+        },
+        {
+          "source": "logs",
+          "ref": "2026-09-01T14:01:32.000Z..2026-09-27T12:24:38.000Z",
+          "detail": "alice: 74 list_orders calls accepted with no valid grant"
+        }
+      ],
+      "suggestion": "Check that withUsage wraps the server, and that it enforces this permission file.",
+      "related": [],
+      "method": "rules"
+    },
+    {
+      "id": "9ec220f3381a3fa5",
+      "analyser": "expired-permissions",
+      "category": "security",
+      "urgency": "medium",
+      "confidence": 1,
+      "target": {
+        "kind": "grant",
+        "name": "alice"
+      },
+      "title": "Grant for alice expired on 2026-08-01",
+      "evidence": [
+        {
+          "source": "permissions",
+          "ref": "grants[0].expires",
+          "detail": "expired 2026-08-01"
+        }
+      ],
+      "suggestion": "Remove or renew the grant for alice.",
+      "related": [],
+      "method": "rules"
+    }
+  ],
+  "skipped": [
+    {
+      "analyser": "secret-exposure",
+      "reason": "does not apply"
+    },
+    {
+      "analyser": "input-injection",
+      "reason": "does not apply"
+    },
+    {
+      "analyser": "mcp-oauth",
+      "reason": "does not apply"
+    }
+  ],
+  "deadLetters": [],
+  "overrides": []
+}

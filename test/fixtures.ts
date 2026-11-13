@@ -11,9 +11,21 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { parse } from 'yaml';
 import type { z } from 'zod';
 import type { FixtureHooks } from '../fixtures/mcp/fixture-hooks.js';
+import healthyTools from '../fixtures/mcp/healthy/expected-tools.json' with { type: 'json' };
 import type { ToolLister } from '../src/code-factory/index.js';
 import { createFakeModel } from './fake-model.js';
-import { type ApiSourceConfig, ApiSourceConfigSchema, parseApiInput, type ToolBindings, ToolBindingsSchema } from '../src/api/index.js';
+import {
+  type ApiSourceConfig,
+  ApiSourceConfigSchema,
+  loadSpec,
+  parseApiInput,
+  phase1SpecAnalysers,
+  runSpecAgent,
+  type SpecReport,
+  SpecReportSchema,
+  type ToolBindings,
+  ToolBindingsSchema,
+} from '../src/api/index.js';
 import {
   type AdaptContext,
   type AdaptReport,
@@ -98,6 +110,9 @@ export async function loadGatewayLogFixture(name: string): Promise<string> {
   return readFile(fixturePath(`gateway/${name}.jsonl`), 'utf8');
 }
 
+// A small memory/ tree: tool-design and reviewer agents, and the orders server's memory.
+export const MEMORY_FIXTURE_ROOT = fixturePath('memory');
+
 export type LlmFixtureKind = 'valid' | 'malformed';
 
 export async function loadLlmFixture(analyser: AnalyserName, kind: LlmFixtureKind): Promise<unknown> {
@@ -111,6 +126,67 @@ export const AGENT_LLM_FIXTURES = [
   'tool-design-change-round-2',
   'tester-write-get-order',
   'security-hardening-change',
+  'tester-write-page-size',
+  'tool-performance-change-page-size',
+  'reviewer-review-page-size',
+  'tester-write-get-order-cache',
+  'tool-performance-change-get-order-cache',
+  'reviewer-review-get-order-cache',
+  'tester-write-with-usage',
+  'tester-write-allowed-origins',
+  'tester-write-expired-grant',
+  'access-control-change-expired-grant',
+  'reviewer-review-expired-grant',
+  'tester-write-wildcard-grant',
+  'access-control-change-wildcard-grant',
+  'reviewer-review-wildcard-grant',
+  'tester-write-unused-grant',
+  'access-control-change-unused-grant',
+  'reviewer-review-unused-grant',
+  'tester-write-keys-in-query',
+  'access-control-change-keys-in-query',
+  'reviewer-review-keys-in-query',
+  'tester-write-key-age',
+  'access-control-change-key-age',
+  'reviewer-review-key-age',
+  'tester-write-http-host',
+  'access-control-change-http-host',
+  'reviewer-review-http-host',
+  'tester-write-rate-limit',
+  'access-control-change-rate-limit',
+  'reviewer-review-rate-limit',
+  'tester-write-export-orders',
+  'security-hardening-change-export-orders',
+  'reviewer-review-export-orders',
+  'tester-write-unused-export-orders',
+  'tester-write-payments-key',
+  'security-hardening-change-payments-key',
+  'reviewer-review-payments-key',
+  'tester-write-get-order-description',
+  'security-hardening-change-get-order-description',
+  'reviewer-review-get-order-description',
+  'security-hardening-change-network-tool',
+  'security-hardening-change-outside-worktree',
+  'tester-write-delete-order',
+  'api-compatibility-change-delete-order',
+  'reviewer-review-delete-order',
+  'tester-write-create-refund-reason',
+  'api-compatibility-change-create-refund-reason',
+  'reviewer-review-create-refund-reason',
+  'tester-write-search-orders',
+  'api-compatibility-change-search-orders',
+  'reviewer-review-search-orders',
+  'tester-write-list-orders-deprecated',
+  'api-compatibility-change-list-orders-deprecated',
+  'reviewer-review-list-orders-deprecated',
+  'tester-write-get-order-oauth',
+  'api-compatibility-change-api-snapshot',
+  'tester-write-cancel-order',
+  'api-coverage-change-cancel-order',
+  'reviewer-review-cancel-order',
+  'tester-write-list-orders-currency',
+  'api-coverage-change-list-orders-currency',
+  'reviewer-review-list-orders-currency',
 ] as const;
 
 export type AgentLlmFixture = (typeof AGENT_LLM_FIXTURES)[number];
@@ -172,9 +248,9 @@ export async function connectMcpFixture(name: string, hooks?: FixtureHooks): Pro
   return connectClient(await createMcpFixture(name, hooks));
 }
 
-export async function loadMcpSourceFixture(name: string): Promise<SourceFile[]> {
-  const path = `mcp/${name}/server.ts`;
-  return [{ path: `fixtures/${path}`, content: await readFile(fixturePath(path), 'utf8') }];
+// path: where the source file sits in the report. A report fixture uses src/server.ts, its place in a fixture repo.
+export async function loadMcpSourceFixture(name: string, path = `fixtures/mcp/${name}/server.ts`): Promise<SourceFile[]> {
+  return [{ path, content: await readFile(fixturePath(`mcp/${name}/server.ts`), 'utf8') }];
 }
 
 const diffByKey = (before: Record<string, unknown>, after: Record<string, unknown>): string[] =>
@@ -218,14 +294,15 @@ export type AdaptContextFixture = {
   readonly config: string;
   readonly logs: string;
   readonly withSource?: boolean;
+  readonly sourcePath?: string;
 };
 
-export async function loadAdaptContextFixture({ mcp, config, logs, withSource = false }: AdaptContextFixture): Promise<AdaptContext> {
+export async function loadAdaptContextFixture({ mcp, config, logs, withSource = false, sourcePath }: AdaptContextFixture): Promise<AdaptContext> {
   const [tools, configFixture, events, source] = await Promise.all([
     listFixtureTools(mcp),
     loadConfigFixture(config),
     loadUsageLogFixture(logs),
-    withSource ? loadMcpSourceFixture(mcp) : undefined,
+    withSource ? loadMcpSourceFixture(mcp, sourcePath) : undefined,
   ]);
   return {
     window: FIXTURE_WINDOW,
@@ -238,22 +315,86 @@ export async function loadAdaptContextFixture({ mcp, config, logs, withSource = 
   };
 }
 
-export const REPORT_FIXTURES = ['healthy', 'loose-schema'] as const;
+const REPO_SOURCE_PATH = 'src/server.ts';
+
+export const REPORT_FIXTURES = [
+  'healthy',
+  'loose-schema',
+  'slow-tool',
+  'overused-tool',
+  'expired-grant',
+  'wildcard-grant',
+  'unused-grant',
+  'weak-api-keys',
+  'exposed-transport',
+  'no-rate-limit',
+  'injectable-tool',
+  'leaked-secret',
+  'poisoned-description',
+] as const;
 
 export type ReportFixture = (typeof REPORT_FIXTURES)[number];
+
+const REPORT_CONTEXTS: Readonly<Record<ReportFixture, AdaptContextFixture>> = {
+  healthy: { mcp: 'healthy', config: 'healthy', logs: 'healthy' },
+  'loose-schema': { mcp: 'loose-schema', config: 'healthy', logs: 'healthy' },
+  'slow-tool': { mcp: 'healthy', config: 'healthy', logs: 'slow-tool' },
+  'overused-tool': { mcp: 'healthy', config: 'healthy', logs: 'overused-tool' },
+  'expired-grant': { mcp: 'healthy', config: 'expired-grant', logs: 'healthy' },
+  'wildcard-grant': { mcp: 'healthy', config: 'wildcard-grant', logs: 'healthy' },
+  'unused-grant': { mcp: 'healthy', config: 'unused-grant', logs: 'healthy' },
+  'weak-api-keys': { mcp: 'healthy', config: 'weak-api-keys', logs: 'healthy' },
+  'exposed-transport': { mcp: 'healthy', config: 'exposed-transport', logs: 'healthy' },
+  'no-rate-limit': { mcp: 'healthy', config: 'no-rate-limit', logs: 'healthy' },
+  'injectable-tool': { mcp: 'injectable-tool', config: 'healthy', logs: 'healthy', withSource: true, sourcePath: REPO_SOURCE_PATH },
+  'leaked-secret': { mcp: 'leaked-secret', config: 'healthy', logs: 'healthy', withSource: true, sourcePath: REPO_SOURCE_PATH },
+  'poisoned-description': { mcp: 'poisoned-description', config: 'healthy', logs: 'healthy', withSource: true, sourcePath: REPO_SOURCE_PATH },
+};
 
 const REPORT_CLOCK = () => new Date('2026-10-01T00:00:00.000Z');
 
 export const reportFixturePath = (name: ReportFixture): string => fixturePath(`reports/${name}.json`);
 
 export async function runAdaptOnReportFixture(name: ReportFixture): Promise<AdaptReport> {
-  const ctx = await loadAdaptContextFixture({ mcp: name, config: 'healthy', logs: 'healthy' });
+  const ctx = await loadAdaptContextFixture(REPORT_CONTEXTS[name]);
   const settings = await loadAdaptSettingsFixture();
   return runAdapt(ctx, { analysers: defaultAnalysers(settings), settings, clock: REPORT_CLOCK, model: createFakeModel(), deadLetters: createMemoryDeadLetterSink() });
 }
 
 export async function loadReportFixture(name: ReportFixture): Promise<AdaptReport> {
   return parseAdaptInput(AdaptReportSchema, JSON.parse(await readFile(reportFixturePath(name), 'utf8')), `reports/${name}.json`);
+}
+
+// One spec report per api/v2-* fixture, each against api/v1 with the mcp/healthy tools.
+export const SPEC_REPORT_FIXTURES = [
+  'v2-added-endpoint',
+  'v2-auth-changed',
+  'v2-changed-type',
+  'v2-deprecated-endpoint',
+  'v2-enum-changes',
+  'v2-new-field',
+  'v2-removed-endpoint',
+  'v2-removed-response-field',
+  'v2-renamed-operation',
+  'v2-required-field',
+  'v2-unbound-change',
+] as const;
+
+export type SpecReportFixture = (typeof SPEC_REPORT_FIXTURES)[number];
+
+export const specReportFixturePath = (name: SpecReportFixture): string => fixturePath(`reports/api-${name}.json`);
+
+export async function runSpecAgentOnReportFixture(name: SpecReportFixture): Promise<SpecReport> {
+  const [before, after, bindings] = await Promise.all([
+    loadApiFixture('v1').then(loadSpec),
+    loadApiFixture(name).then(loadSpec),
+    loadBindingsFixture(name === 'v2-unbound-change' ? name : 'v1'),
+  ]);
+  return runSpecAgent({ server: 'orders', before, after, observations: [], bindings, tools: healthyTools.tools }, { analysers: phase1SpecAnalysers(), clock: REPORT_CLOCK });
+}
+
+export async function loadSpecReportFixture(name: SpecReportFixture): Promise<SpecReport> {
+  return parseApiInput(SpecReportSchema, JSON.parse(await readFile(specReportFixturePath(name), 'utf8')), `reports/api-${name}.json`);
 }
 
 export type RepoFixture = { readonly path: string; readonly cleanup: () => Promise<void> };
@@ -269,7 +410,8 @@ const FIXTURE_GIT_CONFIG = [
   ['core.autocrlf', 'false'],
 ] as const;
 
-export async function createRepoFixture({ mcp, config }: { readonly mcp: string; readonly config: string }): Promise<RepoFixture> {
+// api: an api/ fixture whose spec becomes api-snapshot.yaml, beside its api-bindings.yaml.
+export async function createRepoFixture({ mcp, config, api }: { readonly mcp: string; readonly config: string; readonly api?: string }): Promise<RepoFixture> {
   const path = await mkdtemp(join(tmpdir(), `repo-${mcp}-`));
   const cleanup = () => rm(path, { recursive: true, force: true });
   try {
@@ -279,6 +421,10 @@ export async function createRepoFixture({ mcp, config }: { readonly mcp: string;
     await cp(fixturePath('mcp/fixture-hooks.ts'), join(path, 'fixture-hooks.ts'));
     const configDir = fixturePath(`config/${config}`);
     await Promise.all((await readdir(configDir)).map((file) => cp(join(configDir, file), join(path, file))));
+    if (api !== undefined) {
+      await cp(fixturePath(`api/${api}/openapi.yaml`), join(path, 'api-snapshot.yaml'));
+      await cp(fixturePath(`api/${api}/api-bindings.yaml`), join(path, 'api-bindings.yaml'));
+    }
     await symlink(join(REPO_ROOT, 'node_modules'), join(path, 'node_modules'), 'junction');
     await runFile('git', ['init', '--quiet', '--initial-branch=main'], { cwd: path });
     for (const [key, value] of FIXTURE_GIT_CONFIG) await runFile('git', ['config', key, value], { cwd: path });

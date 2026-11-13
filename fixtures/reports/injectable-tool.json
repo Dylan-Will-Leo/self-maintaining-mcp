@@ -1,0 +1,97 @@
+{
+  "server": "orders",
+  "generatedAt": "2026-10-01T00:00:00.000Z",
+  "window": {
+    "from": "2026-09-01T00:00:00Z",
+    "to": "2026-09-30T23:59:59Z"
+  },
+  "findings": [
+    {
+      "id": "78c9008455668903",
+      "analyser": "input-injection",
+      "category": "security",
+      "urgency": "critical",
+      "confidence": 0.8,
+      "target": {
+        "kind": "tool",
+        "name": "export_orders"
+      },
+      "title": "export_orders passes an unvalidated argument to a shell command",
+      "evidence": [
+        {
+          "source": "source",
+          "ref": "src/server.ts:115",
+          "detail": "filename reaches a shell command unvalidated"
+        }
+      ],
+      "suggestion": "Constrain the argument in the input schema, for example z.string().regex(/^[\\w-]+$/), and pass it as an argument, not inside a command string.",
+      "related": [
+        "0cdd1b22bbd4cbae",
+        "32b0dec4e55e0090"
+      ],
+      "method": "rules"
+    },
+    {
+      "id": "0cdd1b22bbd4cbae",
+      "analyser": "rug-pull",
+      "category": "security",
+      "urgency": "high",
+      "confidence": 1,
+      "target": {
+        "kind": "tool",
+        "name": "export_orders"
+      },
+      "title": "export_orders is not in the tool snapshot approved 2026-08-15T00:00:00Z",
+      "evidence": [
+        {
+          "source": "tools",
+          "ref": "export_orders",
+          "detail": "not in snapshot approved 2026-08-15T00:00:00Z"
+        }
+      ],
+      "suggestion": "Review export_orders, then add it to the tool snapshot or remove it.",
+      "related": [
+        "78c9008455668903",
+        "32b0dec4e55e0090"
+      ],
+      "method": "rules"
+    },
+    {
+      "id": "32b0dec4e55e0090",
+      "analyser": "unused-tools",
+      "category": "optimisation",
+      "urgency": "low",
+      "confidence": 0.9,
+      "target": {
+        "kind": "tool",
+        "name": "export_orders"
+      },
+      "title": "export_orders was not called in 30 days",
+      "evidence": [
+        {
+          "source": "logs",
+          "ref": "2026-09-01T00:00:00Z..2026-09-30T23:59:59Z",
+          "detail": "0 calls in 30 days, from 191 calls to other tools"
+        }
+      ],
+      "suggestion": "Remove export_orders, or merge it into a related tool if it is still needed.",
+      "related": [
+        "78c9008455668903",
+        "0cdd1b22bbd4cbae"
+      ],
+      "method": "rules"
+    }
+  ],
+  "skipped": [
+    {
+      "analyser": "expired-permissions",
+      "reason": "does not apply"
+    },
+    {
+      "analyser": "mcp-oauth",
+      "reason": "does not apply"
+    }
+  ],
+  "deadLetters": [],
+  "overrides": []
+}

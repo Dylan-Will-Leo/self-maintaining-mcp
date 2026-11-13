@@ -1,0 +1,6 @@
+{
+  "verdict": "approve",
+  "comments": [
+    "list_orders takes the new optional currency filter, with the same three values as the API. Orders now carry their currency, so get_order returns it too. No new binding: list_orders already calls listOrders."
+  ]
+}

@@ -1,5 +1,6 @@
 import type { BaseChatModel } from '@langchain/core/language_models/chat_models';
 import type { Tool } from '@modelcontextprotocol/sdk/types.js';
+import { loadSpec, phase1SpecAnalysers, runSpecAgent } from '../api/index.js';
 import {
   type AdaptReport,
   type AdaptSettings,
@@ -10,12 +11,16 @@ import {
 } from '../mcp/index.js';
 import type { Clock, Finding } from '../shared/index.js';
 import type { WorkItem } from './intake.js';
-import { readRepoConfig } from './repo-config.js';
+import { readApiBindings, readRepoConfig, readRepoSource } from './repo-config.js';
+import { isApiSpecialist } from './routing.js';
 
 export type ToolLister = { listTools(worktree: string): Promise<Tool[]> };
 
 // What a rerun needs that the worktree doesn't hold. The usage log is the one the report was built from.
 export type AdaptRerunDeps = { readonly settings: AdaptSettings; readonly model: BaseChatModel; readonly events: readonly UsageEvent[] };
+
+// The new API spec, as text: the spec report's `after`.
+export type ApiRerunDeps = { readonly spec: string };
 
 export type RerunResult = {
   readonly analysers: readonly string[];
@@ -24,17 +29,24 @@ export type RerunResult = {
 };
 
 export type RerunDeps = {
+  readonly server: string;
   readonly tools: ToolLister;
   readonly adapt: AdaptRerunDeps;
-  readonly window: AdaptReport['window'];
+  readonly window?: AdaptReport['window'];  // from the adapt report. None in a run with only spec reports
+  readonly api?: ApiRerunDeps;  // only in a run with a spec report
   readonly clock: Clock;
 };
 
 export async function rerunAnalysers(worktree: string, workItem: WorkItem, deps: RerunDeps): Promise<RerunResult> {
+  return isApiSpecialist(workItem.specialist) ? rerunSpecAgent(worktree, workItem, deps) : rerunAdapt(worktree, workItem, deps);
+}
+
+async function rerunAdapt(worktree: string, workItem: WorkItem, deps: RerunDeps): Promise<RerunResult> {
+  if (deps.window === undefined) throw new Error('the rerun needs the window of an adapt report');
   const names = new Set(workItem.findings.map((f) => f.analyser));
-  const [tools, repoConfig] = await Promise.all([deps.tools.listTools(worktree), readRepoConfig(worktree)]);
+  const [tools, repoConfig, source] = await Promise.all([deps.tools.listTools(worktree), readRepoConfig(worktree), readRepoSource(worktree)]);
   const report = await runAdapt(
-    { window: deps.window, tools, events: deps.adapt.events, ...repoConfig },
+    { window: deps.window, tools, events: deps.adapt.events, ...repoConfig, source },
     {
       settings: deps.adapt.settings,
       analysers: defaultAnalysers(deps.adapt.settings).filter((analyser) => names.has(analyser.name)),
@@ -50,12 +62,27 @@ export async function rerunAnalysers(worktree: string, workItem: WorkItem, deps:
   return compareRerun(workItem, report.findings);
 }
 
+// The snapshot moves to the new spec once the server has caught up, so the rerun checks the server against the new spec
+// alone. No spec change is left to report, but a binding to a removed or renamed operation throws InvalidBindings.
+async function rerunSpecAgent(worktree: string, workItem: WorkItem, deps: RerunDeps): Promise<RerunResult> {
+  if (deps.api === undefined) throw new Error('the rerun needs the new API spec');
+  const names = new Set(workItem.findings.map((f) => f.analyser));
+  const [tools, bindings, spec] = await Promise.all([deps.tools.listTools(worktree), readApiBindings(worktree), loadSpec(deps.api.spec)]);
+  const report = await runSpecAgent(
+    { server: deps.server, before: spec, after: spec, observations: [], bindings, tools },
+    { analysers: phase1SpecAnalysers().filter((analyser) => names.has(analyser.name)), clock: deps.clock },
+  );
+  return compareRerun(workItem, report.findings);
+}
+
+// A logs-only finding the rerun no longer reports is cleared: with the same log, only a change to its target can drop it.
 export function compareRerun(workItem: Pick<WorkItem, 'target' | 'findings'>, rerun: readonly Finding[]): RerunResult {
   const exempt = new Set(workItem.findings.filter(isLogsOnly).map((f) => f.id));
+  const reported = rerun.filter((f) => isSameTarget(f.target, workItem.target)).map((f) => f.id);
   return {
     analysers: [...new Set(workItem.findings.map((f) => f.analyser))],
-    remaining: rerun.filter((f) => isSameTarget(f.target, workItem.target) && !exempt.has(f.id)).map((f) => f.id),
-    toConfirm: [...exempt],
+    remaining: reported.filter((id) => !exempt.has(id)),
+    toConfirm: reported.filter((id) => exempt.has(id)),
   };
 }
 

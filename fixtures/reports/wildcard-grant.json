@@ -1,0 +1,57 @@
+{
+  "server": "orders",
+  "generatedAt": "2026-10-01T00:00:00.000Z",
+  "window": {
+    "from": "2026-09-01T00:00:00Z",
+    "to": "2026-09-30T23:59:59Z"
+  },
+  "findings": [
+    {
+      "id": "f4c89e0bd8bbb284",
+      "analyser": "dangerous-permissions",
+      "category": "security",
+      "urgency": "high",
+      "confidence": 1,
+      "target": {
+        "kind": "grant",
+        "name": "support-bot"
+      },
+      "title": "support-bot has the wildcard scope tools:* but only reads",
+      "evidence": [
+        {
+          "source": "permissions",
+          "ref": "grants[1].scopes",
+          "detail": "tools:* covers 4 tools, including destructive delete_order"
+        },
+        {
+          "source": "logs",
+          "ref": "support-bot",
+          "detail": "0 of 61 calls to write tools"
+        }
+      ],
+      "suggestion": "Replace tools:* with tools:get_order and tools:list_orders.",
+      "related": [],
+      "method": "rules"
+    }
+  ],
+  "skipped": [
+    {
+      "analyser": "expired-permissions",
+      "reason": "does not apply"
+    },
+    {
+      "analyser": "secret-exposure",
+      "reason": "does not apply"
+    },
+    {
+      "analyser": "input-injection",
+      "reason": "does not apply"
+    },
+    {
+      "analyser": "mcp-oauth",
+      "reason": "does not apply"
+    }
+  ],
+  "deadLetters": [],
+  "overrides": []
+}

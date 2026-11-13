@@ -11,7 +11,15 @@ export class DirtyWorkingTree extends Error {
   }
 }
 
-export type Workspace = { readonly worktree: string; readonly branch: string };
+export class DetachedHead extends Error {
+  override readonly name = 'DetachedHead';
+
+  constructor(readonly repo: string) {
+    super(`${repo} is not on a branch. Check out the branch the pull request should target before running the code factory`);
+  }
+}
+
+export type Workspace = { readonly worktree: string; readonly branch: string; readonly base: string };  // base: the branch the run started from
 
 export const runBranch = (server: string, now: Date): string => `code-factory/${server}-${now.toISOString().slice(0, 10)}`;
 
@@ -20,6 +28,8 @@ export async function openWorkspace(
   deps: { readonly git: GitClient; readonly clock: Clock },
 ): Promise<Workspace> {
   if (!(await deps.git.isClean(repo))) throw new DirtyWorkingTree(repo);
+  const base = await deps.git.currentBranch(repo);
+  if (base === undefined) throw new DetachedHead(repo);
   const branch = await freeBranch(repo, runBranch(server, deps.clock()), deps.git);
   const worktree = await deps.git.addWorktree(repo, branch);
   try {
@@ -29,7 +39,7 @@ export async function openWorkspace(
     await deps.git.deleteBranch(repo, branch);
     throw error;
   }
-  return { worktree, branch };
+  return { worktree, branch, base };
 }
 
 // A run that opened a PR keeps its branch, so a second run on the same day takes the next free name.

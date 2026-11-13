@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createFakeGitHub } from './fake-github.js';
 
-const aPullRequest = (title: string) => ({ repo: 'fake-org/orders-mcp', branch: 'code-factory/orders-2026-10-01', title, body: `Fixes ${title}.` });
+const aPullRequest = (title: string) => ({ repo: 'fake-org/orders-mcp', base: 'main', branch: 'code-factory/orders-2026-10-01', title, body: `Fixes ${title}.` });
 
 describe('createFakeGitHub', () => {
   it('openPullRequest_twoPullRequests_recordsEachAndReturnsItsUrl', async () => {
@@ -21,6 +21,16 @@ describe('createFakeGitHub', () => {
     const url = await github.openPullRequest(aPullRequest('first'));
 
     expect(await github.getPullRequest(url)).toEqual({ state: 'open', comments: [] });
+  });
+
+  it('getPullRequest_afterSetStatus_returnsThatStatus', async () => {
+    const github = createFakeGitHub();
+    const url = await github.openPullRequest(aPullRequest('first'));
+    const merged = { state: 'merged', comments: [{ body: 'Looks good', commitId: 'c1', path: 'src/server.ts' }] } as const;
+
+    github.setStatus(url, merged);
+
+    expect(await github.getPullRequest(url)).toEqual(merged);
   });
 
   it('getPullRequest_unknownUrl_throws', async () => {

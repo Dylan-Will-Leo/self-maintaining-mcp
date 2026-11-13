@@ -1,0 +1,6 @@
+{
+  "verdict": "approve",
+  "comments": [
+    "Removes alice's grant, which expired on 2026-08-01, rather than extending it. alice still called all four tools in September, so a person must grant her again, with a new expiry, if she still needs them."
+  ]
+}

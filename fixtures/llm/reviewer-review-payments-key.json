@@ -1,0 +1,6 @@
+{
+  "verdict": "approve",
+  "comments": [
+    "The payments key is no longer in source: paymentsKey reads PAYMENTS_KEY from the config the entry point passes in. The old key is still in git history, so it must be rotated before this merges, and the new one set as PAYMENTS_KEY wherever the server runs."
+  ]
+}

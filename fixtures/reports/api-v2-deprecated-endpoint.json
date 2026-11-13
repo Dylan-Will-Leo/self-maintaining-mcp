@@ -1,0 +1,45 @@
+{
+  "server": "orders",
+  "generatedAt": "2026-10-01T00:00:00.000Z",
+  "spec": {
+    "title": "Orders API",
+    "before": "1.0.0",
+    "after": "2.0.0"
+  },
+  "findings": [
+    {
+      "id": "495578f9d6e65b24",
+      "analyser": "deprecated-operations",
+      "category": "compatibility",
+      "urgency": "medium",
+      "confidence": 1,
+      "target": {
+        "kind": "operation",
+        "name": "listOrders"
+      },
+      "title": "Operation `listOrders` is deprecated, with a sunset on 2026-11-15. `list_orders` calls it.",
+      "evidence": [
+        {
+          "source": "spec",
+          "ref": "/paths/~1orders/get/deprecated",
+          "detail": "now deprecated"
+        },
+        {
+          "source": "spec",
+          "ref": "/paths/~1orders/get/x-sunset",
+          "detail": "sunset 2026-11-15"
+        },
+        {
+          "source": "config",
+          "ref": "api-bindings.yaml",
+          "detail": "`list_orders` calls `listOrders`"
+        }
+      ],
+      "suggestion": "Move `list_orders` to a replacement before 2026-11-15.",
+      "related": [],
+      "method": "rules"
+    }
+  ],
+  "skipped": [],
+  "deadLetters": []
+}

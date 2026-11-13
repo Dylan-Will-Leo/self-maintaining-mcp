@@ -95,6 +95,7 @@ describe('config problem fixtures', () => {
 describe('fixtures secret scan', () => {
   // keyId is a short hash of the key, not the key, so usage logs may carry it.
   const SECRET_ASSIGNMENT = /(?:key(?!Id['"])|secret|token|password)\w*['"]?\s*[:=]\s*['"]([^'"]+)['"]/gi;
+  const REDACTED = /^.{2}….{2}$/u;  // redact() output, as a report's evidence quotes a secret
 
   it('scan_allFixtureFiles_findsOnlyFakeValues', async () => {
     const root = fileURLToPath(new URL('../fixtures/', import.meta.url));
@@ -105,6 +106,6 @@ describe('fixtures secret scan', () => {
     );
 
     expect(values.flat()).toContain('fake-key-do-not-use-0000');
-    expect(values.flat().filter((value) => !value?.startsWith('fake-'))).toEqual([]);
+    expect(values.flat().filter((value) => !value?.startsWith('fake-') && !REDACTED.test(value ?? ''))).toEqual([]);
   });
 });

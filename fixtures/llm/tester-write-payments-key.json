@@ -1,0 +1,3 @@
+{
+  "patch": "diff --git a/test/payments-key.test.ts b/test/payments-key.test.ts\nnew file mode 100644\nindex 0000000..8b5e14d\n--- /dev/null\n+++ b/test/payments-key.test.ts\n@@ -0,0 +1,14 @@\n+import { expect, it } from 'vitest';\n+import * as server from '../src/server.js';\n+\n+it('paymentsKey_setInConfig_returnsIt', () => {\n+  expect(server.paymentsKey({ PAYMENTS_KEY: 'fake-value' })).toBe('fake-value');\n+});\n+\n+it('paymentsKey_missingFromConfig_throws', () => {\n+  expect(() => server.paymentsKey({})).toThrow('PAYMENTS_KEY is not set');\n+});\n+\n+it('server_exportsNoHardCodedKey', () => {\n+  expect(Object.keys(server)).not.toContain('PAYMENTS_KEY');\n+});\n"
+}

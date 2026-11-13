@@ -1,0 +1,3 @@
+{
+  "patch": "diff --git a/test/rate-limit.test.ts b/test/rate-limit.test.ts\nnew file mode 100644\nindex 0000000..ff5106c\n--- /dev/null\n+++ b/test/rate-limit.test.ts\n@@ -0,0 +1,12 @@\n+import { readFile } from 'node:fs/promises';\n+import { expect, it } from 'vitest';\n+import { parse } from 'yaml';\n+import { z } from 'zod';\n+\n+const ServerConfigSchema = z.object({ rateLimit: z.object({ perUserPerMinute: z.int().positive() }).optional() });\n+\n+it('serverConfig_rateLimit_limitsEachUser', async () => {\n+  const config = ServerConfigSchema.parse(parse(await readFile(new URL('../server.yaml', import.meta.url), 'utf8')));\n+\n+  expect(config.rateLimit?.perUserPerMinute).toBeGreaterThan(0);\n+});\n"
+}

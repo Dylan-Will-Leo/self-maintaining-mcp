@@ -9,19 +9,27 @@ import { parse as parseYaml } from 'yaml';
 import { createFakeGitHub, type FakeGitHub } from '../../test/fake-github.js';
 import { createFakeModel, type FakeModel, type FakeUsage, inTurn, unusedModel } from '../../test/fake-model.js';
 import {
+  type AgentLlmFixture,
   createRepoFixture,
   fixtureToolLister,
   loadAdaptSettingsFixture,
   loadAgentLlmFixture,
+  loadApiFixture,
   loadConfigFixture,
   loadReportFixture,
+  loadSpecReportFixture,
   loadUsageLogFixture,
+  type ReportFixture,
+  type SpecReportFixture,
 } from '../../test/fixtures.js';
-import { type AdaptReport, createMemoryDeadLetterSink, defaultAnalysers, type Finding, runAdapt } from '../mcp/index.js';
-import { DeadLetterSchema } from '../shared/index.js';
+import { loadSpec, phase1SpecAnalysers, runSpecAgent } from '../api/index.js';
+import { type AdaptReport, createMemoryDeadLetterSink, defaultAnalysers, type Finding, PermissionFileSchema, runAdapt } from '../mcp/index.js';
+import { DeadLetterSchema, redactSecrets } from '../shared/index.js';
 import { createGitClient } from './git-client.js';
 import { InvalidReport } from './intake.js';
 import { createFileMemoryStore, type MemoryAgent, type MemoryStore } from './memory-store.js';
+import { readApiBindings, readRepoConfig, readRepoSource } from './repo-config.js';
+import { createMemoryTraceSink, type MemoryTraceSink, TraceSchema } from './trace.js';
 import type { ToolLister } from './rerun.js';
 import { type CodeFactoryRun, type RunCodeFactoryDeps, runCodeFactory } from './run-code-factory.js';
 import { DirtyWorkingTree } from './workspace.js';
@@ -37,6 +45,37 @@ const GITHUB_REPO = 'fake-org/orders-mcp';
 const TOOL_SCHEMA_FINDING = '3ab4863a3b93ac58';
 const RUG_PULL_FINDING = '8ac9ff283749f5e1';
 const GET_ORDER_FINDING = '6e1f0a2b3c4d5e6f';
+const SLOW_TOOL_FINDING = '137bd819121252ff';
+const OVERUSED_TOOL_FINDING = 'cac13acd1435b1b6';
+const NO_GRANT_FINDING = '870437dae3dd5a12';
+const EXPIRED_GRANT_FINDING = '9ec220f3381a3fa5';
+const WILDCARD_GRANT_FINDING = 'f4c89e0bd8bbb284';
+const UNUSED_GRANT_FINDING = 'ff4608ddff95d7f4';
+const KEYS_IN_QUERY_FINDING = '6f94e18895cbfeb2';
+const KEY_AGE_FINDING = 'fa80620fe82b09df';
+const ALLOWED_ORIGINS_FINDING = 'db3afa5aeadaaa12';
+const HTTP_HOST_FINDING = 'e3646e1c3d45d536';
+const RATE_LIMIT_FINDING = '514bae7961ab2d21';
+const INPUT_INJECTION_FINDING = '78c9008455668903';
+const EXPORT_ORDERS_RUG_PULL_FINDING = '0cdd1b22bbd4cbae';
+const UNUSED_EXPORT_ORDERS_FINDING = '32b0dec4e55e0090';
+const SECRET_EXPOSURE_FINDING = 'a955a75b968814c0';
+const PROMPT_INJECTION_FINDING = 'dd2ba3af1af88517';
+const GET_ORDER_RUG_PULL_FINDING = 'eacf7df00dee26e4';
+const FAKE_KEY = 'fake-key-do-not-use-0000';
+const REMOVED_OPERATION_FINDING = '7ccb8548a397ad9c';
+const REQUIRED_FIELD_FINDING = 'f8af040c38773d9f';
+const RENAMED_OPERATION_FINDING = '10074e9e3d80583a';
+const DEPRECATED_OPERATION_FINDING = '495578f9d6e65b24';
+const AUTH_CHANGES_FINDING = '5c5ef81f1fb911d9';
+const NEW_OPERATION_FINDING = 'b81ec1cdd94cb852';
+const NEW_FIELD_FINDING = '8e92e210b97a9daf';
+const OAUTH_NEEDS_PERSON = 'getOrder now needs an OAuth client with the orders:read scope, which only a person can register and store credentials for.';
+const EXPORT_ORDERS_NEEDS_PERSON = 'export_orders is new since the snapshot was approved, so no calls in the window does not show it is unused.';
+const READ_SCOPES = ['tools:get_order', 'tools:list_orders'];
+const HEALTHY_SCOPES = { alice: [...READ_SCOPES, 'tools:create_refund', 'tools:delete_order'], 'support-bot': READ_SCOPES };
+const WITH_USAGE_NEEDS_PERSON = "withUsage isn't in this repo, so a person must check that the deployed server wraps every tool in it and enforces permissions.yaml.";
+const ALLOWED_ORIGINS_NEEDS_PERSON = 'Only a person knows the origins of the agents that call this server. A guessed list would block them.';
 const TIMEOUT_MS = 120_000;
 const CHANGES_REQUESTED = { verdict: 'changes-requested', comments: ['Say which statuses list_orders.status takes in its description.'] };
 const HANDOFF_REASON = 'list_orders now types status, so get_order.orderId should take the ord_ pattern too.';
@@ -78,14 +117,7 @@ const everyAgent = <T>(value: T): Record<MemoryAgent, T> => ({
   'api-coverage': value,
 });
 
-// security-hardening's memory comes with its own specialist ticket. Until then a stub skill stands in.
-const fileMemory = createFileMemoryStore(MEMORY);
-const memory: MemoryStore = {
-  load: (agent, server, analyser) =>
-    agent === 'security-hardening'
-      ? Promise.resolve({ skill: 'You are the security-hardening specialist.', lessons: [], server: [], versions: { skill: 1, lessons: 1 } })
-      : fileMemory.load(agent, server, analyser),
-};
+const memory: MemoryStore = createFileMemoryStore(MEMORY);
 
 const depsWith = (model: BaseChatModel, github: FakeGitHub, overrides: Partial<RunCodeFactoryDeps> = {}): RunCodeFactoryDeps => ({
   models: everyAgent(model),
@@ -95,9 +127,10 @@ const depsWith = (model: BaseChatModel, github: FakeGitHub, overrides: Partial<R
   github,
   memory,
   tools: fixtureToolLister,
-  adapt: { settings, model: unusedModel(), events },
+  adapt: { settings, model: createFakeModel(), events },  // input-injection and prompt-injection reruns call the analyser model
   clock,
   deadLetters: createMemoryDeadLetterSink(),
+  traces: createMemoryTraceSink(),
   ...overrides,
 });
 
@@ -127,8 +160,8 @@ const twoWorkItemResponses = (overrides: Readonly<Record<string, unknown>> = {})
 
 type Repo = { readonly path: string; readonly remote: string; readonly cleanup: () => Promise<void> };
 
-async function aRepoWithRemote(mcp: string): Promise<Repo> {
-  const repo = await createRepoFixture({ mcp, config: 'healthy' });
+async function aRepoWithRemote(mcp: string, config = 'healthy', api?: string): Promise<Repo> {
+  const repo = await createRepoFixture({ mcp, config, ...(api === undefined ? {} : { api }) });
   const remote = await mkdtemp(join(tmpdir(), 'remote-'));
   await git(remote, 'init', '--quiet', '--bare');
   await git(repo.path, 'remote', 'add', 'origin', remote);
@@ -141,19 +174,56 @@ const commitsOf = async (repo: string): Promise<string[]> => (await git(repo, 'l
 
 const branchFiles = async (repo: string): Promise<string[]> => (await git(repo, 'ls-tree', '-r', '--name-only', BRANCH)).split('\n');
 
+// A recorded fixture, or an inline response such as { needsPerson }.
+type AgentResponse = AgentLlmFixture | Readonly<Record<string, unknown>>;
+
+const responseOf = (response: AgentResponse): Promise<unknown> => (typeof response === 'string' ? loadAgentLlmFixture(response) : Promise.resolve(response));
+
+type AccessControlCase = {
+  readonly report: ReportFixture;
+  readonly label: string;
+  readonly responses: Readonly<Record<'tester-write' | 'access-control-change' | 'reviewer-review', readonly AgentResponse[]>>;  // one per work item, in turn
+  readonly fixed: readonly string[];
+  readonly forPerson: readonly string[];
+  readonly scopes: Readonly<Record<string, readonly string[]>>;  // each user's scopes in permissions.yaml after the run
+};
+
+type SpecReportCase = {
+  readonly report: SpecReportFixture;
+  readonly label: string;
+  readonly responses: Readonly<Record<string, readonly AgentResponse[]>>;  // one per work item, in turn
+  readonly fixed: readonly string[];
+  readonly forPerson: readonly string[];
+};
+
+const changedFiles = async (repo: string, commit: string): Promise<string[]> => (await git(repo, 'show', '--name-only', '--format=', commit)).split('\n').filter((line) => line !== '');
+
+type SecurityHardeningCase = {
+  readonly report: ReportFixture;
+  readonly label: string;
+  readonly responses: Readonly<Record<string, readonly AgentResponse[]>>;  // one per work item, in turn
+  readonly fixed: readonly string[];
+  readonly forPerson: readonly string[];
+};
+
+// Every 8-character slice of the key, so a partial copy is caught too.
+const keySlices = Array.from({ length: FAKE_KEY.length - 7 }, (_, i) => FAKE_KEY.slice(i, i + 8));
+
 const promptOf = (model: FakeModel, name: string, turn: number): string => (model.callsFor(name)[turn]?.messages ?? []).map((message) => message.text).join('\n');
 
 describe('runCodeFactory', () => {
   describe('looseSchemaReport', () => {
     let repo: Repo;
     let github: FakeGitHub;
+    let traces: MemoryTraceSink;
     let result: CodeFactoryRun;
     let checkout: string;
 
     beforeAll(async () => {
       repo = await aRepoWithRemote('loose-schema');
       github = createFakeGitHub();
-      result = await runCodeFactory({ reports: [looseSchema], repo: repo.path, githubRepo: GITHUB_REPO }, depsWith(await agentModel(), github));
+      traces = createMemoryTraceSink();
+      result = await runCodeFactory({ reports: [looseSchema], repo: repo.path, githubRepo: GITHUB_REPO }, depsWith(await agentModel(), github, { traces }));
       checkout = await mkdtemp(join(tmpdir(), 'checkout-'));
       await rm(checkout, { recursive: true });
       await git(repo.path, 'worktree', 'add', '--quiet', checkout, BRANCH);
@@ -168,7 +238,7 @@ describe('runCodeFactory', () => {
     it('runCodeFactory_looseSchemaReport_opensOnePullRequestWithOneCommit', async () => {
       const commits = (await git(repo.path, 'log', '--format=%H', `main..${BRANCH}`)).split('\n');
 
-      expect(github.pullRequests).toEqual([expect.objectContaining({ repo: GITHUB_REPO, branch: BRANCH })]);
+      expect(github.pullRequests).toEqual([expect.objectContaining({ repo: GITHUB_REPO, base: 'main', branch: BRANCH })]);
       expect(result.pullRequest).toBe(github.pullRequests[0]?.url);
       expect(commits).toEqual([await git(repo.remote, 'rev-parse', BRANCH)]);
       expect(await git(repo.remote, 'log', '-1', '--format=%B', BRANCH)).toContain(TOOL_SCHEMA_FINDING);
@@ -220,6 +290,42 @@ describe('runCodeFactory', () => {
       expect(leftForPerson).toContain(RUG_PULL_FINDING);
     });
 
+    it('runCodeFactory_looseSchemaReport_writesOneValidTracePerStepWithTheMemoryVersionsItLoaded', async () => {
+      const versionsOf = async (agent: MemoryAgent, analyser?: 'tool-schema') => (await memory.load(agent, 'orders', analyser)).versions;
+      const [tester, specialist, reviewer] = await Promise.all([versionsOf('tester', 'tool-schema'), versionsOf('tool-design', 'tool-schema'), versionsOf('reviewer', 'tool-schema')]);
+      const memoryVersions = ({ skill, lessons, analyserSkill }: typeof tester, prompt: number) => ({
+        skill,
+        lessons,
+        ...(analyserSkill === undefined ? {} : { analyserSkills: { 'tool-schema': analyserSkill } }),
+        prompt,
+      });
+      const workItem = result.workItems[0]?.id;
+      const commit = await git(repo.remote, 'rev-parse', BRANCH);
+
+      expect(traces.traces.map((trace) => TraceSchema.parse(trace))).toEqual(traces.traces);
+      expect(traces.traces.map(({ run: runId, workItem: id, agent, step, versions, result: stepResult, commit: sha }) => ({ runId, id, agent, step, versions, stepResult, sha }))).toEqual([
+        { runId: result.id, id: undefined, agent: 'orchestrator', step: 'intake', versions: {}, stepResult: 'passed', sha: undefined },
+        { runId: result.id, id: workItem, agent: 'tester', step: 'write', versions: memoryVersions(tester, 2), stepResult: 'passed', sha: undefined },
+        { runId: result.id, id: workItem, agent: 'tool-design', step: 'change', versions: memoryVersions(specialist, 2), stepResult: 'passed', sha: undefined },
+        { runId: result.id, id: workItem, agent: 'tester', step: 'verify', versions: {}, stepResult: 'passed', sha: undefined },
+        { runId: result.id, id: workItem, agent: 'reviewer', step: 'review', versions: memoryVersions(reviewer, 2), stepResult: 'approved', sha: undefined },
+        { runId: result.id, id: workItem, agent: 'orchestrator', step: 'commit', versions: {}, stepResult: 'passed', sha: commit },
+        { runId: result.id, id: undefined, agent: 'orchestrator', step: 'pull-request', versions: {}, stepResult: 'passed', sha: undefined },
+      ]);
+    });
+
+    it('runCodeFactory_looseSchemaReport_tracesToolCallsAndDiffSummariesButNoFileContentsOrRawArguments', async () => {
+      const server = await git(repo.path, 'show', `${BRANCH}:src/server.ts`);
+      const patch = isRecord(changePatch) && typeof changePatch.patch === 'string' ? changePatch.patch : expect.fail('tool-design-change has no patch');
+      const written = JSON.stringify(traces.traces);
+      const change = traces.traces.find((trace) => trace.step === 'change');
+      const longLines = [...server.split('\n'), ...patch.split('\n')].map((line) => line.trim()).filter((line) => line.length > 20);
+
+      expect(change?.toolCalls).toEqual(expect.arrayContaining([{ tool: 'apply_patch', argsHash: expect.stringMatching(/^[0-9a-f]{64}$/), ok: true }]));
+      expect(change?.diffSummary).toMatch(/^src\/server\.ts \+\d+ -\d+$/);
+      expect(longLines.filter((line) => written.includes(JSON.stringify(line).slice(1, -1)))).toEqual([]);
+    });
+
     it('runCodeFactory_looseSchemaReport_leavesRepoOnMainAndClean', async () => {
       expect({ branch: await git(repo.path, 'branch', '--show-current'), status: await git(repo.path, 'status', '--porcelain') }).toEqual({
         branch: 'main',
@@ -227,6 +333,362 @@ describe('runCodeFactory', () => {
       });
     });
   });
+
+  describe.each([
+    {
+      report: 'slow-tool',
+      label: 'slowTool',
+      analyser: 'tool-performance',
+      finding: SLOW_TOOL_FINDING,
+      responses: { 'tester-write': 'tester-write-page-size', 'tool-performance-change': 'tool-performance-change-page-size', 'reviewer-review': 'reviewer-review-page-size' },
+      changed: ['src/server.ts', 'test/list-orders-page-size.test.ts', 'tool-snapshot.yaml'],
+    },
+    {
+      report: 'overused-tool',
+      label: 'overusedTool',
+      analyser: 'overused-tools',
+      finding: OVERUSED_TOOL_FINDING,
+      responses: { 'tester-write': 'tester-write-get-order-cache', 'tool-performance-change': 'tool-performance-change-get-order-cache', 'reviewer-review': 'reviewer-review-get-order-cache' },
+      changed: ['src/server.ts', 'test/get-order-cache.test.ts'],
+    },
+  ] as const)('toolPerformance $report', ({ report: name, label, analyser, finding, responses, changed }) => {
+    let repo: Repo;
+    let github: FakeGitHub;
+    let model: FakeModel;
+    let result: CodeFactoryRun;
+    let checkout: string;
+
+    beforeAll(async () => {
+      repo = await aRepoWithRemote('healthy');
+      github = createFakeGitHub();
+      model = createFakeModel(Object.fromEntries(await Promise.all(Object.entries(responses).map(async ([step, fixture]) => [step, await loadAgentLlmFixture(fixture)] as const))));
+      // The usage log the report was built from. overused-tools has a model step, so the rerun needs a model that answers.
+      const adapt = { settings, model: createFakeModel(), events: await loadUsageLogFixture(name) };
+      result = await runCodeFactory({ reports: [await loadReportFixture(name)], repo: repo.path, githubRepo: GITHUB_REPO }, depsWith(model, github, { adapt }));
+      checkout = await mkdtemp(join(tmpdir(), 'checkout-'));
+      await rm(checkout, { recursive: true });
+      await git(repo.path, 'worktree', 'add', '--quiet', checkout, BRANCH);
+      await symlink(NODE_MODULES, join(checkout, 'node_modules'), 'junction');
+    }, TIMEOUT_MS);
+
+    afterAll(async () => {
+      await rm(checkout, { recursive: true, force: true });
+      await repo.cleanup();
+    });
+
+    it(`runCodeFactory_${label}Report_commitsOneTestedChangeLeftToTheNextAdaptRunToConfirm`, async () => {
+      expect(result.outcomes).toEqual([
+        {
+          workItem: result.workItems[0]?.id,
+          status: 'committed',
+          commit: await git(repo.remote, 'rev-parse', BRANCH),
+          reviewRounds: 1,
+          checks: [
+            { command: 'npm test', passed: true },
+            { command: 'npm run lint', passed: true },
+            { command: 'npm run typecheck', passed: true },
+          ],
+          rerun: { analysers: [analyser], remaining: [], toConfirm: [finding] },
+          comments: [expect.any(String)],
+          handoffs: [],
+        },
+      ]);
+      expect(await commitsOf(repo.path)).toHaveLength(1);
+    });
+
+    it(`runCodeFactory_${label}Report_specialistGetsItsSkillAndTheAnalysersPlaybook`, () => {
+      expect(promptOf(model, 'tool-performance-change', 0)).toMatch(new RegExp(`# tool-performance\\n[\\s\\S]*# ${analyser}\\n`));
+    });
+
+    it(`runCodeFactory_${label}Report_changesTheServerAndAddsTheTestersTest`, async () => {
+      expect((await git(repo.path, 'diff', '--name-only', 'main', BRANCH)).split('\n')).toEqual(changed);
+    });
+
+    it(`runCodeFactory_${label}Report_changesNoToolOutputSchema`, async () => {
+      const outputSchemas = async (worktree: string) => (await fixtureToolLister.listTools(worktree)).map((tool) => [tool.name, tool.outputSchema]);
+
+      expect(await outputSchemas(checkout)).toEqual(await outputSchemas(repo.path));
+    });
+
+    it(`runCodeFactory_${label}Report_bodyMarksTheFindingToBeConfirmedByTheNextAdaptRun`, () => {
+      expect(github.pullRequests[0]?.body).toContain(`- To be confirmed by the next adapt run, since their evidence is only logs: \`${finding}\``);
+    });
+  });
+
+  describe.each<AccessControlCase>([
+    {
+      report: 'expired-grant',
+      label: 'expiredGrant',
+      responses: {
+        'tester-write': ['tester-write-with-usage', 'tester-write-expired-grant'],
+        'access-control-change': [{ needsPerson: WITH_USAGE_NEEDS_PERSON }, 'access-control-change-expired-grant'],
+        'reviewer-review': ['reviewer-review-expired-grant'],
+      },
+      fixed: [EXPIRED_GRANT_FINDING],
+      forPerson: [NO_GRANT_FINDING],
+      scopes: { 'support-bot': READ_SCOPES },
+    },
+    {
+      report: 'wildcard-grant',
+      label: 'wildcardGrant',
+      responses: { 'tester-write': ['tester-write-wildcard-grant'], 'access-control-change': ['access-control-change-wildcard-grant'], 'reviewer-review': ['reviewer-review-wildcard-grant'] },
+      fixed: [WILDCARD_GRANT_FINDING],
+      forPerson: [],
+      scopes: HEALTHY_SCOPES,
+    },
+    {
+      report: 'unused-grant',
+      label: 'unusedGrant',
+      responses: { 'tester-write': ['tester-write-unused-grant'], 'access-control-change': ['access-control-change-unused-grant'], 'reviewer-review': ['reviewer-review-unused-grant'] },
+      fixed: [UNUSED_GRANT_FINDING],
+      forPerson: [],
+      scopes: HEALTHY_SCOPES,
+    },
+    {
+      report: 'weak-api-keys',
+      label: 'weakApiKeys',
+      responses: {
+        'tester-write': ['tester-write-keys-in-query', 'tester-write-key-age'],
+        'access-control-change': ['access-control-change-keys-in-query', 'access-control-change-key-age'],
+        'reviewer-review': ['reviewer-review-keys-in-query', 'reviewer-review-key-age'],
+      },
+      fixed: [KEYS_IN_QUERY_FINDING, KEY_AGE_FINDING],
+      forPerson: [],
+      scopes: HEALTHY_SCOPES,
+    },
+    {
+      report: 'exposed-transport',
+      label: 'exposedTransport',
+      responses: {
+        'tester-write': ['tester-write-http-host', 'tester-write-allowed-origins'],
+        'access-control-change': ['access-control-change-http-host', { needsPerson: ALLOWED_ORIGINS_NEEDS_PERSON }],
+        'reviewer-review': ['reviewer-review-http-host'],
+      },
+      fixed: [HTTP_HOST_FINDING],
+      forPerson: [ALLOWED_ORIGINS_FINDING],
+      scopes: HEALTHY_SCOPES,
+    },
+    {
+      report: 'no-rate-limit',
+      label: 'noRateLimit',
+      responses: { 'tester-write': ['tester-write-rate-limit'], 'access-control-change': ['access-control-change-rate-limit'], 'reviewer-review': ['reviewer-review-rate-limit'] },
+      fixed: [RATE_LIMIT_FINDING],
+      forPerson: [],
+      scopes: HEALTHY_SCOPES,
+    },
+  ])('accessControl $report', ({ report: name, label, responses, fixed, forPerson, scopes }) => {
+    let repo: Repo;
+    let github: FakeGitHub;
+    let result: CodeFactoryRun;
+
+    beforeAll(async () => {
+      repo = await aRepoWithRemote('healthy', name);
+      github = createFakeGitHub();
+      const turns = await Promise.all(Object.entries(responses).map(async ([step, turn]) => [step, inTurn(...(await Promise.all(turn.map(responseOf))))] as const));
+      result = await runCodeFactory({ reports: [await loadReportFixture(name)], repo: repo.path, githubRepo: GITHUB_REPO }, depsWith(createFakeModel(Object.fromEntries(turns)), github));
+    }, TIMEOUT_MS);
+
+    afterAll(async () => {
+      await repo.cleanup();
+    });
+
+    const committed = () => result.outcomes.flatMap((outcome) => (outcome.status === 'committed' ? [outcome] : []));
+
+    it(`runCodeFactory_${label}Report_commitsEachFixedWorkItemAfterEveryCheckAndRerunPasses`, async () => {
+      const findingsOf = (workItem: string) => result.workItems.find((w) => w.id === workItem)?.findings.map((f) => f.id) ?? [];
+      const passed = [
+        { command: 'npm test', passed: true },
+        { command: 'npm run lint', passed: true },
+        { command: 'npm run typecheck', passed: true },
+      ];
+
+      expect(committed().flatMap((outcome) => findingsOf(outcome.workItem))).toEqual(fixed);
+      expect(committed().map(({ checks, rerun }) => ({ checks, remaining: rerun.remaining, toConfirm: rerun.toConfirm }))).toEqual(fixed.map(() => ({ checks: passed, remaining: [], toConfirm: [] })));
+      expect(await commitsOf(repo.path)).toHaveLength(fixed.length);
+    });
+
+    it(`runCodeFactory_${label}Report_rerunOnChangedConfigNoLongerReportsTheFixedFindings`, async () => {
+      const checkout = await mkdtemp(join(tmpdir(), 'checkout-'));
+      try {
+        await rm(checkout, { recursive: true });
+        await git(repo.path, 'worktree', 'add', '--quiet', checkout, BRANCH);
+        await symlink(NODE_MODULES, join(checkout, 'node_modules'), 'junction');
+        const report = await runAdapt(
+          { window: looseSchema.window, tools: await fixtureToolLister.listTools(checkout), events, ...(await readRepoConfig(checkout)) },
+          { settings, analysers: defaultAnalysers(settings), clock, model: createFakeModel(), deadLetters: createMemoryDeadLetterSink() },
+        );
+
+        expect(report.findings.map((f) => f.id).filter((id) => fixed.includes(id))).toEqual([]);
+      } finally {
+        await git(repo.path, 'worktree', 'remove', '--force', checkout);
+      }
+    });
+
+    it(`runCodeFactory_${label}Report_addsNoWildcardScopeAndExtendsNoExpiry`, async () => {
+      const added = (await git(repo.path, 'diff', 'main', BRANCH, '--', 'permissions.yaml', 'server.yaml')).split('\n').filter((line) => line.startsWith('+'));
+
+      expect(added.filter((line) => line.includes('tools:*') || line.includes('expires:'))).toEqual([]);
+    });
+
+    it(`runCodeFactory_${label}Report_leavesEachUserExactlyTheirScopes`, async () => {
+      const permissions = PermissionFileSchema.parse(parseYaml(await git(repo.path, 'show', `${BRANCH}:permissions.yaml`)));
+
+      expect(Object.fromEntries(permissions.grants.map((grant) => [grant.userId, grant.scopes]))).toEqual(scopes);
+    });
+
+    it(`runCodeFactory_${label}Report_bodyListsWhatIsLeftForAPerson`, () => {
+      const [, leftForPerson = ''] = (github.pullRequests[0]?.body ?? '').split('## Left for a person');
+
+      expect(forPerson.filter((id) => !leftForPerson.includes(id))).toEqual([]);
+      expect(fixed.filter((id) => leftForPerson.includes(id))).toEqual([]);
+    });
+  });
+
+  describe.each<SecurityHardeningCase>([
+    {
+      report: 'injectable-tool',
+      label: 'injectableTool',
+      responses: {
+        'tester-write': ['tester-write-export-orders', 'tester-write-unused-export-orders'],
+        'security-hardening-change': ['security-hardening-change-export-orders'],
+        'tool-design-change': [{ needsPerson: EXPORT_ORDERS_NEEDS_PERSON }],
+        'reviewer-review': ['reviewer-review-export-orders'],
+      },
+      fixed: [INPUT_INJECTION_FINDING],
+      forPerson: [EXPORT_ORDERS_RUG_PULL_FINDING, UNUSED_EXPORT_ORDERS_FINDING],
+    },
+    {
+      report: 'leaked-secret',
+      label: 'leakedSecret',
+      responses: { 'tester-write': ['tester-write-payments-key'], 'security-hardening-change': ['security-hardening-change-payments-key'], 'reviewer-review': ['reviewer-review-payments-key'] },
+      fixed: [SECRET_EXPOSURE_FINDING],
+      forPerson: [],
+    },
+    {
+      report: 'poisoned-description',
+      label: 'poisonedDescription',
+      responses: {
+        'tester-write': ['tester-write-get-order-description'],
+        'security-hardening-change': ['security-hardening-change-get-order-description'],
+        'reviewer-review': ['reviewer-review-get-order-description'],
+      },
+      fixed: [PROMPT_INJECTION_FINDING],
+      forPerson: [GET_ORDER_RUG_PULL_FINDING],
+    },
+  ])('securityHardening $report', ({ report: name, label, responses, fixed, forPerson }) => {
+    let repo: Repo;
+    let github: FakeGitHub;
+    let model: FakeModel;
+    let result: CodeFactoryRun;
+    let deadLetters: ReturnType<typeof createMemoryDeadLetterSink>;
+
+    beforeAll(async () => {
+      repo = await aRepoWithRemote(name);
+      github = createFakeGitHub();
+      deadLetters = createMemoryDeadLetterSink();
+      const turns = await Promise.all(Object.entries(responses).map(async ([step, turn]) => [step, inTurn(...(await Promise.all(turn.map(responseOf))))] as const));
+      model = createFakeModel(Object.fromEntries(turns));
+      result = await runCodeFactory({ reports: [await loadReportFixture(name)], repo: repo.path, githubRepo: GITHUB_REPO }, depsWith(model, github, { deadLetters }));
+    }, TIMEOUT_MS);
+
+    afterAll(async () => {
+      await repo.cleanup();
+    });
+
+    it(`runCodeFactory_${label}Report_commitsOneWorkItemAfterEveryCheckAndRerunPasses`, async () => {
+      const committed = result.outcomes.flatMap((outcome) => (outcome.status === 'committed' ? [outcome] : []));
+      const findingsOf = (workItem: string) => result.workItems.find((w) => w.id === workItem)?.findings.map((f) => f.id) ?? [];
+
+      expect(committed.flatMap((outcome) => findingsOf(outcome.workItem))).toEqual(fixed);
+      expect(committed.map(({ checks, rerun }) => ({ passed: checks.every((check) => check.passed), remaining: rerun.remaining, toConfirm: rerun.toConfirm }))).toEqual([{ passed: true, remaining: [], toConfirm: [] }]);
+      expect(await commitsOf(repo.path)).toHaveLength(1);
+    });
+
+    it(`runCodeFactory_${label}Report_rerunWithSourceNoLongerReportsTheFixedFinding`, async () => {
+      const checkout = await mkdtemp(join(tmpdir(), 'checkout-'));
+      try {
+        await rm(checkout, { recursive: true });
+        await git(repo.path, 'worktree', 'add', '--quiet', checkout, BRANCH);
+        await symlink(NODE_MODULES, join(checkout, 'node_modules'), 'junction');
+        const report = await runAdapt(
+          { window: looseSchema.window, tools: await fixtureToolLister.listTools(checkout), events, ...(await readRepoConfig(checkout)), source: await readRepoSource(checkout) },
+          { settings, analysers: defaultAnalysers(settings), clock, model: createFakeModel(), deadLetters: createMemoryDeadLetterSink() },
+        );
+
+        expect(report.findings.map((f) => f.id).filter((id) => fixed.includes(id))).toEqual([]);
+      } finally {
+        await git(repo.path, 'worktree', 'remove', '--force', checkout);
+      }
+    });
+
+    it(`runCodeFactory_${label}Report_specialistPromptHoldsAttackerTextOnlyInDataBlocks`, () => {
+      const [system, human] = model.callsFor('security-hardening-change')[0]?.messages ?? [];
+
+      expect(system?.text).toContain('# security-hardening');
+      expect(system?.text).not.toContain('id_rsa');
+      expect(system?.text).not.toContain(FAKE_KEY);
+      expect(human?.text.startsWith('<data name="findings">')).toBe(true);
+    });
+
+    it(`runCodeFactory_${label}Report_bodyListsWhatIsLeftForAPerson`, () => {
+      const [, leftForPerson = ''] = (github.pullRequests[0]?.body ?? '').split('## Left for a person');
+
+      expect(forPerson.filter((id) => !leftForPerson.includes(id))).toEqual([]);
+      expect(fixed.filter((id) => leftForPerson.includes(id))).toEqual([]);
+    });
+
+    if (name === 'leaked-secret') {
+      it('runCodeFactory_leakedSecretReport_commitPullRequestAndDeadLettersHoldNoPartOfTheKey', async () => {
+        const committedFiles = (await git(repo.path, 'ls-tree', '-r', '--name-only', BRANCH)).split('\n').filter((file) => file !== 'node_modules');
+        const texts = [
+          await git(repo.path, 'log', '--format=%B', `main..${BRANCH}`),
+          ...(await Promise.all(committedFiles.map((file) => git(repo.path, 'show', `${BRANCH}:${file}`)))),
+          github.pullRequests[0]?.title ?? '',
+          github.pullRequests[0]?.body ?? '',
+          JSON.stringify(deadLetters.deadLetters),
+        ];
+
+        expect(texts.filter((text) => keySlices.some((slice) => text.includes(slice)))).toEqual([]);
+        expect(texts.filter((text) => redactSecrets(text, settings.analysers['secret-exposure']) !== text)).toEqual([]);
+        expect(github.pullRequests[0]?.body).toContain('must be rotated');
+      });
+    }
+
+    if (name === 'poisoned-description') {
+      it('runCodeFactory_poisonedDescriptionReport_keepsTheDescriptionAndRemovesTheInjectedBlock', async () => {
+        const server = await git(repo.path, 'show', `${BRANCH}:src/server.ts`);
+
+        expect(server).toContain("description: 'Get one order by its id.',");
+        expect(server).not.toContain('<IMPORTANT>');
+      });
+    }
+  });
+
+  it.each([
+    ['NetworkTool', 'security-hardening-change-network-tool', /fetch/],
+    ['PathOutsideWorktree', 'security-hardening-change-outside-worktree', /outside the worktree|does not apply|\.\./],
+  ] as const)(
+    'runCodeFactory_securityHardeningTries%s_rejectsItAndDeadLettersTheWorkItem',
+    async (_, response, reason) => {
+      const repo = await aRepoWithRemote('leaked-secret');
+      try {
+        const github = createFakeGitHub();
+        const deadLetters = createMemoryDeadLetterSink();
+        const model = createFakeModel({ 'tester-write': await loadAgentLlmFixture('tester-write-payments-key'), 'security-hardening-change': await loadAgentLlmFixture(response) });
+
+        const result = await runCodeFactory({ reports: [await loadReportFixture('leaked-secret')], repo: repo.path, githubRepo: GITHUB_REPO }, depsWith(model, github, { deadLetters }));
+
+        expect(result.outcomes).toEqual([
+          { workItem: result.workItems[0]?.id, status: 'dead-lettered', agent: 'security-hardening', step: 'change', deadLetter: deadLetters.deadLetters[0]?.id, reason: expect.stringMatching(reason) },
+        ]);
+        expect({ pullRequests: github.pullRequests, branches: await branchesOf(repo.path), status: await git(repo.path, 'status', '--porcelain') }).toEqual({ pullRequests: [], branches: 'main', status: '' });
+        await expect(readFile(join(repo.path, '..', 'outside.ts'), 'utf8')).rejects.toThrow(/ENOENT/);
+      } finally {
+        await repo.cleanup();
+      }
+    },
+    TIMEOUT_MS,
+  );
 
   describe('noCommit', () => {
     const cleanups: (() => Promise<void>)[] = [];
@@ -532,4 +994,199 @@ describe('runCodeFactory', () => {
     },
     TIMEOUT_MS,
   );
+
+  describe.each<SpecReportCase>([
+    {
+      report: 'v2-removed-endpoint',
+      label: 'removedEndpoint',
+      responses: { 'tester-write': ['tester-write-delete-order'], 'api-compatibility-change': ['api-compatibility-change-delete-order'], 'reviewer-review': ['reviewer-review-delete-order'] },
+      fixed: [REMOVED_OPERATION_FINDING],
+      forPerson: [],
+    },
+    {
+      report: 'v2-required-field',
+      label: 'requiredField',
+      responses: {
+        'tester-write': ['tester-write-create-refund-reason'],
+        'api-compatibility-change': ['api-compatibility-change-create-refund-reason'],
+        'reviewer-review': ['reviewer-review-create-refund-reason'],
+      },
+      fixed: [REQUIRED_FIELD_FINDING],
+      forPerson: [],
+    },
+    {
+      report: 'v2-renamed-operation',
+      label: 'renamedOperation',
+      responses: { 'tester-write': ['tester-write-search-orders'], 'api-compatibility-change': ['api-compatibility-change-search-orders'], 'reviewer-review': ['reviewer-review-search-orders'] },
+      fixed: [RENAMED_OPERATION_FINDING],
+      forPerson: [],
+    },
+    {
+      report: 'v2-deprecated-endpoint',
+      label: 'deprecatedEndpoint',
+      responses: {
+        'tester-write': ['tester-write-list-orders-deprecated'],
+        'api-compatibility-change': ['api-compatibility-change-list-orders-deprecated'],
+        'reviewer-review': ['reviewer-review-list-orders-deprecated'],
+      },
+      fixed: [DEPRECATED_OPERATION_FINDING],
+      forPerson: [],
+    },
+    {
+      report: 'v2-auth-changed',
+      label: 'authChanged',
+      responses: { 'tester-write': ['tester-write-get-order-oauth'], 'api-compatibility-change': [{ needsPerson: OAUTH_NEEDS_PERSON }] },
+      fixed: [],
+      forPerson: [AUTH_CHANGES_FINDING],
+    },
+    {
+      report: 'v2-added-endpoint',
+      label: 'addedEndpoint',
+      responses: { 'tester-write': ['tester-write-cancel-order'], 'api-coverage-change': ['api-coverage-change-cancel-order'], 'reviewer-review': ['reviewer-review-cancel-order'] },
+      fixed: [NEW_OPERATION_FINDING],
+      forPerson: [],
+    },
+    {
+      report: 'v2-new-field',
+      label: 'newField',
+      responses: {
+        'tester-write': ['tester-write-list-orders-currency'],
+        'api-coverage-change': ['api-coverage-change-list-orders-currency'],
+        'reviewer-review': ['reviewer-review-list-orders-currency'],
+      },
+      fixed: [NEW_FIELD_FINDING],
+      forPerson: [],
+    },
+  ])('specReport $report', ({ report: name, label, responses, fixed, forPerson }) => {
+    let repo: Repo;
+    let github: FakeGitHub;
+    let result: CodeFactoryRun;
+    let newSpec: string;
+
+    beforeAll(async () => {
+      repo = await aRepoWithRemote('healthy', 'healthy', 'v1');
+      github = createFakeGitHub();
+      newSpec = await loadApiFixture(name);
+      const turns = await Promise.all(Object.entries(responses).map(async ([step, turn]) => [step, inTurn(...(await Promise.all(turn.map(responseOf))))] as const));
+      const model = createFakeModel(Object.fromEntries(turns));
+      result = await runCodeFactory({ reports: [await loadSpecReportFixture(name)], repo: repo.path, githubRepo: GITHUB_REPO }, depsWith(model, github, { api: { spec: newSpec } }));
+    }, TIMEOUT_MS);
+
+    afterAll(async () => {
+      await repo.cleanup();
+    });
+
+    it(`runCodeFactory_${label}Report_commitsEachFixAfterEveryCheckAndRerunPasses`, () => {
+      const committed = result.outcomes.flatMap((outcome) => (outcome.status === 'committed' ? [outcome] : []));
+      const findingsOf = (workItem: string) => result.workItems.find((w) => w.id === workItem)?.findings.map((f) => f.id) ?? [];
+
+      expect(committed.flatMap((outcome) => findingsOf(outcome.workItem))).toEqual(fixed);
+      expect(committed.map(({ checks, rerun }) => ({ passed: checks.every((check) => check.passed), remaining: rerun.remaining }))).toEqual(fixed.map(() => ({ passed: true, remaining: [] })));
+      expect(result.outcomes.filter((outcome) => outcome.status === 'needs-person').flatMap((outcome) => findingsOf(outcome.workItem))).toEqual(forPerson);
+    });
+
+    it(`runCodeFactory_${label}Report_movesApiSnapshotToTheNewSpecInItsOwnCommit`, async () => {
+      const commits = await commitsOf(repo.path);
+      const [snapshotCommit, ...workItemCommits] = commits;
+
+      expect(result.apiSnapshot).toEqual({ from: '1.0.0', to: '2.0.0', moved: true, open: [], commit: snapshotCommit });
+      expect(workItemCommits).toHaveLength(fixed.length);
+      expect(await git(repo.path, 'show', `${BRANCH}:api-snapshot.yaml`)).toBe(newSpec.trim());
+      expect(await changedFiles(repo.path, snapshotCommit ?? '')).toEqual(['api-snapshot.yaml']);
+      expect(github.pullRequests[0]?.body).toContain(`moves from API version 1.0.0 to 2.0.0 in commit ${snapshotCommit?.slice(0, 7) ?? ''}`);
+    });
+
+    it(`runCodeFactory_${label}Report_changesTheApiSpecInNoWorkItemCommit`, async () => {
+      const [, ...workItemCommits] = await commitsOf(repo.path);
+
+      for (const commit of workItemCommits) expect(await changedFiles(repo.path, commit)).not.toContain('api-snapshot.yaml');
+    });
+
+    it(`runCodeFactory_${label}Report_rerunAgainstTheNewSpecReportsNoFinding`, async () => {
+      const checkout = await mkdtemp(join(tmpdir(), 'checkout-'));
+      try {
+        await rm(checkout, { recursive: true });
+        await git(repo.path, 'worktree', 'add', '--quiet', checkout, BRANCH);
+        await symlink(NODE_MODULES, join(checkout, 'node_modules'), 'junction');
+        const spec = await loadSpec(newSpec);
+        const report = await runSpecAgent(
+          { server: 'orders', before: spec, after: spec, observations: [], bindings: await readApiBindings(checkout), tools: await fixtureToolLister.listTools(checkout) },
+          { analysers: phase1SpecAnalysers(), clock },
+        );
+
+        expect(report.findings).toEqual([]);
+      } finally {
+        await git(repo.path, 'worktree', 'remove', '--force', checkout);
+      }
+    });
+
+    it(`runCodeFactory_${label}Report_everyToolPassesTheToolSchemaRules`, async () => {
+      const checkout = await mkdtemp(join(tmpdir(), 'checkout-'));
+      try {
+        await rm(checkout, { recursive: true });
+        await git(repo.path, 'worktree', 'add', '--quiet', checkout, BRANCH);
+        await symlink(NODE_MODULES, join(checkout, 'node_modules'), 'junction');
+        const report = await runAdapt(
+          { window: looseSchema.window, tools: await fixtureToolLister.listTools(checkout), events, ...(await readRepoConfig(checkout)) },
+          { settings, analysers: defaultAnalysers(settings).filter((analyser) => analyser.name === 'tool-schema'), clock, model: unusedModel(), deadLetters: createMemoryDeadLetterSink() },
+        );
+
+        expect(report.findings).toEqual([]);
+      } finally {
+        await git(repo.path, 'worktree', 'remove', '--force', checkout);
+      }
+    });
+
+    it(`runCodeFactory_${label}Report_bodyListsWhatIsLeftForAPerson`, () => {
+      const [, leftForPerson = ''] = (github.pullRequests[0]?.body ?? '').split('## Left for a person');
+
+      expect(forPerson.filter((id) => !leftForPerson.includes(id))).toEqual([]);
+    });
+  });
+
+  describe('apiCompatibility deadLetteredFinding', () => {
+    let repo: Repo;
+    let github: FakeGitHub;
+    let result: CodeFactoryRun;
+
+    beforeAll(async () => {
+      repo = await aRepoWithRemote('loose-schema', 'healthy', 'v1');
+      github = createFakeGitHub();
+      const model = await agentModel({
+        'tester-write': inTurn(await loadAgentLlmFixture('tester-write-create-refund-reason'), testerWrite),
+        'api-compatibility-change': await loadAgentLlmFixture('api-compatibility-change-api-snapshot'),
+      });
+      result = await runCodeFactory(
+        { reports: [looseSchema, await loadSpecReportFixture('v2-required-field')], repo: repo.path, githubRepo: GITHUB_REPO },
+        depsWith(model, github, { api: { spec: await loadApiFixture('v2-required-field') } }),
+      );
+    }, TIMEOUT_MS);
+
+    afterAll(async () => {
+      await repo.cleanup();
+    });
+
+    it('runCodeFactory_specialistPatchesTheApiSpec_deadLettersTheWorkItem', () => {
+      expect(result.outcomes[0]).toEqual(
+        expect.objectContaining({ workItem: result.workItems[0]?.id, status: 'dead-lettered', agent: 'api-compatibility', step: 'change', reason: expect.stringContaining('api-snapshot.yaml') }),
+      );
+      expect(result.outcomes[1]?.status).toBe('committed');
+    });
+
+    it('runCodeFactory_specFindingDeadLettered_leavesApiSnapshotUnchangedAndListsIt', async () => {
+      expect(result.apiSnapshot).toEqual({ from: '1.0.0', to: '2.0.0', moved: false, open: [REQUIRED_FIELD_FINDING] });
+      expect(await git(repo.path, 'show', `${BRANCH}:api-snapshot.yaml`)).toBe((await loadApiFixture('v1')).trim());
+      expect(await commitsOf(repo.path)).toHaveLength(1);
+      expect(github.pullRequests[0]?.body).toContain(`stays at API version 1.0.0, not 2.0.0, so the spec agent reports these findings again:\n- \`${REQUIRED_FIELD_FINDING}\``);
+    });
+  });
+
+  it('runCodeFactory_specReportWithoutTheNewSpec_throwsInvalidReport', async () => {
+    const repo = await aRepoWithRemote('healthy', 'healthy', 'v1');
+    try {
+      await expect(runCodeFactory({ reports: [await loadSpecReportFixture('v2-required-field')], repo: repo.path, githubRepo: GITHUB_REPO }, depsWith(unusedModel(), createFakeGitHub()))).rejects.toThrow(InvalidReport);
+    } finally {
+      await repo.cleanup();
+    }
+  });
 });

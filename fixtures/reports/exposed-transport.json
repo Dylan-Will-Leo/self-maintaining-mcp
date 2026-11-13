@@ -1,0 +1,74 @@
+{
+  "server": "orders",
+  "generatedAt": "2026-10-01T00:00:00.000Z",
+  "window": {
+    "from": "2026-09-01T00:00:00Z",
+    "to": "2026-09-30T23:59:59Z"
+  },
+  "findings": [
+    {
+      "id": "db3afa5aeadaaa12",
+      "analyser": "transport-exposure",
+      "category": "security",
+      "urgency": "high",
+      "confidence": 1,
+      "target": {
+        "kind": "config",
+        "name": "http.allowedOrigins"
+      },
+      "title": "HTTP server does not check the Origin header",
+      "evidence": [
+        {
+          "source": "config",
+          "ref": "server.yaml http.allowedOrigins",
+          "detail": "no Origin check"
+        }
+      ],
+      "suggestion": "List the exact origins of the agents that call the server, to block DNS rebinding.",
+      "related": [],
+      "method": "rules"
+    },
+    {
+      "id": "e3646e1c3d45d536",
+      "analyser": "transport-exposure",
+      "category": "security",
+      "urgency": "high",
+      "confidence": 1,
+      "target": {
+        "kind": "config",
+        "name": "http.host"
+      },
+      "title": "HTTP server is bound to 0.0.0.0, every network interface",
+      "evidence": [
+        {
+          "source": "config",
+          "ref": "server.yaml http.host",
+          "detail": "bound to 0.0.0.0, all interfaces"
+        }
+      ],
+      "suggestion": "Bind to 127.0.0.1 unless remote callers need the server.",
+      "related": [],
+      "method": "rules"
+    }
+  ],
+  "skipped": [
+    {
+      "analyser": "expired-permissions",
+      "reason": "does not apply"
+    },
+    {
+      "analyser": "secret-exposure",
+      "reason": "does not apply"
+    },
+    {
+      "analyser": "input-injection",
+      "reason": "does not apply"
+    },
+    {
+      "analyser": "mcp-oauth",
+      "reason": "does not apply"
+    }
+  ],
+  "deadLetters": [],
+  "overrides": []
+}

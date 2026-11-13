@@ -1,0 +1,40 @@
+{
+  "server": "orders",
+  "generatedAt": "2026-10-01T00:00:00.000Z",
+  "spec": {
+    "title": "Orders API",
+    "before": "1.0.0",
+    "after": "2.0.0"
+  },
+  "findings": [
+    {
+      "id": "f8af040c38773d9f",
+      "analyser": "breaking-requests",
+      "category": "compatibility",
+      "urgency": "critical",
+      "confidence": 1,
+      "target": {
+        "kind": "operation",
+        "name": "createRefund"
+      },
+      "title": "Body field `reason` is now required. `create_refund` doesn't send it.",
+      "evidence": [
+        {
+          "source": "spec",
+          "ref": "/paths/~1orders~1{orderId}~1refunds/post/requestBody/content/application~1json/schema/properties/reason",
+          "detail": "added, required"
+        },
+        {
+          "source": "config",
+          "ref": "api-bindings.yaml",
+          "detail": "`create_refund` calls `createRefund`"
+        }
+      ],
+      "suggestion": "Add a required `reason` parameter to `create_refund` and pass it through.",
+      "related": [],
+      "method": "rules"
+    }
+  ],
+  "skipped": [],
+  "deadLetters": []
+}

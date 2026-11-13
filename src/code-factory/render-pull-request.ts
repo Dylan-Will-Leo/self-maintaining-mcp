@@ -1,6 +1,6 @@
 import type { Finding } from '../shared/index.js';
 import type { WorkItem } from './intake.js';
-import type { CodeFactoryRun, WorkItemOutcome } from './run-code-factory.js';
+import type { ApiSnapshotMove, CodeFactoryRun, WorkItemOutcome } from './run-code-factory.js';
 
 type Outcome<S extends WorkItemOutcome['status']> = Extract<WorkItemOutcome, { status: S }>;
 
@@ -15,6 +15,12 @@ const workItemLabel = (id: string, workItem: WorkItem | undefined): string => {
   return `\`${id}\`, \`${workItem.specialist}\` on ${target(workItem)}${handedOff}`;
 };
 
+function apiSnapshotLines({ from, to, moved, open, commit }: ApiSnapshotMove): string[] {
+  if (!moved) return [`\`api-snapshot.yaml\` stays at API version ${from}, not ${to}, so the spec agent reports these findings again:`, ...open.map((id) => `- \`${id}\``)];
+  if (commit === undefined) return [`\`api-snapshot.yaml\` already holds API version ${to}.`];
+  return [`\`api-snapshot.yaml\` moves from API version ${from} to ${to} in commit ${commit.slice(0, 7)}: every finding of the spec report was committed or left for a person.`];
+}
+
 export function renderPullRequest(run: CodeFactoryRun): string {
   const workItems = new Map(run.workItems.map((workItem) => [workItem.id, workItem]));
   const withStatus = <S extends WorkItemOutcome['status']>(status: S): Outcome<S>[] =>
@@ -24,14 +30,15 @@ export function renderPullRequest(run: CodeFactoryRun): string {
     const workItem = workItems.get(outcome.workItem);
     if (workItem === undefined) return [];
     const { handoff } = workItem;
-    const { analysers, toConfirm } = outcome.rerun;
+    const { toConfirm } = outcome.rerun;
+    const cleared = [...new Set(workItem.findings.filter((finding) => !toConfirm.includes(finding.id)).map((finding) => finding.analyser))];
     return [
       `### \`${workItem.specialist}\` on ${target(workItem)}, commit ${outcome.commit.slice(0, 7)}`,
       '',
       ...(handoff === undefined ? workItem.findings.map(findingLine) : [`- Handoff from \`${handoff.from}\`: ${handoff.reason}`]),
       '',
       `- Checks: ${outcome.checks.map((check) => `\`${check.command}\` ${check.passed ? 'passed' : 'failed'}`).join(', ')}`,
-      ...(analysers.length === 0 ? [] : [`- Rerun of ${analysers.join(', ')}: no findings left on ${target(workItem)}`]),
+      ...(cleared.length === 0 ? [] : [`- Rerun of ${cleared.join(', ')}: no findings left on ${target(workItem)}`]),
       ...(toConfirm.length === 0 ? [] : [`- To be confirmed by the next adapt run, since their evidence is only logs: ${toConfirm.map((id) => `\`${id}\``).join(', ')}`]),
       ...outcome.comments.map((comment) => `- Reviewer: ${comment}`),
       ...outcome.handoffs.map((h) => `- Handed off to \`${h.specialist}\` on ${target(h)}: ${h.reason}`),
@@ -48,6 +55,7 @@ export function renderPullRequest(run: CodeFactoryRun): string {
   });
 
   const sections: [string, string[]][] = [
+    ['API snapshot', run.apiSnapshot === undefined ? [] : apiSnapshotLines(run.apiSnapshot)],
     ['Left for a person', [...run.needsPerson.map((finding) => `${findingLine(finding)}, on ${target(finding)}. ${finding.suggestion}`), ...forPerson]],
     [
       'Dead-lettered work items',
