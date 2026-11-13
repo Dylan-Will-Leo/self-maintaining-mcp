@@ -30,8 +30,8 @@ Report each matched operation whose responses narrowed or gained an enum value, 
 
 ## Definition of done
 
-- [ ] Tests written first (TDD) and passing
-- [ ] `v2-removed-response-field` and `v2-changed-type` each give `critical` findings on `getOrder` and `listOrders`, with `getOrder` naming `create_refund` and `get_order`
-- [ ] `v2-enum-changes` gives `critical` findings on `getOrder` and `listOrders` for `cancelled` only
-- [ ] `api/v1` against itself, and `v2-new-field`, give no finding
-- [ ] Typecheck, lint and tests pass
+- [x] Tests written first (TDD) and passing
+- [x] `v2-removed-response-field` and `v2-changed-type` each give `critical` findings on `getOrder` and `listOrders`, with `getOrder` naming `create_refund` and `get_order`
+- [x] `v2-enum-changes` gives `critical` findings on `getOrder` and `listOrders` for `cancelled` only
+- [x] `api/v1` against itself, and `v2-new-field`, give no finding
+- [x] Typecheck, lint and tests pass
