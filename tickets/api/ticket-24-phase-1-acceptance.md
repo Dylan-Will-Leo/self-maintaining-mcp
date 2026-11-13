@@ -1,6 +1,6 @@
 # API phase 1 acceptance
 
-Branch: `feature/api-phase-1--phase-1-acceptance`, from `epic/api-phase-1`. Phase 1, ticket 24 of 24. Depends on tickets 16 to 23 and [25](ticket-25-moved-operations.md).
+Branch: `feature/api-phase-1--phase-1-acceptance`, from `epic/api-phase-1`. Phase 1, ticket 24 of 24. Depends on tickets 16 to 23 and [25](../archive/api/ticket-25-moved-operations.md).
 
 ## What is the problem we are trying to solve?
 

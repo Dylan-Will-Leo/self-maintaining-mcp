@@ -22,6 +22,7 @@ export function createRenamedOperationsAnalyser({ candidateConfidence = 0.6 }: R
     analyse: (_ctx, delta) =>
       Promise.resolve([
         ...delta.matched.flatMap(renameFinding),
+        ...delta.matched.flatMap(movedFinding),
         ...delta.removed.flatMap((removed) => candidateFinding(removed, delta.added.filter((added) => isMoved(removed, added)), candidateConfidence)),
       ]),
   };
@@ -66,6 +67,37 @@ function renameFinding(delta: OperationDelta): RuleFinding[] {
         ...bindingEvidence(delta.tools, was),
       ],
       suggestion: `In api-bindings.yaml and any client code, change \`${was}\` to \`${newName}\`.`,
+      related: [],
+    },
+  ];
+}
+
+const displayed = (operation: Operation) => `${operation.method.toUpperCase()} ${operation.path}`;
+
+// Only an operation matched by its unchanged `operationId` can change key, so a move and a rename never share a target.
+function movedFinding(delta: OperationDelta): RuleFinding[] {
+  const { previous, operation } = delta;
+  if (previous.key === operation.key) return [];
+  const name = nameOf(previous);
+  const target = { kind: 'operation', name } as const;
+  const isBound = delta.tools.length > 0;
+  const [was, now] = [displayed(previous), displayed(operation)];
+  const methodChanged = previous.method !== operation.method;
+  const pathChanged = segmentsOf(previous).join('/') !== segmentsOf(operation).join('/');
+  const change = !methodChanged ? 'moved' : pathChanged ? 'changed method and path' : 'changed method';
+  return [
+    {
+      id: findingId(NAME, target),
+      analyser: NAME,
+      category: 'compatibility',
+      urgency: isBound ? 'critical' : 'medium',
+      confidence: RENAME_CONFIDENCE,
+      target,
+      title: `Operation \`${name}\` ${change} from \`${was}\` to \`${now}\`. ${isBound ? `${quoted(delta.tools)} ${calls(delta.tools)} the old one.` : 'No tool calls it.'}`,
+      evidence: [{ source: 'spec', ref: operationPointer(operation), detail: `${JSON.stringify(was)} → ${JSON.stringify(now)}` }, ...bindingEvidence(delta.tools, name)],
+      suggestion: isBound
+        ? `Point ${quoted(delta.tools)} at \`${now}\`: every call to \`${was}\` fails now.`
+        : `Change any client code that calls \`${was}\` to call \`${now}\`.`,
       related: [],
     },
   ];
