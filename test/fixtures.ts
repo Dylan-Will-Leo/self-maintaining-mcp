@@ -139,9 +139,9 @@ export const FAKE_API_KEYS: ReadonlyMap<string, string> = new Map([
 
 export const fakeAuthenticate = (apiKey: string): Promise<string | undefined> => Promise.resolve(FAKE_API_KEYS.get(apiKey));
 
-export type ConnectOptions = { readonly apiKey?: string; readonly sessionId?: string };
+export type ConnectOptions = { readonly apiKey?: string; readonly sessionId?: string; readonly clientName?: string };
 
-export async function connectClient(server: McpServer, { apiKey, sessionId }: ConnectOptions = {}): Promise<Client> {
+export async function connectClient(server: McpServer, { apiKey, sessionId, clientName = 'fixture-client' }: ConnectOptions = {}): Promise<Client> {
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
   if (sessionId !== undefined) serverTransport.sessionId = sessionId;
   if (apiKey !== undefined) {
@@ -149,7 +149,7 @@ export async function connectClient(server: McpServer, { apiKey, sessionId }: Co
     clientTransport.send = (message, options) =>
       send(message, { ...options, authInfo: { token: apiKey, clientId: 'fixture-client', scopes: [] } });
   }
-  const client = new Client({ name: 'fixture-client', version: '1.0.0' });
+  const client = new Client({ name: clientName, version: '1.0.0' });
   await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
   return client;
 }

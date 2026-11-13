@@ -25,6 +25,7 @@ export {
   type AdaptSettings,
   AdaptSettingsSchema,
   type AnalyserSettings,
+  type InjectionRule,
   parseAdaptSettings,
   type PatternRule,
   SECURITY_SETTINGS,
@@ -37,7 +38,8 @@ export type { Analyser, AnalyserDeps, ModelStep } from './analyser.js';
 export { type AnalyserName, AnalyserNameSchema, type Finding, FindingSchema, type RuleFinding, RuleFindingSchema } from './finding.js';
 export { runAdapt, type RunAdaptDeps } from './run-adapt.js';
 export { renderReport } from './render-report.js';
-export { defaultAnalysers, phase1Analysers, phase2Analysers, phase3Analysers } from './analysers/index.js';
+export { defaultAnalysers, phase1Analysers, phase2Analysers, phase3Analysers, phase4Analysers } from './analysers/index.js';
+export { scanForInjection } from './injection-rules.js';
 export { InvalidAdaptInput, parseAdaptInput } from './invalid-adapt-input.js';
 export { type Grant, type PermissionFile, PermissionFileSchema } from './permission-file.js';
 export { type ServerConfig, ServerConfigSchema } from './server-config.js';

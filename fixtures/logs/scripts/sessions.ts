@@ -32,7 +32,11 @@ export type SessionPlan = {
   readonly start: string;
   readonly calls: readonly Call[];
   readonly gapSeconds?: readonly [number, number];
+  readonly clientName?: string;
 };
+
+// One client per user unless a plan names another, so only a scenario that mixes clients shares a key.
+const CLIENTS: Readonly<Record<SessionPlan['userId'], string>> = { alice: 'claude-code', 'support-bot': 'support-desk' };
 
 export const READ_CALLS: readonly Call[] = [
   { tool: 'get_order', args: { orderId: 'ord_1001' } },
@@ -99,7 +103,14 @@ export function toScenario(
     let at = Date.parse(plan.start);
     return plan.calls.map((call, j) => {
       if (j > 0) at += random.int(minGap, maxGap) * 1000;
-      return { ...call, at: new Date(at).toISOString(), userId: plan.userId, sessionId, latencyMs: latencyMs(call, random) };
+      return {
+        ...call,
+        at: new Date(at).toISOString(),
+        userId: plan.userId,
+        sessionId,
+        clientName: plan.clientName ?? CLIENTS[plan.userId],
+        latencyMs: latencyMs(call, random),
+      };
     });
   });
   return { timeoutMs, steps: steps.sort((a, b) => byTime(a.at, b.at)) };

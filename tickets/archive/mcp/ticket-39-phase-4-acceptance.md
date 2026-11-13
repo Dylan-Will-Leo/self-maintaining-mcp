@@ -29,9 +29,9 @@ Add `mcp-oauth` to the default list and extend the end-to-end matrix.
 
 ## Definition of done
 
-- [ ] Tests written first (TDD) and passing for every new matrix row
-- [ ] `phase4Analysers()` and `defaultAnalysers()` exported from `src/mcp/index.ts`
-- [ ] `oauth-healthy` gives no findings and no dead letters, and skips `api-keys`
-- [ ] Every `api-key` row skips `mcp-oauth`
-- [ ] Typecheck, lint and tests pass
-- [ ] Plan step 10 links point at the archived tickets, and the `mcp-oauth` row matches what was built
+- [x] Tests written first (TDD) and passing for every new matrix row
+- [x] `phase4Analysers()` and `defaultAnalysers()` exported from `src/mcp/index.ts`
+- [x] `oauth-healthy` gives no findings and no dead letters, and skips `api-keys`
+- [x] Every `api-key` row skips `mcp-oauth`
+- [x] Typecheck, lint and tests pass
+- [x] Plan step 10 links point at the archived tickets, and the `mcp-oauth` row matches what was built
