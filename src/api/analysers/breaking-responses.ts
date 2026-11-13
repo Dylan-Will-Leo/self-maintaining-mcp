@@ -1,14 +1,13 @@
 import { findingId } from '../../shared/index.js';
 import type { RuleFinding } from '../finding.js';
-import { operationPointer } from '../raw-spec.js';
 import type { SpecAnalyser } from '../spec-analyser.js';
 import type { FieldChange, OperationDelta } from '../spec-delta.js';
+import { fieldPath, responseSegments, unescapePointer } from './response-field.js';
 
 const NAME = 'breaking-responses';
 const CONFIDENCE = 1;
 // An added response enum value is breaking: MCP servers mirror response enums. `optional` is left out until the plan decides it.
 const BREAKING = new Set<FieldChange['change']>(['removed', 'type-changed', 'enum-added']);
-const COMPOSITION_KEYWORDS = new Set(['allOf', 'oneOf', 'anyOf']);
 
 export function createBreakingResponsesAnalyser(): SpecAnalyser {
   return {
@@ -19,8 +18,6 @@ export function createBreakingResponsesAnalyser(): SpecAnalyser {
   };
 }
 
-const unescapePointer = (segment: string) => segment.replaceAll('~1', '/').replaceAll('~0', '~');
-
 // A canonical JSON string reads better unquoted in prose.
 const plain = (json: string | undefined): string => {
   if (json === undefined) return 'nothing';
@@ -28,24 +25,11 @@ const plain = (json: string | undefined): string => {
   return typeof value === 'string' ? value : json;
 };
 
-// `orders[].customer` from `<status>/content/<media>/schema/properties/orders/items/properties/customer`.
-function fieldPath(segments: readonly string[]): string {
-  const parts: string[] = [];
-  for (let i = 0; i < segments.length; i++) {
-    const segment = segments[i];
-    if (segment === 'properties') parts.push(segments[++i] ?? '');
-    else if (segment === 'items') parts.push(`${parts.pop() ?? ''}[]`);
-    else if (segment !== undefined && COMPOSITION_KEYWORDS.has(segment)) i++;
-  }
-  return parts.join('.');
-}
-
 // What the change is to, relative to the operation's responses: a status, a media type, a field or the body itself.
 type Subject = { readonly kind: 'status' | 'content' | 'field'; readonly label: string };
 
 function subject(delta: OperationDelta, change: FieldChange): Subject {
-  const prefix = [delta.operation, delta.previous].map((o) => `${operationPointer(o)}/responses/`).find((p) => change.location.startsWith(p)) ?? '';
-  const segments = change.location.slice(prefix.length).split('/').map(unescapePointer);
+  const segments = responseSegments(delta, change.location) ?? change.location.split('/').map(unescapePointer);
   const [status = '', , mediaType, , ...schema] = segments;
   if (segments.length === 1) return { kind: 'status', label: `status \`${status}\`` };
   if (segments.length === 3) return { kind: 'content', label: `\`${mediaType ?? ''}\` content of status \`${status}\`` };

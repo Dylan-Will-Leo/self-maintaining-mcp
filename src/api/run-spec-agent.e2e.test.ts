@@ -75,14 +75,14 @@ describe('runSpecAgent phase 1', () => {
       ## Low
 
       ### low · \`new-fields\` · operation \`listOrders\`
-      Operation \`listOrders\` widened: \`status\` no longer returns "refunded".
+      Operation \`listOrders\` changed: \`orders[].status\` no longer returns "refunded".
       - spec \`/paths/~1orders/get/responses/200/content/application~1json/schema/properties/orders/items/properties/status/enum\`: enum value "refunded" removed
       - config \`api-bindings.yaml\`: \`list_orders\` calls \`listOrders\`
-      Suggestion: Drop "refunded" from the \`status\` enum and description in \`list_orders\`.
+      Suggestion: Drop "refunded" from the \`orders[].status\` enum and description in \`list_orders\`.
       Related: \`bec2c76df9e924bc\`
 
       ### low · \`new-fields\` · operation \`getOrder\`
-      Operation \`getOrder\` widened: \`status\` no longer returns "refunded".
+      Operation \`getOrder\` changed: \`status\` no longer returns "refunded".
       - spec \`/paths/~1orders~1{orderId}/get/responses/200/content/application~1json/schema/properties/status/enum\`: enum value "refunded" removed
       - config \`api-bindings.yaml\`: \`create_refund\` calls \`getOrder\`
       - config \`api-bindings.yaml\`: \`get_order\` calls \`getOrder\`
