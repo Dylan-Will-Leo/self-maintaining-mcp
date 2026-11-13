@@ -1,6 +1,6 @@
 # Report operations that moved path but kept their `operationId`
 
-Branch: `feature/api-phase-1--moved-operations`, from `epic/api-phase-1`. Phase 1, ticket 25. Extends [`renamed-operations`](../archive/api/ticket-22-renamed-operations-analyser.md).
+Branch: `feature/api-phase-1--moved-operations`, from `epic/api-phase-1`. Phase 1, ticket 25. Extends [`renamed-operations`](ticket-22-renamed-operations-analyser.md).
 
 ## What is the problem we are trying to solve?
 
@@ -20,7 +20,7 @@ MCP server maintainers, whose bound tools break with no warning, and `CODE-FACTO
 
 ## Why it's important or urgent?
 
-It's a silent false negative on a breaking change, which the precision goal of phase 1 doesn't allow. It should land before the [phase 1 acceptance](ticket-24-phase-1-acceptance.md) so its matrix covers it.
+It's a silent false negative on a breaking change, which the precision goal of phase 1 doesn't allow. It should land before the [phase 1 acceptance](../../api/ticket-24-phase-1-acceptance.md) so its matrix covers it.
 
 ## Signals
 
@@ -43,10 +43,10 @@ Found reviewing PR 115. Its commit notes the case ("an operation that moves path
 
 ## Definition of done
 
-- [ ] Tests written first (TDD) and passing
-- [ ] An inline spec moving `GET /orders` to `GET /purchases` with `operationId: listOrders` kept gives one `critical` finding on `listOrders` naming `list_orders` and `GET /purchases`, confidence `1`
-- [ ] The same spec with `list_orders` unbound gives `medium`
-- [ ] Renaming a path parameter only (`/orders/{orderId}` → `/orders/{id}`) gives no finding
-- [ ] `api/v1` against itself, and every `v2-*` fixture, give no moved finding
-- [ ] Typecheck, lint and tests pass
-- [ ] `plans/API/OVERVIEW.md` analyser table row for `renamed-operations` covers moved operations
+- [x] Tests written first (TDD) and passing
+- [x] An inline spec moving `GET /orders` to `GET /purchases` with `operationId: listOrders` kept gives one `critical` finding on `listOrders` naming `list_orders` and `GET /purchases`, confidence `1`
+- [x] The same spec with `list_orders` unbound gives `medium`
+- [x] Renaming a path parameter only (`/orders/{orderId}` → `/orders/{id}`) gives no finding
+- [x] `api/v1` against itself, and every `v2-*` fixture, give no moved finding
+- [x] Typecheck, lint and tests pass
+- [x] `plans/API/OVERVIEW.md` analyser table row for `renamed-operations` covers moved operations
