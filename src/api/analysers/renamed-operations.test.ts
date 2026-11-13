@@ -23,6 +23,25 @@ const reportFor = async (after: string | ApiSpec, options: { bindings?: SpecCont
 const movedTo = async (path: string) =>
   loadSpec((await loadApiFixture('v1')).replace(/^ {2}\/orders:$/m, `  ${path}:`).replace('operationId: listOrders', 'operationId: listPurchases'));
 
+const listOrdersMovedTo = async (path: string) => loadSpec((await loadApiFixture('v1')).replace(/^ {2}\/orders:$/m, `  ${path}:`));
+
+const withPathParameterRenamed = async () =>
+  loadSpec((await loadApiFixture('v1')).replaceAll('/orders/{orderId}', '/orders/{id}').replace('name: orderId', 'name: id'));
+
+const v2Fixtures = [
+  'v2-added-endpoint',
+  'v2-auth-changed',
+  'v2-changed-type',
+  'v2-deprecated-endpoint',
+  'v2-enum-changes',
+  'v2-new-field',
+  'v2-removed-endpoint',
+  'v2-removed-response-field',
+  'v2-renamed-operation',
+  'v2-required-field',
+  'v2-unbound-change',
+];
+
 const withoutListOrders = async () => ({ bindings: (await loadBindingsFixture('v1')).bindings.filter((b) => b.tool !== 'list_orders') });
 
 describe('renamedOperationsAnalyser', () => {
@@ -97,5 +116,53 @@ describe('renamedOperationsAnalyser', () => {
     for (const fixture of ['v2-removed-endpoint', 'v2-added-endpoint']) {
       expect((await reportFor(fixture)).findings).toEqual([]);
     }
+  });
+
+  it('analyse_movedKeepingOperationId_reportsOneCriticalFindingNamingTheToolAndNewPath', async () => {
+    const report = await reportFor(await listOrdersMovedTo('/purchases'), { analysers: [createRenamedOperationsAnalyser(), createRemovedOperationsAnalyser()] });
+
+    expect(report.findings).toHaveLength(1);
+    expect(report.findings[0]).toMatchObject({
+      analyser: 'renamed-operations',
+      category: 'compatibility',
+      urgency: 'critical',
+      confidence: 1,
+      method: 'rules',
+      target: { kind: 'operation', name: 'listOrders' },
+      evidence: [
+        { source: 'spec', ref: '/paths/~1purchases/get', detail: '"GET /orders" → "GET /purchases"' },
+        { source: 'config', ref: 'api-bindings.yaml', detail: '`list_orders` calls `listOrders`' },
+      ],
+    });
+    expect(report.findings[0]?.title).toContain('`list_orders`');
+    expect(report.findings[0]?.title).toContain('`GET /purchases`');
+    expect(report.findings[0]?.suggestion).toContain('`GET /purchases`');
+  });
+
+  it('analyse_movedKeepingOperationIdWithNoBoundTool_reportsMediumUrgency', async () => {
+    const report = await reportFor(await listOrdersMovedTo('/purchases'), { bindings: await withoutListOrders() });
+
+    expect(report.findings.map((f) => [f.urgency, f.confidence])).toEqual([['medium', 1]]);
+    expect(report.findings[0]?.evidence.map((e) => e.source)).toEqual(['spec']);
+  });
+
+  it('analyse_methodChangedKeepingOperationId_saysSoInTheTitle', async () => {
+    const after = await loadSpec((await loadApiFixture('v1')).replace(/(\/orders:\n {4})get:/, '$1post:'));
+
+    const report = await reportFor(after);
+
+    expect(report.findings).toHaveLength(1);
+    expect(report.findings[0]?.title).toContain('changed method');
+    expect(report.findings[0]?.evidence[0]?.detail).toBe('"GET /orders" → "POST /orders"');
+  });
+
+  it('analyse_pathParameterRenamedOnly_reportsNothing', async () => {
+    expect((await reportFor(await withPathParameterRenamed())).findings).toEqual([]);
+  });
+
+  it.each(v2Fixtures)('analyse_%s_reportsNoMovedFinding', async (fixture) => {
+    const report = await reportFor(fixture);
+
+    expect(report.findings.filter((f) => f.evidence.some((e) => / → "[A-Z]+ \//.test(e.detail)))).toEqual([]);
   });
 });
