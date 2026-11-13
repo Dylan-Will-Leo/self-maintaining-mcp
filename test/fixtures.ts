@@ -13,7 +13,7 @@ import type { z } from 'zod';
 import type { FixtureHooks } from '../fixtures/mcp/fixture-hooks.js';
 import type { ToolLister } from '../src/code-factory/index.js';
 import { createFakeModel } from './fake-model.js';
-import { type ApiSourceConfig, ApiSourceConfigSchema, parseApiInput } from '../src/api/index.js';
+import { type ApiSourceConfig, ApiSourceConfigSchema, parseApiInput, type ToolBindings, ToolBindingsSchema } from '../src/api/index.js';
 import {
   type AdaptContext,
   type AdaptReport,
@@ -78,6 +78,12 @@ export async function loadSourceConfigFixture(name: string): Promise<ApiSourceCo
   const relativePath = `api/${name}/api.yaml`;
   const text = await readFile(fixturePath(relativePath), 'utf8');
   return parseApiInput(ApiSourceConfigSchema, parse(text), relativePath);
+}
+
+export async function loadBindingsFixture(name: string): Promise<ToolBindings> {
+  const relativePath = `api/${name}/api-bindings.yaml`;
+  const text = await readFile(fixturePath(relativePath), 'utf8');
+  return parseApiInput(ToolBindingsSchema, parse(text), relativePath);
 }
 
 export async function loadApiFixture(name: string): Promise<string> {
@@ -177,9 +183,9 @@ export const FAKE_API_KEYS: ReadonlyMap<string, string> = new Map([
 
 export const fakeAuthenticate = (apiKey: string): Promise<string | undefined> => Promise.resolve(FAKE_API_KEYS.get(apiKey));
 
-export type ConnectOptions = { readonly apiKey?: string; readonly sessionId?: string };
+export type ConnectOptions = { readonly apiKey?: string; readonly sessionId?: string; readonly clientName?: string };
 
-export async function connectClient(server: McpServer, { apiKey, sessionId }: ConnectOptions = {}): Promise<Client> {
+export async function connectClient(server: McpServer, { apiKey, sessionId, clientName = 'fixture-client' }: ConnectOptions = {}): Promise<Client> {
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
   if (sessionId !== undefined) serverTransport.sessionId = sessionId;
   if (apiKey !== undefined) {
@@ -187,7 +193,7 @@ export async function connectClient(server: McpServer, { apiKey, sessionId }: Co
     clientTransport.send = (message, options) =>
       send(message, { ...options, authInfo: { token: apiKey, clientId: 'fixture-client', scopes: [] } });
   }
-  const client = new Client({ name: 'fixture-client', version: '1.0.0' });
+  const client = new Client({ name: clientName, version: '1.0.0' });
   await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
   return client;
 }

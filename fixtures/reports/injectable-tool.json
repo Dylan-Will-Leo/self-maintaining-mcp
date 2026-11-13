@@ -86,6 +86,10 @@
     {
       "analyser": "expired-permissions",
       "reason": "does not apply"
+    },
+    {
+      "analyser": "mcp-oauth",
+      "reason": "does not apply"
     }
   ],
   "deadLetters": [],

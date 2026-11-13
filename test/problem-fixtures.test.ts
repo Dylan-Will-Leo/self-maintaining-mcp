@@ -23,6 +23,8 @@ const CONFIG_FIXTURES = [
   ['weak-api-keys', ['server.auth']],
   ['exposed-transport', ['server.http']],
   ['no-rate-limit', ['server.rateLimit']],
+  ['oauth-healthy', ['server.auth']],
+  ['oauth-weak', ['server.auth']],
 ] as const;
 
 const sourceLinesAddedToHealthy = async (name: string) => {
@@ -91,7 +93,8 @@ describe('config problem fixtures', () => {
 });
 
 describe('fixtures secret scan', () => {
-  const SECRET_ASSIGNMENT = /(?:key|secret|token|password)\w*['"]?\s*[:=]\s*['"]([^'"]+)['"]/gi;
+  // keyId is a short hash of the key, not the key, so usage logs may carry it.
+  const SECRET_ASSIGNMENT = /(?:key(?!Id['"])|secret|token|password)\w*['"]?\s*[:=]\s*['"]([^'"]+)['"]/gi;
   const REDACTED = /^.{2}….{2}$/u;  // redact() output, as a report's evidence quotes a secret
 
   it('scan_allFixtureFiles_findsOnlyFakeValues', async () => {

@@ -1,5 +1,5 @@
 import { parseArgs } from 'node:util';
-import type { Clock } from '../clock.js';
+import type { Clock } from '../../shared/index.js';
 import { InvalidSpec } from '../invalid-spec.js';
 import { loadSpec } from '../load-spec.js';
 import type { ObservationSink } from '../observation-log.js';

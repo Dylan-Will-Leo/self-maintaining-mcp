@@ -74,7 +74,11 @@ describe('parseAdaptSettings', () => {
   it.each([
     ['a lower threshold', 'api-keys:\n    maxKeyAgeDays: 90', 'api-keys', { maxKeyAgeDays: 90 }],
     ['a higher urgency', 'api-keys:\n    keyAgeUrgency: high', 'api-keys', { keyAgeUrgency: 'high' }],
+    ['a lower client count', 'api-keys:\n    minClients: 1', 'api-keys', { minClients: 1 }],
+    ['a higher shared key urgency', 'api-keys:\n    sharedKeyUrgency: high', 'api-keys', { sharedKeyUrgency: 'high' }],
     ['a higher confidence', 'secret-exposure:\n    confidence: 1', 'secret-exposure', { confidence: 1 }],
+    ['a lower token lifetime', 'mcp-oauth:\n    maxAccessTokenTtlSeconds: 900', 'mcp-oauth', { maxAccessTokenTtlSeconds: 900 }],
+    ['a higher oauth urgency', 'mcp-oauth:\n    metadataUrgency: high', 'mcp-oauth', { metadataUrgency: 'high' }],
   ] as const)('parseAdaptSettings_securityOverrideWith%s_isApplied', (_, yaml, analyser, expected) => {
     const settings = parseAdaptSettings(defaultsText, `analysers:\n  ${yaml}\n`);
 
@@ -83,6 +87,10 @@ describe('parseAdaptSettings', () => {
 
   it.each([
     ['raises a security threshold', 'api-keys:\n    maxKeyAgeDays: 1000', 'analysers["api-keys"].maxKeyAgeDays: can only be lowered from 365'],
+    ['raises the client count', 'api-keys:\n    minClients: 5', 'analysers["api-keys"].minClients: can only be lowered from 2'],
+    ['lowers the shared key urgency', 'api-keys:\n    sharedKeyUrgency: low', 'analysers["api-keys"].sharedKeyUrgency: can only be raised from medium'],
+    ['raises the token lifetime', 'mcp-oauth:\n    maxAccessTokenTtlSeconds: 86400', 'analysers["mcp-oauth"].maxAccessTokenTtlSeconds: can only be lowered from 3600'],
+    ['lowers an oauth urgency', 'mcp-oauth:\n    audienceUrgency: low', 'analysers["mcp-oauth"].audienceUrgency: can only be raised from critical'],
     ['raises the secret length', 'secret-exposure:\n    minSecretLength: 10000', 'analysers["secret-exposure"].minSecretLength: can only be lowered from 16'],
     ['raises the spike factor', 'usage-anomaly:\n    spikeFactor: 100000', 'analysers["usage-anomaly"].spikeFactor: can only be lowered from 10'],
     ['lowers a security urgency', 'prompt-injection:\n    urgency: low', 'analysers["prompt-injection"].urgency: can only be raised from critical'],
@@ -121,6 +129,9 @@ describe('parseAdaptSettings', () => {
 
   it.each([
     ['a pattern that does not compile', "pattern: '<([A-Za-z]", "pattern: '(<([A-Za-z]", 'at analysers["prompt-injection"].rules[1].pattern'],
+    ['a prompt-injection rule without an id', '{ id: tag-block, ', '{ ', 'at analysers["prompt-injection"].rules[1].id'],
+    ['a prompt-injection rule id with spaces', 'id: tag-block', "id: 'tag block'", 'at analysers["prompt-injection"].rules[1].id'],
+    ['two prompt-injection rules with one id', 'id: ignore-previous', 'id: tag-block', 'at analysers["prompt-injection"].rules'],
     ['a quote limit over 200', 'quotedSpanChars: 80', 'quotedSpanChars: 100000', 'at report.quotedSpanChars'],
     ['a dead letter limit over 20000', 'deadLetterOutputChars: 4000', 'deadLetterOutputChars: 1000000', 'at report.deadLetterOutputChars'],
     ['a temperature over 1', 'temperature: 0', 'temperature: 2', 'at model.temperature'],

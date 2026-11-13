@@ -1,12 +1,12 @@
 import { z } from 'zod';
 
 export const UrgencySchema = z.enum(['critical', 'high', 'medium', 'low']);
-const FindingCategorySchema = z.enum(['optimisation', 'security']);
+const FindingCategorySchema = z.enum(['optimisation', 'security', 'compatibility', 'coverage']);
 export const FindingMethodSchema = z.enum(['rules', 'model']);
 
 export const EvidenceSchema = z
   .strictObject({
-    source: z.enum(['logs', 'tools', 'config', 'permissions', 'source']),
+    source: z.enum(['logs', 'tools', 'config', 'permissions', 'source', 'spec', 'probe', 'traffic', 'changelog']),
     ref: z.string().min(1),
     detail: z.string().min(1),
   })
@@ -14,7 +14,7 @@ export const EvidenceSchema = z
 
 export const TargetSchema = z
   .strictObject({
-    kind: z.enum(['tool', 'grant', 'config', 'middleware', 'server']),
+    kind: z.enum(['tool', 'grant', 'config', 'middleware', 'server', 'operation']),
     name: z.string().min(1),
   })
   .readonly();

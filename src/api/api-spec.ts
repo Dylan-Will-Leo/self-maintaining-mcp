@@ -20,3 +20,7 @@ const PATH_PARAMETER = /\{[^}]*\}/g;
 
 export const operationKey = (method: HttpMethod, path: string): string =>
   `${method.toUpperCase()} ${path.replace(PATH_PARAMETER, '{}')}`;
+
+// Config names an operation by operationId, else by operation key.
+export const findOperation = (spec: ApiSpec, name: string): Operation | undefined =>
+  spec.operations.find((o) => o.operationId === name) ?? spec.operations.find((o) => o.key === name);

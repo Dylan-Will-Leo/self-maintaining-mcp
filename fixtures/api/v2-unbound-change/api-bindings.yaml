@@ -1,0 +1,7 @@
+bindings:
+  - tool: get_order
+    operations: [getOrder]
+  - tool: list_orders
+    operations: [listOrders]
+  - tool: create_refund
+    operations: [getOrder, createRefund]

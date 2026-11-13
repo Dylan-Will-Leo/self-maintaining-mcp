@@ -77,20 +77,32 @@ analysers:
     maxKeyAgeDays: 365           # only lowers
     keysInQueryUrgency: high
     keyAgeUrgency: medium
+    minClients: 2                # only lowers
+    sharedKeyUrgency: medium
+    confidence: 1
+  mcp-oauth:
+    maxAccessTokenTtlSeconds: 3600 # only lowers
+    audienceUrgency: critical
+    passthroughUrgency: critical
+    pkceUrgency: high
+    redirectUriUrgency: high
+    tokenTtlUrgency: medium
+    metadataUrgency: medium
     confidence: 1
   rug-pull:
     newToolUrgency: high
     changedToolUrgency: critical
     confidence: 1
   prompt-injection:
-    rules:                       # defaults only
-      - label: hidden character
+    rules:                       # defaults only. withUsage records matched ids as outputFlags
+      - id: hidden-unicode
+        label: hidden character
         pattern: '[​-‏‪-‮⁠-⁤⁦-⁩﻿\u{E0000}-\u{E007F}]'
         flags: u
-      - { label: tag block, pattern: '<([A-Za-z][\w-]*)>[\s\S]*?<\/\1>' }
-      - { label: ignore previous, pattern: '\bignore (?:all )?previous\b', flags: i }
-      - { label: secret path, pattern: '~\/\.ssh|\bid_rsa\b|\.env\b|\bcredentials\b', flags: i }
-      - { label: hides from the user, pattern: "\\b(?:do not|don't|dont) (?:tell|mention)\\b", flags: i }
+      - { id: tag-block, label: tag block, pattern: '<([A-Za-z][\w-]*)>[\s\S]*?<\/\1>' }
+      - { id: ignore-previous, label: ignore previous, pattern: '\bignore (?:all )?previous\b', flags: i }
+      - { id: secret-path, label: secret path, pattern: '~\/\.ssh|\bid_rsa\b|\.env\b|\bcredentials\b', flags: i }
+      - { id: do-not-tell, label: hides from the user, pattern: "\\b(?:do not|don't|dont) (?:tell|mention)\\b", flags: i }
     urgency: critical
     confidence: 0.9
   transport-exposure:

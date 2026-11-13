@@ -77,9 +77,9 @@ Both areas emit the same findings, so the finding types and the orchestration pa
 - `Finding`, `Evidence`, `Urgency`, `FindingCategory` and their schemas, `findingId`, canonical JSON, `Clock`, `TimestampSchema` and the redaction rules.
 - The model step's call and repair loop, `requestModelFindings`, and the dead letter queue. Each area builds the prompt and checks its own allowed targets.
 - The model factory, `createModel` and `AgentConfig`.
-- Merge, dedupe and rank still live in `runAdapt`. They move to `src/shared/` with phase 1.
+- `mergeFindings`: merge by id, relate findings on the same target, sort by urgency, confidence and id. `runAdapt` and `runSpecAgent` both call it.
 
-Each area keeps its own context, analyser names and report type. `Finding.analyser` is `string` in `src/shared/`. Each area narrows it with `findingSchema(AnalyserNameSchema)` and `ruleFindingSchema(AnalyserNameSchema)`, as `src/mcp/finding.ts` does. `CODE-FACTORY` reads `findings` from either report.
+Each area keeps its own context, analyser names and report type. `Finding.analyser` is `string` in `src/shared/`. Each area narrows it with `findingSchema(AnalyserNameSchema)` and `ruleFindingSchema(AnalyserNameSchema)`, as `src/mcp/finding.ts` and `src/api/finding.ts` do. The shared finding covers both areas: categories `compatibility` and `coverage`, target `operation`, and evidence from `spec`, `probe`, `traffic` and `changelog`. An `MCP` analyser's `category` is `optimisation` or `security`. `CODE-FACTORY` reads `findings` from either report.
 
 ## Analysers
 
@@ -92,9 +92,9 @@ Each analyser is one subagent of the orchestrator. Method: `Rules`, `LLM`, or bo
 | `removed-operations` | Operations in the spec snapshot but not in the new spec | Rules | 1 |
 | `breaking-requests` | Parameters or request body fields removed, newly required, changed type, or with an enum value removed | Rules | 1 |
 | `breaking-responses` | Response fields removed or changed type, response statuses removed, response enum values added | Rules | 1 |
-| `auth-changes` | Security requirements or schemes changed on an operation, or `servers` URLs changed | Rules | 1 |
+| `auth-changes` | Security requirements or schemes changed on an operation, or `servers` URLs removed | Rules | 1 |
 | `deprecated-operations` | Operations newly marked `deprecated`, with any sunset date from `x-sunset` | Rules | 1 |
-| `renamed-operations` | A removed and an added operation that are the same operation renamed. Rules pair candidates by method and path shape in phase 1, the model step confirms and words the suggestion in phase 2 | Rules + LLM | 1 |
+| `renamed-operations` | A matched operation whose `operationId` changed, a matched operation that moved to a new method or path with its `operationId` kept, and a removed and an added operation that are the same operation renamed. Rules pair candidates by method and path shape in phase 1, the model step confirms and words the suggestion in phase 2 | Rules + LLM | 1 |
 | `spec-drift` | Probe responses whose status or shape the newest spec doesn't describe: missing fields, extra fields, changed types, undocumented statuses | Rules | 2 |
 | `deprecation-headers` | `Deprecation` or `Sunset` headers on probe responses for operations the spec doesn't mark deprecated | Rules | 2 |
 | `changelog-review` | Applies only when a changelog is given. Breaking behaviour the spec doesn't show: new rate limits, changed defaults, changed meaning of a field | LLM | 2 |
@@ -113,7 +113,7 @@ Same levels as [MCP urgency](../MCP/OVERVIEW.md#urgency), applied to API changes
 
 | Urgency | Meaning |
 |---|---|
-| `critical` | A bound operation is removed, renamed, or breaks its requests, responses or auth: tool calls fail now |
+| `critical` | A bound operation is removed, renamed, moved, or breaks its requests, responses or auth: tool calls fail now |
 | `high` | A breaking change the spec doesn't show (spec drift on a bound operation, a changelog announcement), or a bound operation deprecated with a sunset within 30 days |
 | `medium` | A bound operation deprecated with no near sunset, a breaking change on an unbound operation |
 | `low` | New operations, undocumented operations, new fields and request enum values, and removed response enum values |
@@ -216,7 +216,7 @@ type SpecContext = {
 };
 
 type FieldChange = {
-  location: string;           // JSON pointer in `after`, or in `before` for removals
+  location: string;           // JSON pointer in `after`, or in `before` for removals; parameters use `<operation>/parameters/<in>/<name>`, which stays stable when a parameter is added
   change: 'removed' | 'added' | 'required' | 'optional' | 'type-changed' | 'enum-removed' | 'enum-added';
   before?: string;            // canonical JSON
   after?: string;
@@ -244,6 +244,7 @@ type SpecReport = {
   spec: { title: string; before: string; after: string }; // info.version of each spec
   findings: Finding[];        // shared type
   skipped: { analyser: ApiAnalyserName; reason: string }[];
+  deadLetters: { analyser: ApiAnalyserName; method: 'rules' | 'model'; id: string; reason: string }[]; // empty until phase 2, as in AdaptReport
 };
 ```
 
@@ -254,8 +255,8 @@ Example finding, as rendered in the Markdown report:
 ```md
 ### critical · `breaking-requests` · operation `createRefund`
 Body field `reason` is now required. `create_refund` doesn't send it.
-- spec `/paths/~1orders~1{orderId}~1refunds/post/requestBody/content/application~1json/schema/required`: `["amountCents"]` → `["amountCents","reason"]`
-- api-bindings.yaml: `create_refund` calls `createRefund`
+- spec `/paths/~1orders~1{orderId}~1refunds/post/requestBody/content/application~1json/schema/properties/reason`: added, required
+- config `api-bindings.yaml`: `create_refund` calls `createRefund`
 Suggestion: add a required `reason` parameter to `create_refund` and pass it through.
 ```
 
@@ -325,7 +326,7 @@ Parses and validates one OpenAPI spec and resolves its `$ref`s.
 | Side effects | None. External `$ref`s (other files, URLs) are refused, not fetched |
 
 ### Tool bindings
-`api-bindings.yaml` next to `server.yaml`, validated by `ToolBindingsSchema`. Lists which operations each MCP tool calls. Written by hand for now. `CODE-FACTORY` keeps it in sync once it writes tools.
+`api-bindings.yaml` next to `server.yaml`, validated by `ToolBindingsSchema`. Lists which operations each MCP tool calls. Written by hand for now. `CODE-FACTORY` keeps it in sync once it writes tools. `checkBindings(bindings, spec, tools)` resolves each binding against the spec snapshot and the server's tools and returns each bound operation key with its tools, sorted. It throws `InvalidBindings` naming a binding whose operation or tool doesn't exist. A tool with no binding is allowed.
 
 ```yaml
 bindings:
@@ -358,7 +359,7 @@ type SpecAnalyser = {
 ```
 
 ### `renderSpecReport`
-Renders a spec report as Markdown, findings grouped by urgency, in the same format as [`renderReport`](../MCP/OVERVIEW.md#renderreport).
+Renders a spec report as Markdown, in the same format as [`renderReport`](../MCP/OVERVIEW.md#renderreport): `# Spec report: <server>`, a summary line (`<title> <before> → <after> · generated <generatedAt> · <n> findings (<counts>)`), findings grouped by urgency or `No findings.`, then `## Skipped` and `## Dead letters` when there are any. Both renderers share `src/shared/render-findings.ts`.
 
 | | |
 |---|---|
@@ -369,7 +370,7 @@ Renders a spec report as Markdown, findings grouped by urgency, in the same form
 
 ## Fixtures
 
-Each analyser needs one problem fixture and must stay silent on `api/v1` diffed with itself. Every `v2-*` spec is a copy of `v1` with one change, stated in its `CHANGE.md`. Collector tests never touch the network: probes get a fake `fetch` that serves a fixture API.
+Each analyser needs one problem fixture and must stay silent on `api/v1` diffed with itself. Every `v2-*` spec is `v1` with one change, stated in its `CHANGE.md` and generated by `fixtures/api/scripts/v2.ts` (`npm run fixtures:api`). Collector tests never touch the network: probes get a fake `fetch` that serves a fixture API.
 
 ```
 fixtures/
@@ -410,12 +411,12 @@ Phase 0 builds the collectors, as epic `epic/api-phase-0`. Phase 1 builds the sp
 4. Build the collectors — tickets: [`spec-source`](../../tickets/archive/api/ticket-04-spec-source-collector.md), [response shapes](../../tickets/archive/api/ticket-05-response-shape.md), [`sandbox-probe`](../../tickets/archive/api/ticket-06-sandbox-probe-collector.md), [`production-probe`](../../tickets/archive/api/ticket-07-production-probe-collector.md), [`gateway-logs`](../../tickets/archive/api/ticket-08-gateway-logs-collector.md).
 5. Build `runCollectors` and check phase 0 end to end — every collector writes valid observations for `api/v1`, no probe exceeds its budget or sends an untagged request, and no observation holds a response value — [ticket](../../tickets/archive/api/ticket-09-run-collectors.md). Done: the collectors table matches what was built.
 6. Phase 1, as epic `epic/api-phase-1`, created from `main` once `epic/code-factory-phase-0` has moved the shared code there — `v1` against itself yields zero findings and each phase 1 fixture yields exactly its findings:
-   1. Widen the shared finding for API and share merge, dedupe and rank — [ticket](../../tickets/api/ticket-10-shared-findings-for-api.md).
-   2. Add tool bindings and the problem `api/v2-*` fixtures — tickets: [tool bindings](../../tickets/api/ticket-11-tool-bindings.md), [fixtures](../../tickets/api/ticket-12-spec-problem-fixtures.md).
-   3. Build `SpecDelta` — tickets: [operations](../../tickets/api/ticket-13-spec-delta-operations.md), [schema changes](../../tickets/api/ticket-14-spec-delta-schemas.md).
-   4. Build [`runSpecAgent`](../../tickets/api/ticket-15-run-spec-agent.md) and [`renderSpecReport`](../../tickets/api/ticket-16-render-spec-report.md).
-   5. Build the phase 1 analysers — tickets: [`removed-operations`](../../tickets/api/ticket-17-removed-operations-analyser.md), [`breaking-requests`](../../tickets/api/ticket-18-breaking-requests-analyser.md), [`breaking-responses`](../../tickets/api/ticket-19-breaking-responses-analyser.md), [`auth-changes`](../../tickets/api/ticket-20-auth-changes-analyser.md), [`deprecated-operations`](../../tickets/api/ticket-21-deprecated-operations-analyser.md), [`renamed-operations`](../../tickets/api/ticket-22-renamed-operations-analyser.md), [`new-operations` and `new-fields`](../../tickets/api/ticket-23-coverage-analysers.md).
-   6. Check phase 1 end to end — [ticket](../../tickets/api/ticket-24-phase-1-acceptance.md).
+   1. Widen the shared finding for API and share merge, dedupe and rank — [ticket](../../tickets/archive/api/ticket-10-shared-findings-for-api.md).
+   2. Add tool bindings and the problem `api/v2-*` fixtures — tickets: [tool bindings](../../tickets/archive/api/ticket-11-tool-bindings.md), [fixtures](../../tickets/archive/api/ticket-12-spec-problem-fixtures.md).
+   3. Build `SpecDelta` — tickets: [operations](../../tickets/archive/api/ticket-13-spec-delta-operations.md), [schema changes](../../tickets/archive/api/ticket-14-spec-delta-schemas.md).
+   4. Build [`runSpecAgent`](../../tickets/archive/api/ticket-15-run-spec-agent.md) and [`renderSpecReport`](../../tickets/archive/api/ticket-16-render-spec-report.md).
+   5. Build the phase 1 analysers — tickets: [`removed-operations`](../../tickets/archive/api/ticket-17-removed-operations-analyser.md), [`breaking-requests`](../../tickets/archive/api/ticket-18-breaking-requests-analyser.md), [`breaking-responses`](../../tickets/archive/api/ticket-19-breaking-responses-analyser.md), [`auth-changes`](../../tickets/archive/api/ticket-20-auth-changes-analyser.md), [`deprecated-operations`](../../tickets/archive/api/ticket-21-deprecated-operations-analyser.md), [`renamed-operations`](../../tickets/archive/api/ticket-22-renamed-operations-analyser.md), [`new-operations` and `new-fields`](../../tickets/archive/api/ticket-23-coverage-analysers.md), [moved operations](../../tickets/archive/api/ticket-25-moved-operations.md), [`new-fields` wording](../../tickets/archive/api/ticket-26-new-fields-wording.md).
+   6. Check phase 1 end to end — [ticket](../../tickets/archive/api/ticket-24-phase-1-acceptance.md). Done: `phase1SpecAnalysers` runs the eight phase 1 analysers, and the analysers tables match what was built.
 7. Phase 2: add `ObservationSignals`, the observation analysers, `changelog-review` and the model steps, reusing the shared model step — `api/v1` with `gateway/healthy` yields zero findings, and a failed model step is dead-lettered and its rule findings stay.
 
 ## Open questions

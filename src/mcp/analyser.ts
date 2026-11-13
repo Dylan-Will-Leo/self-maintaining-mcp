@@ -1,5 +1,5 @@
 import type { BaseChatModel } from '@langchain/core/language_models/chat_models';
-import type { Clock, FindingCategory } from '../shared/index.js';
+import type { Clock } from '../shared/index.js';
 import type { AdaptContext } from './adapt-context.js';
 import type { AnalyserName, Finding, RuleFinding } from './finding.js';
 import type { AnalyserPrompt } from './prompts/shared.js';
@@ -17,7 +17,7 @@ export type ModelStep = {
 
 export type Analyser = {
   readonly name: AnalyserName;
-  readonly category: FindingCategory;
+  readonly category: 'optimisation' | 'security';
   appliesTo(ctx: AdaptContext): boolean;
   analyse(ctx: AdaptContext, signals: Signals, deps: AnalyserDeps): Promise<readonly RuleFinding[]>;
   readonly modelStep?: ModelStep | undefined;
