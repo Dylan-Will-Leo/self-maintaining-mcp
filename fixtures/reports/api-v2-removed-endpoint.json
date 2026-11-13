@@ -1,0 +1,40 @@
+{
+  "server": "orders",
+  "generatedAt": "2026-10-01T00:00:00.000Z",
+  "spec": {
+    "title": "Orders API",
+    "before": "1.0.0",
+    "after": "2.0.0"
+  },
+  "findings": [
+    {
+      "id": "7ccb8548a397ad9c",
+      "analyser": "removed-operations",
+      "category": "compatibility",
+      "urgency": "critical",
+      "confidence": 1,
+      "target": {
+        "kind": "operation",
+        "name": "deleteOrder"
+      },
+      "title": "Operation `deleteOrder` was removed. `delete_order` calls it.",
+      "evidence": [
+        {
+          "source": "spec",
+          "ref": "/paths/~1orders~1{orderId}/delete",
+          "detail": "removed"
+        },
+        {
+          "source": "config",
+          "ref": "api-bindings.yaml",
+          "detail": "`delete_order` calls `deleteOrder`"
+        }
+      ],
+      "suggestion": "Remove or rework `delete_order`: every call fails now.",
+      "related": [],
+      "method": "rules"
+    }
+  ],
+  "skipped": [],
+  "deadLetters": []
+}

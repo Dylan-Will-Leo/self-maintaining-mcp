@@ -1,8 +1,9 @@
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
-import { type AdaptReport, AdaptReportSchema, type ReportDeadLetter } from '../mcp/index.js';
+import { type SpecReport, SpecReportSchema } from '../api/index.js';
+import { type AdaptReport, AdaptReportSchema, type ReportDeadLetter as AdaptReportDeadLetter } from '../mcp/index.js';
 import { type Finding, type Urgency, UrgencySchema } from '../shared/index.js';
-import { ROUTES, type SpecialistName } from './routing.js';
+import { type RoutedAnalyserName, ROUTES, type SpecialistName } from './routing.js';
 
 export class InvalidReport extends Error {
   override readonly name = 'InvalidReport';
@@ -15,6 +16,12 @@ export class InvalidReport extends Error {
     super(`${source}: ${detail}`, options);
   }
 }
+
+export type CodeFactoryReport = AdaptReport | SpecReport;
+
+export type ReportDeadLetter = AdaptReportDeadLetter | SpecReport['deadLetters'][number];
+
+type RoutedFinding = Finding & { readonly analyser: RoutedAnalyserName };
 
 export type WorkItem = {
   readonly id: string;
@@ -33,7 +40,7 @@ export type Intake = {
 
 export function buildWorkItems(reports: readonly unknown[]): Intake {
   const parsed = reports.map(parseReport);
-  const findings = parsed.flatMap((report) => report.findings).toSorted(byUrgencyThenId);
+  const findings = parsed.flatMap((report): readonly RoutedFinding[] => report.findings).toSorted(byUrgencyThenId);
   // Findings are sorted by urgency, so a group's first finding has its highest urgency.
   const groups = new Map<string, Omit<WorkItem, 'id'> & { findings: Finding[] }>();
   const needsPerson: Finding[] = [];
@@ -51,11 +58,15 @@ export function buildWorkItems(reports: readonly unknown[]): Intake {
   }
 
   const workItems = [...groups.values()].map((group) => ({ id: workItemId(group.findings), ...group })).toSorted(byUrgencyThenId);
-  return { workItems, needsPerson, deadLetters: parsed.flatMap((report) => report.deadLetters) };
+  return { workItems, needsPerson, deadLetters: parsed.flatMap((report): readonly ReportDeadLetter[] => report.deadLetters) };
 }
 
-function parseReport(report: unknown, index: number): AdaptReport {
-  const result = AdaptReportSchema.safeParse(report);
+export const isSpecReport = (report: CodeFactoryReport): report is SpecReport => 'spec' in report;
+
+// Only a spec report has `spec`, so it picks the schema, and an error names that schema's fields.
+export function parseReport(report: unknown, index: number): CodeFactoryReport {
+  const schema = typeof report === 'object' && report !== null && 'spec' in report ? SpecReportSchema : AdaptReportSchema;
+  const result = schema.safeParse(report);
   if (!result.success) throw new InvalidReport(`reports[${index}]`, z.prettifyError(result.error), { cause: result.error });
   return result.data;
 }

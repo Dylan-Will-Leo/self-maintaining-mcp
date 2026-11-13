@@ -1,0 +1,40 @@
+{
+  "server": "orders",
+  "generatedAt": "2026-10-01T00:00:00.000Z",
+  "spec": {
+    "title": "Orders API",
+    "before": "1.0.0",
+    "after": "2.0.0"
+  },
+  "findings": [
+    {
+      "id": "10074e9e3d80583a",
+      "analyser": "renamed-operations",
+      "category": "compatibility",
+      "urgency": "critical",
+      "confidence": 1,
+      "target": {
+        "kind": "operation",
+        "name": "listOrders"
+      },
+      "title": "Operation `listOrders` was renamed `searchOrders`. `list_orders` calls it by its old id.",
+      "evidence": [
+        {
+          "source": "spec",
+          "ref": "/paths/~1orders/get/operationId",
+          "detail": "\"listOrders\" → \"searchOrders\""
+        },
+        {
+          "source": "config",
+          "ref": "api-bindings.yaml",
+          "detail": "`list_orders` calls `listOrders`"
+        }
+      ],
+      "suggestion": "In api-bindings.yaml and any client code, change `listOrders` to `searchOrders`.",
+      "related": [],
+      "method": "rules"
+    }
+  ],
+  "skipped": [],
+  "deadLetters": []
+}

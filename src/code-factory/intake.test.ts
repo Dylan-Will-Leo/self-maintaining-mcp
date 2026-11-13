@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { loadReportFixture } from '../../test/fixtures.js';
+import { loadReportFixture, loadSpecReportFixture } from '../../test/fixtures.js';
 import type { AdaptReport, Finding } from '../mcp/index.js';
 import { buildWorkItems, InvalidReport } from './intake.js';
 
@@ -87,5 +87,27 @@ describe('buildWorkItems', () => {
 
     expect(() => buildWorkItems([looseSchema, invalid])).toThrow(InvalidReport);
     expect(() => buildWorkItems([looseSchema, invalid])).toThrow(/reports\[1\].*findings\[0\]\.urgency/s);
+  });
+
+  it('buildWorkItems_specReport_routesItsFindingToApiCompatibility', async () => {
+    const report = await loadSpecReportFixture('v2-removed-endpoint');
+
+    expect(buildWorkItems([report])).toEqual({
+      workItems: [{ id: expect.stringMatching(/^[0-9a-f]{16}$/), specialist: 'api-compatibility', target: { kind: 'operation', name: 'deleteOrder' }, findings: report.findings, urgency: 'critical' }],
+      needsPerson: [],
+      deadLetters: [],
+    });
+  });
+
+  it('buildWorkItems_adaptAndSpecReports_routesBoth', async () => {
+    const { workItems } = buildWorkItems([looseSchema, await loadSpecReportFixture('v2-required-field')]);
+
+    expect(workItems.map((w) => w.specialist)).toEqual(['api-compatibility', 'tool-design']);
+  });
+
+  it('buildWorkItems_invalidSpecReport_throwsInvalidReportNamingIt', async () => {
+    const report = { ...(await loadSpecReportFixture('v2-removed-endpoint')), findings: [{ analyser: 'removed-operations' }] };
+
+    expect(() => buildWorkItems([looseSchema, report])).toThrow(/^reports\[1\]: .*findings/s);
   });
 });

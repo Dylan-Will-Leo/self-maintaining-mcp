@@ -1,0 +1,35 @@
+{
+  "server": "orders",
+  "generatedAt": "2026-10-01T00:00:00.000Z",
+  "spec": {
+    "title": "Orders API",
+    "before": "1.0.0",
+    "after": "2.0.0"
+  },
+  "findings": [
+    {
+      "id": "b81ec1cdd94cb852",
+      "analyser": "new-operations",
+      "category": "coverage",
+      "urgency": "low",
+      "confidence": 1,
+      "target": {
+        "kind": "operation",
+        "name": "cancelOrder"
+      },
+      "title": "Operation `cancelOrder` was added. No tool calls it yet.",
+      "evidence": [
+        {
+          "source": "spec",
+          "ref": "/paths/~1orders~1{orderId}~1cancel/post",
+          "detail": "POST /orders/{orderId}/cancel: Cancel an open order"
+        }
+      ],
+      "suggestion": "Consider a tool for `cancelOrder`, or extend an existing tool to call it.",
+      "related": [],
+      "method": "rules"
+    }
+  ],
+  "skipped": [],
+  "deadLetters": []
+}

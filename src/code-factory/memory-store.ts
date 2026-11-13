@@ -2,9 +2,8 @@ import { readFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import { parse as parseYaml } from 'yaml';
 import { z } from 'zod';
-import type { AnalyserName } from '../mcp/index.js';
 import { errorReason } from '../shared/index.js';
-import { type AgentName, SPECIALIST_NAMES } from './routing.js';
+import { type AgentName, type RoutedAnalyserName, SPECIALIST_NAMES } from './routing.js';
 
 export class InvalidMemoryFile extends Error {
   override readonly name = 'InvalidMemoryFile';
@@ -82,7 +81,7 @@ const sameAgents = (a: readonly MemoryAgent[], b: readonly MemoryAgent[]): boole
 // The server name comes from a report, so it must stay one folder under servers/.
 const isOneSegment = (server: string): boolean => server !== '' && server !== '.' && server !== '..' && !/[/\\]/.test(server);
 
-export type MemoryStore = { load(agent: MemoryAgent, server: string, analyser?: AnalyserName): Promise<AgentMemory> };
+export type MemoryStore = { load(agent: MemoryAgent, server: string, analyser?: RoutedAnalyserName): Promise<AgentMemory> };
 
 const FRONTMATTER = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/;
 
@@ -109,7 +108,7 @@ export function createFileMemoryStore(root: string): MemoryStore {
   const read = async <T extends object>(file: string, schema: z.ZodType<T>) =>
     parseWith(file, await readFile(join(root, ...file.split('/')), 'utf8'), schema);
 
-  const readAnalyserSkill = async (agent: MemoryAgent, analyser: AnalyserName | undefined) => {
+  const readAnalyserSkill = async (agent: MemoryAgent, analyser: RoutedAnalyserName | undefined) => {
     if (analyser === undefined) return undefined;
     try {
       return await read(`agents/${agent}/skills/${analyser}.md`, MemoryFileSchema);

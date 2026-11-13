@@ -1,6 +1,6 @@
 # `api-coverage` specialist
 
-Branch: `feature/code-factory--api-coverage-specialist`, from `feature/code-factory--api-compatibility-specialist`. Ticket 13 of 17. Stacked on [`api-compatibility`](ticket-12-api-compatibility-specialist.md) because both change spec report intake and `ROUTES`.
+Branch: `feature/code-factory--api-coverage-specialist`, from `feature/code-factory--api-compatibility-specialist`. Ticket 13 of 17. Stacked on [`api-compatibility`](../archive/code-factory/ticket-12-api-compatibility-specialist.md) because both change spec report intake and `ROUTES`.
 
 ## What is the problem we are trying to solve?
 

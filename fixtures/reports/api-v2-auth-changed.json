@@ -1,0 +1,45 @@
+{
+  "server": "orders",
+  "generatedAt": "2026-10-01T00:00:00.000Z",
+  "spec": {
+    "title": "Orders API",
+    "before": "1.0.0",
+    "after": "2.0.0"
+  },
+  "findings": [
+    {
+      "id": "5c5ef81f1fb911d9",
+      "analyser": "auth-changes",
+      "category": "compatibility",
+      "urgency": "critical",
+      "confidence": 1,
+      "target": {
+        "kind": "operation",
+        "name": "getOrder"
+      },
+      "title": "Operation `getOrder` changed how it authenticates. `create_refund`, `get_order` call it.",
+      "evidence": [
+        {
+          "source": "spec",
+          "ref": "/paths/~1orders~1{orderId}/get/security",
+          "detail": "[{\"apiKey\":[]}] → [{\"oauth\":[\"orders:read\"]}]"
+        },
+        {
+          "source": "config",
+          "ref": "api-bindings.yaml",
+          "detail": "`create_refund` calls `getOrder`"
+        },
+        {
+          "source": "config",
+          "ref": "api-bindings.yaml",
+          "detail": "`get_order` calls `getOrder`"
+        }
+      ],
+      "suggestion": "Change how `create_refund`, `get_order` authenticate to `getOrder`: every call fails until they do.",
+      "related": [],
+      "method": "rules"
+    }
+  ],
+  "skipped": [],
+  "deadLetters": []
+}

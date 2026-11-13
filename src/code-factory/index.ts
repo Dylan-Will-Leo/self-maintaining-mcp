@@ -23,11 +23,11 @@ export {
 } from './memory-store.js';
 export { type PullRequestOutcomeDeps, recordPullRequestOutcome } from './pull-request-outcome.js';
 export { renderPullRequest } from './render-pull-request.js';
-export { type AdaptRerunDeps, type RerunResult, type ToolLister } from './rerun.js';
-export { type CodeFactoryRun, runCodeFactory, type RunCodeFactoryDeps, type RunCodeFactoryInput, type WorkItemOutcome } from './run-code-factory.js';
+export { type AdaptRerunDeps, type ApiRerunDeps, type RerunResult, type ToolLister } from './rerun.js';
+export { type ApiSnapshotMove, type CodeFactoryRun, runCodeFactory, type RunCodeFactoryDeps, type RunCodeFactoryInput, type WorkItemOutcome } from './run-code-factory.js';
 export { type CheckResult, type Handoff, HandoffSchema, type StepFailure } from './work-item-graph.js';
 export { buildWorkItems, type Intake, InvalidReport, type WorkItem } from './intake.js';
-export { type AgentName, type Route, ROUTES, SPECIALIST_NAMES, type SpecialistName } from './routing.js';
+export { type AgentName, type Route, type RoutedAnalyserName, ROUTES, SPECIALIST_NAMES, type SpecialistName } from './routing.js';
 export {
   createJsonlTraceSink,
   createMemoryTraceSink,

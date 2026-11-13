@@ -1,5 +1,6 @@
 import type { BaseChatModel } from '@langchain/core/language_models/chat_models';
 import type { Tool } from '@modelcontextprotocol/sdk/types.js';
+import { loadSpec, phase1SpecAnalysers, runSpecAgent } from '../api/index.js';
 import {
   type AdaptReport,
   type AdaptSettings,
@@ -10,12 +11,16 @@ import {
 } from '../mcp/index.js';
 import type { Clock, Finding } from '../shared/index.js';
 import type { WorkItem } from './intake.js';
-import { readRepoConfig, readRepoSource } from './repo-config.js';
+import { readApiBindings, readRepoConfig, readRepoSource } from './repo-config.js';
+import { isApiSpecialist } from './routing.js';
 
 export type ToolLister = { listTools(worktree: string): Promise<Tool[]> };
 
 // What a rerun needs that the worktree doesn't hold. The usage log is the one the report was built from.
 export type AdaptRerunDeps = { readonly settings: AdaptSettings; readonly model: BaseChatModel; readonly events: readonly UsageEvent[] };
+
+// The new API spec, as text: the spec report's `after`.
+export type ApiRerunDeps = { readonly spec: string };
 
 export type RerunResult = {
   readonly analysers: readonly string[];
@@ -24,13 +29,20 @@ export type RerunResult = {
 };
 
 export type RerunDeps = {
+  readonly server: string;
   readonly tools: ToolLister;
   readonly adapt: AdaptRerunDeps;
-  readonly window: AdaptReport['window'];
+  readonly window?: AdaptReport['window'];  // from the adapt report. None in a run with only spec reports
+  readonly api?: ApiRerunDeps;  // only in a run with a spec report
   readonly clock: Clock;
 };
 
 export async function rerunAnalysers(worktree: string, workItem: WorkItem, deps: RerunDeps): Promise<RerunResult> {
+  return isApiSpecialist(workItem.specialist) ? rerunSpecAgent(worktree, workItem, deps) : rerunAdapt(worktree, workItem, deps);
+}
+
+async function rerunAdapt(worktree: string, workItem: WorkItem, deps: RerunDeps): Promise<RerunResult> {
+  if (deps.window === undefined) throw new Error('the rerun needs the window of an adapt report');
   const names = new Set(workItem.findings.map((f) => f.analyser));
   const [tools, repoConfig, source] = await Promise.all([deps.tools.listTools(worktree), readRepoConfig(worktree), readRepoSource(worktree)]);
   const report = await runAdapt(
@@ -47,6 +59,19 @@ export async function rerunAnalysers(worktree: string, workItem: WorkItem, deps:
   if (report.deadLetters.length > 0) {
     throw new Error(`the rerun failed: ${report.deadLetters.map((d) => `${d.analyser} ${d.method}: ${d.reason}`).join('; ')}`);
   }
+  return compareRerun(workItem, report.findings);
+}
+
+// The snapshot moves to the new spec once the server has caught up, so the rerun checks the server against the new spec
+// alone. No spec change is left to report, but a binding to a removed or renamed operation throws InvalidBindings.
+async function rerunSpecAgent(worktree: string, workItem: WorkItem, deps: RerunDeps): Promise<RerunResult> {
+  if (deps.api === undefined) throw new Error('the rerun needs the new API spec');
+  const names = new Set(workItem.findings.map((f) => f.analyser));
+  const [tools, bindings, spec] = await Promise.all([deps.tools.listTools(worktree), readApiBindings(worktree), loadSpec(deps.api.spec)]);
+  const report = await runSpecAgent(
+    { server: deps.server, before: spec, after: spec, observations: [], bindings, tools },
+    { analysers: phase1SpecAnalysers().filter((analyser) => names.has(analyser.name)), clock: deps.clock },
+  );
   return compareRerun(workItem, report.findings);
 }
 

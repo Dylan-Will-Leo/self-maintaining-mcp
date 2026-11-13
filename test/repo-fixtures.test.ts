@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { afterEach, describe, expect, it } from 'vitest';
-import { createRepoFixture, type RepoFixture } from './fixtures.js';
+import { createRepoFixture, loadApiFixture, type RepoFixture } from './fixtures.js';
 
 const run = promisify(execFile);
 
@@ -55,5 +55,13 @@ describe('createRepoFixture', () => {
         'tsconfig.json',
       ],
     });
+  });
+
+  it('createRepoFixture_withApi_commitsTheSpecAsSnapshotAndItsBindings', async () => {
+    const repo = await createRepoFixture({ mcp: 'healthy', config: 'healthy', api: 'v1' });
+    repos.push(repo);
+
+    expect(await git(repo.path, 'show', 'HEAD:api-snapshot.yaml')).toBe((await loadApiFixture('v1')).trim());
+    expect(await git(repo.path, 'ls-files', 'api-bindings.yaml')).toBe('api-bindings.yaml');
   });
 });

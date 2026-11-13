@@ -1,0 +1,6 @@
+{
+  "verdict": "approve",
+  "comments": [
+    "delete_order only called deleteOrder, which the API removed, so the tool and its binding are gone. alice still holds tools:delete_order in permissions.yaml: an access-control follow-up can drop it."
+  ]
+}

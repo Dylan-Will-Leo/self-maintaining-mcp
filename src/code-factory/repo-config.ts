@@ -2,6 +2,7 @@ import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { parse as parseYaml, stringify as stringifyYaml } from 'yaml';
 import type { z } from 'zod';
+import { parseApiInput, type ToolBindings, ToolBindingsSchema } from '../api/index.js';
 import {
   parseAdaptInput,
   type PermissionFile,
@@ -14,6 +15,8 @@ import {
 } from '../mcp/index.js';
 
 const TOOL_SNAPSHOT_FILE = 'tool-snapshot.yaml';
+export const API_SNAPSHOT_FILE = 'api-snapshot.yaml';
+const API_BINDINGS_FILE = 'api-bindings.yaml';
 
 export type RepoConfig = { readonly config: ServerConfig; readonly permissions: PermissionFile; readonly toolSnapshot?: ToolSnapshot };
 
@@ -55,6 +58,20 @@ export async function readToolSnapshot(worktree: string): Promise<ToolSnapshot |
 
 export const writeToolSnapshot = (worktree: string, snapshot: ToolSnapshot): Promise<void> =>
   writeFile(join(worktree, TOOL_SNAPSHOT_FILE), stringifyYaml(snapshot), 'utf8');
+
+export const readApiBindings = async (worktree: string): Promise<ToolBindings> =>
+  parseApiInput(ToolBindingsSchema, parseYaml(await readFile(join(worktree, API_BINDINGS_FILE), 'utf8')), API_BINDINGS_FILE);
+
+export async function readApiSnapshot(worktree: string): Promise<string | undefined> {
+  try {
+    return await readFile(join(worktree, API_SNAPSHOT_FILE), 'utf8');
+  } catch (error) {
+    if (isNotFound(error)) return undefined;
+    throw error;
+  }
+}
+
+export const writeApiSnapshot = (worktree: string, spec: string): Promise<void> => writeFile(join(worktree, API_SNAPSHOT_FILE), spec, 'utf8');
 
 async function readYaml<S extends z.ZodType>(worktree: string, file: string, schema: S): Promise<z.output<S>> {
   return parseAdaptInput(schema, parseYaml(await readFile(join(worktree, file), 'utf8')), file);
