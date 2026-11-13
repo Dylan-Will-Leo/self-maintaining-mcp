@@ -1,6 +1,6 @@
 import type { BaseChatModel } from '@langchain/core/language_models/chat_models';
 import { z } from 'zod';
-import { type AnalyserDeadLetterInput, canonicalJson, type Clock, createDeadLetter, type DeadLetterSink, errorReason, type ModelStepFailure, type Urgency } from '../shared/index.js';
+import { type AnalyserDeadLetterInput, type Clock, createDeadLetter, type DeadLetterSink, errorReason, mergeFindings, type ModelStepFailure } from '../shared/index.js';
 import type { AdaptContext } from './adapt-context.js';
 import type { AdaptSettings } from './adapt-settings.js';
 import type { AdaptReport } from './adapt-report.js';
@@ -27,7 +27,6 @@ type AnalyserOutcome = {
 };
 type RulesOutcome = { readonly findings: readonly RuleFinding[] } | { readonly failure: string };
 
-const URGENCY_RANK: Readonly<Record<Urgency, number>> = { critical: 0, high: 1, medium: 2, low: 3 };
 
 export async function runAdapt(ctx: AdaptContext, deps: RunAdaptDeps): Promise<AdaptReport> {
   const from = Date.parse(ctx.window.from);
@@ -69,7 +68,7 @@ export async function runAdapt(ctx: AdaptContext, deps: RunAdaptDeps): Promise<A
     server: ctx.config.name,
     generatedAt,
     window: ctx.window,
-    findings: withRelated(merge(outcomes.flatMap((o) => o.findings)).sort(byPriority)),
+    findings: mergeFindings(outcomes.flatMap((o) => o.findings)),
     skipped: outcomes.flatMap((o) => (o.skipped === undefined ? [] : [{ analyser: o.analyser.name, reason: o.skipped }])),
     deadLetters: deadLetters.map(({ analyser, method, id, reason }) => ({ analyser, method, id, reason })),
     overrides: deps.settings.overrides,
@@ -125,36 +124,6 @@ function validate(analyser: Analyser, raw: readonly unknown[]): RulesOutcome {
   }
   return { findings };
 }
-
-function merge(findings: readonly Finding[]): Finding[] {
-  const byId = new Map<string, Finding>();
-  for (const finding of findings) {
-    const existing = byId.get(finding.id);
-    byId.set(finding.id, existing === undefined ? finding : mergePair(existing, finding));
-  }
-  return [...byId.values()];
-}
-
-function mergePair(a: Finding, b: Finding): Finding {
-  const evidence = new Map([...a.evidence, ...b.evidence].map((e) => [canonicalJson(e), e]));
-  return {
-    ...a,
-    urgency: URGENCY_RANK[b.urgency] < URGENCY_RANK[a.urgency] ? b.urgency : a.urgency,
-    confidence: Math.max(a.confidence, b.confidence),
-    evidence: [...evidence.values()],
-  };
-}
-
-const withRelated = (findings: readonly Finding[]): Finding[] =>
-  findings.map((finding) => ({
-    ...finding,
-    related: findings
-      .filter((other) => other.id !== finding.id && other.target.kind === finding.target.kind && other.target.name === finding.target.name)
-      .map((other) => other.id),
-  }));
-
-const byPriority = (a: Finding, b: Finding): number =>
-  URGENCY_RANK[a.urgency] - URGENCY_RANK[b.urgency] || b.confidence - a.confidence || compareStrings(a.id, b.id);
 
 const byAnalyserThenMethod = (a: AnalyserDeadLetterInput, b: AnalyserDeadLetterInput): number =>
   compareStrings(a.analyser, b.analyser) || (a.method === b.method ? 0 : a.method === 'rules' ? -1 : 1);

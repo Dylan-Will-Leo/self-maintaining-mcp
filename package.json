@@ -15,7 +15,8 @@
     "build": "tsc -p tsconfig.build.json",
     "test": "vitest run",
     "fixtures:logs": "tsx fixtures/logs/scripts/record.ts",
-    "fixtures:gateway": "tsx fixtures/gateway/scripts/record.ts"
+    "fixtures:gateway": "tsx fixtures/gateway/scripts/record.ts",
+    "fixtures:api": "tsx fixtures/api/scripts/v2.ts"
   },
   "dependencies": {
     "@apidevtools/swagger-parser": "13.1.0",

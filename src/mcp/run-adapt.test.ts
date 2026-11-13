@@ -53,7 +53,7 @@ const anAnalyser = (overrides: Partial<Analyser> = {}): Analyser => ({
 const analyserWithFindings = (name: AnalyserName, ...findings: RuleFinding[]): Analyser =>
   anAnalyser({
     name,
-    category: findings[0]?.category ?? 'optimisation',
+    category: findings[0]?.category === 'security' ? 'security' : 'optimisation',
     analyse: () => Promise.resolve(findings),
   });
 

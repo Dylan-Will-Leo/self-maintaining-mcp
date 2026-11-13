@@ -13,7 +13,7 @@ import type { z } from 'zod';
 import type { FixtureHooks } from '../fixtures/mcp/fixture-hooks.js';
 import type { ToolLister } from '../src/code-factory/index.js';
 import { createFakeModel } from './fake-model.js';
-import { type ApiSourceConfig, ApiSourceConfigSchema, parseApiInput } from '../src/api/index.js';
+import { type ApiSourceConfig, ApiSourceConfigSchema, parseApiInput, type ToolBindings, ToolBindingsSchema } from '../src/api/index.js';
 import {
   type AdaptContext,
   type AdaptReport,
@@ -78,6 +78,12 @@ export async function loadSourceConfigFixture(name: string): Promise<ApiSourceCo
   const relativePath = `api/${name}/api.yaml`;
   const text = await readFile(fixturePath(relativePath), 'utf8');
   return parseApiInput(ApiSourceConfigSchema, parse(text), relativePath);
+}
+
+export async function loadBindingsFixture(name: string): Promise<ToolBindings> {
+  const relativePath = `api/${name}/api-bindings.yaml`;
+  const text = await readFile(fixturePath(relativePath), 'utf8');
+  return parseApiInput(ToolBindingsSchema, parse(text), relativePath);
 }
 
 export async function loadApiFixture(name: string): Promise<string> {
