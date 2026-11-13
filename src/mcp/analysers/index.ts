@@ -6,6 +6,7 @@ import { createContextFootprintAnalyser } from './context-footprint.js';
 import { createDangerousPermissionsAnalyser } from './dangerous-permissions.js';
 import { createExpiredPermissionsAnalyser } from './expired-permissions.js';
 import { createInputInjectionAnalyser } from './input-injection.js';
+import { createMcpOAuthAnalyser } from './mcp-oauth.js';
 import { createMiddlewareAuditAnalyser } from './middleware-audit.js';
 import { createMissingToolsAnalyser } from './missing-tools.js';
 import { createOverusedToolsAnalyser } from './overused-tools.js';
@@ -31,13 +32,13 @@ export const phase1Analysers = ({ analysers, report }: AdaptSettings): Analyser[
   createRugPullAnalyser(analysers['rug-pull'], report),
 ];
 
-export const phase2Analysers = ({ analysers }: AdaptSettings): Analyser[] => [
+export const phase2Analysers = ({ analysers, report }: AdaptSettings): Analyser[] => [
   createToolSchemaAnalyser(analysers['tool-schema']),
   createOverusedToolsAnalyser(analysers['overused-tools']),
   createToolConfusionAnalyser(analysers['tool-confusion']),
   createContextFootprintAnalyser(analysers['context-footprint']),
   createMiddlewareAuditAnalyser(analysers['middleware-audit']),
-  createApiKeysAnalyser(analysers['api-keys']),
+  createApiKeysAnalyser(analysers['api-keys'], report),
   createTransportExposureAnalyser(analysers['transport-exposure']),
   createSecretExposureAnalyser(analysers['secret-exposure']),
 ];
@@ -52,8 +53,11 @@ export const phase3Analysers = ({ analysers, report }: AdaptSettings): Analyser[
   createInputInjectionAnalyser(analysers['input-injection']),
 ];
 
+export const phase4Analysers = ({ analysers }: AdaptSettings): Analyser[] => [createMcpOAuthAnalyser(analysers['mcp-oauth'])];
+
 export const defaultAnalysers = (settings: AdaptSettings): Analyser[] => [
   ...phase1Analysers(settings),
   ...phase2Analysers(settings),
   ...phase3Analysers(settings),
+  ...phase4Analysers(settings),
 ];

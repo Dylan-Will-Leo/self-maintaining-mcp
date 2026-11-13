@@ -92,6 +92,20 @@ describe('runAdapt end to end', () => {
         ['transport-exposure', 'rules', 'http.host'],
       ],
     ],
+    ['configOAuthHealthy', { ...healthy, config: 'oauth-healthy' }, {}, []],
+    [
+      'configOAuthWeak',
+      { ...healthy, config: 'oauth-weak' },
+      {},
+      [
+        ['mcp-oauth', 'rules', 'auth.oauth.tokenPassthrough'],
+        ['mcp-oauth', 'rules', 'auth.oauth.audienceCheck'],
+        ['mcp-oauth', 'rules', 'auth.oauth.pkce'],
+        ['mcp-oauth', 'rules', 'auth.oauth.redirectUris'],
+        ['mcp-oauth', 'rules', 'auth.oauth.protectedResourceMetadata'],
+        ['mcp-oauth', 'rules', 'auth.oauth.accessTokenTtlSeconds'],
+      ],
+    ],
     ['mcpRugPull', { ...healthy, mcp: 'rug-pull' }, {}, [['rug-pull', 'rules', 'create_refund']]],
     [
       'mcpLeakedSecret',
@@ -171,6 +185,8 @@ describe('runAdapt end to end', () => {
         ['usage-anomaly', 'model', 'support-bot'],
       ],
     ],
+    ['logsSharedKey', { ...healthy, logs: 'shared-key' }, {}, [['api-keys', 'rules', 'support-bot']]],
+    ['logsInjectedOutput', { ...healthy, logs: 'injected-output' }, {}, [['prompt-injection', 'rules', 'get_order']]],
     [
       'mcpPoisonedDescription',
       { ...healthy, mcp: 'poisoned-description' },
@@ -207,8 +223,39 @@ describe('runAdapt end to end', () => {
       { analyser: 'expired-permissions', reason: 'does not apply' },
       { analyser: 'secret-exposure', reason: 'does not apply' },
       { analyser: 'input-injection', reason: 'does not apply' },
+      { analyser: 'mcp-oauth', reason: 'does not apply' },
     ]);
     expect(renderReport(report)).not.toContain('## Dead letters');
+  });
+
+  it('runAdapt_oauthHealthy_deadLettersNothingAndSkipsApiKeys', async () => {
+    const { report } = await run({ ...healthy, config: 'oauth-healthy' });
+
+    expect(report.deadLetters).toEqual([]);
+    expect(report.skipped).toEqual([
+      { analyser: 'expired-permissions', reason: 'does not apply' },
+      { analyser: 'api-keys', reason: 'does not apply' },
+      { analyser: 'secret-exposure', reason: 'does not apply' },
+      { analyser: 'input-injection', reason: 'does not apply' },
+    ]);
+  });
+
+  it.each([
+    ['healthy', 'mcp-oauth', 'api-keys'],
+    ['expired-grant', 'mcp-oauth', 'api-keys'],
+    ['wildcard-grant', 'mcp-oauth', 'api-keys'],
+    ['unused-grant', 'mcp-oauth', 'api-keys'],
+    ['weak-api-keys', 'mcp-oauth', 'api-keys'],
+    ['exposed-transport', 'mcp-oauth', 'api-keys'],
+    ['no-rate-limit', 'mcp-oauth', 'api-keys'],
+    ['oauth-healthy', 'api-keys', 'mcp-oauth'],
+    ['oauth-weak', 'api-keys', 'mcp-oauth'],
+  ] as const)('runAdapt_%sConfig_runsOnlyItsAuthAnalyser', async (config, skippedAnalyser, ranAnalyser) => {
+    const { report } = await run({ ...healthy, config });
+
+    const skipped = report.skipped.map((s) => s.analyser);
+    expect(skipped).toContain(skippedAnalyser);
+    expect(skipped).not.toContain(ranAnalyser);
   });
 
   it('runAdapt_healthyWithSource_makesOneModelCallPerAnalyserWithAModelStepAndFindsNothing', async () => {
@@ -300,6 +347,7 @@ describe('runAdapt end to end', () => {
       - \`expired-permissions\`: does not apply
       - \`secret-exposure\`: does not apply
       - \`input-injection\`: does not apply
+      - \`mcp-oauth\`: does not apply
 
       ## Dead letters
       - \`chaining-patterns\` · model · \`b66cf017a43dd8da\`: model findings are missing. Reason: invalid output: target delete_order → get_order → list_orders is not one of the allowed targets
