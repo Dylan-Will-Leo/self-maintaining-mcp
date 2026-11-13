@@ -27,8 +27,8 @@ Report each operation newly marked `deprecated`, with its sunset date, and raise
 
 ## Definition of done
 
-- [ ] Tests written first (TDD) and passing
-- [ ] `v2-deprecated-endpoint`, with the clock at `2026-10-26`, gives one `high` finding on `listOrders` naming `list_orders` and `2026-11-15`
-- [ ] The same fixture with the clock at `2026-10-01` gives `medium`
-- [ ] `api/v1` against itself, and every other `v2-*` fixture, give no finding
-- [ ] Typecheck, lint and tests pass
+- [x] Tests written first (TDD) and passing
+- [x] `v2-deprecated-endpoint`, with the clock at `2026-10-26`, gives one `high` finding on `listOrders` naming `list_orders` and `2026-11-15`
+- [x] The same fixture with the clock at `2026-10-01` gives `medium`
+- [x] `api/v1` against itself, and every other `v2-*` fixture, give no finding
+- [x] Typecheck, lint and tests pass
