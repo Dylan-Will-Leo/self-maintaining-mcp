@@ -27,8 +27,8 @@ Report each operation whose security requirements changed, and each server URL t
 
 ## Definition of done
 
-- [ ] Tests written first (TDD) and passing
-- [ ] `v2-auth-changed` gives one `critical` finding on `getOrder` naming `create_refund` and `get_order`
-- [ ] A spec with the sandbox server URL removed (inline) gives one `server` finding with confidence `0.7`
-- [ ] `api/v1` against itself, and every other `v2-*` fixture, give no finding
-- [ ] Typecheck, lint and tests pass
+- [x] Tests written first (TDD) and passing
+- [x] `v2-auth-changed` gives one `critical` finding on `getOrder` naming `create_refund` and `get_order`
+- [x] A spec with the sandbox server URL removed (inline) gives one `server` finding with confidence `0.7`
+- [x] `api/v1` against itself, and every other `v2-*` fixture, give no finding
+- [x] Typecheck, lint and tests pass

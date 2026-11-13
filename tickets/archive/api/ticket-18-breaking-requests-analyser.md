@@ -31,9 +31,9 @@ Report each matched operation whose parameters or request body narrowed, with on
 
 ## Definition of done
 
-- [ ] Tests written first (TDD) and passing
-- [ ] `v2-required-field` gives one `critical` finding on `createRefund` naming `create_refund`, matching the plan's example
-- [ ] `v2-unbound-change` gives one `medium` finding on `deleteOrder`
-- [ ] `api/v1` against itself, `v2-new-field` and `v2-enum-changes` give no finding
-- [ ] A request enum value removed (an inline spec) gives `enum-removed` evidence
-- [ ] Typecheck, lint and tests pass
+- [x] Tests written first (TDD) and passing
+- [x] `v2-required-field` gives one `critical` finding on `createRefund` naming `create_refund`, matching the plan's example
+- [x] `v2-unbound-change` gives one `medium` finding on `deleteOrder`
+- [x] `api/v1` against itself, `v2-new-field` and `v2-enum-changes` give no finding
+- [x] A request enum value removed (an inline spec) gives `enum-removed` evidence
+- [x] Typecheck, lint and tests pass
