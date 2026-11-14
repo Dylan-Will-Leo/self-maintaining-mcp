@@ -2,8 +2,10 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { createFakeEmbeddings } from '../../test/fake-embeddings.js';
 import { loadAdaptSettingsFixture, loadMcpSourceFixture } from '../../test/fixtures.js';
 import { createJsonlTraceSink, createMemoryTraceSink, createTracer, hashArgs, parseTraceLog, summarizeDiff, type Trace, TraceSchema, type TraceStep } from './trace.js';
+import { createSqliteWorkHistory } from './work-history.js';
 
 const RUN = 'a1b2c3d4e5f60718';
 const LEAKED_SECRET = 'fake-key-do-not-use-0000';
@@ -133,5 +135,35 @@ describe('parseTraceLog', () => {
 
   it('parseTraceLog_invalidLine_throwsNamingTheLine', () => {
     expect(() => parseTraceLog('{"id":"nope"}\n')).toThrow(/line 1/);
+  });
+});
+
+describe('trace sinks', () => {
+  let dir: string | undefined;
+
+  afterEach(async () => {
+    if (dir !== undefined) await rm(dir, { recursive: true, force: true });
+  });
+
+  // Each sink writes traces, and its own reader gives them back unchanged.
+  const SINKS = {
+    jsonl: async () => {
+      dir = await mkdtemp(join(tmpdir(), 'traces-'));
+      const path = join(dir, 'traces.jsonl');
+      return { sink: createJsonlTraceSink(path), read: async () => parseTraceLog(await readFile(path, 'utf8')) };
+    },
+    database: () => {
+      const history = createSqliteWorkHistory({ path: ':memory:', embedder: createFakeEmbeddings(), rules });
+      return Promise.resolve({ sink: history, read: history.readTraces });
+    },
+  };
+
+  it.each(Object.entries(SINKS))('write_%sSink_readsBackEveryTraceUnchanged', async (_, open) => {
+    const { sink, read } = await open();
+    const trace = createTracer({ run: RUN, sink, clock, rules });
+
+    const written = [await trace(aStep()), await trace(aStep({ agent: 'reviewer', step: 'review', result: 'changes-requested', comments: ['Describe status.'] }))];
+
+    expect(await read()).toEqual(written);
   });
 });
