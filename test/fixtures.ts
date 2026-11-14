@@ -189,6 +189,7 @@ export const AGENT_LLM_FIXTURES = [
   'reviewer-review-list-orders-currency',
   'learner-propose',
   'learner-propose-two-lessons',
+  'learner-propose-rejected-commits',
 ] as const;
 
 export type AgentLlmFixture = (typeof AGENT_LLM_FIXTURES)[number];

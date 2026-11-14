@@ -1,0 +1,11 @@
+{
+  "lessons": [
+    {
+      "text": "Keep the tool name when you fix a tool-schema finding: agents call tools by name, so type and describe the parameters in place instead of renaming.",
+      "sources": [
+        "7f29ef88e5f7fe17",
+        "30707486e9084763"
+      ]
+    }
+  ]
+}

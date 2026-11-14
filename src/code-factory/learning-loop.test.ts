@@ -41,7 +41,7 @@ function tracesOf({ run: runId, lessons, reviews = [{ verdict: 'approved', comme
   const workItem = traceId(runId, 'work-item');
   const base = { run: runId, workItem, ts: '2026-11-01T00:00:00.000Z', toolCalls: [] };
   return [
-    { ...base, id: traceId(runId, 'change'), agent: 'tool-design', step: 'change', versions: { skill: 1, lessons, analyserSkills: { 'tool-schema': 1 }, prompt: 2 }, result: 'passed' },
+    { ...base, id: traceId(runId, 'change'), agent: 'tool-design', step: 'change', versions: { skill: 1, lessons, analyserSkills: { 'tool-schema': 1 }, prompt: 2 }, diffSummary: 'src/server.ts +3 -1', result: 'passed' },
     ...reviews.map((review, i) => ({ ...base, id: traceId(runId, 'review', String(i)), agent: 'reviewer', step: 'review', versions: { skill: 1, lessons: 1, prompt: 2 }, result: review.verdict, comments: review.comments })),
     ...(outcome === undefined
       ? []
@@ -59,6 +59,9 @@ const recurringComment = ['run-a', 'run-b', 'run-c'].flatMap((runId) =>
   tracesOf({ run: runId, lessons: 2, reviews: [{ verdict: 'changes-requested', comments: [RECURRING_COMMENT] }, { verdict: 'approved', comments: ['Fixed.'] }], outcome: 'merged' }),
 );
 const recurringReviewIds = ['run-a', 'run-b', 'run-c'].map((runId) => traceId(runId, 'review', '0'));
+
+const RENAME_COMMENT = "Don't rename tools: agents call them by name.";
+const rejectedOutcomeIds = ['run-p', 'run-q'].map((runId) => traceId(runId, 'outcome'));
 
 // Every fixture passes with one review round, unless a lesson's text matches failsOn.
 const fixtureCheck = (failsOn?: RegExp): FixtureCheck => async (memory) => {
@@ -153,7 +156,7 @@ describe('runLearningLoop', () => {
     const repo = await aMemoryRepo(lessonsFile(1, [aLesson('unhelpful', 1)]));
     const traces = ['run-x', 'run-y'].flatMap((runId) => tracesOf({ run: runId, lessons: 1, outcome: 'closed' }));
 
-    const result = await runLearningLoop('tool-design', depsFor(repo, { traces }));
+    const result = await runLearningLoop('tool-design', depsFor(repo, { traces, model: createFakeModel({ 'learner-propose': { lessons: [] } }) }));
 
     expect(result.kept).toEqual([{ kind: 'remove-lesson', lesson: 'unhelpful', reason: expect.stringContaining('2 runs'), sources: ['run-x', 'run-y'].map((runId) => traceId(runId, 'outcome')) }]);
     expect((await branchLessons(repo)).lessons).toEqual([]);
@@ -166,12 +169,37 @@ describe('runLearningLoop', () => {
       ...['run-3', 'run-4'].flatMap((runId) => tracesOf({ run: runId, lessons: 2, outcome: 'closed' })),
     ];
 
-    const result = await runLearningLoop('tool-design', depsFor(repo, { traces }));
+    const result = await runLearningLoop('tool-design', depsFor(repo, { traces, model: createFakeModel({ 'learner-propose': { lessons: [] } }) }));
 
     expect(result.kept).toEqual([
       { kind: 'rollback', from: 2, to: 1, lessons: ['newer'], reason: expect.stringMatching(/merge rate 0% .* 100%/), sources: ['run-3', 'run-4'].map((runId) => traceId(runId, 'outcome')) },
     ]);
     expect((await branchLessons(repo)).lessons).toEqual([aLesson('older', 1)]);
+  });
+
+  it('runLearningLoop_commitsRejectedOnOneAnalyser_asksTheLearnerForALessonFromThem', async () => {
+    const repo = await aMemoryRepo(lessonsFile(2, []));
+    const traces = [
+      ...tracesOf({ run: 'run-p', lessons: 2, outcome: 'closed', peopleSaid: [RENAME_COMMENT] }),
+      ...tracesOf({ run: 'run-q', lessons: 2, outcome: 'changes-requested' }),
+    ];
+    const model = createFakeModel({ 'learner-propose': await loadAgentLlmFixture('learner-propose-rejected-commits') });
+
+    const result = await runLearningLoop('tool-design', depsFor(repo, { traces, model }));
+
+    expect(result.patterns).toEqual([
+      { kind: 'rejected-commits', analyser: 'tool-schema', diffSummaries: ['src/server.ts +3 -1', 'src/server.ts +3 -1'], comments: [RENAME_COMMENT], sources: rejectedOutcomeIds },
+    ]);
+    expect(result.kept).toEqual([{ kind: 'add-lesson', text: expect.stringContaining('Keep the tool name'), sources: rejectedOutcomeIds }]);
+    const [, human] = model.callsFor('learner-propose')[0]?.messages ?? [];
+    expect(human?.text).toMatch(/<data name="patterns">[\s\S]*rejected-commits[\s\S]*Don't rename tools/);
+  });
+
+  it('runLearningLoop_oneRejectedCommit_isNoPattern', async () => {
+    const repo = await aMemoryRepo(lessonsFile(2, []));
+    const traces = [...tracesOf({ run: 'run-p', lessons: 2, outcome: 'closed' }), ...tracesOf({ run: 'run-q', lessons: 2, outcome: 'merged' })];
+
+    expect((await runLearningLoop('tool-design', depsFor(repo, { traces }))).patterns).toEqual([]);
   });
 
   it('runLearningLoop_modelCitesATraceNoPatternHolds_dropsTheProposal', async () => {

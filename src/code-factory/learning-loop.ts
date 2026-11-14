@@ -16,9 +16,10 @@ export type LearningLoopOptions = {
   readonly minWorkItems: number;  // a review comment recurs once it's on this many work items
   readonly maxAverageReviewRounds: number;  // an analyser whose work items average more is a pattern
   readonly minRejectedRuns: number;  // a lesson loaded only in at least this many runs whose commits were rejected is proposed for removal
+  readonly minRejectedWorkItems: number;  // an analyser with this many rejected work items is a pattern
 };
 
-export const DEFAULT_LEARNING_OPTIONS: LearningLoopOptions = { minWorkItems: 3, maxAverageReviewRounds: 2, minRejectedRuns: 2 };
+export const DEFAULT_LEARNING_OPTIONS: LearningLoopOptions = { minWorkItems: 3, maxAverageReviewRounds: 2, minRejectedRuns: 2, minRejectedWorkItems: 2 };
 
 export type FixtureResult = { readonly fixture: string; readonly passed: boolean; readonly reviewRounds: number };
 
@@ -40,7 +41,9 @@ export type LearningLoopDeps = {
 
 export type Pattern =
   | { readonly kind: 'recurring-comment'; readonly comment: string; readonly sources: readonly string[] }
-  | { readonly kind: 'review-rounds'; readonly analyser: string; readonly average: number; readonly sources: readonly string[] };
+  | { readonly kind: 'review-rounds'; readonly analyser: string; readonly average: number; readonly sources: readonly string[] }
+  // People closed the commits or asked for changes. Their comments and the diff summaries are all the learner has to go on.
+  | { readonly kind: 'rejected-commits'; readonly analyser: string; readonly diffSummaries: readonly string[]; readonly comments: readonly string[]; readonly sources: readonly string[] };
 
 export type Proposal =
   | { readonly kind: 'add-lesson'; readonly text: string; readonly sources: readonly string[] }
@@ -67,6 +70,7 @@ type WorkItemView = {
   readonly lessons: number;  // the lessons version the agent loaded
   readonly skill?: number;
   readonly analysers: readonly string[];
+  readonly diffSummary?: string;
   readonly reviews: readonly Trace[];
   readonly outcome?: Trace;
 };
@@ -118,6 +122,7 @@ function workItemsOf(agent: MemoryAgent, traces: readonly Trace[]): WorkItemView
         lessons: own.versions.lessons,
         ...(own.versions.skill === undefined ? {} : { skill: own.versions.skill }),
         analysers: Object.keys(own.versions.analyserSkills ?? {}),
+        ...(own.diffSummary === undefined ? {} : { diffSummary: own.diffSummary }),
         reviews: group.filter((trace) => trace.step === 'review' && (trace.result === 'approved' || trace.result === 'changes-requested')),
         ...(outcome === undefined ? {} : { outcome }),
       },
@@ -125,7 +130,8 @@ function workItemsOf(agent: MemoryAgent, traces: readonly Trace[]): WorkItemView
   });
 }
 
-// The same comment from the reviewer or from people, on enough work items, and analysers that take too many review rounds.
+// The same comment from the reviewer or from people on enough work items, analysers that take too many review rounds, and
+// analysers whose commits people keep rejecting.
 function findPatterns(workItems: readonly WorkItemView[], options: LearningLoopOptions): Pattern[] {
   const said = new Map<string, { comment: string; workItems: Set<WorkItemView>; sources: string[] }>();
   const add = (comment: string, workItem: WorkItemView, source: string) => {
@@ -147,10 +153,25 @@ function findPatterns(workItems: readonly WorkItemView[], options: LearningLoopO
     const average = reviewed.reduce((sum, w) => sum + w.reviews.length, 0) / Math.max(reviewed.length, 1);
     return average > options.maxAverageReviewRounds ? [{ kind: 'review-rounds', analyser, average, sources: reviewed.flatMap((w) => w.reviews.map((r) => r.id)) }] : [];
   });
-  return [...comments, ...rounds];
+  const rejected = analysers.flatMap((analyser): Pattern[] => {
+    const workItemsRejected = workItems.filter((w) => w.analysers.includes(analyser) && isRejected(w));
+    if (workItemsRejected.length < options.minRejectedWorkItems) return [];
+    return [
+      {
+        kind: 'rejected-commits',
+        analyser,
+        diffSummaries: workItemsRejected.flatMap((w) => w.diffSummary ?? []),
+        comments: workItemsRejected.flatMap((w) => w.outcome?.outcome?.comments.map((c) => c.body) ?? []),
+        sources: workItemsRejected.flatMap((w) => w.outcome?.id ?? []),
+      },
+    ];
+  });
+  return [...comments, ...rounds, ...rejected];
 }
 
 const isMerged = (workItem: WorkItemView): boolean => workItem.outcome?.outcome?.pr === 'merged';
+
+const isRejected = (workItem: WorkItemView): boolean => workItem.outcome !== undefined && !isMerged(workItem);
 
 // A lesson every run that loaded it had its commits rejected is doing harm, or nothing.
 function rejectedLessons(workItems: readonly WorkItemView[], lessons: readonly Lesson[], options: LearningLoopOptions): Proposal[] {
@@ -279,6 +300,17 @@ function proposalLine(proposal: Proposal): string {
   }
 }
 
+function patternLine(pattern: Pattern): string {
+  switch (pattern.kind) {
+    case 'recurring-comment':
+      return `- Recurring comment: ${pattern.comment}`;
+    case 'review-rounds':
+      return `- \`${pattern.analyser}\` averages ${pattern.average.toFixed(1)} review rounds`;
+    case 'rejected-commits':
+      return `- People rejected ${pattern.sources.length} \`${pattern.analyser}\` commits`;
+  }
+}
+
 function renderBody({ agent, patterns, kept, dropped }: Omit<LearningLoopResult, 'pullRequest'>): string {
   return [
     `The learning loop's proposals for \`${agent}\`'s memory, from its traces and PR outcomes. Each was checked on the fixture work items. Review each before merging: the agent loads them on its next run.`,
@@ -287,6 +319,6 @@ function renderBody({ agent, patterns, kept, dropped }: Omit<LearningLoopResult,
     '',
     ...kept.map(proposalLine),
     ...(dropped.length === 0 ? [] : ['', '## Dropped', '', ...dropped.map(({ proposal, reason }) => `${proposalLine(proposal)} Dropped: ${reason}.`)]),
-    ...(patterns.length === 0 ? [] : ['', '## Patterns found', '', ...patterns.map((p) => (p.kind === 'recurring-comment' ? `- Recurring comment: ${p.comment}` : `- \`${p.analyser}\` averages ${p.average.toFixed(1)} review rounds`))]),
+    ...(patterns.length === 0 ? [] : ['', '## Patterns found', '', ...patterns.map(patternLine)]),
   ].join('\n') + '\n';
 }

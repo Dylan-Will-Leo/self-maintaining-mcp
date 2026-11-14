@@ -27,6 +27,7 @@ A job that reads one agent's traces, finds recurring patterns, proposes memory c
 - `lessons.md` stays at 50 lessons or fewer. A proposal that would go over replaces the lesson with the fewest supporting traces.
 - **The loop never writes `memory/` directly**, only through the PR.
 - Review traces now carry the reviewer's comments, so step 2 can find comments that recur.
+- Rejected commits are a pattern per analyser, at least 2 work items, passed to the learner with their diff summaries and people's comments. They also feed lesson removal and the rollback.
 - Step 4's rerun is an injected `FixtureCheck`, which gets the memory to load and returns each fixture's result and review rounds.
 
 ## Out of scope
@@ -34,7 +35,6 @@ A job that reads one agent's traces, finds recurring patterns, proposes memory c
 Agreed with the user: this ticket builds the loop for lessons only.
 
 - Skill edits, server memory entries and worked examples as proposals. Each needs its own file format and merge rule.
-- Reverted or closed commits as a pattern for the model to word. They feed lesson removal and the rollback instead, and the comments people left on them count as review comments.
 
 ## Definition of done
 

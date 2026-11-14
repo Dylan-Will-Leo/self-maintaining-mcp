@@ -171,7 +171,8 @@ memory/
 1. **Collect** the agent's work items from its traces: the lessons version it loaded, its reviews and the PR outcome. Patterns use only the work items that loaded the current skill and lessons versions.
 2. **Find patterns**, by rules (`DEFAULT_LEARNING_OPTIONS`):
    - a change request from the reviewer, or a comment from people on a commit, on at least 3 work items, compared ignoring case, spacing and a trailing full stop;
-   - analysers whose work items average over 2 review rounds.
+   - analysers whose work items average over 2 review rounds;
+   - analysers with at least 2 work items whose commits people closed or asked to change, with the diff summaries and people's comments.
 3. **Propose**:
    - The `learner` model words each pattern as a lesson, citing the trace ids it comes from. Its output is validated with zod. A lesson that cites a trace no pattern holds is dropped.
    - **A lesson every run that loaded it had its commits rejected** (closed or changes requested, in at least 2 runs, none merged) is proposed for removal.
