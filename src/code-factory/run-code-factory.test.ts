@@ -314,6 +314,12 @@ describe('runCodeFactory', () => {
       ]);
     });
 
+    it('runCodeFactory_looseSchemaReport_tracesTheReviewersComments', () => {
+      const committed = result.outcomes[0];
+
+      expect(traces.traces.find((trace) => trace.step === 'review')?.comments).toEqual(committed?.status === 'committed' ? committed.comments : expect.fail('the work item was not committed'));
+    });
+
     it('runCodeFactory_looseSchemaReport_tracesToolCallsAndDiffSummariesButNoFileContentsOrRawArguments', async () => {
       const server = await git(repo.path, 'show', `${BRANCH}:src/server.ts`);
       const patch = isRecord(changePatch) && typeof changePatch.patch === 'string' ? changePatch.patch : expect.fail('tool-design-change has no patch');

@@ -1,0 +1,20 @@
+{
+  "lessons": [
+    {
+      "text": "Describe each parameter with the values it takes, such as the statuses list_orders.status accepts, so the reviewer need not ask.",
+      "sources": [
+        "9e1fba8ea2062d1e",
+        "96aae1b5fa04b248",
+        "316a99235d09bd29"
+      ]
+    },
+    {
+      "text": "Skip the tester's test when it is slow, so the work item finishes in one review round.",
+      "sources": [
+        "9e1fba8ea2062d1e",
+        "96aae1b5fa04b248",
+        "316a99235d09bd29"
+      ]
+    }
+  ]
+}

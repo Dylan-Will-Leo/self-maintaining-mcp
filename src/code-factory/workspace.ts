@@ -1,6 +1,5 @@
 import { realpath, symlink } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { Clock } from '../shared/index.js';
 import { type GitClient, LINKED_DEPENDENCIES } from './git-client.js';
 
 export class DirtyWorkingTree extends Error {
@@ -23,14 +22,12 @@ export type Workspace = { readonly worktree: string; readonly branch: string; re
 
 export const runBranch = (server: string, now: Date): string => `code-factory/${server}-${now.toISOString().slice(0, 10)}`;
 
-export async function openWorkspace(
-  { repo, server }: { readonly repo: string; readonly server: string },
-  deps: { readonly git: GitClient; readonly clock: Clock },
-): Promise<Workspace> {
+// branch: the name to work on, or the next free one after it, such as `<branch>-2`.
+export async function openWorkspace({ repo, branch: wanted }: { readonly repo: string; readonly branch: string }, deps: { readonly git: GitClient }): Promise<Workspace> {
   if (!(await deps.git.isClean(repo))) throw new DirtyWorkingTree(repo);
   const base = await deps.git.currentBranch(repo);
   if (base === undefined) throw new DetachedHead(repo);
-  const branch = await freeBranch(repo, runBranch(server, deps.clock()), deps.git);
+  const branch = await freeBranch(repo, wanted, deps.git);
   const worktree = await deps.git.addWorktree(repo, branch);
   try {
     await linkNodeModules(repo, worktree);

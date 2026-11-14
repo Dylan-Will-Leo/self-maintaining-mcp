@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { loadAdaptSettingsFixture, loadMcpSourceFixture } from '../../test/fixtures.js';
-import { createJsonlTraceSink, createMemoryTraceSink, createTracer, hashArgs, summarizeDiff, type Trace, TraceSchema, type TraceStep } from './trace.js';
+import { createJsonlTraceSink, createMemoryTraceSink, createTracer, hashArgs, parseTraceLog, summarizeDiff, type Trace, TraceSchema, type TraceStep } from './trace.js';
 
 const RUN = 'a1b2c3d4e5f60718';
 const LEAKED_SECRET = 'fake-key-do-not-use-0000';
@@ -118,5 +118,20 @@ describe('createJsonlTraceSink', () => {
 
     const lines = (await readFile(path, 'utf8')).trimEnd().split('\n');
     expect(lines.map((line) => TraceSchema.parse(JSON.parse(line)))).toEqual(written);
+  });
+});
+
+describe('parseTraceLog', () => {
+  it('parseTraceLog_jsonlWithABlankLine_returnsEveryTrace', async () => {
+    const sink = createMemoryTraceSink();
+    const trace = createTracer({ run: RUN, sink, clock, rules });
+    await trace(aStep());
+    await trace(aStep({ agent: 'reviewer', step: 'review', result: 'changes-requested', comments: ['Describe every parameter.'] }));
+
+    expect(parseTraceLog(`${sink.traces.map((t) => JSON.stringify(t)).join('\n')}\n\n`)).toEqual(sink.traces);
+  });
+
+  it('parseTraceLog_invalidLine_throwsNamingTheLine', () => {
+    expect(() => parseTraceLog('{"id":"nope"}\n')).toThrow(/line 1/);
   });
 });

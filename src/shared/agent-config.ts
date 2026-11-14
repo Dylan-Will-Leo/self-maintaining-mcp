@@ -21,6 +21,7 @@ export const AgentConfigSchema = z
         coder: ModelIdSchema.optional(),
         tester: ModelIdSchema.optional(),
         reviewer: ModelIdSchema.optional(),
+        learner: ModelIdSchema.optional(),
       })
       .readonly(),
     prices: PricesSchema,
@@ -32,7 +33,7 @@ export type AgentConfig = z.infer<typeof AgentConfigSchema>;
 
 export type ModelRole = keyof AgentConfig['models'];
 
-const OPTIONAL_ROLES = ['coder', 'tester', 'reviewer'] as const satisfies readonly ModelRole[];
+const OPTIONAL_ROLES = ['coder', 'tester', 'reviewer', 'learner'] as const satisfies readonly ModelRole[];
 
 export const modelVariable = (role: ModelRole): string => `ADAPT_MODEL_${role.toUpperCase()}`;
 

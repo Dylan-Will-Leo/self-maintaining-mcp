@@ -18,6 +18,7 @@ const MODEL_LIMITS = {
   coder: { maxTokens: 16_000 },
   tester: { maxTokens: 8_000 },
   reviewer: { maxTokens: 8_000 },
+  learner: { maxTokens: 8_000 },
 } as const satisfies Record<ModelRole, { readonly maxTokens: number }>;
 
 export function createModel(config: AgentConfig, role: ModelRole, settings: Partial<ModelSettings> = {}): BaseChatModel {
