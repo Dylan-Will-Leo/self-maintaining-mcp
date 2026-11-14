@@ -6,6 +6,7 @@ import { promisify } from 'node:util';
 import type { BaseChatModel } from '@langchain/core/language_models/chat_models';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { parse as parseYaml } from 'yaml';
+import { createFakeEmbeddings } from '../../test/fake-embeddings.js';
 import { createFakeGitHub, type FakeGitHub } from '../../test/fake-github.js';
 import { createFakeModel, type FakeModel, type FakeUsage, inTurn, unusedModel } from '../../test/fake-model.js';
 import {
@@ -32,6 +33,7 @@ import { readApiBindings, readRepoConfig, readRepoSource } from './repo-config.j
 import { createMemoryTraceSink, type MemoryTraceSink, TraceSchema } from './trace.js';
 import type { ToolLister } from './rerun.js';
 import { type CodeFactoryRun, type RunCodeFactoryDeps, runCodeFactory } from './run-code-factory.js';
+import { createSqliteWorkHistory, type PastWorkItem, type WorkHistory } from './work-history.js';
 import { DirtyWorkingTree } from './workspace.js';
 
 const run = promisify(execFile);
@@ -306,7 +308,7 @@ describe('runCodeFactory', () => {
       expect(traces.traces.map(({ run: runId, workItem: id, agent, step, versions, result: stepResult, commit: sha }) => ({ runId, id, agent, step, versions, stepResult, sha }))).toEqual([
         { runId: result.id, id: undefined, agent: 'orchestrator', step: 'intake', versions: {}, stepResult: 'passed', sha: undefined },
         { runId: result.id, id: workItem, agent: 'tester', step: 'write', versions: memoryVersions(tester, 2), stepResult: 'passed', sha: undefined },
-        { runId: result.id, id: workItem, agent: 'tool-design', step: 'change', versions: memoryVersions(specialist, 2), stepResult: 'passed', sha: undefined },
+        { runId: result.id, id: workItem, agent: 'tool-design', step: 'change', versions: memoryVersions(specialist, 3), stepResult: 'passed', sha: undefined },
         { runId: result.id, id: workItem, agent: 'tester', step: 'verify', versions: {}, stepResult: 'passed', sha: undefined },
         { runId: result.id, id: workItem, agent: 'reviewer', step: 'review', versions: memoryVersions(reviewer, 2), stepResult: 'approved', sha: undefined },
         { runId: result.id, id: workItem, agent: 'orchestrator', step: 'commit', versions: {}, stepResult: 'passed', sha: commit },
@@ -1194,5 +1196,78 @@ describe('runCodeFactory', () => {
     } finally {
       await repo.cleanup();
     }
+  });
+
+  describe('workHistory', () => {
+    let repo: Repo;
+    let history: WorkHistory;
+    let model: FakeModel;
+    let result: CodeFactoryRun;
+
+    const aPastWorkItem = (workItem: string, overrides: Partial<PastWorkItem>): PastWorkItem => ({
+      run: 'earlier-run',
+      workItem,
+      specialist: 'tool-design',
+      analysers: ['tool-schema'],
+      target: { kind: 'tool', name: 'search_orders' },
+      summary: '',
+      status: 'committed',
+      diffSummary: 'src/server.ts +4 -2',
+      reviewRounds: 1,
+      ...overrides,
+    });
+
+    beforeAll(async () => {
+      repo = await aRepoWithRemote('loose-schema');
+      history = createSqliteWorkHistory({ path: ':memory:', embedder: createFakeEmbeddings(), rules: settings.analysers['secret-exposure'] });
+      await history.recordWorkItem(aPastWorkItem('typed-status', { summary: 'tool-schema on tool search_orders: search_orders has 2 schema problems', diffSummary: 'src/server.ts +7 -3' }));
+      await history.recordWorkItem(aPastWorkItem('naming', { analysers: ['tool-naming'], summary: 'tool-naming on tool list_orders: list_orders has 2 schema problems', diffSummary: 'src/server.ts +9 -9' }));
+      model = await agentModel();
+      result = await runCodeFactory({ reports: [looseSchema], repo: repo.path, githubRepo: GITHUB_REPO }, depsWith(model, createFakeGitHub(), { history }));
+    }, TIMEOUT_MS);
+
+    afterAll(async () => {
+      history.close();
+      await repo.cleanup();
+    });
+
+    it('runCodeFactory_withHistory_givesTheSpecialistSimilarPastWorkForItsAnalyserOnly', () => {
+      const prompt = promptOf(model, 'tool-design-change', 0);
+      const [, similar = ''] = /<data name="similar_work">([\s\S]*?)<\/data>/.exec(prompt) ?? [];
+
+      expect(similar).toContain('src/server.ts +7 -3');
+      expect(similar).not.toContain('src/server.ts +9 -9');
+      expect(similar).not.toContain('earlier-run');
+    });
+
+    it('runCodeFactory_withHistory_recordsEachFinishedWorkItem', async () => {
+      const [workItem] = result.workItems;
+      const recorded = await history.findSimilar({ analyser: 'tool-schema', text: 'tool-schema on tool list_orders' });
+
+      expect(recorded.find((r) => r.run === result.id)).toEqual({
+        run: result.id,
+        workItem: workItem?.id,
+        specialist: 'tool-design',
+        analysers: ['tool-schema'],
+        target: { kind: 'tool', name: 'list_orders' },
+        summary: expect.stringContaining('tool-schema on tool list_orders'),
+        status: 'committed',
+        diffSummary: expect.stringMatching(/^src\/server\.ts \+\d+ -\d+/),
+        reviewRounds: 1,
+        similarity: expect.any(Number),
+      });
+    });
+
+    it('runCodeFactory_withoutHistory_saysThereIsNoSimilarWork', async () => {
+      const plain = await aRepoWithRemote('loose-schema');
+      try {
+        const noHistory = await agentModel();
+        await runCodeFactory({ reports: [looseSchema], repo: plain.path, githubRepo: GITHUB_REPO }, depsWith(noHistory, createFakeGitHub()));
+
+        expect(promptOf(noHistory, 'tool-design-change', 0)).toMatch(/<data name="similar_work">\s*none\s*<\/data>/);
+      } finally {
+        await plain.cleanup();
+      }
+    }, TIMEOUT_MS);
   });
 });

@@ -5,13 +5,15 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { afterEach, describe, expect, it } from 'vitest';
+import { createFakeEmbeddings } from '../../test/fake-embeddings.js';
 import { createFakeGitHub, type FakeGitHub } from '../../test/fake-github.js';
 import { createFakeModel, unusedModel } from '../../test/fake-model.js';
-import { createMemoryRepoFixture, loadAgentLlmFixture } from '../../test/fixtures.js';
+import { createMemoryRepoFixture, loadAdaptSettingsFixture, loadAgentLlmFixture } from '../../test/fixtures.js';
 import { createGitClient } from './git-client.js';
 import { type FixtureCheck, type LearningLoopDeps, runLearningLoop } from './learning-loop.js';
 import { createFileMemoryStore, type Lesson, parseLessonsFile, renderLessonsFile } from './memory-store.js';
 import { type Trace, TraceSchema } from './trace.js';
+import { createSqliteWorkHistory } from './work-history.js';
 import { DirtyWorkingTree } from './workspace.js';
 
 const run = promisify(execFile);
@@ -70,7 +72,21 @@ const fixtureCheck = (failsOn?: RegExp): FixtureCheck => async (memory) => {
   return [{ fixture: 'loose-schema', passed, reviewRounds: 1 }];
 };
 
-describe('runLearningLoop', () => {
+const rules = (await loadAdaptSettingsFixture()).analysers['secret-exposure'];
+
+// The traces as built, or written to the work history database and read back, which must change nothing.
+const TRACE_SOURCES = {
+  array: (traces: readonly Trace[]) => Promise.resolve([...traces]),
+  database: async (traces: readonly Trace[]) => {
+    const history = createSqliteWorkHistory({ path: ':memory:', embedder: createFakeEmbeddings(), rules });
+    for (const trace of traces) await history.write(trace);
+    const read = await history.readTraces();
+    history.close();
+    return read;
+  },
+};
+
+describe.each(Object.entries(TRACE_SOURCES))('runLearningLoop with traces from %s', (_, tracesFrom) => {
   const cleanups: (() => Promise<void>)[] = [];
 
   afterEach(async () => {
@@ -106,7 +122,7 @@ describe('runLearningLoop', () => {
     const github = createFakeGitHub();
     const model = createFakeModel({ 'learner-propose': await loadAgentLlmFixture('learner-propose') });
 
-    const result = await runLearningLoop('tool-design', depsFor(repo, { traces: recurringComment, model, github }));
+    const result = await runLearningLoop('tool-design', depsFor(repo, { traces: await tracesFrom(recurringComment), model, github }));
 
     expect(result.kept).toEqual([{ kind: 'add-lesson', text: expect.stringContaining('values it takes'), sources: recurringReviewIds }]);
     expect(result.pullRequest).toBe(github.pullRequests[0]?.url);
@@ -120,7 +136,7 @@ describe('runLearningLoop', () => {
     const repo = await aMemoryRepo(lessonsFile(2, []));
     const model = createFakeModel({ 'learner-propose': await loadAgentLlmFixture('learner-propose') });
 
-    await runLearningLoop('tool-design', depsFor(repo, { traces: recurringComment, model }));
+    await runLearningLoop('tool-design', depsFor(repo, { traces: await tracesFrom(recurringComment), model }));
 
     const changed = (await git(repo, 'diff', '--name-only', 'main', BRANCH)).split('\n');
     expect(changed).toEqual([`memory/${LESSONS_FILE}`]);
@@ -132,7 +148,7 @@ describe('runLearningLoop', () => {
     const github = createFakeGitHub();
     const model = createFakeModel({ 'learner-propose': await loadAgentLlmFixture('learner-propose-two-lessons') });
 
-    const result = await runLearningLoop('tool-design', depsFor(repo, { traces: recurringComment, model, github, check: fixtureCheck(/skip the tester/i) }));
+    const result = await runLearningLoop('tool-design', depsFor(repo, { traces: await tracesFrom(recurringComment), model, github, check: fixtureCheck(/skip the tester/i) }));
 
     expect(result.kept.map((p) => p.kind === 'add-lesson' && p.text)).toEqual([expect.stringContaining('values it takes')]);
     expect(result.dropped).toEqual([{ proposal: expect.objectContaining({ kind: 'add-lesson', text: expect.stringMatching(/skip the tester/i) }), reason: 'fixture loose-schema fails with it' }]);
@@ -145,7 +161,7 @@ describe('runLearningLoop', () => {
     const model = createFakeModel({ 'learner-propose': await loadAgentLlmFixture('learner-propose') });
     const slower: FixtureCheck = async (memory) => [{ fixture: 'loose-schema', passed: true, reviewRounds: (await memory.load('tool-design', 'orders')).lessons.length + 1 }];
 
-    const result = await runLearningLoop('tool-design', depsFor(repo, { traces: recurringComment, model, check: slower }));
+    const result = await runLearningLoop('tool-design', depsFor(repo, { traces: await tracesFrom(recurringComment), model, check: slower }));
 
     expect(result.kept).toEqual([]);
     expect(result.dropped.map((d) => d.reason)).toEqual(['fixture loose-schema needs 2 review rounds with it, not 1']);
@@ -156,7 +172,7 @@ describe('runLearningLoop', () => {
     const repo = await aMemoryRepo(lessonsFile(1, [aLesson('unhelpful', 1)]));
     const traces = ['run-x', 'run-y'].flatMap((runId) => tracesOf({ run: runId, lessons: 1, outcome: 'closed' }));
 
-    const result = await runLearningLoop('tool-design', depsFor(repo, { traces, model: createFakeModel({ 'learner-propose': { lessons: [] } }) }));
+    const result = await runLearningLoop('tool-design', depsFor(repo, { traces: await tracesFrom(traces), model: createFakeModel({ 'learner-propose': { lessons: [] } }) }));
 
     expect(result.kept).toEqual([{ kind: 'remove-lesson', lesson: 'unhelpful', reason: expect.stringContaining('2 runs'), sources: ['run-x', 'run-y'].map((runId) => traceId(runId, 'outcome')) }]);
     expect((await branchLessons(repo)).lessons).toEqual([]);
@@ -169,7 +185,7 @@ describe('runLearningLoop', () => {
       ...['run-3', 'run-4'].flatMap((runId) => tracesOf({ run: runId, lessons: 2, outcome: 'closed' })),
     ];
 
-    const result = await runLearningLoop('tool-design', depsFor(repo, { traces, model: createFakeModel({ 'learner-propose': { lessons: [] } }) }));
+    const result = await runLearningLoop('tool-design', depsFor(repo, { traces: await tracesFrom(traces), model: createFakeModel({ 'learner-propose': { lessons: [] } }) }));
 
     expect(result.kept).toEqual([
       { kind: 'rollback', from: 2, to: 1, lessons: ['newer'], reason: expect.stringMatching(/merge rate 0% .* 100%/), sources: ['run-3', 'run-4'].map((runId) => traceId(runId, 'outcome')) },
@@ -185,7 +201,7 @@ describe('runLearningLoop', () => {
     ];
     const model = createFakeModel({ 'learner-propose': await loadAgentLlmFixture('learner-propose-rejected-commits') });
 
-    const result = await runLearningLoop('tool-design', depsFor(repo, { traces, model }));
+    const result = await runLearningLoop('tool-design', depsFor(repo, { traces: await tracesFrom(traces), model }));
 
     expect(result.patterns).toEqual([
       { kind: 'rejected-commits', analyser: 'tool-schema', diffSummaries: ['src/server.ts +3 -1', 'src/server.ts +3 -1'], comments: [RENAME_COMMENT], sources: rejectedOutcomeIds },
@@ -199,14 +215,14 @@ describe('runLearningLoop', () => {
     const repo = await aMemoryRepo(lessonsFile(2, []));
     const traces = [...tracesOf({ run: 'run-p', lessons: 2, outcome: 'closed' }), ...tracesOf({ run: 'run-q', lessons: 2, outcome: 'merged' })];
 
-    expect((await runLearningLoop('tool-design', depsFor(repo, { traces }))).patterns).toEqual([]);
+    expect((await runLearningLoop('tool-design', depsFor(repo, { traces: await tracesFrom(traces) }))).patterns).toEqual([]);
   });
 
   it('runLearningLoop_modelCitesATraceNoPatternHolds_dropsTheProposal', async () => {
     const repo = await aMemoryRepo(lessonsFile(2, []));
     const model = createFakeModel({ 'learner-propose': { lessons: [{ text: 'Always add a cache.', sources: ['0000000000000000'] }] } });
 
-    const result = await runLearningLoop('tool-design', depsFor(repo, { traces: recurringComment, model }));
+    const result = await runLearningLoop('tool-design', depsFor(repo, { traces: await tracesFrom(recurringComment), model }));
 
     expect(result.dropped).toEqual([{ proposal: expect.objectContaining({ text: 'Always add a cache.' }), reason: 'it cites traces no pattern holds: 0000000000000000' }]);
   });
@@ -216,7 +232,7 @@ describe('runLearningLoop', () => {
     const github = createFakeGitHub();
     const traces = tracesOf({ run: 'run-ok', lessons: 2, outcome: 'merged' });
 
-    const result = await runLearningLoop('tool-design', depsFor(repo, { traces, github }));
+    const result = await runLearningLoop('tool-design', depsFor(repo, { traces: await tracesFrom(traces), github }));
 
     expect(result).toEqual({ agent: 'tool-design', patterns: [], kept: [], dropped: [] });
     expect(github.pullRequests).toEqual([]);
@@ -228,14 +244,14 @@ describe('runLearningLoop', () => {
     const model = createFakeModel({ 'learner-propose': await loadAgentLlmFixture('learner-propose') });
     await writeFile(join(repo, 'notes.txt'), 'uncommitted\n');
 
-    await expect(runLearningLoop('tool-design', depsFor(repo, { traces: recurringComment, model }))).rejects.toThrow(DirtyWorkingTree);
+    await expect(runLearningLoop('tool-design', depsFor(repo, { traces: await tracesFrom(recurringComment), model }))).rejects.toThrow(DirtyWorkingTree);
   });
 
   it('runLearningLoop_patterns_passesCommentsToTheModelAsData', async () => {
     const repo = await aMemoryRepo(lessonsFile(2, []));
     const model = createFakeModel({ 'learner-propose': await loadAgentLlmFixture('learner-propose') });
 
-    await runLearningLoop('tool-design', depsFor(repo, { traces: recurringComment, model }));
+    await runLearningLoop('tool-design', depsFor(repo, { traces: await tracesFrom(recurringComment), model }));
 
     const [, human] = model.callsFor('learner-propose')[0]?.messages ?? [];
     expect(human?.text).toMatch(new RegExp(`<data name="patterns">[\\s\\S]*${RECURRING_COMMENT}`));

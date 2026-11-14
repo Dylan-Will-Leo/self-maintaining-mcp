@@ -22,6 +22,7 @@ export const AgentConfigSchema = z
         tester: ModelIdSchema.optional(),
         reviewer: ModelIdSchema.optional(),
         learner: ModelIdSchema.optional(),
+        embedding: ModelIdSchema.optional(),  // for work history search, not a chat model
       })
       .readonly(),
     prices: PricesSchema,
@@ -31,11 +32,11 @@ export const AgentConfigSchema = z
 
 export type AgentConfig = z.infer<typeof AgentConfigSchema>;
 
-export type ModelRole = keyof AgentConfig['models'];
+export type ModelRole = Exclude<keyof AgentConfig['models'], 'embedding'>;
 
-const OPTIONAL_ROLES = ['coder', 'tester', 'reviewer', 'learner'] as const satisfies readonly ModelRole[];
+const OPTIONAL_MODELS = ['coder', 'tester', 'reviewer', 'learner', 'embedding'] as const satisfies readonly (keyof AgentConfig['models'])[];
 
-export const modelVariable = (role: ModelRole): string => `ADAPT_MODEL_${role.toUpperCase()}`;
+export const modelVariable = (role: keyof AgentConfig['models']): string => `ADAPT_MODEL_${role.toUpperCase()}`;
 
 export class InvalidAgentConfig extends Error {
   override readonly name = 'InvalidAgentConfig';
@@ -57,7 +58,7 @@ const requireVariable = (env: Record<string, string | undefined>, variable: stri
 };
 
 export function loadAgentConfig(env: Record<string, string | undefined>): AgentConfig {
-  const optionalModels = OPTIONAL_ROLES.flatMap((role) => {
+  const optionalModels = OPTIONAL_MODELS.flatMap((role) => {
     const model = env[modelVariable(role)];
     return model === undefined || model === '' ? [] : [[role, model] as const];
   });

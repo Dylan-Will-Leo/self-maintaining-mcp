@@ -56,3 +56,13 @@ export {
   type Proposal,
   runLearningLoop,
 } from './learning-loop.js';
+export {
+  createSqliteWorkHistory,
+  type Embedder,
+  type PastWorkItem,
+  PastWorkItemSchema,
+  type SimilarWork,
+  type SimilarWorkQuery,
+  type SqliteWorkHistoryOptions,
+  type WorkHistory,
+} from './work-history.js';

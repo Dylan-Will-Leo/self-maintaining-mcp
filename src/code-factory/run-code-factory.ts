@@ -16,7 +16,8 @@ import type { AdaptRerunDeps, ApiRerunDeps, RerunResult, ToolLister } from './re
 import { createWorkspaceTools } from './tools.js';
 import type { AgentName } from './routing.js';
 import { createTracer, summarizeDiff, type Tracer, type TraceSink } from './trace.js';
-import { type CheckResult, type Handoff, runWorkItem, type WorkItemDeps, type WorkItemRequest } from './work-item-graph.js';
+import { type CheckResult, type Handoff, runWorkItem, type WorkItemDeps, type WorkItemRequest, workItemSummary } from './work-item-graph.js';
+import type { WorkHistory } from './work-history.js';
 import { openWorkspace, runBranch } from './workspace.js';
 
 export type WorkItemOutcome =
@@ -71,6 +72,7 @@ export type RunCodeFactoryDeps = {
   readonly deadLetters: DeadLetterSink;
   readonly traces: TraceSink;
   readonly checkpointer?: BaseCheckpointSaver;
+  readonly history?: WorkHistory;  // past work items: each finished one is recorded, and specialists see the most similar
 };
 
 export async function runCodeFactory({ reports, repo, githubRepo }: RunCodeFactoryInput, deps: RunCodeFactoryDeps): Promise<CodeFactoryRun> {
@@ -110,6 +112,7 @@ export async function runCodeFactory({ reports, repo, githubRepo }: RunCodeFacto
       budget: spend,
       maxReviewRounds: budget.maxReviewRounds,
       trace,
+      ...(deps.history === undefined ? {} : { history: deps.history }),
     };
     const queue = [...intake.workItems];
     for (let workItem = queue.shift(); workItem !== undefined; workItem = queue.shift()) {
@@ -118,8 +121,9 @@ export async function runCodeFactory({ reports, repo, githubRepo }: RunCodeFacto
         outcomes.push({ workItem: workItem.id, status: 'not-attempted', reason: stop });
         continue;
       }
-      const outcome = await runOne({ run: id, server, worktree, workItem }, workItemDeps, { ...deps, trace });
+      const { outcome, diffSummary } = await runOne({ run: id, server, worktree, workItem }, workItemDeps, { ...deps, trace });
       outcomes.push(outcome);
+      if (deps.history !== undefined) await remember(deps.history, { run: id, workItem, outcome, diffSummary }, trace);
       // A follow-up runs next, so it starts from the commit that handed off.
       if (outcome.status === 'committed') {
         const followUps = outcome.handoffs.map((handoff) => followUp(workItem, handoff));
@@ -159,13 +163,15 @@ export async function runCodeFactory({ reports, repo, githubRepo }: RunCodeFacto
 
 // Commits a work item that passed, or resets the worktree and dead-letters it or leaves it for a person. Nothing a work
 // item does fails the run, and a reset work item leaves nothing behind for the next one.
-async function runOne(request: WorkItemRequest, workItemDeps: WorkItemDeps, deps: RunCodeFactoryDeps & { readonly trace: Tracer }): Promise<WorkItemOutcome> {
+type Finished = { readonly outcome: WorkItemOutcome; readonly diffSummary?: string };
+
+async function runOne(request: WorkItemRequest, workItemDeps: WorkItemDeps, deps: RunCodeFactoryDeps & { readonly trace: Tracer }): Promise<Finished> {
   const { worktree, workItem } = request;
-  const deadLettered = async ({ agent, step, reason }: { agent: AgentName; step: string; reason: string }): Promise<WorkItemOutcome> => {
+  const deadLettered = async ({ agent, step, reason }: { agent: AgentName; step: string; reason: string }): Promise<Finished> => {
     await deps.git.reset(worktree);
     const deadLetter = createDeadLetter({ method: 'work-item', server: request.server, generatedAt: deps.clock().toISOString(), reason, agent, step, workItem: workItem.id }, deps.adapt.settings);
     await deps.deadLetters.write(deadLetter);
-    return { workItem: workItem.id, status: 'dead-lettered', agent, step, deadLetter: deadLetter.id, reason: deadLetter.reason };
+    return { outcome: { workItem: workItem.id, status: 'dead-lettered', agent, step, deadLetter: deadLetter.id, reason: deadLetter.reason } };
   };
   const orchestrator = (step: string, error: unknown) => deadLettered({ agent: 'orchestrator', step, reason: errorReason(error) });
 
@@ -179,7 +185,7 @@ async function runOne(request: WorkItemRequest, workItemDeps: WorkItemDeps, deps
   if (result.status === 'failed') return deadLettered(result.failure);
   if (result.status === 'needs-person') {
     await deps.git.reset(worktree);
-    return { workItem: workItem.id, status: 'needs-person', reason: result.reason };
+    return { outcome: { workItem: workItem.id, status: 'needs-person', reason: result.reason } };
   }
   const commitTrace = { workItem: workItem.id, agent: 'orchestrator', step: 'commit', versions: {}, toolCalls: [] } as const;
   let committed: { diffSummary: string; commit: string };
@@ -194,7 +200,31 @@ async function runOne(request: WorkItemRequest, workItemDeps: WorkItemDeps, deps
   await deps.trace({ ...commitTrace, ...committed, result: 'passed' });
   const { checks, rerun, comments, reviewRounds } = result;
   const handoffs = workItem.handoff === undefined ? result.handoffs : [];
-  return { workItem: workItem.id, status: 'committed', commit: committed.commit, reviewRounds, checks, rerun, comments, handoffs };
+  return { outcome: { workItem: workItem.id, status: 'committed', commit: committed.commit, reviewRounds, checks, rerun, comments, handoffs }, diffSummary: committed.diffSummary };
+}
+
+type Remembered = { readonly run: string; readonly workItem: WorkItem; readonly outcome: WorkItemOutcome; readonly diffSummary: string | undefined };
+
+// History helps later work items but isn't needed for this one, so a failure to record is traced and the run carries on.
+async function remember(history: WorkHistory, { run, workItem, outcome, diffSummary }: Remembered, trace: Tracer): Promise<void> {
+  const analysers = [...new Set(workItem.findings.map((f) => f.analyser))];
+  if (outcome.status === 'not-attempted' || analysers.length === 0) return;
+  const step = { workItem: workItem.id, agent: 'orchestrator', step: 'history', versions: {}, toolCalls: [] } as const;
+  try {
+    await history.recordWorkItem({
+      run,
+      workItem: workItem.id,
+      specialist: workItem.specialist,
+      analysers,
+      target: workItem.target,
+      summary: workItemSummary(workItem),
+      status: outcome.status,
+      ...(diffSummary === undefined ? {} : { diffSummary }),
+      reviewRounds: outcome.status === 'committed' ? outcome.reviewRounds : 0,
+    });
+  } catch {
+    await trace({ ...step, result: 'failed' });
+  }
 }
 
 // A follow-up has no findings of its own: its handoff says what to do. It takes the urgency of the work item that handed off.

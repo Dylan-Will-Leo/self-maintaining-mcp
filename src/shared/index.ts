@@ -41,7 +41,7 @@ export {
 } from './finding.js';
 export { findingId } from './finding-id.js';
 export { mergeFindings } from './merge-findings.js';
-export { createModel, type ModelSettings } from './model.js';
+export { createEmbeddings, createModel, type ModelSettings } from './model.js';
 export {
   asData,
   DATA_RULES,
