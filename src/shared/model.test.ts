@@ -1,6 +1,6 @@
-import { ChatOpenAI } from '@langchain/openai';
+import { ChatOpenAI, OpenAIEmbeddings } from '@langchain/openai';
 import { describe, expect, it } from 'vitest';
-import { type AgentConfig, createModel, InvalidAgentConfig, type ModelRole } from './index.js';
+import { type AgentConfig, createEmbeddings, createModel, InvalidAgentConfig, type ModelRole } from './index.js';
 
 const anAgentConfig = (): AgentConfig => ({
   openRouterApiKey: 'sk-or-fake-0000',
@@ -15,6 +15,7 @@ const agentConfigWithEveryRole = (): AgentConfig => ({
     coder: 'vendor/fake-coder',
     tester: 'vendor/fake-tester',
     reviewer: 'vendor/fake-reviewer',
+    learner: 'vendor/fake-learner',
   },
   prices: {},
 });
@@ -51,6 +52,7 @@ describe('createModel', () => {
     ['coder', 16_000],
     ['tester', 8_000],
     ['reviewer', 8_000],
+    ['learner', 8_000],
   ])('createModel_%sRole_usesRoleModelAndMaxTokens', (role, maxTokens) => {
     expect(settingsOf(createModel(agentConfigWithEveryRole(), role))).toMatchObject({ model: `vendor/fake-${role}`, maxTokens });
   });
@@ -65,8 +67,26 @@ describe('createModel', () => {
     ['coder', 'ADAPT_MODEL_CODER'],
     ['tester', 'ADAPT_MODEL_TESTER'],
     ['reviewer', 'ADAPT_MODEL_REVIEWER'],
+    ['learner', 'ADAPT_MODEL_LEARNER'],
   ])('createModel_%sModelNotSet_throwsInvalidAgentConfig', (role, variable) => {
     expect(() => createModel(anAgentConfig(), role)).toThrow(InvalidAgentConfig);
     expect(() => createModel(anAgentConfig(), role)).toThrow(variable);
+  });
+});
+
+describe('createEmbeddings', () => {
+  it('createEmbeddings_embeddingModelSet_usesItThroughOpenRouter', () => {
+    const embeddings = createEmbeddings({ ...anAgentConfig(), models: { analyser: 'vendor/fake-model', embedding: 'vendor/fake-embedding' } });
+
+    expect(embeddings).toBeInstanceOf(OpenAIEmbeddings);
+    expect(embeddings instanceof OpenAIEmbeddings && { model: embeddings.model, baseURL: (Reflect.get(embeddings, 'clientConfig') as { baseURL?: string }).baseURL, timeout: embeddings.timeout }).toEqual({
+      model: 'vendor/fake-embedding',
+      baseURL: 'https://openrouter.ai/api/v1',
+      timeout: 30_000,
+    });
+  });
+
+  it('createEmbeddings_embeddingModelNotSet_throwsInvalidAgentConfig', () => {
+    expect(() => createEmbeddings(anAgentConfig())).toThrow('ADAPT_MODEL_EMBEDDING');
   });
 });

@@ -38,6 +38,8 @@ describe('loadAgentConfig', () => {
       ADAPT_MODEL_CODER: 'vendor/fake-coder',
       ADAPT_MODEL_TESTER: 'vendor/fake-tester',
       ADAPT_MODEL_REVIEWER: 'vendor/fake-reviewer',
+      ADAPT_MODEL_LEARNER: 'vendor/fake-learner',
+      ADAPT_MODEL_EMBEDDING: 'vendor/fake-embedding',
     };
 
     expect(loadAgentConfig(env).models).toEqual({
@@ -45,6 +47,8 @@ describe('loadAgentConfig', () => {
       coder: 'vendor/fake-coder',
       tester: 'vendor/fake-tester',
       reviewer: 'vendor/fake-reviewer',
+      learner: 'vendor/fake-learner',
+      embedding: 'vendor/fake-embedding',
     });
   });
 

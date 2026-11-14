@@ -40,6 +40,8 @@ A team of AI agents that maintains, improves and optimises MCP servers and integ
 | Lesson | A short rule an agent learned from traces and PR feedback, kept in `memory/agents/<agent>/lessons.md` with the traces it came from. `Lesson` |
 | Server memory | What the code factory knows about one MCP server's repo, in `memory/servers/<server>/`, listed in its `INDEX.md` |
 | Trace | One recorded agent step in a code factory run: versions, tool calls, results and, later, the PR outcome. `Trace` |
+| Work history | The database of a code factory's traces and past work items, searched by similarity so a specialist sees how similar findings went before. `WorkHistory` |
+| Learning loop | The job that turns one agent's traces into proposed lesson changes, checks them on fixture work items and opens them as a PR. `runLearningLoop` |
 | Collector | A part of the API area that reads the API or its surroundings and writes observations: `spec-source`, `sandbox-probe`, `production-probe`, `gateway-logs` |
 | Observation | One thing a collector saw: a spec, a probe response or an hour of gateway traffic. `Observation` |
 | Observation log | JSONL file of observations, read by the spec agent |

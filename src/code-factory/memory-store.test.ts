@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { MEMORY_FIXTURE_ROOT } from '../../test/fixtures.js';
-import { createFileMemoryStore, InvalidMemoryFile, parseMemoryFile } from './memory-store.js';
+import { createFileMemoryStore, InvalidMemoryFile, parseLessonsFile, parseMemoryFile, renderLessonsFile } from './memory-store.js';
 
 const MEMORY = resolve(import.meta.dirname, '../../memory');
 
@@ -253,3 +253,22 @@ describe('createFileMemoryStore', () => {
 const anIndex = (...lines: string[]): string => frontmatter('name: orders server memory\nversion: 1\ndescription: The orders repo', `# orders\n\n${lines.join('\n')}\n`);
 
 const anEntry = (agents: string, body = 'A fact.\n'): string => frontmatter(`name: an entry\nversion: 1\ndescription: A fact about orders\nagents: [${agents}]`, body);
+
+describe('lessons files', () => {
+  const lessons = [
+    { id: 'describe-params', text: 'Describe every parameter, saying what values it takes.', sources: ['0123456789abcdef', 'fedcba9876543210'], addedIn: 2 },
+  ];
+
+  it('renderLessonsFile_lessons_parsesBackToTheSameFile', () => {
+    const file = { name: 'tool-design lessons', version: 2, description: 'Lessons for tool-design.', lessons };
+
+    expect(parseLessonsFile('agents/tool-design/lessons.md', renderLessonsFile(file))).toEqual({ ...file, body: '' });
+  });
+
+  it('parseLessonsFile_overTheCap_throwsInvalidMemoryFile', () => {
+    const tooMany = Array.from({ length: 51 }, (_, i) => ({ ...lessons[0], id: `lesson-${i}` }));
+    const text = renderLessonsFile({ name: 'x lessons', version: 1, description: 'Too many.', lessons: [] }).replace('lessons: []', `lessons: ${JSON.stringify(tooMany)}`);
+
+    expect(() => parseLessonsFile('agents/x/lessons.md', text)).toThrow(InvalidMemoryFile);
+  });
+});

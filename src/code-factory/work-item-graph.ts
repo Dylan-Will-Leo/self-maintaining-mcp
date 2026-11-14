@@ -13,6 +13,7 @@ import { type RerunDeps, type RerunResult, rerunAnalysers } from './rerun.js';
 import { isRoutedAnalyserName, SPECIALIST_NAMES } from './routing.js';
 import type { WorkspaceTools } from './tools.js';
 import { hashArgs, summarizeDiff, type ToolCall, type Trace, type Tracer } from './trace.js';
+import type { WorkHistory } from './work-history.js';
 
 export const CHECK_COMMANDS = ['npm test', 'npm run lint', 'npm run typecheck'] as const;
 
@@ -46,6 +47,7 @@ export type WorkItemDeps = {
   readonly budget: RunSpend;
   readonly maxReviewRounds: number;
   readonly trace: Tracer;
+  readonly history?: WorkHistory;
 };
 
 export type WorkItemRequest = { readonly run: string; readonly server: string; readonly worktree: string; readonly workItem: WorkItem };
@@ -164,6 +166,7 @@ export async function runWorkItem({ run, server, worktree, workItem }: WorkItemR
         ...(record.diffSummary === undefined ? {} : { diffSummary: record.diffSummary }),
         ...(checks === undefined ? {} : { checks }),
         ...(rerun === undefined ? {} : { rerun }),
+        ...(update.verdict === undefined || update.comments === undefined ? {} : { comments: update.comments }),
         result: stepResult(update),
       });
       return update;
@@ -179,6 +182,17 @@ export async function runWorkItem({ run, server, worktree, workItem }: WorkItemR
     return { testOutput: asData(test.output) };
   });
 
+  // The past work items most like this one across its analysers, without the run and work item ids, which mean nothing to the agent.
+  const similarWork = async (): Promise<string> => {
+    const { history } = deps;
+    if (history === undefined) return 'none';
+    const text = workItemSummary(workItem);
+    const found = (await Promise.all(analysers.map((analyser) => history.findSimilar({ analyser, text })))).flat();
+    const top = [...new Map(found.toSorted((a, b) => b.similarity - a.similarity).map((item) => [`${item.run}/${item.workItem}`, item])).values()].slice(0, SIMILAR_WORK_LIMIT);
+    const shown = top.map(({ specialist, analysers: of, target, summary, status, diffSummary, reviewRounds, pr }) => ({ specialist, analysers: of, target, summary, status, diffSummary, reviewRounds, pr }));
+    return shown.length === 0 ? 'none' : JSON.stringify(shown, null, 2);
+  };
+
   const specialistChange = step(workItem.specialist, 'change', async (state, record) => {
     const reviewComments = state.verdict === 'changes-requested' ? state.comments.map((comment) => `- ${comment}`).join('\n') : 'none';
     const change = await ask(record, workItem.specialist, SPECIALIST_CHANGE, ChangeSchema, {
@@ -186,6 +200,7 @@ export async function runWorkItem({ run, server, worktree, workItem }: WorkItemR
       files: await files(record),
       test_output: state.testOutput,
       review_comments: asData(reviewComments),
+      similar_work: asData(await similarWork()),
     });
     if (change.patch === undefined) return { needsPerson: change.needsPerson };
     await applyPatch(record, change.patch);
@@ -240,6 +255,15 @@ export async function runWorkItem({ run, server, worktree, workItem }: WorkItemR
   if (state.needsPerson !== undefined) return { status: 'needs-person', reason: state.needsPerson };
   const handoffs = [...new Map(state.handoffs.map((handoff) => [canonicalJson(handoff), handoff])).values()];
   return { status: 'approved', checks: state.checks, rerun: state.rerun, comments: state.comments, reviewRounds: state.reviewRounds, handoffs };
+}
+
+const SIMILAR_WORK_LIMIT = 3;
+
+/** What a work item is about, for the work history: its analysers, target and finding titles. Never evidence, which can quote source. */
+export function workItemSummary({ findings, target, handoff }: WorkItem): string {
+  const analysers = [...new Set(findings.map((f) => f.analyser))].join(', ');
+  const about = handoff === undefined ? findings.map((f) => f.title).join(' ') : handoff.reason;
+  return `${analysers === '' ? 'follow-up' : analysers} on ${target.kind} ${target.name}: ${about}`;
 }
 
 // A review's verdict, even on the last round where changes requested fail the step.

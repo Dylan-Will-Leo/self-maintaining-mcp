@@ -5,7 +5,7 @@ import { promisify } from 'node:util';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createRepoFixture } from '../../test/fixtures.js';
 import { createGitClient } from './git-client.js';
-import { DetachedHead, DirtyWorkingTree, openWorkspace } from './workspace.js';
+import { DetachedHead, DirtyWorkingTree, openWorkspace, runBranch } from './workspace.js';
 
 const run = promisify(execFile);
 
@@ -19,6 +19,8 @@ const repoState = async (repo: string) => ({
 });
 
 const clock = () => new Date('2026-10-01T09:30:00.000Z');
+
+const RUN_BRANCH = runBranch('orders', clock());
 
 describe('openWorkspace', () => {
   const deps = { git: createGitClient(run), clock };
@@ -39,7 +41,7 @@ describe('openWorkspace', () => {
     await writeFile(join(repo, 'server.yaml'), 'edited\n');
     const before = await repoState(repo);
 
-    await expect(openWorkspace({ repo, server: 'orders' }, deps)).rejects.toThrow(DirtyWorkingTree);
+    await expect(openWorkspace({ repo, branch: RUN_BRANCH }, deps)).rejects.toThrow(DirtyWorkingTree);
 
     expect(await repoState(repo)).toEqual(before);
   });
@@ -48,7 +50,7 @@ describe('openWorkspace', () => {
     const repo = await aRepo();
     const main = await git(repo, 'rev-parse', 'main');
 
-    const workspace = await openWorkspace({ repo, server: 'orders' }, deps);
+    const workspace = await openWorkspace({ repo, branch: RUN_BRANCH }, deps);
     cleanups.push(() => rm(workspace.worktree, { recursive: true, force: true }));
     await writeFile(join(workspace.worktree, 'notes.txt'), 'new\n');
     await deps.git.commit(workspace.worktree, 'Add notes');
@@ -66,7 +68,7 @@ describe('openWorkspace', () => {
   it('openWorkspace_repoWithInstalledDependencies_linksTheirNodeModules', async () => {
     const repo = await aRepo();
 
-    const workspace = await openWorkspace({ repo, server: 'orders' }, deps);
+    const workspace = await openWorkspace({ repo, branch: RUN_BRANCH }, deps);
     cleanups.push(() => rm(workspace.worktree, { recursive: true, force: true }));
 
     expect({
@@ -77,10 +79,10 @@ describe('openWorkspace', () => {
 
   it('openWorkspace_branchFromEarlierRunToday_worksOnNextFreeBranch', async () => {
     const repo = await aRepo();
-    const first = await openWorkspace({ repo, server: 'orders' }, deps);
+    const first = await openWorkspace({ repo, branch: RUN_BRANCH }, deps);
     cleanups.push(() => rm(first.worktree, { recursive: true, force: true }));
 
-    const second = await openWorkspace({ repo, server: 'orders' }, deps);
+    const second = await openWorkspace({ repo, branch: RUN_BRANCH }, deps);
     cleanups.push(() => rm(second.worktree, { recursive: true, force: true }));
 
     expect([first.branch, second.branch]).toEqual(['code-factory/orders-2026-10-01', 'code-factory/orders-2026-10-01-2']);
@@ -97,7 +99,7 @@ describe('openWorkspace', () => {
       },
     };
 
-    await expect(openWorkspace({ repo, server: 'orders' }, { ...deps, git: blocked })).rejects.toThrow('EEXIST');
+    await expect(openWorkspace({ repo, branch: RUN_BRANCH }, { ...deps, git: blocked })).rejects.toThrow('EEXIST');
 
     expect({ branches: await git(repo, 'branch', '--list', '--format=%(refname:short)'), worktrees: (await git(repo, 'worktree', 'list')).split('\n').length }).toEqual({
       branches: 'main',
@@ -110,7 +112,7 @@ describe('openWorkspace', () => {
     await git(repo, 'checkout', '--quiet', '--detach');
     const before = await repoState(repo);
 
-    await expect(openWorkspace({ repo, server: 'orders' }, deps)).rejects.toThrow(DetachedHead);
+    await expect(openWorkspace({ repo, branch: RUN_BRANCH }, deps)).rejects.toThrow(DetachedHead);
 
     expect(await repoState(repo)).toEqual(before);
   });

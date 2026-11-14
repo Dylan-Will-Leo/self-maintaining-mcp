@@ -17,9 +17,13 @@ export {
   createFileMemoryStore,
   InvalidMemoryFile,
   type Lesson,
+  type LessonsFile,
+  MAX_LESSONS,
   type MemoryAgent,
   type MemoryStore,
   type MemoryVersions,
+  parseLessonsFile,
+  renderLessonsFile,
 } from './memory-store.js';
 export { type PullRequestOutcomeDeps, recordPullRequestOutcome } from './pull-request-outcome.js';
 export { renderPullRequest } from './render-pull-request.js';
@@ -31,10 +35,34 @@ export { type AgentName, type Route, type RoutedAnalyserName, ROUTES, SPECIALIST
 export {
   createJsonlTraceSink,
   createMemoryTraceSink,
+  InvalidTraceLog,
   type MemoryTraceSink,
+  parseTraceLog,
   type Trace,
   TraceSchema,
   type TraceSink,
 } from './trace.js';
 export { createWorkspaceTools, ToolRejected, type WorkspaceTools } from './tools.js';
 export { DetachedHead, DirtyWorkingTree, openWorkspace, runBranch, type Workspace } from './workspace.js';
+export {
+  DEFAULT_LEARNING_OPTIONS,
+  type DroppedProposal,
+  type FixtureCheck,
+  type FixtureResult,
+  type LearningLoopDeps,
+  type LearningLoopOptions,
+  type LearningLoopResult,
+  type Pattern,
+  type Proposal,
+  runLearningLoop,
+} from './learning-loop.js';
+export {
+  createSqliteWorkHistory,
+  type Embedder,
+  type PastWorkItem,
+  PastWorkItemSchema,
+  type SimilarWork,
+  type SimilarWorkQuery,
+  type SqliteWorkHistoryOptions,
+  type WorkHistory,
+} from './work-history.js';
