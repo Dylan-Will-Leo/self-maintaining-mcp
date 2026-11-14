@@ -34,13 +34,14 @@ Use the project skill for the task instead of improvising. Each skill holds the 
 | Write or draft a ticket | `ticket` |
 | Write, scaffold or run tests, add a fixture | `test` |
 | Review changes, or self-check a diff before finishing | `review` |
+| Write a PR description | `pr` |
 
 ## Workflow
 
 1. Understand the work: read `plans/OVERVIEW.md` and the area `OVERVIEW.md`. If the work isn't described yet, write a ticket (`ticket`) or update the plan (`docs`).
 2. Write the failing test first, against `fixtures/` (`test`).
 3. Write the minimum code to pass, then refactor with the tests green.
-4. Run lint, typecheck and tests (commands below).
+4. Run lint, typecheck and the relevant tests: the files and folders the change touches, plus its epic's area (commands below). Don't run the full suite locally; CI runs it.
    Throughout: tick each definition of done item in the ticket file as soon as it's met (`ticket`).
 5. Review the diff against the conventions (`review`) and delete comments that don't earn their keep.
 6. Update any plan or doc the change affects (`docs`).
@@ -57,6 +58,7 @@ Use the project skill for the task instead of improvising. Each skill holds the 
 | Build | `npm run build` |
 | All tests | `npm test` |
 | One test file | `npx vitest run src/mcp/diff-tools.test.ts` |
+| One area | `npx vitest run src/code-factory` |
 | Regenerate log fixtures | `npm run fixtures:logs` |
 | Regenerate report fixtures | `npm run fixtures:reports` |
 
@@ -96,5 +98,5 @@ main
 - Sub-feature PRs target the epic branch and are squash-merged: one commit per sub-feature.
 - The epic PR targets `main` and uses a merge commit, not a squash, so `main` keeps one commit per sub-feature.
 - Merge `main` into the epic at least weekly, and before opening the epic PR. Don't rebase an epic others branch from.
-- Every merge into the epic leaves it green. CI doesn't run on PRs into an epic, so run lint, typecheck, build and tests locally before each sub-feature commit. The epic PR into `main` runs the full CI.
+- Every merge into the epic leaves it green. CI doesn't run on PRs into an epic, so run lint, typecheck, build and the relevant tests locally before each sub-feature commit. The epic PR into `main` runs the full suite in CI.
 - Keep epics short. If an epic outlives a few weeks, ship finished sub-features to `main` behind a config flag instead.

@@ -56,7 +56,7 @@ Implementation details:
 Checklist of completion criteria. Always include:
 - [ ] Tests written first (TDD) and passing for new or changed behavior
 - [ ] New behavior covered against `fixtures/`, including a test showing clean/unchanged input is *not* flagged
-- [ ] Typecheck, lint and tests pass
+- [ ] Typecheck, lint and the relevant tests pass
 - [ ] Any affected plan or doc updated
 - [ ] Any other relevant acceptance criteria
 

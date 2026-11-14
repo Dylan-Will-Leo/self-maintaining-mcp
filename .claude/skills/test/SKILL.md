@@ -95,6 +95,8 @@ it('listTools_healthyServer_returnsDeclaredTools', async () => {
 | One area | `npx vitest run src/mcp` |
 | Watch (TDD loop) | `npx vitest src/mcp/diff-tools.test.ts` |
 
+**Run only the relevant tests locally**: the test files for what changed, or the area folder for a wider change (`npx vitest run src/code-factory`). Don't run `npm test` before every commit. The full suite is slow, and CI runs it on PRs into `main` and pushes to `main`.
+
 If no argument is given, ask the user what to test. After a run, report pass/fail/skip counts. For failures, show the test name, the expected/received diff and the `file.ts:line`.
 
 ## Conventions
