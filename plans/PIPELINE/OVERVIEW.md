@@ -158,11 +158,12 @@ Phase 0 builds the CLI, as epic `epic/pipeline-phase-0`. `factory` and `learn` n
 5. Build `factory` — `--dry-run` on `reports/loose-schema.json` commits one work item and opens no PR — [ticket](../../tickets/pipeline/ticket-05-factory-command.md).
 6. Build `pr-outcome` and `learn` — [ticket](../../tickets/pipeline/ticket-06-pr-outcome-and-learn-commands.md).
 7. Check phase 0 end to end with the built binary — [ticket](../../tickets/pipeline/ticket-07-phase-0-acceptance.md). Done: the CLI table matches what was built.
-8. Phase 1, planned once phase 0 has run against a real server:
+8. Build the demo and run it once with real models — `npm run demo:setup` gives a folder every command runs on, and the demo script in `DEMO.md` runs without a dead letter — [ticket](../../tickets/pipeline/ticket-08-demo.md).
+9. Phase 1, planned once phase 0 has run against a real server:
    - `run`: chain `collect`, `spec`, `adapt` and `factory` for one server.
    - Filter findings before the code factory, by urgency and confidence. A report with an override of a security analyser needs human review first.
    - Schedule `run`, `pr-outcome` and `learn`.
-   - Replace the demo LLM fixtures with recordings of real OpenRouter runs.
+   - Replace the remaining demo LLM fixtures with recordings of real OpenRouter runs.
    - Publish the CLI: npm package or GitHub Action.
 
 ## Open questions

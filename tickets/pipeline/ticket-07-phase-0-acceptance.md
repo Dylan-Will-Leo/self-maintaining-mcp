@@ -1,6 +1,6 @@
 # Pipeline phase 0 acceptance
 
-Branch: `feature/pipeline-phase-0--acceptance`, from `epic/pipeline-phase-0`. Phase 0, ticket 7 of 7, last. Depends on tickets 1 to 6.
+Branch: `feature/pipeline-phase-0--acceptance`, from `epic/pipeline-phase-0`. Phase 0, ticket 7 of 8. Depends on tickets 1 to 6.
 
 ## What is the problem we are trying to solve?
 

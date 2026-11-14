@@ -29,7 +29,7 @@ A person merges every PR. See the [architecture](plans/OVERVIEW.md#architecture)
 
 ## Status
 
-The analysers, spec agent and code factory are built and tested on fixtures. The CLI runs `collect` and `collect-spec` today. The next epics, in the [roadmap](plans/OVERVIEW.md#roadmap), add the `adapt`, `spec`, `factory`, `pr-outcome` and `learn` commands so the whole loop runs against a real server.
+The analysers, spec agent and code factory are built and tested on fixtures. The CLI runs `collect` and `collect-spec` today. The next epics, in the [roadmap](plans/OVERVIEW.md#roadmap), add the `adapt`, `spec`, `factory`, `pr-outcome` and `learn` commands so the whole loop runs against a real server, then a demo rehearsed with real models.
 
 ```sh
 npm ci && npm run build

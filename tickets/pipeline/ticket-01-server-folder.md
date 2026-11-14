@@ -1,6 +1,6 @@
 # Server folder and its loader: `loadServerFolder`
 
-Branch: `feature/pipeline-phase-0--server-folder`, from `epic/pipeline-phase-0`. Phase 0, ticket 1 of 7. Every other phase 0 ticket depends on it.
+Branch: `feature/pipeline-phase-0--server-folder`, from `epic/pipeline-phase-0`. Phase 0, ticket 1 of 8. Every other phase 0 ticket depends on it.
 
 ## What is the problem we are trying to solve?
 
