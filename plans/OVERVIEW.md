@@ -1,6 +1,54 @@
 # Self-maintaining MCP
 
-A team of AI agents that maintains, improves and optimises MCP servers and integrates API changes. Areas: [API](API/OVERVIEW.md), [MCP](MCP/OVERVIEW.md), [CODE-FACTORY](CODE-FACTORY/OVERVIEW.md), [PIPELINE](PIPELINE/OVERVIEW.md).
+A team of AI agents that maintains, improves and optimises MCP servers and integrates API changes. Four areas: two watch, one fixes, one runs them.
+
+## Goal
+
+- Every change to an API, and every problem in how agents use its MCP server, becomes a finding with evidence, a suggestion and an urgency.
+- Findings become one reviewed PR on the MCP server's repo, which a person merges.
+- The agents get better from their traces and PR feedback, through changes a person approves.
+- Anyone can run all of it from one CLI against a server folder.
+
+## Areas
+
+| Area | Owns | Entry points | Plan | Status |
+|---|---|---|---|---|
+| `API` | Collectors, observation log, spec agent, spec report | `runCollectors`, `runSpecAgent` | [API](API/OVERVIEW.md) | Phases 0 and 1 built. Phase 2 ticketed |
+| `MCP` | Usage middleware, adapt agent, adapt report | `withUsage`, `runAdapt` | [MCP](MCP/OVERVIEW.md) | Phases 0 to 4 built. Phase 5 ticketed |
+| `CODE-FACTORY` | Work items, specialists, tester, reviewer, traces, memory, learning loop | `runCodeFactory`, `runLearningLoop`, `recordPullRequestOutcome` | [CODE-FACTORY](CODE-FACTORY/OVERVIEW.md) | Phases 0 to 2 built. Phase 3 ticketed |
+| `PIPELINE` | Server folder, CLI, composition root, scheduling | `self-maintaining-mcp` | [PIPELINE](PIPELINE/OVERVIEW.md) | Phase 0 ticketed |
+
+## Architecture
+
+```
+ company API ──► API collectors ──► observation log ──► spec agent ──► spec report ──┐
+                                                                                     ├──► code factory ──► draft PR on the
+ agents ──► withUsage ──► MCP server                                                 │    (orchestrator,     MCP server repo
+               └──► usage log ──► adapt agent ──► adapt report ──────────────────────┘     specialists,          │
+                                                                                           tester, reviewer)     │ merged or closed
+                                                                                                │                ▼
+                                                     memory/ ◄── learning loop PR ◄── traces ◄──┴──── PR outcome
+ PIPELINE: one CLI loads the server folder, builds every dependency and runs each step above
+```
+
+- **Areas are libraries.** Each takes its dependencies (config, clock, model, file and network access) as arguments and never reads `process.env`. PIPELINE is the only area that builds real dependencies, in `src/bin.ts`.
+- **Areas import each other only through `src/<area>/index.ts`.** `src/shared/` holds what `API`, `MCP` and `CODE-FACTORY` share: findings, merge, the model step, dead letters and the model factory. `PIPELINE` may import every area; no area imports `PIPELINE`. `test/area-boundaries.test.ts` enforces it.
+- **Reports are the contract between watching and fixing.** `API` and `MCP` emit the same `Finding`; the code factory parses either report and never trusts it.
+- **Nothing merges without a person:** code factory PRs, learning loop PRs and proposed overrides.
+- All models go through OpenRouter, built only by `createModel` and `createEmbeddings`.
+
+See [`.claude/MAP.md`](../.claude/MAP.md) for where each part lives in the repo.
+
+## Roadmap
+
+The next four epics. Each runs as in `## Git` in `.claude/CLAUDE.md`. PIPELINE phase 0 comes first, since it makes the rest runnable; code factory tickets 18 and 19 land with it.
+
+| Epic | Delivers | Tickets |
+|---|---|---|
+| `epic/pipeline-phase-0` | The CLI: `adapt`, `spec`, `factory`, `pr-outcome`, `learn` over a server folder | [`tickets/pipeline/`](../tickets/pipeline/) 01 to 07 |
+| `epic/code-factory-phase-3` | Runs on real repos, cost per run, worked examples, skill edits and server memory from the learning loop | [`tickets/code-factory/`](../tickets/code-factory/) 18 to 24 |
+| `epic/api-phase-2` | `config/spec.yaml`, model steps, observation signals, `spec-drift`, `deprecation-headers`, `undocumented-operations`, `changelog-review` | [`tickets/api/`](../tickets/api/) 27 to 35 |
+| `epic/adapt-phase-5` | Session auth, `tool-shadowing`, cost, dead letter replay, rule provenance, improvement loop and rule review plans, MCP spec watch | [`tickets/mcp/`](../tickets/mcp/) 43 to 50 |
 
 ## Glossary
 
@@ -47,8 +95,6 @@ A team of AI agents that maintains, improves and optimises MCP servers and integ
 | Observation log | JSONL file of observations, read by the spec agent |
 | Probe key | The dedicated credential a company issues for our probes, exempt from billing and rate limits |
 | Source config | `api.yaml`: which collectors run for one MCP server and where they read from |
-| Collector | A part of the API area that reads the API or its surroundings and writes observations: `spec-source`, `sandbox-probe`, `production-probe`, `gateway-logs` |
-| Observation | One thing a collector saw: a spec, a probe response or an hour of gateway traffic. `Observation` |
-| Observation log | JSONL file of observations, read by the spec agent |
-| Probe key | The dedicated credential a company issues for our probes, exempt from billing and rate limits |
-| Source config | `api.yaml`: which collectors run for one MCP server and where they read from |
+| Server folder | `servers/<server>/`: everything we keep about one MCP server outside its repo: pipeline config, adapt settings override, source config, logs, reports and runs. `ServerFolder`, read by `loadServerFolder` |
+| Pipeline config | `pipeline.yaml` in a server folder: the server's repo checkout, GitHub repo, tools command, source globs and run budget. `PipelineConfig` |
+| CLI | `self-maintaining-mcp`, the one command line entry point to every area, built in `src/bin.ts` from commands in `src/pipeline/commands/` |

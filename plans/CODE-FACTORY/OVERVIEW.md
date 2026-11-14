@@ -165,7 +165,7 @@ memory/
 
 ### Learning loop
 
-`runLearningLoop(agent, deps)` in `src/code-factory/learning-loop.ts` runs on demand or on a schedule, for one agent at a time. In phase 2 it proposes lesson changes only. Skill edits, server memory entries and worked examples come later.
+`runLearningLoop(agent, deps)` in `src/code-factory/learning-loop.ts` runs on demand or on a schedule, for one agent at a time. In phase 2 it proposes lesson changes only. Phase 3 adds worked examples, analyser skill edits and server memory entries (step 10).
 
 1. **Collect** the agent's work items from its traces: the lessons version it loaded, its reviews and the PR outcome. Patterns use only the work items that loaded the current skill and lessons versions.
 2. **Find patterns**, by rules (`DEFAULT_LEARNING_OPTIONS`):
@@ -409,8 +409,19 @@ fixtures/
 2. Build intake and routing — every analyser routes to one specialist or to "needs a person", and `reports/healthy.json` gives zero work items. [Ticket](../../tickets/archive/code-factory/ticket-03-intake-and-routing.md).
 3. Build the workspace — a dirty tree is refused, the worktree is on a new branch, and a patch outside it is rejected. [Ticket](../../tickets/archive/code-factory/ticket-04-workspace.md).
 4. Run `tool-design` end to end on `reports/loose-schema.json`, as epic `epic/code-factory` — the fake PR has one commit, its tests pass, it updates `tool-snapshot.yaml`, and rerunning `runAdapt` no longer reports the finding. Tickets: [memory store](../../tickets/archive/code-factory/ticket-05-memory-store.md), [`tool-design` end to end](../../tickets/archive/code-factory/ticket-06-tool-design-end-to-end.md).
-5. Add the review loop, the run budget and the real GitHub client — a work item that runs out of review rounds is dead-lettered, and the run still opens a PR for the others. Tickets: [review loop and budget](../../tickets/archive/code-factory/ticket-07-review-loop-and-budget.md), [GitHub client](../../tickets/code-factory/ticket-08-github-client.md).
+5. Add the review loop, the run budget and the real GitHub client — a work item that runs out of review rounds is dead-lettered, and the run still opens a PR for the others. Tickets: [review loop and budget](../../tickets/archive/code-factory/ticket-07-review-loop-and-budget.md), [GitHub client](../../tickets/archive/code-factory/ticket-08-github-client.md).
 6. Add the other specialists, one ticket each — each fixes its fixture finding end to end. The `api-compatibility` PR moves `api-snapshot.yaml` only when every spec finding was committed or left for a person. `api-compatibility` and `api-coverage` wait for `API` steps 1 to 5. Tickets: [`tool-performance`](../../tickets/archive/code-factory/ticket-09-tool-performance-specialist.md), [`access-control`](../../tickets/archive/code-factory/ticket-10-access-control-specialist.md), [`security-hardening`](../../tickets/archive/code-factory/ticket-11-security-hardening-specialist.md), [`api-compatibility`](../../tickets/archive/code-factory/ticket-12-api-compatibility-specialist.md), [`api-coverage`](../../tickets/archive/code-factory/ticket-13-api-coverage-specialist.md).
 7. Record traces and PR outcomes, and load server memory — every agent step writes one valid `Trace`, a closed fake PR adds its outcome, and an agent loads only the `memory/servers/<server>/` entries its `INDEX.md` marks for it. Tickets: [traces and PR outcomes](../../tickets/archive/code-factory/ticket-14-traces-and-pr-outcomes.md), [server memory](../../tickets/archive/code-factory/ticket-15-server-memory.md).
 8. Build the learning loop — a recurring review comment in fixture traces becomes a proposed lesson in a memory PR, a proposal that breaks a fixture work item is dropped, and a lesson tied to rejected commits is proposed for removal. [Ticket](../../tickets/archive/code-factory/ticket-16-learning-loop.md).
 9. Move traces and past work items to a database with vector search, so specialists see similar past work items — the trace sink and the learning loop pass their tests against the database, and `MemoryStore` is unchanged, since skills and lessons stay reviewed files in git. Done: SQLite through `node:sqlite`, embeddings through OpenRouter, similar work as a data block. [Ticket](../../tickets/archive/code-factory/ticket-17-vector-memory.md).
+10. Phase 3, as epic `epic/code-factory-phase-3`: run on real repos and learn more than lessons — a run through the process tool lister matches one through `fixtureToolLister`, every run reports its cost, and one learning loop PR can hold each proposal kind, each checked on fixture work items. Tickets 18 and 19 come first: PIPELINE phase 0 needs them.
+    1. Run outside tests — tickets: [process tool lister](../../tickets/code-factory/ticket-18-process-tool-lister.md), [fixture check](../../tickets/code-factory/ticket-19-fixture-check.md).
+    2. Report each run's model cost — [ticket](../../tickets/code-factory/ticket-20-run-cost.md).
+    3. Grow the learning loop's proposals — tickets: [worked examples](../../tickets/code-factory/ticket-21-worked-examples.md), [analyser skill edits](../../tickets/code-factory/ticket-22-skill-edit-proposals.md), [server memory entries](../../tickets/code-factory/ticket-23-server-memory-proposals.md).
+    4. Check phase 3 end to end — [ticket](../../tickets/code-factory/ticket-24-phase-3-acceptance.md).
+
+## Open questions
+
+- Should findings be filtered by urgency or confidence before intake? Every finding is kept for now. — PIPELINE phase 1.
+- Should the code factory answer review comments on its own PR with follow-up commits? — decide once real PRs get reviewed.
+- When does `WorkHistory` move to Postgres? — when several clients share one store.
