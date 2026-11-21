@@ -3,27 +3,23 @@ import type { Operation } from '../api-spec.js';
 import type { RuleFinding } from '../finding.js';
 import { operationPointer } from '../raw-spec.js';
 import type { SpecAnalyser } from '../spec-analyser.js';
+import type { SpecAnalyserSettings } from '../spec-settings.js';
 import type { OperationDelta, SpecDelta } from '../spec-delta.js';
 
 const NAME = 'renamed-operations';
-const RENAME_CONFIDENCE = 1;
-
-export type RenamedOperationsOptions = {
-  readonly candidateConfidence?: number;
-};
 
 type RemovedOperation = SpecDelta['removed'][number];
 
-export function createRenamedOperationsAnalyser({ candidateConfidence = 0.6 }: RenamedOperationsOptions = {}): SpecAnalyser {
+export function createRenamedOperationsAnalyser(settings: SpecAnalyserSettings<'renamed-operations'>): SpecAnalyser {
   return {
     name: NAME,
     category: 'compatibility',
     appliesTo: () => true,
     analyse: (_ctx, delta) =>
       Promise.resolve([
-        ...delta.matched.flatMap(renameFinding),
-        ...delta.matched.flatMap(movedFinding),
-        ...delta.removed.flatMap((removed) => candidateFinding(removed, delta.added.filter((added) => isMoved(removed, added)), candidateConfidence)),
+        ...delta.matched.flatMap((d) => renameFinding(d, settings.confidence)),
+        ...delta.matched.flatMap((d) => movedFinding(d, settings.confidence)),
+        ...delta.removed.flatMap((removed) => candidateFinding(removed, delta.added.filter((added) => isMoved(removed, added)), settings.candidateConfidence)),
       ]),
   };
 }
@@ -46,7 +42,7 @@ function isMoved(removed: Operation, added: Operation): boolean {
   return differing.length === 1 && differing.every(([a, b]) => a !== '{}' && b !== '{}');
 }
 
-function renameFinding(delta: OperationDelta): RuleFinding[] {
+function renameFinding(delta: OperationDelta, confidence: number): RuleFinding[] {
   const [was, now] = [delta.previous.operationId, delta.operation.operationId];
   if (was === undefined || was === now) return [];
   const target = { kind: 'operation', name: was } as const;
@@ -59,7 +55,7 @@ function renameFinding(delta: OperationDelta): RuleFinding[] {
       analyser: NAME,
       category: 'compatibility',
       urgency: isBound ? 'critical' : 'medium',
-      confidence: RENAME_CONFIDENCE,
+      confidence,
       target,
       title: `Operation \`${was}\` ${renamedTo}. ${isBound ? `${quoted(delta.tools)} ${calls(delta.tools)} it by its old id.` : 'No tool calls it.'}`,
       evidence: [
@@ -75,7 +71,7 @@ function renameFinding(delta: OperationDelta): RuleFinding[] {
 const methodAndPath = (operation: Operation) => `${operation.method.toUpperCase()} ${operation.path}`;
 
 // A key changes only on an `operationId` match, so a move never shares a target with a rename.
-function movedFinding(delta: OperationDelta): RuleFinding[] {
+function movedFinding(delta: OperationDelta, confidence: number): RuleFinding[] {
   const { previous, operation } = delta;
   if (previous.key === operation.key) return [];
   const name = nameOf(previous);
@@ -90,7 +86,7 @@ function movedFinding(delta: OperationDelta): RuleFinding[] {
       analyser: NAME,
       category: 'compatibility',
       urgency: isBound ? 'critical' : 'medium',
-      confidence: RENAME_CONFIDENCE,
+      confidence,
       target,
       title: `Operation \`${name}\` ${change} from \`${was}\` to \`${now}\`. ${isBound ? `${quoted(delta.tools)} ${calls(delta.tools)} the old one.` : 'No tool calls it.'}`,
       evidence: [{ source: 'spec', ref: operationPointer(operation), detail: `${JSON.stringify(was)} → ${JSON.stringify(now)}` }, ...bindingEvidence(delta.tools, name)],

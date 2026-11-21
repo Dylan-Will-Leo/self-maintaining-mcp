@@ -5,9 +5,11 @@ import type { AnalyserDeps, SpecAnalyser } from './spec-analyser.js';
 import type { SpecContext } from './spec-context.js';
 import { computeSpecDelta, type SpecDelta } from './spec-delta.js';
 import type { SpecReport } from './spec-report.js';
+import type { SpecSettings } from './spec-settings.js';
 import { checkBindings } from './tool-bindings.js';
 
 export type RunSpecAgentDeps = {
+  readonly settings: SpecSettings;
   readonly analysers: readonly SpecAnalyser[];
   readonly clock: Clock;
 };
@@ -23,10 +25,16 @@ export async function runSpecAgent(ctx: SpecContext, deps: RunSpecAgentDeps): Pr
   const bindings = checkBindings(ctx.bindings, ctx.before, ctx.tools);
   const delta = computeSpecDelta(ctx.before, ctx.after, bindings);
   const analyserDeps: AnalyserDeps = { clock: deps.clock };
+  const sections = new Map<string, { readonly enabled: boolean }>(Object.entries(deps.settings.analysers));
 
   const outcomes = isEmpty(delta)
     ? []
-    : await Promise.all(deps.analysers.map(async (analyser) => ({ analyser, outcome: await runAnalyser(analyser, ctx, delta, analyserDeps) })));
+    : await Promise.all(
+        deps.analysers.map(async (analyser) => ({
+          analyser,
+          outcome: sections.get(analyser.name)?.enabled === false ? { skipped: 'disabled in spec.yaml' } : await runAnalyser(analyser, ctx, delta, analyserDeps),
+        })),
+      );
 
   return {
     server: ctx.server,

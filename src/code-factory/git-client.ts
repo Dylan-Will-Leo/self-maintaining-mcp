@@ -1,4 +1,4 @@
-import { mkdtemp, realpath } from 'node:fs/promises';
+import { lstat, mkdtemp, realpath, unlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -25,6 +25,18 @@ export type GitClient = {
   deleteBranch(repo: string, branch: string): Promise<void>;
   hasBranch(repo: string, branch: string): Promise<boolean>;
 };
+
+// git on Windows follows a junction when it removes a worktree, deleting the repo's real node_modules.
+async function unlinkDependencies(worktree: string): Promise<void> {
+  const link = join(worktree, LINKED_DEPENDENCIES);
+  try {
+    if (!(await lstat(link)).isSymbolicLink()) return;
+  } catch (error) {
+    if (error instanceof Error && 'code' in error && error.code === 'ENOENT') return;
+    throw error;
+  }
+  await unlink(link);
+}
 
 export function createGitClient(run: Run): GitClient {
   const git = async (cwd: string, ...args: string[]): Promise<string> => (await run('git', args, { cwd })).stdout.trim();
@@ -63,6 +75,7 @@ export function createGitClient(run: Run): GitClient {
       await git(worktree, 'push', '--quiet', '--set-upstream', 'origin', branch);
     },
     removeWorktree: async (repo, worktree) => {
+      await unlinkDependencies(worktree);
       await git(repo, 'worktree', 'remove', '--force', worktree);
     },
     deleteBranch: async (repo, branch) => {

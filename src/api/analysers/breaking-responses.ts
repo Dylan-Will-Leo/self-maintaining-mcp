@@ -1,20 +1,20 @@
 import { findingId } from '../../shared/index.js';
 import type { RuleFinding } from '../finding.js';
 import type { SpecAnalyser } from '../spec-analyser.js';
+import type { SpecAnalyserSettings } from '../spec-settings.js';
 import type { FieldChange, OperationDelta } from '../spec-delta.js';
 import { fieldPath, responseSegments, unescapePointer } from './response-field.js';
 
 const NAME = 'breaking-responses';
-const CONFIDENCE = 1;
 // An added response enum value is breaking: MCP servers mirror response enums. `optional` is left out until the plan decides it.
 const BREAKING = new Set<FieldChange['change']>(['removed', 'type-changed', 'enum-added']);
 
-export function createBreakingResponsesAnalyser(): SpecAnalyser {
+export function createBreakingResponsesAnalyser(settings: SpecAnalyserSettings<'breaking-responses'>): SpecAnalyser {
   return {
     name: NAME,
     category: 'compatibility',
     appliesTo: () => true,
-    analyse: (_ctx, delta) => Promise.resolve(delta.matched.flatMap(toFindings)),
+    analyse: (_ctx, delta) => Promise.resolve(delta.matched.flatMap((d) => toFindings(d, settings.confidence))),
   };
 }
 
@@ -52,7 +52,7 @@ function describe(delta: OperationDelta, change: FieldChange): { readonly title:
 const evidenceDetail = (change: FieldChange): string =>
   change.change === 'removed' ? 'removed' : change.change === 'enum-added' ? `enum-added: ${change.after ?? ''}` : `${change.change}: ${change.before ?? ''} → ${change.after ?? ''}`;
 
-function toFindings(delta: OperationDelta): RuleFinding[] {
+function toFindings(delta: OperationDelta, confidence: number): RuleFinding[] {
   const changes = delta.responses.filter((c) => BREAKING.has(c.change));
   const [first] = changes;
   if (first === undefined) return [];
@@ -69,7 +69,7 @@ function toFindings(delta: OperationDelta): RuleFinding[] {
       analyser: NAME,
       category: 'compatibility',
       urgency: isBound ? 'critical' : 'medium',
-      confidence: CONFIDENCE,
+      confidence,
       target,
       title: `${describe(delta, first).title}${more}${reads}`,
       evidence: [

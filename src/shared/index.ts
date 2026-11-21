@@ -61,4 +61,5 @@ export {
   renderUrgencySections,
 } from './render-findings.js';
 export { keyShapeOf, redact, redactSecrets, type SecretRules, secretNamePattern } from './redact.js';
+export { DeadLetterOutputCharsSchema, ModelSectionSchema, RateSchema } from './settings-schema.js';
 export { TimestampSchema } from './timestamp.js';

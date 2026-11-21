@@ -19,6 +19,7 @@ import {
   loadConfigFixture,
   loadReportFixture,
   loadSpecReportFixture,
+  loadSpecSettingsFixture,
   loadUsageLogFixture,
   type ReportFixture,
   type SpecReportFixture,
@@ -35,6 +36,8 @@ import type { ToolLister } from './rerun.js';
 import { type CodeFactoryRun, type RunCodeFactoryDeps, runCodeFactory } from './run-code-factory.js';
 import { createSqliteWorkHistory, type PastWorkItem, type WorkHistory } from './work-history.js';
 import { DirtyWorkingTree } from './workspace.js';
+
+const specSettings = await loadSpecSettingsFixture();
 
 const run = promisify(execFile);
 
@@ -528,7 +531,7 @@ describe('runCodeFactory', () => {
 
         expect(report.findings.map((f) => f.id).filter((id) => fixed.includes(id))).toEqual([]);
       } finally {
-        await git(repo.path, 'worktree', 'remove', '--force', checkout);
+        await createGitClient(run).removeWorktree(repo.path, checkout);
       }
     });
 
@@ -625,7 +628,7 @@ describe('runCodeFactory', () => {
 
         expect(report.findings.map((f) => f.id).filter((id) => fixed.includes(id))).toEqual([]);
       } finally {
-        await git(repo.path, 'worktree', 'remove', '--force', checkout);
+        await createGitClient(run).removeWorktree(repo.path, checkout);
       }
     });
 
@@ -1077,7 +1080,7 @@ describe('runCodeFactory', () => {
       newSpec = await loadApiFixture(name);
       const turns = await Promise.all(Object.entries(responses).map(async ([step, turn]) => [step, inTurn(...(await Promise.all(turn.map(responseOf))))] as const));
       const model = createFakeModel(Object.fromEntries(turns));
-      result = await runCodeFactory({ reports: [await loadSpecReportFixture(name)], repo: repo.path, githubRepo: GITHUB_REPO }, depsWith(model, github, { api: { spec: newSpec } }));
+      result = await runCodeFactory({ reports: [await loadSpecReportFixture(name)], repo: repo.path, githubRepo: GITHUB_REPO }, depsWith(model, github, { api: { spec: newSpec, settings: specSettings } }));
     }, TIMEOUT_MS);
 
     afterAll(async () => {
@@ -1119,12 +1122,12 @@ describe('runCodeFactory', () => {
         const spec = await loadSpec(newSpec);
         const report = await runSpecAgent(
           { server: 'orders', before: spec, after: spec, observations: [], bindings: await readApiBindings(checkout), tools: await fixtureToolLister.listTools(checkout) },
-          { analysers: phase1SpecAnalysers(), clock },
+          { settings: specSettings, analysers: phase1SpecAnalysers(specSettings), clock },
         );
 
         expect(report.findings).toEqual([]);
       } finally {
-        await git(repo.path, 'worktree', 'remove', '--force', checkout);
+        await createGitClient(run).removeWorktree(repo.path, checkout);
       }
     });
 
@@ -1141,7 +1144,7 @@ describe('runCodeFactory', () => {
 
         expect(report.findings).toEqual([]);
       } finally {
-        await git(repo.path, 'worktree', 'remove', '--force', checkout);
+        await createGitClient(run).removeWorktree(repo.path, checkout);
       }
     });
 
@@ -1166,7 +1169,7 @@ describe('runCodeFactory', () => {
       });
       result = await runCodeFactory(
         { reports: [looseSchema, await loadSpecReportFixture('v2-required-field')], repo: repo.path, githubRepo: GITHUB_REPO },
-        depsWith(model, github, { api: { spec: await loadApiFixture('v2-required-field') } }),
+        depsWith(model, github, { api: { spec: await loadApiFixture('v2-required-field'), settings: specSettings } }),
       );
     }, TIMEOUT_MS);
 

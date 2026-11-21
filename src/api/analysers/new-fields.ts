@@ -1,11 +1,11 @@
 import { findingId } from '../../shared/index.js';
 import type { RuleFinding } from '../finding.js';
 import type { SpecAnalyser } from '../spec-analyser.js';
+import type { SpecAnalyserSettings } from '../spec-settings.js';
 import type { FieldChange, OperationDelta } from '../spec-delta.js';
 import { fieldPath, responseSegments, unescapePointer } from './response-field.js';
 
 const NAME = 'new-fields';
-const CONFIDENCE = 1;
 
 type Change = FieldChange & { readonly change: 'added' | 'enum-added' | 'enum-removed' };
 type Widening = Change & { readonly field: string };
@@ -71,7 +71,7 @@ function suggestion(changes: readonly Widening[], tools: string): string {
   ].join(' ');
 }
 
-function toFinding(delta: OperationDelta, changes: readonly Widening[]): RuleFinding {
+function toFinding(delta: OperationDelta, changes: readonly Widening[], confidence: number): RuleFinding {
   const name = delta.operation.operationId ?? delta.operation.key;
   const target = { kind: 'operation', name } as const;
   const tools = delta.tools.map((tool) => `\`${tool}\``).join(', ');
@@ -80,7 +80,7 @@ function toFinding(delta: OperationDelta, changes: readonly Widening[]): RuleFin
     analyser: NAME,
     category: 'coverage',
     urgency: 'low',
-    confidence: CONFIDENCE,
+    confidence,
     target,
     title: `Operation \`${name}\` changed: ${[...new Set(changes.map(phrase))].join(', ')}.`,
     evidence: [
@@ -92,7 +92,7 @@ function toFinding(delta: OperationDelta, changes: readonly Widening[]): RuleFin
   };
 }
 
-export function createNewFieldsAnalyser(): SpecAnalyser {
+export function createNewFieldsAnalyser(settings: SpecAnalyserSettings<'new-fields'>): SpecAnalyser {
   return {
     name: NAME,
     category: 'coverage',
@@ -101,7 +101,7 @@ export function createNewFieldsAnalyser(): SpecAnalyser {
       Promise.resolve(
         delta.matched.flatMap((d) => {
           const changes = widenings(d);
-          return d.tools.length === 0 || changes.length === 0 ? [] : [toFinding(d, changes)];
+          return d.tools.length === 0 || changes.length === 0 ? [] : [toFinding(d, changes, settings.confidence)];
         }),
       ),
   };

@@ -54,6 +54,7 @@ The API area watches the APIs our MCP servers wrap. The company hiring us owns t
 - **Direction decides what breaks.** Narrowing what the API accepts (a new required parameter, a removed request enum value) or what it returns (a removed response field) is breaking. Widening is not.
 - **Response enums are the exception.** An added response enum value is breaking: MCP servers mirror enums in their own schemas (`ORDER_STATUSES` in `mcp/healthy`), so a value they don't know fails validation. A removed response enum value is not breaking, but the server's enum and tool descriptions should drop it.
 - Each finding on an operation names the tools bound to it in its evidence. A breaking change on an unbound operation is still reported, at lower urgency.
+- **Every tunable value lives in [`config/spec.yaml`](../../config/spec.yaml)**: each analyser's thresholds and confidences, plus the model and report limits. See [Spec settings](#spec-settings).
 - Orchestration works as in `MCP`: `appliesTo` and `skipped`, hybrid analysers running rules and a model step as separate processes, model output validated with one repair call and dead-lettered on failure, and deterministic merge. See [MCP design](../MCP/OVERVIEW.md#design).
 
 ## Collectors
@@ -246,6 +247,12 @@ type SpecReport = {
   skipped: { analyser: ApiAnalyserName; reason: string }[];
   deadLetters: { analyser: ApiAnalyserName; method: 'rules' | 'model'; id: string; reason: string }[]; // empty until phase 2, as in AdaptReport
 };
+
+type SpecSettings = {         // config/spec.yaml, parsed by parseSpecSettings
+  analysers: Record<ApiAnalyserName, { enabled: boolean; confidence: number } & Record<string, number>>; // each section's own thresholds
+  model: AdaptSettings['model'];
+  report: { deadLetterOutputChars: number };
+};
 ```
 
 `ObservationSignals` is defined with the first phase 2 analyser.
@@ -341,13 +348,13 @@ Runs the enabled analysers over one spec context and returns the merged spec rep
 
 | | |
 |---|---|
-| Input | `(ctx: SpecContext, deps: { analysers: SpecAnalyser[]; clock: Clock })`. `model: BaseChatModel` joins `deps` in phase 2, with the first analyser that calls a model |
+| Input | `(ctx: SpecContext, deps: { settings: SpecSettings; analysers: SpecAnalyser[]; clock: Clock })`. `model: BaseChatModel` joins `deps` in phase 2, with the first analyser that calls a model |
 | Output | `Promise<SpecReport>` |
-| Errors | `InvalidBindings` — a binding names an operation that isn't in `before`, or a tool that isn't in `tools`. An analyser that throws, doesn't apply or returns an invalid finding lands in `skipped` and never fails the run |
+| Errors | `InvalidBindings` — a binding names an operation that isn't in `before`, or a tool that isn't in `tools`. An analyser with `enabled: false` lands in `skipped` with `disabled in spec.yaml`, without running. One that throws, doesn't apply or returns an invalid finding lands in `skipped` with the reason. None of these fail the run |
 | Side effects | None in phase 1. From phase 2: LLM call — model from `config.models.analyser`, via OpenRouter, only for analysers with an LLM step |
 
 ### `SpecAnalyser`
-The interface every API analyser implements. Adding an analyser means adding one file under `src/api/analysers/` and its fixtures.
+The interface every API analyser implements. Adding an analyser means adding one file under `src/api/analysers/`, its section in `config/spec.yaml` and its fixtures.
 
 ```ts
 type SpecAnalyser = {
@@ -357,6 +364,20 @@ type SpecAnalyser = {
   analyse(ctx: SpecContext, delta: SpecDelta, deps: AnalyserDeps): Promise<Finding[]>;
 };
 ```
+
+### Spec settings
+`config/spec.yaml`, parsed by `parseSpecSettings(text)` into `SpecSettings` with `SpecSettingsSchema`.
+
+| | |
+|---|---|
+| Input | YAML text of `config/spec.yaml`. An entry point reads the file |
+| Output | `SpecSettings`: `analysers`, one section per analyser with `enabled` (default `true`), `confidence` and its thresholds; `model`, with the same limits as `AdaptSettings` `model`; `report.deadLetterOutputChars` |
+| Errors | `InvalidApiInput` — invalid YAML, or a missing, unknown or out-of-bounds key, named by its path |
+| Side effects | None |
+
+- `phase1SpecAnalysers(settings)` builds each analyser from its section.
+- **No server override.** API findings are compatibility findings: loosening one per server hides a breaking change. Overrides wait for a company that needs one.
+- Phase 1 urgencies stay in code: the [urgency table](#urgency) fixes each one. A phase 2 rule whose urgency is a choice gets an `urgency` key.
 
 ### `renderSpecReport`
 Renders a spec report as Markdown, in the same format as [`renderReport`](../MCP/OVERVIEW.md#renderreport): `# Spec report: <server>`, a summary line (`<title> <before> → <after> · generated <generatedAt> · <n> findings (<counts>)`), findings grouped by urgency or `No findings.`, then `## Skipped` and `## Dead letters` when there are any. Both renderers share `src/shared/render-findings.ts`.
@@ -418,7 +439,7 @@ Phase 0 builds the collectors, as epic `epic/api-phase-0`. Phase 1 builds the sp
    5. Build the phase 1 analysers — tickets: [`removed-operations`](../../tickets/archive/api/ticket-17-removed-operations-analyser.md), [`breaking-requests`](../../tickets/archive/api/ticket-18-breaking-requests-analyser.md), [`breaking-responses`](../../tickets/archive/api/ticket-19-breaking-responses-analyser.md), [`auth-changes`](../../tickets/archive/api/ticket-20-auth-changes-analyser.md), [`deprecated-operations`](../../tickets/archive/api/ticket-21-deprecated-operations-analyser.md), [`renamed-operations`](../../tickets/archive/api/ticket-22-renamed-operations-analyser.md), [`new-operations` and `new-fields`](../../tickets/archive/api/ticket-23-coverage-analysers.md), [moved operations](../../tickets/archive/api/ticket-25-moved-operations.md), [`new-fields` wording](../../tickets/archive/api/ticket-26-new-fields-wording.md).
    6. Check phase 1 end to end — [ticket](../../tickets/archive/api/ticket-24-phase-1-acceptance.md). Done: `phase1SpecAnalysers` runs the eight phase 1 analysers, and the analysers tables match what was built.
 7. Phase 2, as epic `epic/api-phase-2`: add `ObservationSignals`, the observation analysers, `changelog-review` and the model steps, reusing the shared model step — `api/v1` with `gateway/healthy` yields zero findings, and a failed model step is dead-lettered and its rule findings stay:
-   1. Move every tunable value to `config/spec.yaml` — [ticket](../../tickets/api/ticket-27-spec-settings.md).
+   1. Move every tunable value to `config/spec.yaml` — [ticket](../../tickets/archive/api/ticket-27-spec-settings.md).
    2. Add the model step and confirm renames with it — [ticket](../../tickets/api/ticket-28-spec-model-step.md). Then the coverage model steps — [ticket](../../tickets/api/ticket-29-coverage-model-steps.md).
    3. Build `ObservationSignals` — [ticket](../../tickets/api/ticket-30-observation-signals.md).
    4. Build the phase 2 analysers — tickets: [`spec-drift`](../../tickets/api/ticket-31-spec-drift-analyser.md), [`deprecation-headers`](../../tickets/api/ticket-32-deprecation-headers-analyser.md), [`undocumented-operations`](../../tickets/api/ticket-33-undocumented-operations-analyser.md), [`changelog-review`](../../tickets/api/ticket-34-changelog-review-analyser.md).
@@ -427,7 +448,6 @@ Phase 0 builds the collectors, as epic `epic/api-phase-0`. Phase 1 builds the sp
 ## Open questions
 
 - Should `breaking-responses` report a response field that's no longer required? Tools reading it may get nothing, but the plan only counts removals and type changes. — decide with the first company spec that does it.
-- Phase 1 thresholds (`sunsetWithinDays`, confidences) are analyser options with defaults. Do they move to a central settings file, as `config/adapt.yaml` does for `MCP`? — proposed yes, without server overrides, in [ticket 27](../../tickets/api/ticket-27-spec-settings.md).
 - `templates/github/collect-spec.yml` runs `npx self-maintaining-mcp`, which needs the package published. Publish to npm, or ship a GitHub Action? — see [PIPELINE open questions](../PIPELINE/OVERVIEW.md#open-questions).
 - Should `ResponseShape` model unions? Array items whose types conflict, such as a string and an object, keep the first item's shape. — proposed no, in [ticket 30](../../tickets/api/ticket-30-observation-signals.md).
 - Objects used as maps, whose keys are ids or customer data, put those keys in the shape. Should `shapeOf` collapse id-like keys, as `gateway-logs` does for paths? — decide before the first company's sandbox probe.

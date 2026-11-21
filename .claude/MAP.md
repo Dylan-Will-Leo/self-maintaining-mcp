@@ -11,7 +11,8 @@ Where each part of self-maintaining-mcp lives. For what the parts do and how the
 | `src/` | Code, one folder per area, tests next to source as `<file>.test.ts` |
 | `test/` | Cross-area test helpers and fakes: `fixtures.ts`, `fake-model.ts`, `fake-github.ts`, `fake-api.ts`, `fake-embeddings.ts`, and `area-boundaries.test.ts` |
 | `fixtures/` | Dummy MCP servers, configs, API specs, usage and gateway logs, reports, LLM responses, repos and memory. See `fixtures/README.md` |
-| `config/adapt.yaml` | Every tunable adapt agent value. *Planned:* `config/spec.yaml` for the spec agent |
+| `config/adapt.yaml` | Every tunable adapt agent value |
+| `config/spec.yaml` | Every tunable spec agent value |
 | `memory/agents/<agent>/` | Code factory agent skills and lessons, loaded at runtime. Not `.claude/skills/` |
 | `templates/github/` | Workflows a company copies into its repos: `collect-spec.yml` |
 | `.claude/` | `CLAUDE.md`, this map, and the project skills in `skills/` for developers' coding assistants |

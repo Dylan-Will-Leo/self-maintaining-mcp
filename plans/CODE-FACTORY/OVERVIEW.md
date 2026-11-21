@@ -326,7 +326,7 @@ type WorkHistory = TraceSink & {
   close(): void;
 };
 type AdaptRerunDeps = { settings: AdaptSettings; model: BaseChatModel; events: UsageEvent[] };  // events: the usage log the report was built from
-type ApiRerunDeps = { spec: string };  // the new API spec, as text: the spec report's after
+type ApiRerunDeps = { spec: string; settings: SpecSettings };  // the new API spec, as text: the spec report's after, and the settings the report was built with
 ```
 
 ## Contracts

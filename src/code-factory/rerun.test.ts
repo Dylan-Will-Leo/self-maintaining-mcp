@@ -9,6 +9,7 @@ import {
   loadApiFixture,
   loadReportFixture,
   loadSpecReportFixture,
+  loadSpecSettingsFixture,
   loadUsageLogFixture,
 } from '../../test/fixtures.js';
 import type { Finding } from '../shared/index.js';
@@ -120,7 +121,7 @@ describe('rerunAnalysers with a spec report', () => {
     return found;
   };
 
-  const specDeps = async (name: string) => ({ ...deps, api: { spec: await loadApiFixture(name) } });
+  const specDeps = async (name: string) => ({ ...deps, api: { spec: await loadApiFixture(name), settings: await loadSpecSettingsFixture() } });
 
   const anApiRepo = async (): Promise<string> => {
     const repo = await createRepoFixture({ mcp: 'healthy', config: 'healthy', api: 'v1' });
