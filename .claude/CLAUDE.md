@@ -12,17 +12,21 @@ A team of AI agents that maintains, improves and optimises MCP servers and integ
 ## Layout
 
 ```
-plans/OVERVIEW.md          # goal, areas, glossary
-plans/<AREA>/OVERVIEW.md   # API, MCP, CODE-FACTORY, PIPELINE: scope, types, contracts
+plans/OVERVIEW.md          # goal, areas, architecture, roadmap, glossary
+plans/<AREA>/OVERVIEW.md   # API, MCP, CODE-FACTORY, PIPELINE: scope, types, contracts, steps
 tickets/<area>/ticket-<slug>.md          # open tickets
 tickets/archive/<area>/ticket-<slug>.md  # done tickets: the log of past work
 config/adapt.yaml          # adapt settings: every tunable analyser, model and report value
 fixtures/                  # dummy MCP servers, API specs, logs, recorded LLM responses
+memory/agents/             # code factory agent skills and lessons, loaded at runtime
 src/<area>/                # code, tests next to source as <file>.test.ts
+src/bin.ts                 # CLI entry point: the only code that reads process.env
+test/                      # cross-area fixtures helpers and fakes
+.claude/MAP.md             # where each part lives
 .claude/skills/            # project skills, see below
 ```
 
-Areas are `API`, `MCP`, `CODE-FACTORY` and `PIPELINE`. Code and ticket folders use the lowercase name (`src/code-factory/`, `tickets/code-factory/`). Code imports another area only through its public entry point.
+Areas are `API`, `MCP`, `CODE-FACTORY` and `PIPELINE`. Code and ticket folders use the lowercase name (`src/code-factory/`, `tickets/code-factory/`). Code imports another area only through its public entry point. `PIPELINE` may import every area; no area imports `PIPELINE`.
 
 ## Skills
 
