@@ -317,7 +317,7 @@ type GitHubClient = {
 type ReviewComment = { body: string; commitId: string; path: string };
 type MemoryStore = { load(agent: MemoryAgent, server: string, analyser?: AnalyserName): Promise<AgentMemory> };
 type TraceSink = { write(trace: Trace): Promise<void> };
-type ToolLister = { listTools(worktree: string): Promise<Tool[]> };  // the MCP SDK's Tool
+type ToolLister = { listTools(worktree: string): Promise<Tool[]> };  // the MCP SDK's Tool. createProcessToolLister on real repos, fixtureToolLister in tests
 type PastWorkItem = { run: string; workItem: string; specialist: SpecialistName; analysers: string[]; target: Finding['target']; summary: string; status: 'committed' | 'needs-person' | 'dead-lettered'; diffSummary?: string; reviewRounds: number; pr?: 'merged' | 'changes-requested' | 'closed' };
 type WorkHistory = TraceSink & {
   readTraces(): Promise<Trace[]>;
@@ -387,6 +387,16 @@ Adds a run's PR outcome to its traces once the PR is merged or closed.
 | Errors | Any `GitHubClient` error |
 | Side effects | Reads the PR from GitHub. Writes to the `TraceSink`. Recording a closed PR again repeats the same trace ids |
 
+### `createProcessToolLister`
+Builds the `ToolLister` for a real repo: starts the server's own stdio command in the worktree and pages through `tools/list`.
+
+| | |
+|---|---|
+| Input | `({ command: string[]; rules: SecretRules; timeoutMs?: number; spawnTransport?: SpawnTransport })`. `command` is `pipeline.yaml` `tools.command`. `timeoutMs` defaults to 30,000. `spawnTransport` defaults to the SDK's `StdioClientTransport` |
+| Output | `ToolLister` |
+| Errors | `ToolListFailed` — the command didn't start, exited, wrote no MCP or passed `timeoutMs`. It holds the command and the last 2,000 characters of stderr, redacted with `rules` |
+| Side effects | Spawns the command with `cwd` set to the worktree and kills it on success and failure. The child's environment is `ALLOWED_CHILD_ENV`: the SDK's defaults (`PATH`, `HOME` and the user and shell names) and `NODE_ENV=test`, never model keys or `GITHUB_TOKEN` |
+
 ## Fixtures
 
 ```
@@ -400,6 +410,7 @@ fixtures/
 - `createRepoFixture({ mcp, config, api? })` builds a temp git repo from `repos/template`, an `mcp/` server and a `config/` fixture, so the problem fixtures from `MCP` are reused. `api` adds an `api/` fixture's spec as `api-snapshot.yaml`, with its `api-bindings.yaml`. Tests never change `fixtures/` in place.
 - Fixture repos symlink this repo's `node_modules`, so `npm test`, `npm run lint` and `npm run typecheck` in them need no install and no network. This repo's lint and typecheck skip `fixtures/repos/`, since the template only compiles once a server is copied in.
 - `fixtureToolLister`, in `test/fixtures.ts`, lists a worktree's tools by importing its `src/server.ts` and connecting in memory. It starts no server process.
+- `fixtureServerCommand(name)` is a `tools.command` that serves an `mcp/` fixture through `fixtures/mcp/stdio.ts`, the only server a `createProcessToolLister` test spawns.
 - `GitHubClient`, from `src/code-factory/github-client.ts`, has a fake in `test/fake-github.ts` that records each PR. `TraceSink` has a memory sink. No test calls GitHub or OpenRouter.
 
 ## Steps
@@ -415,7 +426,7 @@ fixtures/
 8. Build the learning loop — a recurring review comment in fixture traces becomes a proposed lesson in a memory PR, a proposal that breaks a fixture work item is dropped, and a lesson tied to rejected commits is proposed for removal. [Ticket](../../tickets/archive/code-factory/ticket-16-learning-loop.md).
 9. Move traces and past work items to a database with vector search, so specialists see similar past work items — the trace sink and the learning loop pass their tests against the database, and `MemoryStore` is unchanged, since skills and lessons stay reviewed files in git. Done: SQLite through `node:sqlite`, embeddings through OpenRouter, similar work as a data block. [Ticket](../../tickets/archive/code-factory/ticket-17-vector-memory.md).
 10. Phase 3, as epic `epic/code-factory-phase-3`: run on real repos and learn more than lessons — a run through the process tool lister matches one through `fixtureToolLister`, every run reports its cost, and one learning loop PR can hold each proposal kind, each checked on fixture work items. Tickets 18 and 19 come first: PIPELINE phase 0 needs them.
-    1. Run outside tests — tickets: [process tool lister](../../tickets/code-factory/ticket-18-process-tool-lister.md), [fixture check](../../tickets/code-factory/ticket-19-fixture-check.md).
+    1. Run outside tests — tickets: [process tool lister](../../tickets/archive/code-factory/ticket-18-process-tool-lister.md), [fixture check](../../tickets/code-factory/ticket-19-fixture-check.md).
     2. Report each run's model cost — [ticket](../../tickets/code-factory/ticket-20-run-cost.md).
     3. Grow the learning loop's proposals — tickets: [worked examples](../../tickets/code-factory/ticket-21-worked-examples.md), [analyser skill edits](../../tickets/code-factory/ticket-22-skill-edit-proposals.md), [server memory entries](../../tickets/code-factory/ticket-23-server-memory-proposals.md).
     4. Check phase 3 end to end — [ticket](../../tickets/code-factory/ticket-24-phase-3-acceptance.md).

@@ -247,6 +247,9 @@ export const fixtureToolLister: ToolLister = {
   },
 };
 
+// A tools.command that serves an mcp/ fixture over stdio, from any working directory.
+export const fixtureServerCommand = (name: string): string[] => [process.execPath, '--import', import.meta.resolve('tsx'), fixturePath('mcp/stdio.ts'), name];
+
 export async function connectMcpFixture(name: string, hooks?: FixtureHooks): Promise<Client> {
   return connectClient(await createMcpFixture(name, hooks));
 }

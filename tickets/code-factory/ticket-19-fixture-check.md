@@ -1,6 +1,6 @@
 # Fixture check for the learning loop
 
-Branch: `feature/code-factory-phase-3--fixture-check`, from `epic/code-factory-phase-3`. Phase 3, ticket 19. Depends on [process tool lister](ticket-18-process-tool-lister.md). PIPELINE ticket 06 depends on it.
+Branch: `feature/code-factory-phase-3--fixture-check`, from `epic/code-factory-phase-3`. Phase 3, ticket 19. Depends on [process tool lister](../archive/code-factory/ticket-18-process-tool-lister.md). PIPELINE ticket 06 depends on it.
 
 ## What is the problem we are trying to solve?
 
