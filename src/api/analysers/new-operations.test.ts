@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import healthyTools from '../../../fixtures/mcp/healthy/expected-tools.json' with { type: 'json' };
-import { loadApiFixture, loadBindingsFixture } from '../../../test/fixtures.js';
+import { loadApiFixture, loadBindingsFixture, loadSpecSettingsFixture } from '../../../test/fixtures.js';
 import { loadSpec, runSpecAgent, type SpecContext } from '../index.js';
 import { createNewOperationsAnalyser } from './new-operations.js';
+
+const settings = await loadSpecSettingsFixture();
 
 const NOW = new Date('2026-11-09T10:00:00.000Z');
 const load = async (name: string) => loadSpec(await loadApiFixture(name));
@@ -16,7 +18,7 @@ const reportFor = async (after: string) => {
     bindings: await loadBindingsFixture('v1'),
     tools: healthyTools.tools,
   };
-  return runSpecAgent(ctx, { analysers: [createNewOperationsAnalyser()], clock: () => NOW });
+  return runSpecAgent(ctx, { settings, analysers: [createNewOperationsAnalyser(settings.analysers['new-operations'])], clock: () => NOW });
 };
 
 describe('newOperationsAnalyser', () => {

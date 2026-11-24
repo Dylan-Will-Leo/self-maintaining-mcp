@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import healthyTools from '../../../fixtures/mcp/healthy/expected-tools.json' with { type: 'json' };
-import { loadApiFixture, loadBindingsFixture } from '../../../test/fixtures.js';
+import { loadApiFixture, loadBindingsFixture, loadSpecSettingsFixture } from '../../../test/fixtures.js';
 import { type ApiSpec, loadSpec, runSpecAgent, type SpecAnalyser, type SpecContext } from '../index.js';
 import { createRemovedOperationsAnalyser } from './removed-operations.js';
 import { createRenamedOperationsAnalyser } from './renamed-operations.js';
+
+const settings = await loadSpecSettingsFixture();
 
 const NOW = new Date('2026-11-09T10:00:00.000Z');
 const load = async (name: string) => loadSpec(await loadApiFixture(name));
@@ -17,7 +19,7 @@ const reportFor = async (after: string | ApiSpec, options: { bindings?: SpecCont
     bindings: options.bindings ?? (await loadBindingsFixture('v1')),
     tools: healthyTools.tools,
   };
-  return runSpecAgent(ctx, { analysers: options.analysers ?? [createRenamedOperationsAnalyser()], clock: () => NOW });
+  return runSpecAgent(ctx, { settings, analysers: options.analysers ?? [createRenamedOperationsAnalyser(settings.analysers['renamed-operations'])], clock: () => NOW });
 };
 
 const movedTo = async (path: string) =>
@@ -78,7 +80,7 @@ describe('renamedOperationsAnalyser', () => {
   it('analyse_operationMovedOneSegment_reportsACandidateRelatedToTheRemoval', async () => {
     const after = await movedTo('/purchases');
 
-    const report = await reportFor(after, { analysers: [createRenamedOperationsAnalyser(), createRemovedOperationsAnalyser()] });
+    const report = await reportFor(after, { analysers: [createRenamedOperationsAnalyser(settings.analysers['renamed-operations']), createRemovedOperationsAnalyser(settings.analysers['removed-operations'])] });
 
     const renamed = report.findings.filter((f) => f.analyser === 'renamed-operations');
     const removed = report.findings.find((f) => f.analyser === 'removed-operations');
@@ -119,7 +121,7 @@ describe('renamedOperationsAnalyser', () => {
   });
 
   it('analyse_movedKeepingOperationId_reportsOneCriticalFindingNamingTheToolAndNewPath', async () => {
-    const report = await reportFor(await listOrdersMovedTo('/purchases'), { analysers: [createRenamedOperationsAnalyser(), createRemovedOperationsAnalyser()] });
+    const report = await reportFor(await listOrdersMovedTo('/purchases'), { analysers: [createRenamedOperationsAnalyser(settings.analysers['renamed-operations']), createRemovedOperationsAnalyser(settings.analysers['removed-operations'])] });
 
     expect(report.findings).toHaveLength(1);
     expect(report.findings[0]).toMatchObject({

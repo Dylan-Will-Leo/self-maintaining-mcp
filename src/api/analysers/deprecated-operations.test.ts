@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import healthyTools from '../../../fixtures/mcp/healthy/expected-tools.json' with { type: 'json' };
-import { loadApiFixture, loadBindingsFixture } from '../../../test/fixtures.js';
+import { loadApiFixture, loadBindingsFixture, loadSpecSettingsFixture } from '../../../test/fixtures.js';
 import { type ApiSpec, loadSpec, runSpecAgent, type SpecContext } from '../index.js';
 import { createDeprecatedOperationsAnalyser } from './deprecated-operations.js';
+
+const settings = await loadSpecSettingsFixture();
 
 const load = async (name: string) => loadSpec(await loadApiFixture(name));
 const deprecatedWithSunset = async (sunsetLine: string) =>
@@ -19,8 +21,9 @@ const reportFor = async (after: ApiSpec | string, options: Options = {}) => {
     bindings: options.bindings ?? (await loadBindingsFixture('v1')),
     tools: healthyTools.tools,
   };
-  const analyser = createDeprecatedOperationsAnalyser(options.sunsetWithinDays === undefined ? undefined : { sunsetWithinDays: options.sunsetWithinDays });
-  return runSpecAgent(ctx, { analysers: [analyser], clock: () => new Date(options.now ?? '2026-10-26T10:00:00.000Z') });
+  const section = settings.analysers['deprecated-operations'];
+  const analyser = createDeprecatedOperationsAnalyser({ ...section, sunsetWithinDays: options.sunsetWithinDays ?? section.sunsetWithinDays });
+  return runSpecAgent(ctx, { settings, analysers: [analyser], clock: () => new Date(options.now ?? '2026-10-26T10:00:00.000Z') });
 };
 
 const SUNSET_REF = '/paths/~1orders/get/x-sunset';

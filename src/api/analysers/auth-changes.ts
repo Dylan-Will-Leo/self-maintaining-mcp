@@ -1,25 +1,23 @@
 import { findingId } from '../../shared/index.js';
 import type { RuleFinding } from '../finding.js';
 import type { SpecAnalyser } from '../spec-analyser.js';
+import type { SpecAnalyserSettings } from '../spec-settings.js';
 import type { SpecContext } from '../spec-context.js';
 import { type FieldChange, type OperationDelta, securityRequirements } from '../spec-delta.js';
 
 const NAME = 'auth-changes';
-const CONFIDENCE = 1;
-// The spec doesn't say which URL the MCP server calls.
-const SERVER_CONFIDENCE = 0.7;
 
 const requirementSet = (requirements: readonly string[]) => `[${requirements.join(',')}]`;
 
-export function createAuthChangesAnalyser(): SpecAnalyser {
+export function createAuthChangesAnalyser(settings: SpecAnalyserSettings<'auth-changes'>): SpecAnalyser {
   return {
     name: NAME,
     category: 'compatibility',
     appliesTo: () => true,
     analyse: (ctx, delta) =>
       Promise.resolve([
-        ...delta.matched.filter((d) => d.security.length > 0).map((d) => operationFinding(ctx, d)),
-        ...delta.servers.filter((c) => c.change === 'removed').map(serverFinding),
+        ...delta.matched.filter((d) => d.security.length > 0).map((d) => operationFinding(ctx, d, settings.confidence)),
+        ...delta.servers.filter((c) => c.change === 'removed').map((c) => serverFinding(c, settings.serverConfidence)),
       ]),
   };
 }
@@ -34,7 +32,7 @@ function securityEvidence(ctx: SpecContext, delta: OperationDelta): RuleFinding[
   ];
 }
 
-function operationFinding(ctx: SpecContext, delta: OperationDelta): RuleFinding {
+function operationFinding(ctx: SpecContext, delta: OperationDelta, confidence: number): RuleFinding {
   const name = delta.operation.operationId ?? delta.operation.key;
   const target = { kind: 'operation', name } as const;
   const tools = delta.tools.map((tool) => `\`${tool}\``).join(', ');
@@ -44,7 +42,7 @@ function operationFinding(ctx: SpecContext, delta: OperationDelta): RuleFinding 
     analyser: NAME,
     category: 'compatibility',
     urgency: isBound ? 'critical' : 'medium',
-    confidence: CONFIDENCE,
+    confidence,
     target,
     title: isBound
       ? `Operation \`${name}\` changed how it authenticates. ${tools} ${delta.tools.length === 1 ? 'calls' : 'call'} it.`
@@ -58,7 +56,7 @@ function operationFinding(ctx: SpecContext, delta: OperationDelta): RuleFinding 
   };
 }
 
-function serverFinding(change: FieldChange): RuleFinding {
+function serverFinding(change: FieldChange, confidence: number): RuleFinding {
   const parsed: unknown = JSON.parse(change.before ?? '""');
   const url = typeof parsed === 'string' ? parsed : (change.before ?? '');
   const target = { kind: 'server', name: url } as const;
@@ -67,7 +65,7 @@ function serverFinding(change: FieldChange): RuleFinding {
     analyser: NAME,
     category: 'compatibility',
     urgency: 'critical',
-    confidence: SERVER_CONFIDENCE,
+    confidence,
     target,
     title: `Server URL \`${url}\` was removed from the spec.`,
     evidence: [{ source: 'spec', ref: change.location, detail: 'removed' }],

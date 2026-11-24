@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import healthyTools from '../../../fixtures/mcp/healthy/expected-tools.json' with { type: 'json' };
-import { loadApiFixture, loadBindingsFixture } from '../../../test/fixtures.js';
+import { loadApiFixture, loadBindingsFixture, loadSpecSettingsFixture } from '../../../test/fixtures.js';
 import { type ApiSpec, loadSpec, runSpecAgent, type SpecContext } from '../index.js';
 import { createAuthChangesAnalyser } from './auth-changes.js';
+
+const settings = await loadSpecSettingsFixture();
 
 const NOW = new Date('2026-11-09T10:00:00.000Z');
 const SANDBOX = 'https://sandbox.orders.example.test/v1';
@@ -17,7 +19,7 @@ const reportFor = async (after: string | ApiSpec, bindings?: SpecContext['bindin
     bindings: bindings ?? (await loadBindingsFixture('v1')),
     tools: healthyTools.tools,
   };
-  return runSpecAgent(ctx, { analysers: [createAuthChangesAnalyser()], clock: () => NOW });
+  return runSpecAgent(ctx, { settings, analysers: [createAuthChangesAnalyser(settings.analysers['auth-changes'])], clock: () => NOW });
 };
 
 describe('authChangesAnalyser', () => {

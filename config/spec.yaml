@@ -1,0 +1,37 @@
+# Spec agent settings: every tunable value of every API analyser, the model and the report.
+# Owned by whoever runs the spec agent. Never edited by the code factory or a model.
+#
+# No server override: API findings are compatibility findings, and loosening one per server
+# hides a breaking change. Phase 1 urgencies stay in code, since the API plan's urgency table
+# fixes each one.
+
+analysers:
+  removed-operations:
+    confidence: 1
+  breaking-requests:
+    confidence: 1
+  breaking-responses:
+    confidence: 1
+  auth-changes:
+    confidence: 1
+    serverConfidence: 0.7        # the spec doesn't say which server URL the MCP server calls
+  deprecated-operations:
+    sunsetWithinDays: 30         # a bound operation with a nearer sunset is high
+    confidence: 1
+  renamed-operations:
+    confidence: 1                # an operationId rename or a move matched by operationId
+    candidateConfidence: 0.6     # a removed operation paired with an added one by method and path shape
+  new-operations:
+    confidence: 1
+  new-fields:
+    confidence: 1
+
+model:
+  timeoutMs: 30000
+  maxRetries: 2
+  maxTokens: 1000
+  temperature: 0
+  findingConfidence: 0.7         # model findings rank below rule findings at the same urgency
+
+report:
+  deadLetterOutputChars: 4000

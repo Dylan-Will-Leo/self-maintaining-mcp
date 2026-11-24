@@ -1,14 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import healthyTools from '../../fixtures/mcp/healthy/expected-tools.json' with { type: 'json' };
-import { loadApiFixture, loadBindingsFixture } from '../../test/fixtures.js';
+import { loadApiFixture, loadBindingsFixture, loadSpecSettingsFixture } from '../../test/fixtures.js';
 import { type ApiSpec, InvalidBindings, loadSpec, type RuleFinding } from './index.js';
 import { runSpecAgent } from './run-spec-agent.js';
 import type { SpecAnalyser } from './spec-analyser.js';
 import type { SpecContext } from './spec-context.js';
+import type { SpecSettings } from './spec-settings.js';
 import { SpecReportSchema } from './spec-report.js';
 
 const NOW = new Date('2026-11-09T10:00:00.000Z');
 const clock = () => NOW;
+const settings = await loadSpecSettingsFixture();
 
 const load = async (name: string) => loadSpec(await loadApiFixture(name));
 
@@ -44,8 +46,13 @@ const anAnalyser = (overrides: Partial<SpecAnalyser> = {}): SpecAnalyser => ({
   ...overrides,
 });
 
-const run = async (analysers: readonly SpecAnalyser[], after = 'v2-removed-endpoint') =>
-  runSpecAgent(await aContext(after), { analysers, clock });
+const run = async (analysers: readonly SpecAnalyser[], after = 'v2-removed-endpoint', runSettings: SpecSettings = settings) =>
+  runSpecAgent(await aContext(after), { settings: runSettings, analysers, clock });
+
+const disabling = (name: keyof SpecSettings['analysers']): SpecSettings => ({
+  ...settings,
+  analysers: { ...settings.analysers, [name]: { ...settings.analysers[name], enabled: false } },
+});
 
 describe('runSpecAgent', () => {
   it('runSpecAgent_v1AgainstItself_returnsNoFindingsAndCallsNoAnalyser', async () => {
@@ -91,6 +98,23 @@ describe('runSpecAgent', () => {
 
     expect(report.findings).toEqual([]);
     expect(report.skipped).toEqual([{ analyser: 'removed-operations', reason: 'does not apply' }]);
+  });
+
+  it('runSpecAgent_analyserDisabledInSpecYaml_isSkippedWithoutBeingCalled', async () => {
+    const calls: string[] = [];
+    const disabled = anAnalyser({
+      appliesTo: () => {
+        calls.push('appliesTo');
+        return true;
+      },
+    });
+    const working = anAnalyser({ name: 'auth-changes', analyse: () => Promise.resolve([aFinding({ id: 'f-2', analyser: 'auth-changes' })]) });
+
+    const report = await run([disabled, working], 'v2-removed-endpoint', disabling('removed-operations'));
+
+    expect(calls).toEqual([]);
+    expect(report.findings.map((f) => f.id)).toEqual(['f-2']);
+    expect(report.skipped).toEqual([{ analyser: 'removed-operations', reason: 'disabled in spec.yaml' }]);
   });
 
   it('runSpecAgent_throwingAnalyser_isSkippedAndOthersKeepTheirFindings', async () => {
@@ -148,14 +172,14 @@ describe('runSpecAgent', () => {
   it('runSpecAgent_bindingNamingAnUnknownOperation_rejectsWithInvalidBindings', async () => {
     const ctx = await aContext('v2-removed-endpoint', { bindings: { bindings: [{ tool: 'get_order', operations: ['noSuchOperation'] }] } });
 
-    await expect(runSpecAgent(ctx, { analysers: [anAnalyser()], clock })).rejects.toBeInstanceOf(InvalidBindings);
+    await expect(runSpecAgent(ctx, { settings, analysers: [anAnalyser()], clock })).rejects.toBeInstanceOf(InvalidBindings);
   });
 
   it('runSpecAgent_input_isNotMutated', async () => {
     const ctx = await aContext('v2-removed-endpoint');
     const before: ApiSpec = structuredClone(ctx.before);
 
-    await runSpecAgent(ctx, { analysers: [anAnalyser()], clock });
+    await runSpecAgent(ctx, { settings, analysers: [anAnalyser()], clock });
 
     expect(ctx.before).toEqual(before);
   });

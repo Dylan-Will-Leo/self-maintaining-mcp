@@ -71,6 +71,7 @@ The next four epics. Each runs as in `## Git` in `.claude/CLAUDE.md`. PIPELINE p
 | Urgency | How soon a finding should be acted on: `critical`, `high`, `medium` or `low` |
 | Adapt report | The output of one adapt run: all findings for one server and time window |
 | Adapt settings | `config/adapt.yaml`: every tunable value of the adapt agent, such as analyser thresholds and urgencies, with a server's `adapt.yaml` override merged on top. `AdaptSettings` |
+| Spec settings | `config/spec.yaml`: every tunable value of the spec agent, such as analyser thresholds and confidences. No server override. `SpecSettings` |
 | Rug pull | A tool whose definition changes after users approved it |
 | API spec | An OpenAPI 3.0 or 3.1 document describing an API an MCP server wraps. `ApiSpec` |
 | Spec snapshot | `api-snapshot.yaml`: the last API spec an MCP server was updated against |

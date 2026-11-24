@@ -166,6 +166,19 @@ describe('createGitClient', () => {
 
       expect((await lstat(join(worktree, 'node_modules'))).isSymbolicLink()).toBe(true);
     });
+
+    it('removeWorktree_nodeModulesSymlink_keepsTheRepoDependencies', async () => {
+      const repo = await aRepo();
+      const dependencies = await mkdtemp(join(tmpdir(), 'node-modules-'));
+      cleanups.push(() => rm(dependencies, { recursive: true, force: true }));
+      await writeFile(join(dependencies, 'index.js'), 'export {};\n');
+      const worktree = await aWorktree(repo);
+      await symlink(dependencies, join(worktree, 'node_modules'), 'junction');
+
+      await client.removeWorktree(repo, worktree);
+
+      expect(await readFile(join(dependencies, 'index.js'), 'utf8')).toBe('export {};\n');
+    });
   });
 
   it('listFiles_ignoredAndUntrackedFiles_listsTrackedAndUntrackedOnly', async () => {

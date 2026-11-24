@@ -1,6 +1,6 @@
 import type { BaseChatModel } from '@langchain/core/language_models/chat_models';
 import type { Tool } from '@modelcontextprotocol/sdk/types.js';
-import { loadSpec, phase1SpecAnalysers, runSpecAgent } from '../api/index.js';
+import { loadSpec, phase1SpecAnalysers, runSpecAgent, type SpecSettings } from '../api/index.js';
 import {
   type AdaptReport,
   type AdaptSettings,
@@ -19,8 +19,8 @@ export type ToolLister = { listTools(worktree: string): Promise<Tool[]> };
 // What a rerun needs that the worktree doesn't hold. The usage log is the one the report was built from.
 export type AdaptRerunDeps = { readonly settings: AdaptSettings; readonly model: BaseChatModel; readonly events: readonly UsageEvent[] };
 
-// The new API spec, as text: the spec report's `after`.
-export type ApiRerunDeps = { readonly spec: string };
+// The new API spec, as text: the spec report's `after`, and the settings the report was built with.
+export type ApiRerunDeps = { readonly spec: string; readonly settings: SpecSettings };
 
 export type RerunResult = {
   readonly analysers: readonly string[];
@@ -70,7 +70,7 @@ async function rerunSpecAgent(worktree: string, workItem: WorkItem, deps: RerunD
   const [tools, bindings, spec] = await Promise.all([deps.tools.listTools(worktree), readApiBindings(worktree), loadSpec(deps.api.spec)]);
   const report = await runSpecAgent(
     { server: deps.server, before: spec, after: spec, observations: [], bindings, tools },
-    { analysers: phase1SpecAnalysers().filter((analyser) => names.has(analyser.name)), clock: deps.clock },
+    { settings: deps.api.settings, analysers: phase1SpecAnalysers(deps.api.settings).filter((analyser) => names.has(analyser.name)), clock: deps.clock },
   );
   return compareRerun(workItem, report.findings);
 }

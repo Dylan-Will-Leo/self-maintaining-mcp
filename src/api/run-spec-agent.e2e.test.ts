@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import healthyTools from '../../fixtures/mcp/healthy/expected-tools.json' with { type: 'json' };
-import { loadApiFixture, loadBindingsFixture } from '../../test/fixtures.js';
+import { loadApiFixture, loadBindingsFixture, loadSpecSettingsFixture } from '../../test/fixtures.js';
 import { type ApiSpec, loadSpec, phase1SpecAnalysers, renderSpecReport, runSpecAgent, type SpecContext } from './index.js';
+
+const settings = await loadSpecSettingsFixture();
 
 const NOW = new Date('2026-10-26T00:00:00Z');
 
@@ -18,7 +20,7 @@ const reportFor = async (after: ApiSpec, bindings = 'v1') => {
     bindings: await loadBindingsFixture(bindings),
     tools: healthyTools.tools,
   };
-  return runSpecAgent(ctx, { analysers: phase1SpecAnalysers(), clock: () => NOW });
+  return runSpecAgent(ctx, { settings, analysers: phase1SpecAnalysers(settings), clock: () => NOW });
 };
 
 const findingsOf = async (after: ApiSpec, bindings?: string) =>

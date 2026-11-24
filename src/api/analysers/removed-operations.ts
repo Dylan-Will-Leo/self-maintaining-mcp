@@ -2,23 +2,23 @@ import { findingId } from '../../shared/index.js';
 import type { RuleFinding } from '../finding.js';
 import { operationPointer } from '../raw-spec.js';
 import type { SpecAnalyser } from '../spec-analyser.js';
+import type { SpecAnalyserSettings } from '../spec-settings.js';
 import type { SpecDelta } from '../spec-delta.js';
 
 const NAME = 'removed-operations';
-const CONFIDENCE = 1;
 
 type RemovedOperation = SpecDelta['removed'][number];
 
-export function createRemovedOperationsAnalyser(): SpecAnalyser {
+export function createRemovedOperationsAnalyser(settings: SpecAnalyserSettings<'removed-operations'>): SpecAnalyser {
   return {
     name: NAME,
     category: 'compatibility',
     appliesTo: () => true,
-    analyse: (_ctx, delta) => Promise.resolve(delta.removed.map(toFinding)),
+    analyse: (_ctx, delta) => Promise.resolve(delta.removed.map((operation) => toFinding(operation, settings.confidence))),
   };
 }
 
-function toFinding(operation: RemovedOperation): RuleFinding {
+function toFinding(operation: RemovedOperation, confidence: number): RuleFinding {
   const name = operation.operationId ?? operation.key;
   const target = { kind: 'operation', name } as const;
   const tools = operation.tools.map((tool) => `\`${tool}\``).join(', ');
@@ -28,7 +28,7 @@ function toFinding(operation: RemovedOperation): RuleFinding {
     analyser: NAME,
     category: 'compatibility',
     urgency: isBound ? 'critical' : 'medium',
-    confidence: CONFIDENCE,
+    confidence,
     target,
     title: isBound ? `Operation \`${name}\` was removed. ${tools} ${operation.tools.length === 1 ? 'calls' : 'call'} it.` : `Operation \`${name}\` was removed. No tool calls it.`,
     evidence: [

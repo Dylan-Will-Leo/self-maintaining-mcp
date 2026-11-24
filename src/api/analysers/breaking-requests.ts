@@ -2,10 +2,10 @@ import { findingId } from '../../shared/index.js';
 import { isRecord } from '../canonical-json.js';
 import type { RuleFinding } from '../finding.js';
 import type { SpecAnalyser } from '../spec-analyser.js';
+import type { SpecAnalyserSettings } from '../spec-settings.js';
 import type { FieldChange, OperationDelta } from '../spec-delta.js';
 
 const NAME = 'breaking-requests';
-const CONFIDENCE = 1;
 
 type Breaking = {
   readonly location: string;
@@ -55,7 +55,7 @@ const WORDING: Readonly<Record<Breaking['kind'], Wording>> = {
   },
 };
 
-export function createBreakingRequestsAnalyser(): SpecAnalyser {
+export function createBreakingRequestsAnalyser(settings: SpecAnalyserSettings<'breaking-requests'>): SpecAnalyser {
   return {
     name: NAME,
     category: 'compatibility',
@@ -64,7 +64,7 @@ export function createBreakingRequestsAnalyser(): SpecAnalyser {
       Promise.resolve(
         delta.matched.flatMap((operation) => {
           const [first, ...rest] = breakingChanges([...operation.parameters, ...operation.requestBody]);
-          return first === undefined ? [] : [toFinding(operation, first, rest)];
+          return first === undefined ? [] : [toFinding(operation, first, rest, settings.confidence)];
         }),
       ),
   };
@@ -116,7 +116,7 @@ function fieldAt(location: string): Field {
   return { label: 'Request body', name: 'request body', isBody: true };
 }
 
-function toFinding(operation: OperationDelta, first: Breaking, rest: readonly Breaking[]): RuleFinding {
+function toFinding(operation: OperationDelta, first: Breaking, rest: readonly Breaking[], confidence: number): RuleFinding {
   const name = operation.operation.operationId ?? operation.operation.key;
   const target = { kind: 'operation', name } as const;
   const tools = operation.tools.map((tool) => `\`${tool}\``).join(', ');
@@ -128,7 +128,7 @@ function toFinding(operation: OperationDelta, first: Breaking, rest: readonly Br
     analyser: NAME,
     category: 'compatibility',
     urgency: isBound ? 'critical' : 'medium',
-    confidence: CONFIDENCE,
+    confidence,
     target,
     title: `${wording.whatChanged(first, field)} ${isBound ? wording.whatToolsDo(tools, operation.tools.length > 1) : 'No tool calls it.'}`,
     evidence: [

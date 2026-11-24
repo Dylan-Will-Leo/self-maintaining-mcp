@@ -17,6 +17,7 @@ plans/<AREA>/OVERVIEW.md   # API, MCP, CODE-FACTORY, PIPELINE: scope, types, con
 tickets/<area>/ticket-<slug>.md          # open tickets
 tickets/archive/<area>/ticket-<slug>.md  # done tickets: the log of past work
 config/adapt.yaml          # adapt settings: every tunable analyser, model and report value
+config/spec.yaml           # spec settings: the same for the spec agent, no server override
 fixtures/                  # dummy MCP servers, API specs, logs, recorded LLM responses
 memory/agents/             # code factory agent skills and lessons, loaded at runtime
 src/<area>/                # code, tests next to source as <file>.test.ts

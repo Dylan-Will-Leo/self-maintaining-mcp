@@ -19,10 +19,12 @@ import {
   ApiSourceConfigSchema,
   loadSpec,
   parseApiInput,
+  parseSpecSettings,
   phase1SpecAnalysers,
   runSpecAgent,
   type SpecReport,
   SpecReportSchema,
+  type SpecSettings,
   type ToolBindings,
   ToolBindingsSchema,
 } from '../src/api/index.js';
@@ -50,6 +52,7 @@ import {
 
 const FIXTURES_DIR = fileURLToPath(new URL('../fixtures/', import.meta.url));
 const ADAPT_SETTINGS_PATH = fileURLToPath(new URL('../config/adapt.yaml', import.meta.url));
+const SPEC_SETTINGS_PATH = fileURLToPath(new URL('../config/spec.yaml', import.meta.url));
 
 const fixturePath = (relativePath: string) => `${FIXTURES_DIR}${relativePath}`;
 
@@ -74,6 +77,15 @@ export async function loadConfigFixture(name: string): Promise<ConfigFixture> {
 }
 
 export const readAdaptSettingsDefaults = (): Promise<string> => readFile(ADAPT_SETTINGS_PATH, 'utf8');
+
+export const readSpecSettingsDefaults = (): Promise<string> => readFile(SPEC_SETTINGS_PATH, 'utf8');
+
+let specSettings: Promise<SpecSettings> | undefined;
+
+export function loadSpecSettingsFixture(): Promise<SpecSettings> {
+  specSettings ??= readSpecSettingsDefaults().then(parseSpecSettings);
+  return specSettings;
+}
 
 let adaptSettings: Promise<AdaptSettings> | undefined;
 
@@ -393,7 +405,11 @@ export async function runSpecAgentOnReportFixture(name: SpecReportFixture): Prom
     loadApiFixture(name).then(loadSpec),
     loadBindingsFixture(name === 'v2-unbound-change' ? name : 'v1'),
   ]);
-  return runSpecAgent({ server: 'orders', before, after, observations: [], bindings, tools: healthyTools.tools }, { analysers: phase1SpecAnalysers(), clock: REPORT_CLOCK });
+  const settings = await loadSpecSettingsFixture();
+  return runSpecAgent(
+    { server: 'orders', before, after, observations: [], bindings, tools: healthyTools.tools },
+    { settings, analysers: phase1SpecAnalysers(settings), clock: REPORT_CLOCK },
+  );
 }
 
 export async function loadSpecReportFixture(name: SpecReportFixture): Promise<SpecReport> {
