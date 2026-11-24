@@ -5,7 +5,7 @@ import type { Tool } from '@modelcontextprotocol/sdk/types.js';
 import type { SpecReport } from '../api/index.js';
 import type { AdaptReport } from '../mcp/index.js';
 import { canonicalJson, type Clock, createDeadLetter, type DeadLetterSink, errorReason, type Finding, type ModelPrice } from '../shared/index.js';
-import { createRunBudget, DEFAULT_RUN_BUDGET, type RunBudget } from './budget.js';
+import { type CodeFactoryCost, createRunBudget, DEFAULT_RUN_BUDGET, type RunBudget } from './budget.js';
 import type { GitClient, Run } from './git-client.js';
 import type { GitHubClient } from './github-client.js';
 import { buildWorkItems, InvalidReport, isSpecReport, parseReport, type ReportDeadLetter, type WorkItem } from './intake.js';
@@ -52,6 +52,7 @@ export type CodeFactoryRun = {
   readonly needsPerson: readonly Finding[];
   readonly deadLetters: readonly ReportDeadLetter[];  // the reports' own
   readonly apiSnapshot?: ApiSnapshotMove;  // only in a run with a spec report
+  readonly cost: CodeFactoryCost;
   readonly pullRequest?: string;
 };
 
@@ -84,6 +85,8 @@ export async function runCodeFactory({ reports, repo, githubRepo }: RunCodeFacto
   const trace = createTracer({ run: id, sink: deps.traces, clock: deps.clock, rules: deps.adapt.settings.analysers['secret-exposure'] });
   const orchestrator = { agent: 'orchestrator', versions: {}, toolCalls: [] } as const;
   await trace({ ...orchestrator, step: 'intake', result: 'passed' });
+  const budget = { ...DEFAULT_RUN_BUDGET, ...deps.budget };
+  const spend = createRunBudget(budget, deps.prices);
   const run = {
     id,
     server,
@@ -93,11 +96,9 @@ export async function runCodeFactory({ reports, repo, githubRepo }: RunCodeFacto
     needsPerson: intake.needsPerson,
     deadLetters: intake.deadLetters,
   };
-  if (intake.workItems.length === 0) return run;
+  if (intake.workItems.length === 0) return { ...run, cost: spend.summary() };
 
   const { worktree, branch, base } = await openWorkspace({ repo, branch: run.branch }, deps);
-  const budget = { ...DEFAULT_RUN_BUDGET, ...deps.budget };
-  const spend = createRunBudget(budget, deps.prices);
   const workItems = [...intake.workItems];
   const outcomes: WorkItemOutcome[] = [];
   let apiSnapshot: ApiSnapshotMove | undefined;
@@ -141,7 +142,7 @@ export async function runCodeFactory({ reports, repo, githubRepo }: RunCodeFacto
     if (!hasCommit(outcomes, apiSnapshot)) await deps.git.deleteBranch(repo, branch);
   }
 
-  const finished = { ...run, branch, workItems, outcomes, ...(apiSnapshot === undefined ? {} : { apiSnapshot }) };
+  const finished = { ...run, branch, workItems, outcomes, ...(apiSnapshot === undefined ? {} : { apiSnapshot }), cost: spend.summary() };
   if (!hasCommit(outcomes, apiSnapshot)) return finished;
   const committed = outcomes.filter((outcome) => outcome.status === 'committed').length;
   let pullRequest: string;
@@ -151,7 +152,7 @@ export async function runCodeFactory({ reports, repo, githubRepo }: RunCodeFacto
       base,
       branch,
       title: `code-factory: ${committed} ${committed === 1 ? 'fix' : 'fixes'} for ${server}`,
-      body: renderPullRequest(finished),
+      body: renderPullRequest(finished, budget),
     });
   } catch (error) {
     await trace({ ...orchestrator, step: 'pull-request', result: 'failed' });

@@ -717,8 +717,9 @@ describe('runCodeFactory', () => {
 
       const result = await runCodeFactory({ reports: [healthy], repo: repo.path, githubRepo: GITHUB_REPO }, depsWith(unusedModel(), github));
 
-      expect({ outcomes: result.outcomes, pullRequest: result.pullRequest, pullRequests: github.pullRequests, branches: await branchesOf(repo.path) }).toEqual({
+      expect({ outcomes: result.outcomes, cost: result.cost, pullRequest: result.pullRequest, pullRequests: github.pullRequests, branches: await branchesOf(repo.path) }).toEqual({
         outcomes: [],
+        cost: { totalUsd: 0, inputTokens: 0, outputTokens: 0, byAgent: {}, byWorkItem: {} },
         pullRequest: undefined,
         pullRequests: [],
         branches: 'main',
@@ -921,6 +922,47 @@ describe('runCodeFactory', () => {
       },
       TIMEOUT_MS,
     );
+  });
+
+  describe('runCost', () => {
+    let repo: Repo;
+    let github: FakeGitHub;
+    let traces: MemoryTraceSink;
+    let result: CodeFactoryRun;
+
+    // Each call reports 1M input and 0.5M output tokens, so it costs the agent's input price twice over.
+    beforeAll(async () => {
+      repo = await aRepoWithRemote('loose-schema');
+      github = createFakeGitHub();
+      traces = createMemoryTraceSink();
+      const prices = { ...everyAgent({ input: 1, output: 2 }), tester: { input: 2, output: 4 }, reviewer: { input: 4, output: 8 } };
+      const model = await agentModel({}, { inputTokens: 1_000_000, outputTokens: 500_000 });
+      result = await runCodeFactory({ reports: [looseSchema], repo: repo.path, githubRepo: GITHUB_REPO }, depsWith(model, github, { prices, traces, budget: { maxCostUsd: 20 } }));
+    }, TIMEOUT_MS);
+
+    afterAll(() => repo.cleanup());
+
+    it('runCodeFactory_modelsReportingTokenUsage_givesTheExactCostPerAgentAndWorkItem', () => {
+      expect(result.cost).toEqual({
+        totalUsd: 14,
+        inputTokens: 3_000_000,
+        outputTokens: 1_500_000,
+        byAgent: { tester: 4, 'tool-design': 2, reviewer: 8 },
+        byWorkItem: { [result.workItems[0]?.id ?? '']: 14 },
+      });
+    });
+
+    it('runCodeFactory_modelsReportingTokenUsage_tracesEachModelStepsCost', () => {
+      expect(traces.traces.flatMap((trace) => (trace.costUsd === undefined ? [] : [[`${trace.agent}.${trace.step}`, trace.costUsd]]))).toEqual([
+        ['tester.write', 4],
+        ['tool-design.change', 2],
+        ['reviewer.review', 8],
+      ]);
+    });
+
+    it('runCodeFactory_modelsReportingTokenUsage_bodyEndsWithTheCostLine', () => {
+      expect(github.pullRequests[0]?.body).toMatch(/\n\nModel cost: US\$14\.00 of US\$20\.00: tester US\$4\.00, tool-design US\$2\.00, reviewer US\$8\.00\.\n$/);
+    });
   });
 
   describe('handoff', () => {

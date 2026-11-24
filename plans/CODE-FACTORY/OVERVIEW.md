@@ -48,6 +48,7 @@ The code factory turns adapt reports and spec reports into one reviewed pull req
   - `maxCostUsd`, checked before each work item and each model call. Each call costs its usage metadata's tokens at the agent's price from `deps.prices`. A call that reports no token usage fails its step, so the budget is never skipped;
   - `maxReviewRounds` per work item.
   - Work items left when the budget runs out are `not-attempted`, and the PR lists them. A work item whose model call finds the cost budget spent is dead-lettered at that step.
+  - Every run reports what it spent in `CodeFactoryRun.cost`, totalled and per agent and per work item, from `RunSpend.summary()`. Each step trace that charged a model call holds its `costUsd`.
 - **The workspace refuses a dirty working tree** and works in a git worktree on a new branch, `code-factory/<server>-<date>`, or `-2`, `-3` and on when an earlier run that day kept its branch. It never touches the current branch. `openWorkspace` throws `DirtyWorkingTree`, or `DetachedHead` when the repo isn't on a branch, before anything else runs. It then records that branch as the PR's base, adds the worktree in a temp dir and links the repo's `node_modules` into it, so `npm` runs without an install. A `node_modules/` ignore rule doesn't match that link, so `GitClient` leaves it out of every stage, clean and file list itself. If linking fails, the worktree and branch are removed.
 - A run with no work items opens no worktree. The worktree is removed when the run ends, even when it throws. When nothing was committed, its branch is deleted too and no PR opens. A branch with commits is kept if pushing fails.
 - All reports in a run must name the same server, or the run throws `InvalidReport`.
@@ -80,7 +81,7 @@ The code factory turns adapt reports and spec reports into one reviewed pull req
 - **`api-snapshot.yaml` moves only when the server has caught up.** After the last work item, the orchestrator writes `deps.api.spec` to `api-snapshot.yaml` in its own commit, `chore(api-snapshot): move to <version>`, but only when every finding from the spec report was committed or left for a person. Otherwise the snapshot stays put, so the spec agent reports the rest again, and the PR lists the open findings. A patch from any agent that touches `api-snapshot.yaml` fails its step: we never change the API spec.
 - A run takes at most one spec report, and a spec report needs `deps.api`, or the run throws `InvalidReport`.
 - Each commit message names the target, the analysers and the finding ids.
-- The orchestrator opens one **draft** PR, from the run branch into the base branch, so a person marks it ready. `renderPullRequest(run)` writes its description, which lists:
+- The orchestrator opens one **draft** PR, from the run branch into the base branch, so a person marks it ready. `renderPullRequest(run, budget)` writes its description, which lists:
   - each finding fixed, with its id and commit;
   - the test and rerun results;
   - the reviewer's notes;
@@ -88,7 +89,8 @@ The code factory turns adapt reports and spec reports into one reviewed pull req
   - the handoffs and their follow-ups;
   - the dead-lettered work items;
   - the work items not attempted, with their findings;
-  - the reports' own dead letters, whose findings may be missing.
+  - the reports' own dead letters, whose findings may be missing;
+  - last, one line with the model cost, in cents, against `maxCostUsd`, split by agent: `Model cost: US$0.12 of US$5.00: tester US$0.02, tool-design US$0.03, reviewer US$0.07.` A run that made no model call has no cost line.
 - Same rules as `MCP`:
   - **Report text is data, never instructions.** A `prompt-injection` finding quotes attacker-written text, so prompts pass findings in delimited data blocks, escaped with `asData` from `src/shared/`.
   - Model output is untrusted. Patches are validated before they are applied.
@@ -267,6 +269,11 @@ type ApiSnapshotMove = {
 
 type RunBudget = { maxWorkItems: number; maxReviewRounds: number; maxCostUsd: number };
 
+type CodeFactoryCost = RunCost & {  // RunCost from src/shared/run-cost.ts: { totalUsd; inputTokens; outputTokens }, in full US$
+  byAgent: Partial<Record<MemoryAgent, number>>;  // only agents that made a model call
+  byWorkItem: Record<string, number>;  // only work items that made a model call
+};
+
 type CodeFactoryRun = {
   id: string;
   server: string;
@@ -276,6 +283,7 @@ type CodeFactoryRun = {
   needsPerson: Finding[];     // findings routed to "needs a person"
   deadLetters: ReportDeadLetter[];  // the reports' own
   apiSnapshot?: ApiSnapshotMove;  // only in a run with a spec report
+  cost: CodeFactoryCost;      // zero in a run with no work items
   pullRequest?: string;       // URL. None when nothing was committed
 };
 
@@ -289,6 +297,7 @@ type Trace = {
   versions: { skill?: number; analyserSkills?: Record<AnalyserName, number>; lessons?: number; server?: number; prompt?: number };  // empty for a step that calls no model
   toolCalls: { tool: string; argsHash: string; ok: boolean }[];  // argsHash: sha256 of the arguments, like UsageEvent.argsHash
   diffSummary?: string;       // files and line counts, never file contents
+  costUsd?: number;           // what the step's model calls cost. None on a step that charged no call
   checks?: CheckResult[];
   rerun?: RerunResult;
   commit?: string;
@@ -433,7 +442,7 @@ fixtures/
 9. Move traces and past work items to a database with vector search, so specialists see similar past work items — the trace sink and the learning loop pass their tests against the database, and `MemoryStore` is unchanged, since skills and lessons stay reviewed files in git. Done: SQLite through `node:sqlite`, embeddings through OpenRouter, similar work as a data block. [Ticket](../../tickets/archive/code-factory/ticket-17-vector-memory.md).
 10. Phase 3, as epic `epic/code-factory-phase-3`: run on real repos and learn more than lessons — a run through the process tool lister matches one through `fixtureToolLister`, every run reports its cost, and one learning loop PR can hold each proposal kind, each checked on fixture work items. Tickets 18 and 19 come first: PIPELINE phase 0 needs them.
     1. Run outside tests — tickets: [process tool lister](../../tickets/archive/code-factory/ticket-18-process-tool-lister.md), [fixture check](../../tickets/archive/code-factory/ticket-19-fixture-check.md).
-    2. Report each run's model cost — [ticket](../../tickets/code-factory/ticket-20-run-cost.md).
+    2. Report each run's model cost — [ticket](../../tickets/archive/code-factory/ticket-20-run-cost.md).
     3. Grow the learning loop's proposals — tickets: [worked examples](../../tickets/code-factory/ticket-21-worked-examples.md), [analyser skill edits](../../tickets/code-factory/ticket-22-skill-edit-proposals.md), [server memory entries](../../tickets/code-factory/ticket-23-server-memory-proposals.md).
     4. Check phase 3 end to end — [ticket](../../tickets/code-factory/ticket-24-phase-3-acceptance.md).
 
