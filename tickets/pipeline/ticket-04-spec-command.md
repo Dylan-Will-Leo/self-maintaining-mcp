@@ -1,6 +1,6 @@
 # `spec` command
 
-Branch: `feature/pipeline-phase-0--spec-command`, from `epic/pipeline-phase-0`. Phase 0, ticket 4 of 8. Depends on [command layout](ticket-02-command-layout.md) and the code factory's [process tool lister](../code-factory/ticket-18-process-tool-lister.md).
+Branch: `feature/pipeline-phase-0--spec-command`, from `epic/pipeline-phase-0`. Phase 0, ticket 4 of 8. Depends on [command layout](../archive/pipeline/ticket-02-command-layout.md) and the code factory's [process tool lister](../code-factory/ticket-18-process-tool-lister.md).
 
 ## What is the problem we are trying to solve?
 

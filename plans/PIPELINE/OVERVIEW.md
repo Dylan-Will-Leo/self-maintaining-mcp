@@ -123,7 +123,7 @@ Reads and validates one server folder and the config files in its repo.
 | Command | Runs | Flags | Writes | Phase |
 |---|---|---|---|---|
 | `collect-spec` | One `SpecObservation` from the company's CI. See [API contract](../API/OVERVIEW.md#collect-spec) | `--spec --ref --out` | `--out` | built |
-| `collect` | `runCollectors`. See [API contract](../API/OVERVIEW.md#collect). Moves to `--server` in phase 0 | `--config --log [--gateway-log]` | the observation log | built |
+| `collect` | `runCollectors` over the folder's `api.yaml`. See [API contract](../API/OVERVIEW.md#collect) | `[--gateway-log <file>]` | the observation log | built |
 | `spec` | `runSpecAgent` over `api-snapshot.yaml` and the newest spec observation | `[--changelog <file>]` | `reports/<date>-spec.{json,md}` | 0 |
 | `adapt` | `runAdapt` over the usage log for a window | `--since <iso> --until <iso> [--rules-only]` | `reports/<date>-adapt.{json,md}`, dead letters | 0 |
 | `factory` | `runCodeFactory` over report files | `--report <file>... [--dry-run] [--max-cost <usd>]` | `runs/<id>.json`, a branch, a draft PR unless `--dry-run` | 0 |
@@ -133,6 +133,7 @@ Reads and validates one server folder and the config files in its repo.
 
 - Model keys, prices and `GITHUB_TOKEN` come from the environment through `loadAgentConfig`. A command that needs none of them, such as `adapt --rules-only`, never reads them.
 - Exit codes: `0` success, `1` the run failed or a collector, analyser or work item failed, `2` usage. The JSON summary names what failed.
+- Each command is built with `defineCommand({ usage, options, required, run })` in `src/pipeline/command.ts`. It returns `2` with usage on a missing, empty or unknown flag, and `1` with the message when `run` throws `InvalidServerFolder`, `InvalidSpec` or `InvalidReport`. Any other error keeps its stack.
 
 ## Fixtures
 
@@ -152,7 +153,7 @@ fixtures/
 Phase 0 builds the CLI, as epic `epic/pipeline-phase-0`. `factory` and `learn` need the code factory's process tool lister and fixture check from [code factory phase 3](../CODE-FACTORY/OVERVIEW.md#steps).
 
 1. Define `PipelineConfigSchema` and `loadServerFolder` with the server folder fixtures — [ticket](../../tickets/archive/pipeline/ticket-01-server-folder.md). Done.
-2. Move the commands to `src/pipeline/` and give `collect` `--server` — [ticket](../../tickets/pipeline/ticket-02-command-layout.md).
+2. Move the commands to `src/pipeline/` and give `collect` `--server` — [ticket](../../tickets/archive/pipeline/ticket-02-command-layout.md). Done.
 3. Build `adapt` — `fixtures/servers/orders` with `--rules-only` yields zero findings — [ticket](../../tickets/pipeline/ticket-03-adapt-command.md).
 4. Build `spec` — `api/v1` against itself yields zero findings — [ticket](../../tickets/pipeline/ticket-04-spec-command.md).
 5. Build `factory` — `--dry-run` on `reports/loose-schema.json` commits one work item and opens no PR — [ticket](../../tickets/pipeline/ticket-05-factory-command.md).

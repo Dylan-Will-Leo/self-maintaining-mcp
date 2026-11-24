@@ -3,11 +3,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { createFakeApi, FAKE_PROBE_KEY, type FakeApi } from '../../test/fake-api.js';
-import { loadGatewayLogFixture, loadSourceConfigFixture } from '../../test/fixtures.js';
-import { collect, createJsonlObservationSink, parseObservationLog, type RunCollectorsSummary } from './index.js';
+import { createFakeApi, FAKE_PROBE_KEY, type FakeApi } from '../../../test/fake-api.js';
+import { loadGatewayLogFixture, loadSourceConfigFixture } from '../../../test/fixtures.js';
+import { createJsonlObservationSink, parseObservationLog, type RunCollectorsSummary } from '../../api/index.js';
+import { collect } from './collect.js';
 
-const FIXTURES_DIR = fileURLToPath(new URL('../../fixtures/', import.meta.url));
+const FIXTURES_DIR = fileURLToPath(new URL('../../../fixtures/', import.meta.url));
 const CONFIG = `${FIXTURES_DIR}api/v1/api.yaml`;
 const GATEWAY_LOG = `${FIXTURES_DIR}gateway/healthy.jsonl`;
 const RESPONSES_DIR = `${FIXTURES_DIR}api/v1/responses/`;

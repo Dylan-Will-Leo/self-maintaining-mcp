@@ -30,13 +30,28 @@ export type ServerFolder = {
   };
 };
 
+// Fixed by the layout, never configured: see the PIPELINE plan's server folder.
+export const serverFolderPaths = (dir: string) =>
+  ({
+    pipeline: join(dir, 'pipeline.yaml'),
+    adaptOverride: join(dir, 'adapt.yaml'),
+    sourceConfig: join(dir, 'api.yaml'),
+    usageLog: join(dir, 'usage.jsonl'),
+    observationLog: join(dir, 'observations.jsonl'),
+    deadLetters: join(dir, 'dead-letters.jsonl'),
+    traces: join(dir, 'traces.sqlite'),
+    reports: join(dir, 'reports'),
+    runs: join(dir, 'runs'),
+  }) as const;
+
 export type LoadServerFolderDeps = {
   readonly readFile: (path: string) => Promise<string>;
   readonly defaults: string;  // config/adapt.yaml text
 };
 
 export async function loadServerFolder(dir: string, deps: LoadServerFolderDeps): Promise<ServerFolder> {
-  const pipelinePath = join(dir, 'pipeline.yaml');
+  const paths = serverFolderPaths(dir);
+  const pipelinePath = paths.pipeline;
   const parsed = await readYaml(deps, pipelinePath, PipelineConfigSchema);
   const pipeline = { ...parsed, repo: resolve(dir, parsed.repo) };
   const inRepo = (file: string) => join(pipeline.repo, file);
@@ -47,8 +62,8 @@ export async function loadServerFolder(dir: string, deps: LoadServerFolderDeps):
     readOptionalYaml(deps, inRepo('tool-snapshot.yaml'), ToolSnapshotSchema),
     readOptionalYaml(deps, inRepo('api-bindings.yaml'), ToolBindingsSchema),
     readOptional(deps, inRepo('api-snapshot.yaml')),
-    loadSettings(deps, join(dir, 'adapt.yaml')),
-    readOptionalYaml(deps, join(dir, 'api.yaml'), ApiSourceConfigSchema),
+    loadSettings(deps, paths.adaptOverride),
+    readOptionalYaml(deps, paths.sourceConfig, ApiSourceConfigSchema),
   ]);
 
   if (pipeline.server !== config.name) {
