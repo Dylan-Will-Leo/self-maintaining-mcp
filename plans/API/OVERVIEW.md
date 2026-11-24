@@ -76,7 +76,7 @@ The API area watches the APIs our MCP servers wrap. The company hiring us owns t
 Both areas emit the same findings, so the finding types and the orchestration parts that don't depend on the inputs live in `src/shared/`, imported through `src/shared/index.ts`:
 
 - `Finding`, `Evidence`, `Urgency`, `FindingCategory` and their schemas, `findingId`, canonical JSON, `Clock`, `TimestampSchema` and the redaction rules.
-- The model step's call and repair loop, `requestModelFindings`, the prompt builder `buildAnalyserPrompt`, and the dead letter queue. Each area words its own data and output rules, and checks its own allowed targets.
+- The model step's call and repair loop, `requestModelFindings`, the prompt builder `buildAnalyserPrompt`, and the dead letter queue. Each area words its own data and output rules, and checks its own allowed targets. **Only `API` checks that a model finding's urgency is one its prompt lists** (`AnalyserPrompt.urgencies`); whether `MCP` does too is decided in [ticket 51](../../tickets/mcp/ticket-51-model-step-urgencies.md).
 - The model factory, `createModel` and `AgentConfig`.
 - `mergeFindings`: merge by id, relate findings on the same target, sort by urgency, confidence and id. `runAdapt` and `runSpecAgent` both call it.
 
