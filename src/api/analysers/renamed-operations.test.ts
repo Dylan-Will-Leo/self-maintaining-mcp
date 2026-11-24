@@ -1,6 +1,9 @@
+import type { BaseChatModel } from '@langchain/core/language_models/chat_models';
 import { describe, expect, it } from 'vitest';
 import healthyTools from '../../../fixtures/mcp/healthy/expected-tools.json' with { type: 'json' };
-import { loadApiFixture, loadBindingsFixture, loadSpecSettingsFixture } from '../../../test/fixtures.js';
+import { createFakeModel, type FakeModel, unusedModel } from '../../../test/fake-model.js';
+import { loadApiFixture, loadBindingsFixture, loadLlmFixture, loadSpecSettingsFixture } from '../../../test/fixtures.js';
+import { createMemoryDeadLetterSink, type MemoryDeadLetterSink } from '../../shared/index.js';
 import { type ApiSpec, loadSpec, runSpecAgent, type SpecAnalyser, type SpecContext } from '../index.js';
 import { createRemovedOperationsAnalyser } from './removed-operations.js';
 import { createRenamedOperationsAnalyser } from './renamed-operations.js';
@@ -10,7 +13,14 @@ const settings = await loadSpecSettingsFixture();
 const NOW = new Date('2026-11-09T10:00:00.000Z');
 const load = async (name: string) => loadSpec(await loadApiFixture(name));
 
-const reportFor = async (after: string | ApiSpec, options: { bindings?: SpecContext['bindings']; analysers?: readonly SpecAnalyser[] } = {}) => {
+type ReportOptions = {
+  readonly bindings?: SpecContext['bindings'];
+  readonly analysers?: readonly SpecAnalyser[];
+  readonly model?: BaseChatModel;
+  readonly deadLetters?: MemoryDeadLetterSink;
+};
+
+const reportFor = async (after: string | ApiSpec, options: ReportOptions = {}) => {
   const ctx: SpecContext = {
     server: 'orders',
     before: await load('v1'),
@@ -19,7 +29,13 @@ const reportFor = async (after: string | ApiSpec, options: { bindings?: SpecCont
     bindings: options.bindings ?? (await loadBindingsFixture('v1')),
     tools: healthyTools.tools,
   };
-  return runSpecAgent(ctx, { settings, analysers: options.analysers ?? [createRenamedOperationsAnalyser(settings.analysers['renamed-operations'])], clock: () => NOW });
+  return runSpecAgent(ctx, {
+    settings,
+    analysers: options.analysers ?? [createRenamedOperationsAnalyser(settings.analysers['renamed-operations'])],
+    clock: () => NOW,
+    model: options.model ?? createFakeModel(),
+    deadLetters: options.deadLetters ?? createMemoryDeadLetterSink(),
+  });
 };
 
 const movedTo = async (path: string) =>
@@ -166,5 +182,85 @@ describe('renamedOperationsAnalyser', () => {
     const report = await reportFor(fixture);
 
     expect(report.findings.filter((f) => f.evidence.some((e) => / → "[A-Z]+ \//.test(e.detail)))).toEqual([]);
+  });
+});
+
+describe('renamedOperationsAnalyser model step', () => {
+  const pairingsSent = (model: FakeModel) => {
+    const human = model.callsFor('renamed-operations')[0]?.messages.at(-1)?.text ?? '';
+    const block = /<data name="pairings">\n(.*?)\n<\/data>/s.exec(human)?.[1];
+    return block === undefined ? undefined : (JSON.parse(block) as unknown);
+  };
+
+  it('modelStep_v2RenamedOperation_yieldsTheRuleFindingAndTheModelFinding', async () => {
+    const model = createFakeModel({ 'renamed-operations': await loadLlmFixture('renamed-operations', 'valid') });
+    const deadLetters = createMemoryDeadLetterSink();
+
+    const report = await reportFor('v2-renamed-operation', { model, deadLetters });
+
+    expect(deadLetters.deadLetters).toEqual([]);
+    expect(report.findings.map((f) => [f.method, f.target.name, f.urgency])).toEqual([
+      ['rules', 'listOrders', 'critical'],
+      ['model', 'listOrders', 'critical'],
+    ]);
+    expect(report.findings[1]).toMatchObject({ analyser: 'renamed-operations', category: 'compatibility', confidence: settings.model.findingConfidence, related: [report.findings[0]?.id] });
+  });
+
+  it('modelStep_v2RenamedOperation_sendsBothOperationsWithSummaryParametersAndResponseFields', async () => {
+    const model = createFakeModel();
+
+    await reportFor('v2-renamed-operation', { model });
+
+    expect(pairingsSent(model)).toEqual([
+      {
+        target: 'listOrders',
+        tools: ['list_orders'],
+        was: expect.objectContaining({ key: 'GET /orders', operationId: 'listOrders', summary: 'List orders, one page at a time' }),
+        now: [expect.objectContaining({ key: 'GET /orders', operationId: 'searchOrders' })],
+      },
+    ]);
+    const [pairing] = pairingsSent(model) as [{ was: { parameters: string[]; responseFields: string[] } }];
+    expect(pairing.was.parameters).toEqual(['query status', 'query limit', 'query cursor']);
+    expect(pairing.was.responseFields).toEqual(expect.arrayContaining(['200 orders', '200 orders[].orderId', '200 nextCursor']));
+  });
+
+  it('modelStep_candidatePairing_sendsEveryCandidate', async () => {
+    const model = createFakeModel();
+
+    await reportFor(await movedTo('/purchases'), { model });
+
+    expect(pairingsSent(model)).toEqual([
+      expect.objectContaining({ target: 'listOrders', was: expect.objectContaining({ key: 'GET /orders' }), now: [expect.objectContaining({ key: 'GET /purchases', operationId: 'listPurchases' })] }),
+    ]);
+  });
+
+  it('modelStep_malformedOutputAfterRepair_isAModelDeadLetterAndTheRuleFindingStays', async () => {
+    const model = createFakeModel({ 'renamed-operations': await loadLlmFixture('renamed-operations', 'malformed') });
+    const deadLetters = createMemoryDeadLetterSink();
+
+    const report = await reportFor('v2-renamed-operation', { model, deadLetters });
+
+    expect(model.callsFor('renamed-operations')).toHaveLength(2);
+    expect(report.findings.map((f) => f.method)).toEqual(['rules']);
+    expect(deadLetters.deadLetters).toEqual([expect.objectContaining({ analyser: 'renamed-operations', method: 'model', attempts: 2, promptVersion: 1 })]);
+    expect(report.deadLetters).toEqual([expect.objectContaining({ analyser: 'renamed-operations', method: 'model' })]);
+  });
+
+  it('modelStep_targetTheRulesDidNotPair_isRejectedAsInvalidOutput', async () => {
+    const invented = { findings: [{ ...((await loadLlmFixture('renamed-operations', 'valid')) as { findings: object[] }).findings[0], target: 'getOrder' }] };
+    const deadLetters = createMemoryDeadLetterSink();
+
+    const report = await reportFor('v2-renamed-operation', { model: createFakeModel({ 'renamed-operations': invented }), deadLetters });
+
+    expect(report.findings.map((f) => f.method)).toEqual(['rules']);
+    expect(deadLetters.deadLetters[0]?.reason).toContain('target getOrder is not one of the allowed targets');
+  });
+
+  it.each(['v1', 'v2-added-endpoint', 'v2-removed-endpoint', 'v2-new-field'])('modelStep_%s_makesNoModelCall', async (fixture) => {
+    const deadLetters = createMemoryDeadLetterSink();
+
+    await reportFor(fixture, { model: unusedModel(), deadLetters });
+
+    expect(deadLetters.deadLetters).toEqual([]);
   });
 });

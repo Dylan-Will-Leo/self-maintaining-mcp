@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { unusedModel } from '../../../test/fake-model.js';
+import { createMemoryDeadLetterSink } from '../../shared/index.js';
 import healthyTools from '../../../fixtures/mcp/healthy/expected-tools.json' with { type: 'json' };
 import { loadApiFixture, loadBindingsFixture, loadSpecSettingsFixture } from '../../../test/fixtures.js';
 import { type ApiSpec, loadSpec, runSpecAgent, type SpecContext } from '../index.js';
@@ -23,7 +25,7 @@ const reportFor = async (after: ApiSpec | string, options: Options = {}) => {
   };
   const section = settings.analysers['deprecated-operations'];
   const analyser = createDeprecatedOperationsAnalyser({ ...section, sunsetWithinDays: options.sunsetWithinDays ?? section.sunsetWithinDays });
-  return runSpecAgent(ctx, { settings, analysers: [analyser], clock: () => new Date(options.now ?? '2026-10-26T10:00:00.000Z') });
+  return runSpecAgent(ctx, { settings, analysers: [analyser], clock: () => new Date(options.now ?? '2026-10-26T10:00:00.000Z'), model: unusedModel(), deadLetters: createMemoryDeadLetterSink() });
 };
 
 const SUNSET_REF = '/paths/~1orders/get/x-sunset';

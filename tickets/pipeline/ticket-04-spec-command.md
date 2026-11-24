@@ -12,7 +12,7 @@ MCP server maintainers whose API changed, and the code factory's `api-compatibil
 
 ## What is the proposed solution?
 
-`self-maintaining-mcp spec --server <dir> [--changelog <file>]` compares the repo's `api-snapshot.yaml` with the newest spec observation and writes the spec report as JSON and Markdown to `reports/`. Phase 1 analysers need no model, so it runs with no network.
+`self-maintaining-mcp spec --server <dir> [--changelog <file>]` compares the repo's `api-snapshot.yaml` with the newest spec observation and writes the spec report as JSON and Markdown to `reports/`. `renamed-operations` confirms its pairings with the analyser model.
 
 ## Technical approach
 
@@ -22,7 +22,7 @@ MCP server maintainers whose API changed, and the code factory's `api-compatibil
   3. List tools with the process tool lister.
   4. Build the `SpecContext` with every observation and the changelog text, then `runSpecAgent` with `phase1SpecAnalysers`.
   5. Write `reports/<date>-spec.json` and `renderSpecReport` as `.md`.
-- When API phase 2 adds `deps.model`, this command builds it as `adapt` does. Until then it never reads the environment.
+- `runSpecAgent` takes `deps.model` and `deps.deadLetters` since [API ticket 28](../archive/api/ticket-28-spec-model-step.md). This command builds them as `adapt` does: the model from `config.models.analyser` with `settings.model`, and the server folder's `dead-letters.jsonl`.
 - `InvalidBindings` exits `1` with its message: the bindings name an operation or tool that no longer exists.
 - Prints a JSON summary: report paths, the spec versions and finding counts.
 

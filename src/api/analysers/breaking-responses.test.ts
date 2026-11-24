@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { unusedModel } from '../../../test/fake-model.js';
+import { createMemoryDeadLetterSink } from '../../shared/index.js';
 import healthyTools from '../../../fixtures/mcp/healthy/expected-tools.json' with { type: 'json' };
 import { loadApiFixture, loadBindingsFixture, loadSpecSettingsFixture } from '../../../test/fixtures.js';
 import { type ApiSpec, loadSpec, runSpecAgent, type SpecContext } from '../index.js';
@@ -20,7 +22,7 @@ const reportFor = async (after: string | ApiSpec, bindings?: SpecContext['bindin
     bindings: bindings ?? (await loadBindingsFixture('v1')),
     tools: healthyTools.tools,
   };
-  return runSpecAgent(ctx, { settings, analysers: [createBreakingResponsesAnalyser(settings.analysers['breaking-responses'])], clock: () => NOW });
+  return runSpecAgent(ctx, { settings, analysers: [createBreakingResponsesAnalyser(settings.analysers['breaking-responses'])], clock: () => NOW, model: unusedModel(), deadLetters: createMemoryDeadLetterSink() });
 };
 
 const summary = (report: Awaited<ReturnType<typeof reportFor>>) => report.findings.map((f) => [f.target.name, f.urgency]).sort(([a], [b]) => String(a).localeCompare(String(b)));

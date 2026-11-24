@@ -1,8 +1,11 @@
 import { findingId } from '../../shared/index.js';
 import type { Operation } from '../api-spec.js';
 import type { RuleFinding } from '../finding.js';
+import { summariseOperation } from '../operation-summary.js';
+import { RENAMED_OPERATIONS_PROMPT } from '../prompts/renamed-operations.js';
 import { operationPointer } from '../raw-spec.js';
-import type { SpecAnalyser } from '../spec-analyser.js';
+import type { SpecAnalyser, SpecModelStep } from '../spec-analyser.js';
+import type { SpecContext } from '../spec-context.js';
 import type { SpecAnalyserSettings } from '../spec-settings.js';
 import type { OperationDelta, SpecDelta } from '../spec-delta.js';
 
@@ -19,10 +22,46 @@ export function createRenamedOperationsAnalyser(settings: SpecAnalyserSettings<'
       Promise.resolve([
         ...delta.matched.flatMap((d) => renameFinding(d, settings.confidence)),
         ...delta.matched.flatMap((d) => movedFinding(d, settings.confidence)),
-        ...delta.removed.flatMap((removed) => candidateFinding(removed, delta.added.filter((added) => isMoved(removed, added)), settings.candidateConfidence)),
+        ...delta.removed.flatMap((removed) => candidateFinding(removed, candidatesFor(removed, delta), settings.candidateConfidence)),
       ]),
+    modelStep: MODEL_STEP,
   };
 }
+
+// One old operation and what the rules paired it with: its rename or move, or its candidates.
+type Pairing = { readonly target: string; readonly tools: readonly string[]; readonly was: Operation; readonly now: readonly Operation[] };
+
+const isRenamedOrMoved = ({ previous, operation }: OperationDelta) =>
+  (previous.operationId !== undefined && previous.operationId !== operation.operationId) || previous.key !== operation.key;
+
+const candidatesFor = (removed: Operation, delta: SpecDelta) => delta.added.filter((added) => isMoved(removed, added));
+
+const pairingsOf = (delta: SpecDelta): readonly Pairing[] => [
+  ...delta.matched.filter(isRenamedOrMoved).map((d) => ({ target: nameOf(d.previous), tools: d.tools, was: d.previous, now: [d.operation] })),
+  ...delta.removed.flatMap((removed) => {
+    const now = candidatesFor(removed, delta);
+    return now.length === 0 ? [] : [{ target: nameOf(removed), tools: removed.tools, was: removed, now }];
+  }),
+];
+
+// The model may only confirm a pairing the rules reported, so a rule finding is what makes a pairing a target.
+const pairingsToCheck = (delta: SpecDelta, ruleFindings: readonly RuleFinding[]) => {
+  const reported = new Set(ruleFindings.map((f) => f.target.name));
+  return pairingsOf(delta).filter((p) => reported.has(p.target));
+};
+
+const pairingInput = (ctx: SpecContext, { target, tools, was, now }: Pairing) => ({
+  target,
+  tools,
+  was: summariseOperation(ctx.before, was),
+  now: now.map((operation) => summariseOperation(ctx.after, operation)),
+});
+
+const MODEL_STEP: SpecModelStep = {
+  prompt: RENAMED_OPERATIONS_PROMPT,
+  input: (ctx, delta, ruleFindings) => ({ pairings: JSON.stringify(pairingsToCheck(delta, ruleFindings).map((p) => pairingInput(ctx, p))) }),
+  targets: (_ctx, delta, ruleFindings) => new Set(pairingsToCheck(delta, ruleFindings).map((p) => p.target)),
+};
 
 const nameOf = (operation: Operation) => operation.operationId ?? operation.key;
 const quoted = (tools: readonly string[]) => tools.map((tool) => `\`${tool}\``).join(', ');

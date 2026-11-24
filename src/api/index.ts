@@ -38,7 +38,8 @@ export { type CollectorFailure, runCollectors, type RunCollectorsDeps, type RunC
 export { collect, type CollectDeps } from './cli/collect.js';
 export { type Phase0CollectorDeps, phase0Collectors } from './collectors/index.js';
 export { runSpecAgent, type RunSpecAgentDeps } from './run-spec-agent.js';
-export type { AnalyserDeps, SpecAnalyser } from './spec-analyser.js';
+export type { AnalyserDeps, SpecAnalyser, SpecModelStep } from './spec-analyser.js';
+export { type SpecAnalyserPrompt, type SpecAnalyserPromptSpec, specAnalyserPrompt } from './prompts/shared.js';
 export type { SpecContext } from './spec-context.js';
 export { type SpecReport, SpecReportSchema } from './spec-report.js';
 export { renderSpecReport } from './render-spec-report.js';

@@ -1,6 +1,6 @@
 # `changelog-review` analyser
 
-Branch: `feature/api-phase-2--changelog-review`, from `epic/api-phase-2`. Phase 2, ticket 34. Depends on [spec model step](ticket-28-spec-model-step.md).
+Branch: `feature/api-phase-2--changelog-review`, from `epic/api-phase-2`. Phase 2, ticket 34. Depends on [spec model step](../archive/api/ticket-28-spec-model-step.md).
 
 ## What is the problem we are trying to solve?
 

@@ -1,6 +1,6 @@
 import { parse } from 'yaml';
 import { z } from 'zod';
-import { DeadLetterOutputCharsSchema, errorReason, ModelSectionSchema, RateSchema } from '../shared/index.js';
+import { DeadLetterOutputCharsSchema, errorReason, ModelSectionSchema, RateSchema, SECRET_RULES_SHAPE } from '../shared/index.js';
 import { InvalidApiInput, parseApiInput } from './invalid-api-input.js';
 
 const SOURCE = 'spec.yaml';
@@ -23,7 +23,7 @@ export const SpecSettingsSchema = z
       })
       .readonly(),
     model: ModelSectionSchema,
-    report: z.strictObject({ deadLetterOutputChars: DeadLetterOutputCharsSchema }).readonly(),
+    report: z.strictObject({ deadLetterOutputChars: DeadLetterOutputCharsSchema, redaction: z.strictObject(SECRET_RULES_SHAPE).readonly() }).readonly(),
   })
   .readonly();
 

@@ -6,7 +6,9 @@ import {
   DeadLetterOutputCharsSchema,
   errorReason,
   ModelSectionSchema,
+  LabelSchema,
   RateSchema,
+  SECRET_RULES_SHAPE,
   type Urgency,
   UrgencySchema,
 } from '../shared/index.js';
@@ -15,8 +17,7 @@ import { InvalidAdaptInput, parseAdaptInput } from './invalid-adapt-input.js';
 const count = z.int().positive();
 const positive = z.number().positive();
 
-// Labels are quoted in finding evidence, which PIPELINE's model reads, so they stay short plain text.
-const label = z.string().regex(/^[A-Za-z0-9 _.,'()-]{1,40}$/, 'must be 1 to 40 letters, digits, spaces or _.,\'()-');
+const label = LabelSchema;
 
 const compiles = (pattern: string, flags: string | undefined): boolean => {
   try {
@@ -135,11 +136,7 @@ export const AdaptSettingsSchema = z
           confidence: RateSchema,
         }),
         'secret-exposure': section({
-          minSecretLength: count,
-          secretNames: z.array(z.string().regex(/^[A-Za-z]{2,20}$/, 'must be 2 to 20 letters')).readonly(),
-          keyShapes: z
-            .array(z.strictObject({ prefix: z.string().regex(/^[A-Za-z0-9_-]{2,20}$/, 'must be 2 to 20 letters, digits, _ or -'), label }).readonly())
-            .readonly(),
+          ...SECRET_RULES_SHAPE,
           urgency: UrgencySchema,
           confidence: RateSchema,
         }),

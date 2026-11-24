@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import healthyTools from '../../fixtures/mcp/healthy/expected-tools.json' with { type: 'json' };
+import { createFakeModel } from '../../test/fake-model.js';
 import { loadApiFixture, loadBindingsFixture, loadSpecSettingsFixture } from '../../test/fixtures.js';
+import { createMemoryDeadLetterSink } from '../shared/index.js';
 import { type ApiSpec, loadSpec, phase1SpecAnalysers, renderSpecReport, runSpecAgent, type SpecContext } from './index.js';
 
 const settings = await loadSpecSettingsFixture();
@@ -20,7 +22,7 @@ const reportFor = async (after: ApiSpec, bindings = 'v1') => {
     bindings: await loadBindingsFixture(bindings),
     tools: healthyTools.tools,
   };
-  return runSpecAgent(ctx, { settings, analysers: phase1SpecAnalysers(settings), clock: () => NOW });
+  return runSpecAgent(ctx, { settings, analysers: phase1SpecAnalysers(settings), clock: () => NOW, model: createFakeModel(), deadLetters: createMemoryDeadLetterSink() });
 };
 
 const findingsOf = async (after: ApiSpec, bindings?: string) =>

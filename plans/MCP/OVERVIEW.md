@@ -228,17 +228,19 @@ type DeadLetter = {
   generatedAt: string;
   reason: string;             // the rules error, zod or reference error, or the model call error
 } & (
-  | { method: 'rules'; analyser: string; window: { from: string; to: string } }  // rules or appliesTo threw, or returned an invalid finding. analyser is an AnalyserName in MCP dead letters
-  | {
+  | ({ method: 'rules'; analyser: string } & StepScope)  // rules or appliesTo threw, or returned an invalid finding. analyser is an AnalyserName in MCP dead letters
+  | ({
       method: 'model';
       analyser: string;
-      window: { from: string; to: string };
       attempts: number;       // model calls made: 0 if the step failed before calling, 1, or 2 with the repair call
       promptVersion: number;  // version of the analyser prompt that failed
       output?: string;        // raw model output, redacted, at most report.deadLetterOutputChars characters. None when the call threw
-    }
+    } & StepScope)
   | { method: 'work-item'; agent: string; step: string; workItem: string }  // a failed code factory work item, see CODE-FACTORY. reason is redacted and cut like output
 );
+type StepScope =
+  | { window: { from: string; to: string } }   // an adapt step: the usage log window
+  | { spec: { before: string; after: string } }; // a spec agent step: info.version of each spec
 ```
 
 Example finding, as rendered in the Markdown report:
@@ -291,7 +293,7 @@ type Analyser = {
   modelStep?: ModelStep;      // hybrid analysers only. runAdapt runs it, never the analyser
 };
 type ModelStep = {
-  prompt: AnalyserPrompt;                  // src/mcp/prompts/<analyser>.ts, built by analyserPrompt from a spec: role, task, what to look for and not flag, urgencies, data blocks. Its mode is 'hybrid' or 'model-only', and its version goes on dead letters
+  prompt: AnalyserPrompt;                  // src/mcp/prompts/<analyser>.ts, built by analyserPrompt over the shared buildAnalyserPrompt in src/shared/analyser-prompt.ts: role, task, what to look for and not flag, urgencies, data blocks. Its mode is 'hybrid', 'confirm' or 'model-only', and its version goes on dead letters
   targetKind: Finding['target']['kind'];
   input(ctx: AdaptContext, signals: Signals, ruleFindings: RuleFinding[]): Record<string, string>;  // one <data> block per key
   targets(ctx: AdaptContext, signals: Signals): ReadonlySet<string>;  // target names the model may use

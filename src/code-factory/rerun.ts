@@ -70,7 +70,13 @@ async function rerunSpecAgent(worktree: string, workItem: WorkItem, deps: RerunD
   const [tools, bindings, spec] = await Promise.all([deps.tools.listTools(worktree), readApiBindings(worktree), loadSpec(deps.api.spec)]);
   const report = await runSpecAgent(
     { server: deps.server, before: spec, after: spec, observations: [], bindings, tools },
-    { settings: deps.api.settings, analysers: phase1SpecAnalysers(deps.api.settings).filter((analyser) => names.has(analyser.name)), clock: deps.clock },
+    {
+      settings: deps.api.settings,
+      analysers: phase1SpecAnalysers(deps.api.settings).filter((analyser) => names.has(analyser.name)),
+      clock: deps.clock,
+      model: deps.adapt.model,
+      deadLetters: createMemoryDeadLetterSink(),
+    },
   );
   return compareRerun(workItem, report.findings);
 }

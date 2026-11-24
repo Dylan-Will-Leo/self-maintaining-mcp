@@ -35,3 +35,11 @@ model:
 
 report:
   deadLetterOutputChars: 4000
+  redaction:                     # applied to model output before it is stored in a dead letter, as adapt.yaml secret-exposure
+    minSecretLength: 16
+    secretNames: [key, secret, token, password]
+    keyShapes:
+      - { prefix: sk_live_, label: an sk_live_ key }
+      - { prefix: sk-, label: an sk- key }
+      - { prefix: ghp_, label: a ghp_ key }
+      - { prefix: AKIA, label: an AKIA key }

@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { unusedModel } from '../../../test/fake-model.js';
+import { createMemoryDeadLetterSink } from '../../shared/index.js';
 import healthyTools from '../../../fixtures/mcp/healthy/expected-tools.json' with { type: 'json' };
 import { loadApiFixture, loadBindingsFixture, loadSpecSettingsFixture } from '../../../test/fixtures.js';
 import { type ApiSpec, loadSpec, runSpecAgent, type SpecContext } from '../index.js';
@@ -22,7 +24,7 @@ const reportFor = async (after: ApiSpec | string, options: { before?: ApiSpec; b
     bindings: await loadBindingsFixture(options.bindingsFrom ?? 'v1'),
     tools: healthyTools.tools,
   };
-  return runSpecAgent(ctx, { settings, analysers: [createBreakingRequestsAnalyser(settings.analysers['breaking-requests'])], clock: () => NOW });
+  return runSpecAgent(ctx, { settings, analysers: [createBreakingRequestsAnalyser(settings.analysers['breaking-requests'])], clock: () => NOW, model: unusedModel(), deadLetters: createMemoryDeadLetterSink() });
 };
 
 describe('breakingRequestsAnalyser', () => {
