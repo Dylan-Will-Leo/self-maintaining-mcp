@@ -112,7 +112,7 @@ Reads and validates one server folder and the config files in its repo.
 
 | | |
 |---|---|
-| Input | `(dir: string, deps: { readFile; defaults: AdaptSettings })` |
+| Input | `(dir: string, deps: { readFile; defaults: string })`, `defaults` the `config/adapt.yaml` text for `parseAdaptSettings` |
 | Output | `Promise<ServerFolder>` |
 | Errors | `InvalidServerFolder` — a required file is missing or fails its schema, naming the file and the zod path. `pipeline.yaml` `server` differs from `server.yaml` `name`. An `adapt.yaml` override that breaks a security rule throws as `parseAdaptSettings` does |
 | Side effects | Reads files |
@@ -138,9 +138,9 @@ Reads and validates one server folder and the config files in its repo.
 
 ```
 fixtures/
-  servers/orders/        # server folder for mcp/healthy + config/healthy + api/v1: pipeline.yaml, api.yaml, usage.jsonl from logs/healthy.jsonl
+  servers/orders/        # server folder for mcp/healthy + config/healthy + api/v1: pipeline.yaml, api.yaml, usage.jsonl copied from logs/healthy.jsonl by createServerFolderFixture
   servers/loose-schema/  # same, repo built from mcp/loose-schema
-  servers/invalid/       # one broken file each: pipeline.yaml, a server name mismatch, an override that disables a security analyser
+  servers/invalid/<case>/ # bad-pipeline, name-mismatch, security-override: one broken file each
   mcp/stdio.ts           # starts any mcp/ fixture's createServer over stdio, for tools.command
 ```
 
@@ -151,7 +151,7 @@ fixtures/
 
 Phase 0 builds the CLI, as epic `epic/pipeline-phase-0`. `factory` and `learn` need the code factory's process tool lister and fixture check from [code factory phase 3](../CODE-FACTORY/OVERVIEW.md#steps).
 
-1. Define `PipelineConfigSchema` and `loadServerFolder` with the server folder fixtures — [ticket](../../tickets/pipeline/ticket-01-server-folder.md).
+1. Define `PipelineConfigSchema` and `loadServerFolder` with the server folder fixtures — [ticket](../../tickets/archive/pipeline/ticket-01-server-folder.md). Done.
 2. Move the commands to `src/pipeline/` and give `collect` `--server` — [ticket](../../tickets/pipeline/ticket-02-command-layout.md).
 3. Build `adapt` — `fixtures/servers/orders` with `--rules-only` yields zero findings — [ticket](../../tickets/pipeline/ticket-03-adapt-command.md).
 4. Build `spec` — `api/v1` against itself yields zero findings — [ticket](../../tickets/pipeline/ticket-04-spec-command.md).
