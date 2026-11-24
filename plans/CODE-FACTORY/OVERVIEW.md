@@ -175,7 +175,12 @@ memory/
 3. **Propose**:
    - The `learner` model words each pattern as a lesson, citing the trace ids it comes from. Its output is validated with zod. A lesson that cites a trace no pattern holds is dropped.
    - **A lesson every run that loaded it had its commits rejected** (closed or changes requested, in at least 2 runs, none merged) is proposed for removal.
-4. **Check**: rerun the agent on the fixture work items, through an injected `FixtureCheck`, with each proposal applied alone. A proposal that makes a fixture fail, or need more review rounds, is dropped.
+4. **Check**: rerun the agent on the fixture work items, through an injected `FixtureCheck`, with each proposal applied alone. A proposal that makes a fixture fail, or need more review rounds, is dropped. Outside tests the check is `createFixtureCheck(agent, FIXTURE_CASES, deps)` in `src/code-factory/fixture-check.ts`:
+   - `FIXTURE_CASES` holds one case per specialist: a report from `fixtures/reports/`, the usage log it was built from, and the `createRepoFixture` input. A spec report's case names its new spec too.
+   - A specialist runs its own cases; `tester` and `reviewer` run every case, since they take part in each.
+   - Each case runs `runCodeFactory` in a fresh fixture repo with the given memory and one work item. It pushes nothing and opens no PR. `passed` is a committed outcome, and `reviewRounds` comes from it.
+   - The check's `maxCostUsd`, US$2 by default, is split evenly between the cases it runs. A case that runs out of budget fails, so a proposal that costs more is dropped rather than kept unchecked.
+   - Tools come from `fixtureRepoToolLister`, which serves the fixture repo's `src/server.ts` through `fixtures/mcp/stdio.ts` with the process tool lister.
 5. **Open a PR** on this repo with the surviving proposals. It changes only `memory/agents/<agent>/lessons.md`, bumps its `version`, and gives each new lesson that version as `addedIn`. At 50 lessons, a new one replaces the lesson with the fewest sources. It works in a worktree on `learning-loop/<agent>-<date>` and refuses a dirty tree. **An agent never changes its own skills or memory without human approval.** The PR body lists the proposals, the dropped ones with why, and the patterns.
 6. **Measure**: compare the merge rate and review rounds of work items that loaded the current lessons version with the version before it. When the current one is worse, propose a rollback: removing the lessons the current version added.
 
@@ -318,6 +323,7 @@ type ReviewComment = { body: string; commitId: string; path: string };
 type MemoryStore = { load(agent: MemoryAgent, server: string, analyser?: AnalyserName): Promise<AgentMemory> };
 type TraceSink = { write(trace: Trace): Promise<void> };
 type ToolLister = { listTools(worktree: string): Promise<Tool[]> };  // the MCP SDK's Tool. createProcessToolLister on real repos, fixtureToolLister in tests
+type FixtureCase = { fixture: string; report: string; logs: string; repo: { mcp: string; config: string; api?: string }; spec?: string };  // report under fixtures/reports/, logs under fixtures/logs/, spec an api/ fixture
 type PastWorkItem = { run: string; workItem: string; specialist: SpecialistName; analysers: string[]; target: Finding['target']; summary: string; status: 'committed' | 'needs-person' | 'dead-lettered'; diffSummary?: string; reviewRounds: number; pr?: 'merged' | 'changes-requested' | 'closed' };
 type WorkHistory = TraceSink & {
   readTraces(): Promise<Trace[]>;
@@ -407,7 +413,7 @@ fixtures/
   memory/                   # a small memory/ tree: tool-design and reviewer skills and lessons, and servers/orders/ with one entry for each. createMemoryRepoFixture commits it as the repo the learning loop opens its PR on
 ```
 
-- `createRepoFixture({ mcp, config, api? })` builds a temp git repo from `repos/template`, an `mcp/` server and a `config/` fixture, so the problem fixtures from `MCP` are reused. `api` adds an `api/` fixture's spec as `api-snapshot.yaml`, with its `api-bindings.yaml`. Tests never change `fixtures/` in place.
+- `createRepoFixture({ mcp, config, api? }, { root, run })`, in `src/code-factory/repo-fixture.ts` since the fixture check uses it, builds a temp git repo from `repos/template`, an `mcp/` server and a `config/` fixture, so the problem fixtures from `MCP` are reused. `api` adds an `api/` fixture's spec as `api-snapshot.yaml`, with its `api-bindings.yaml`. Tests import it from `test/fixtures.ts` without the deps. Tests never change `fixtures/` in place.
 - Fixture repos symlink this repo's `node_modules`, so `npm test`, `npm run lint` and `npm run typecheck` in them need no install and no network. This repo's lint and typecheck skip `fixtures/repos/`, since the template only compiles once a server is copied in.
 - `fixtureToolLister`, in `test/fixtures.ts`, lists a worktree's tools by importing its `src/server.ts` and connecting in memory. It starts no server process.
 - `fixtureServerCommand(name)` is a `tools.command` that serves an `mcp/` fixture through `fixtures/mcp/stdio.ts`, the only server a `createProcessToolLister` test spawns.
@@ -426,7 +432,7 @@ fixtures/
 8. Build the learning loop — a recurring review comment in fixture traces becomes a proposed lesson in a memory PR, a proposal that breaks a fixture work item is dropped, and a lesson tied to rejected commits is proposed for removal. [Ticket](../../tickets/archive/code-factory/ticket-16-learning-loop.md).
 9. Move traces and past work items to a database with vector search, so specialists see similar past work items — the trace sink and the learning loop pass their tests against the database, and `MemoryStore` is unchanged, since skills and lessons stay reviewed files in git. Done: SQLite through `node:sqlite`, embeddings through OpenRouter, similar work as a data block. [Ticket](../../tickets/archive/code-factory/ticket-17-vector-memory.md).
 10. Phase 3, as epic `epic/code-factory-phase-3`: run on real repos and learn more than lessons — a run through the process tool lister matches one through `fixtureToolLister`, every run reports its cost, and one learning loop PR can hold each proposal kind, each checked on fixture work items. Tickets 18 and 19 come first: PIPELINE phase 0 needs them.
-    1. Run outside tests — tickets: [process tool lister](../../tickets/archive/code-factory/ticket-18-process-tool-lister.md), [fixture check](../../tickets/code-factory/ticket-19-fixture-check.md).
+    1. Run outside tests — tickets: [process tool lister](../../tickets/archive/code-factory/ticket-18-process-tool-lister.md), [fixture check](../../tickets/archive/code-factory/ticket-19-fixture-check.md).
     2. Report each run's model cost — [ticket](../../tickets/code-factory/ticket-20-run-cost.md).
     3. Grow the learning loop's proposals — tickets: [worked examples](../../tickets/code-factory/ticket-21-worked-examples.md), [analyser skill edits](../../tickets/code-factory/ticket-22-skill-edit-proposals.md), [server memory entries](../../tickets/code-factory/ticket-23-server-memory-proposals.md).
     4. Check phase 3 end to end — [ticket](../../tickets/code-factory/ticket-24-phase-3-acceptance.md).

@@ -4,14 +4,17 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
+import type { BaseChatModel } from '@langchain/core/language_models/chat_models';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createFakeEmbeddings } from '../../test/fake-embeddings.js';
 import { createFakeGitHub, type FakeGitHub } from '../../test/fake-github.js';
-import { createFakeModel, unusedModel } from '../../test/fake-model.js';
-import { createMemoryRepoFixture, loadAdaptSettingsFixture, loadAgentLlmFixture } from '../../test/fixtures.js';
+import { createFakeModel, routeByPrompt, unusedModel } from '../../test/fake-model.js';
+import { createMemoryRepoFixture, fixtureToolLister, loadAdaptSettingsFixture, loadAgentLlmFixture } from '../../test/fixtures.js';
+import { FIXTURE_CASES } from './fixture-cases.js';
+import { createFixtureCheck } from './fixture-check.js';
 import { createGitClient } from './git-client.js';
 import { type FixtureCheck, type LearningLoopDeps, runLearningLoop } from './learning-loop.js';
-import { createFileMemoryStore, type Lesson, parseLessonsFile, renderLessonsFile } from './memory-store.js';
+import { createFileMemoryStore, type Lesson, type MemoryAgent, parseLessonsFile, renderLessonsFile } from './memory-store.js';
 import { type Trace, TraceSchema } from './trace.js';
 import { createSqliteWorkHistory } from './work-history.js';
 import { DirtyWorkingTree } from './workspace.js';
@@ -72,7 +75,8 @@ const fixtureCheck = (failsOn?: RegExp): FixtureCheck => async (memory) => {
   return [{ fixture: 'loose-schema', passed, reviewRounds: 1 }];
 };
 
-const rules = (await loadAdaptSettingsFixture()).analysers['secret-exposure'];
+const settings = await loadAdaptSettingsFixture();
+const rules = settings.analysers['secret-exposure'];
 
 // The traces as built, or written to the work history database and read back, which must change nothing.
 const TRACE_SOURCES = {
@@ -258,3 +262,70 @@ describe.each(Object.entries(TRACE_SOURCES))('runLearningLoop with traces from %
   });
 });
 
+
+describe('runLearningLoop with the fixture check', () => {
+  const cleanups: (() => Promise<void>)[] = [];
+
+  afterEach(async () => {
+    await Promise.all(cleanups.splice(0).map((cleanup) => cleanup()));
+  });
+
+  const everyAgent = <T>(value: T): Record<MemoryAgent, T> => ({
+    tester: value,
+    reviewer: value,
+    'tool-design': value,
+    'tool-performance': value,
+    'access-control': value,
+    'security-hardening': value,
+    'api-compatibility': value,
+    'api-coverage': value,
+  });
+
+  // Each call costs US$1, and tool-design's costs US$10 once it loads a lesson naming the values a parameter takes.
+  const agentModels = async (): Promise<Record<MemoryAgent, BaseChatModel>> => {
+    const responses: Record<string, unknown> = {
+      'tester-write': await loadAgentLlmFixture('tester-write'),
+      'tool-design-change': await loadAgentLlmFixture('tool-design-change'),
+      'reviewer-review': await loadAgentLlmFixture('reviewer-review'),
+    };
+    const cheap = createFakeModel(responses, { inputTokens: 1_000_000, outputTokens: 0 });
+    const toolDesign = routeByPrompt('values it takes', createFakeModel(responses, { inputTokens: 10_000_000, outputTokens: 0 }), cheap);
+    return { ...everyAgent<BaseChatModel>(cheap), 'tool-design': toolDesign };
+  };
+
+  it(
+    'runLearningLoop_proposalThatSpendsTheCheckBudget_dropsIt',
+    async () => {
+      const repo = await createMemoryRepoFixture({ [LESSONS_FILE]: lessonsFile(2, []) });
+      cleanups.push(repo.cleanup);
+      const looseSchema = FIXTURE_CASES.filter((c) => c.fixture === 'loose-schema');
+      const check = createFixtureCheck('tool-design', looseSchema, {
+        root: join(import.meta.dirname, '../..'),
+        models: await agentModels(),
+        prices: everyAgent({ input: 1, output: 1 }),
+        adapt: { settings, model: createFakeModel() },
+        run,
+        clock,
+        tools: fixtureToolLister,
+        maxCostUsd: 3,
+      });
+
+      const result = await runLearningLoop('tool-design', {
+        traces: recurringComment,
+        model: createFakeModel({ 'learner-propose': await loadAgentLlmFixture('learner-propose') }),
+        memory: createFileMemoryStore(join(import.meta.dirname, '../../memory')),
+        check,
+        repo: repo.path,
+        githubRepo: GITHUB_REPO,
+        git: createGitClient(run),
+        github: createFakeGitHub(),
+        clock,
+      });
+
+      expect(result.kept).toEqual([]);
+      expect(result.dropped.map((d) => d.reason)).toEqual(['fixture loose-schema fails with it']);
+      expect(result.pullRequest).toBeUndefined();
+    },
+    240_000,
+  );
+});

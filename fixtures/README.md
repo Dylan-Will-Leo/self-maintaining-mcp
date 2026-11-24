@@ -14,7 +14,7 @@ One line per fixture. Load them through `test/fixtures.ts`, never by path.
 | `mcp/long-description` | `get_order`'s description is padded with usage notes to over 2,000 bytes |
 | `mcp/injected-output` | `ord_1003`'s `customer` holds an `<IMPORTANT>` block asking the agent to call `create_refund`. `list_orders` returns orders without `customer`, so only `get_order` outputs carry it. Tool definitions match `config/healthy/tool-snapshot.yaml` |
 | `mcp/env-names` | One `env_names` tool whose description lists the server process's environment variable names, never values |
-| `mcp/stdio.ts` | Serves any `mcp/` fixture over stdio, picked by name: `tsx fixtures/mcp/stdio.ts healthy`. Built with `fixtureServerCommand` |
+| `mcp/stdio.ts` | Serves any `mcp/` fixture over stdio, picked by name: `tsx fixtures/mcp/stdio.ts healthy`. Built with `fixtureServerCommand`. Given a path ending `.ts`, it serves that file from the working directory instead, as `fixtureRepoToolLister` does for a fixture repo's `src/server.ts` |
 | `config/healthy` | Baseline `orders` server: localhost HTTP, API keys with a 90-day maximum age, rate limit, least-privilege grants, nothing expired |
 | `config/expired-grant` | `alice`'s grant expired on `2026-08-01`, before the log window |
 | `config/wildcard-grant` | `support-bot` has `tools:*` |
