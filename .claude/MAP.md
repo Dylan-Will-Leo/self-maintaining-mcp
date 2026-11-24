@@ -33,7 +33,7 @@ Where each part of self-maintaining-mcp lives. For what the parts do and how the
 | `src/api/analysers/` | API | One file per spec analyser; `index.ts` builds the phase 1 set |
 | `src/api/cli/` | API | `collect` and `collect-spec`. *Planned:* move to `src/pipeline/commands/` |
 | `src/code-factory/` | CODE-FACTORY | `run-code-factory.ts`, `intake.ts`, `routing.ts`, `work-item-graph.ts`, `workspace.ts`, `tools.ts`, `rerun.ts` |
-| `src/code-factory/` | CODE-FACTORY | Memory and learning: `memory-store.ts`, `trace.ts`, `work-history.ts`, `learning-loop.ts`, `pull-request-outcome.ts` |
+| `src/code-factory/` | CODE-FACTORY | Memory and learning: `memory-store.ts`, `trace.ts`, `work-history.ts`, `learning-loop.ts`, `fixture-check.ts`, `fixture-cases.ts`, `repo-fixture.ts`, `pull-request-outcome.ts` |
 | `src/code-factory/` | CODE-FACTORY | Outside world: `git-client.ts`, `github-client.ts`, `process-tool-lister.ts`, `budget.ts`, `render-pull-request.ts` |
 
 Each area's public API is its `index.ts`. Import another area only through it.

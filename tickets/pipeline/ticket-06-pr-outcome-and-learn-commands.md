@@ -1,6 +1,6 @@
 # `pr-outcome` and `learn` commands
 
-Branch: `feature/pipeline-phase-0--pr-outcome-and-learn`, from `epic/pipeline-phase-0`. Phase 0, ticket 6 of 8. Depends on [factory command](ticket-05-factory-command.md) and the code factory's [fixture check](../code-factory/ticket-19-fixture-check.md).
+Branch: `feature/pipeline-phase-0--pr-outcome-and-learn`, from `epic/pipeline-phase-0`. Phase 0, ticket 6 of 8. Depends on [factory command](ticket-05-factory-command.md) and the code factory's [fixture check](../archive/code-factory/ticket-19-fixture-check.md).
 
 ## What is the problem we are trying to solve?
 

@@ -90,3 +90,28 @@ class UnusedModel extends BaseChatModel {
 }
 
 export const unusedModel = (): BaseChatModel => new UnusedModel({});
+
+// Answers with withMarker when any message holds marker, else with without. Each keeps its own turns and usage.
+class PromptRoutedModel extends BaseChatModel {
+  constructor(
+    private readonly marker: string,
+    private readonly withMarker: FakeModel,
+    private readonly without: FakeModel,
+  ) {
+    super({});
+  }
+
+  _llmType(): string {
+    return 'fake-routed';
+  }
+
+  override bindTools(tools: readonly unknown[]): PromptRoutedModel {
+    return new PromptRoutedModel(this.marker, this.withMarker.bindTools(tools), this.without.bindTools(tools));
+  }
+
+  _generate(messages: BaseMessage[]): Promise<ChatResult> {
+    return (messages.some((message) => message.text.includes(this.marker)) ? this.withMarker : this.without)._generate(messages);
+  }
+}
+
+export const routeByPrompt = (marker: string, withMarker: FakeModel, without: FakeModel): BaseChatModel => new PromptRoutedModel(marker, withMarker, without);

@@ -1,6 +1,6 @@
 # Learning loop proposes analyser skill edits
 
-Branch: `feature/code-factory-phase-3--skill-edits`, from `epic/code-factory-phase-3`. Phase 3, ticket 22. Depends on [fixture check](ticket-19-fixture-check.md).
+Branch: `feature/code-factory-phase-3--skill-edits`, from `epic/code-factory-phase-3`. Phase 3, ticket 22. Depends on [fixture check](../archive/code-factory/ticket-19-fixture-check.md).
 
 ## What is the problem we are trying to solve?
 
