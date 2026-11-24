@@ -25,10 +25,11 @@ Where each part of self-maintaining-mcp lives. For what the parts do and how the
 | `src/bin.ts` | PIPELINE | The CLI entry point and composition root: the only file that reads `process.env` |
 | `src/cli.ts` | PIPELINE | `runCli`, command dispatch. *Planned:* moves to `src/pipeline/cli.ts` |
 | `src/pipeline/` | PIPELINE | *Planned:* `server-folder.ts`, `deps.ts`, `commands/<command>.ts` |
-| `src/shared/` | shared | `finding.ts`, `merge-findings.ts`, `model-step.ts`, `model.ts`, `agent-config.ts`, `dead-letter.ts`, `redact.ts`, `render-findings.ts` |
+| `src/shared/` | shared | `finding.ts`, `merge-findings.ts`, `model-step.ts`, `analyser-prompt.ts`, `model.ts`, `agent-config.ts`, `dead-letter.ts`, `redact.ts`, `render-findings.ts` |
 | `src/mcp/` | MCP | `with-usage.ts` (usage middleware), `run-adapt.ts`, `signals.ts`, `adapt-settings.ts`, `render-report.ts` |
 | `src/mcp/analysers/` | MCP | One file per adapt analyser; `index.ts` builds them by phase |
 | `src/mcp/prompts/` | MCP | One versioned prompt per model step, snapshots in `__snapshots__/` |
+| `src/api/prompts/` | API | One versioned prompt per spec model step, snapshots in `__snapshots__/` |
 | `src/api/` | API | `run-collectors.ts`, `load-spec.ts`, `spec-delta.ts`, `run-spec-agent.ts`, `render-spec-report.ts`, `tool-bindings.ts` |
 | `src/api/collectors/` | API | `spec-source`, `sandbox-probe`, `production-probe`, `gateway-logs` |
 | `src/api/analysers/` | API | One file per spec analyser; `index.ts` builds the phase 1 set |

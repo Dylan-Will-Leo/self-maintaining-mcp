@@ -11,22 +11,26 @@ const failure = {
   reason: z.string().min(1),
 };
 
-const failedStep = {
-  ...failure,
-  analyser: z.string().min(1),
-  window: z.strictObject({ from: TimestampSchema, to: TimestampSchema }).readonly(),
+// What an analyser step ran over: an adapt step over a usage log window, a spec step over two spec versions.
+const windowScope = { window: z.strictObject({ from: TimestampSchema, to: TimestampSchema }).readonly() };
+const specScope = { spec: z.strictObject({ before: z.string().min(1), after: z.string().min(1) }).readonly() };
+
+const failedStep = { ...failure, analyser: z.string().min(1) };
+const rulesStep = { ...failedStep, method: z.literal('rules') };
+const modelStep = {
+  ...failedStep,
+  method: z.literal('model'),
+  attempts: z.int().nonnegative(),
+  promptVersion: z.int().positive(),
+  output: z.string().optional(),
 };
 
 export const DeadLetterSchema = z
-  .discriminatedUnion('method', [
-    z.strictObject({ ...failedStep, method: z.literal('rules') }),
-    z.strictObject({
-      ...failedStep,
-      method: z.literal('model'),
-      attempts: z.int().nonnegative(),
-      promptVersion: z.int().positive(),
-      output: z.string().optional(),
-    }),
+  .union([
+    z.strictObject({ ...rulesStep, ...windowScope }),
+    z.strictObject({ ...modelStep, ...windowScope }),
+    z.strictObject({ ...rulesStep, ...specScope }),
+    z.strictObject({ ...modelStep, ...specScope }),
     // A code factory work item that failed a step or ran out of review rounds. agent is an AgentName.
     z.strictObject({ ...failure, method: z.literal('work-item'), agent: z.string().min(1), step: z.string().min(1), workItem: z.string().min(1) }),
   ])
@@ -60,8 +64,9 @@ export function createDeadLetter(input: DeadLetterInput, settings: DeadLetterSet
 export function createDeadLetter(input: DeadLetterInput, settings: DeadLetterSettings): DeadLetter {
   // A work item's reason can quote test output, so it is cleaned like model output.
   if (input.method === 'work-item') return { id: hash(`work-item:${input.server}:${input.workItem}:${input.agent}:${input.step}:${input.generatedAt}`), ...input, reason: clean(input.reason, settings) };
-  const { analyser, method, server, window, generatedAt } = input;
-  const id = hash(`${analyser}:${method}:${server}:${window.from}:${window.to}:${generatedAt}`);
+  const { analyser, method, server, generatedAt } = input;
+  const scope = 'window' in input ? `${input.window.from}:${input.window.to}` : `${input.spec.before}:${input.spec.after}`;
+  const id = hash(`${analyser}:${method}:${server}:${scope}:${generatedAt}`);
   if (input.method === 'rules' || input.output === undefined) return { id, ...input };
   return { id, ...input, output: clean(input.output, settings) };
 }

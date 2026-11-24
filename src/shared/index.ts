@@ -8,6 +8,15 @@ export {
   modelPrice,
   type ModelRole,
 } from './agent-config.js';
+export {
+  type AnalyserPrompt,
+  type AnalyserPromptMode,
+  type AnalyserPromptSpec,
+  type AreaPromptRules,
+  buildAnalyserPrompt,
+  RULE_FINDINGS_KEY,
+  usesRuleFindings,
+} from './analyser-prompt.js';
 export { canonicalJson } from './canonical-json.js';
 export type { Clock } from './clock.js';
 export {
@@ -61,5 +70,5 @@ export {
   renderUrgencySections,
 } from './render-findings.js';
 export { keyShapeOf, redact, redactSecrets, type SecretRules, secretNamePattern } from './redact.js';
-export { DeadLetterOutputCharsSchema, ModelSectionSchema, RateSchema } from './settings-schema.js';
+export { DeadLetterOutputCharsSchema, LabelSchema, ModelSectionSchema, RateSchema, SECRET_RULES_SHAPE } from './settings-schema.js';
 export { TimestampSchema } from './timestamp.js';

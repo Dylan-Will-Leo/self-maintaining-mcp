@@ -15,6 +15,7 @@ import healthyTools from '../fixtures/mcp/healthy/expected-tools.json' with { ty
 import type { ToolLister } from '../src/code-factory/index.js';
 import { createFakeModel } from './fake-model.js';
 import {
+  type ApiAnalyserName,
   type ApiSourceConfig,
   ApiSourceConfigSchema,
   loadSpec,
@@ -127,7 +128,7 @@ export const MEMORY_FIXTURE_ROOT = fixturePath('memory');
 
 export type LlmFixtureKind = 'valid' | 'malformed';
 
-export async function loadLlmFixture(analyser: AnalyserName, kind: LlmFixtureKind): Promise<unknown> {
+export async function loadLlmFixture(analyser: AnalyserName | ApiAnalyserName, kind: LlmFixtureKind): Promise<unknown> {
   return JSON.parse(await readFile(fixturePath(`llm/${analyser}-${kind}.json`), 'utf8'));
 }
 
@@ -408,7 +409,7 @@ export async function runSpecAgentOnReportFixture(name: SpecReportFixture): Prom
   const settings = await loadSpecSettingsFixture();
   return runSpecAgent(
     { server: 'orders', before, after, observations: [], bindings, tools: healthyTools.tools },
-    { settings, analysers: phase1SpecAnalysers(settings), clock: REPORT_CLOCK },
+    { settings, analysers: phase1SpecAnalysers(settings), clock: REPORT_CLOCK, model: createFakeModel(), deadLetters: createMemoryDeadLetterSink() },
   );
 }
 

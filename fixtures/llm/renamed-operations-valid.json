@@ -1,0 +1,14 @@
+{
+  "findings": [
+    {
+      "target": "listOrders",
+      "urgency": "critical",
+      "title": "`listOrders` is now `searchOrders`, with the same path, parameters and response, so only the binding breaks.",
+      "evidence": [
+        { "source": "spec", "ref": "/paths/~1orders/get/operationId", "detail": "\"listOrders\" → \"searchOrders\"; summary, parameters status, limit, cursor and response fields orders[], nextCursor unchanged" },
+        { "source": "config", "ref": "api-bindings.yaml", "detail": "`list_orders` calls `listOrders`" }
+      ],
+      "suggestion": "In api-bindings.yaml, point `list_orders` at `searchOrders`. Nothing else about the call changed, so the tool needs no other edit."
+    }
+  ]
+}

@@ -16,7 +16,7 @@ const FAKE_KEY = 'sk-or-fake-0000000000000000';
 
 const settings = await loadAdaptSettingsFixture();
 
-type ModelDeadLetterInput = Extract<DeadLetterInput, { method: 'model' }>;
+type ModelDeadLetterInput = Extract<DeadLetterInput, { method: 'model'; window: unknown }>;
 
 const aDeadLetterInput = (overrides: Partial<ModelDeadLetterInput> = {}): ModelDeadLetterInput => ({
   analyser: 'tool-naming',
@@ -68,6 +68,20 @@ describe('createDeadLetter', () => {
     ['GeneratedAt', { generatedAt: '2026-10-02T00:00:00.000Z' }],
   ] as const)('createDeadLetter_different%s_changesId', (_, overrides) => {
     expect(createDeadLetter(aDeadLetterInput(overrides), settings).id).not.toBe(createDeadLetter(aDeadLetterInput(), settings).id);
+  });
+
+  it('createDeadLetter_specStep_matchesSchemaAndHashesTheSpecVersions', () => {
+    const { analyser, method, server, generatedAt, reason, attempts, promptVersion } = aDeadLetterInput({ analyser: 'renamed-operations' });
+    const aSpecStep = (after: string) => createDeadLetter({ analyser, method, server, generatedAt, reason, attempts, promptVersion, spec: { before: '1.0.0', after } }, settings);
+
+    expect(DeadLetterSchema.parse(aSpecStep('2.0.0'))).toEqual(aSpecStep('2.0.0'));
+    expect(aSpecStep('2.0.0').id).not.toBe(aSpecStep('2.1.0').id);
+  });
+
+  it('createDeadLetter_bothWindowAndSpec_isRejectedBySchema', () => {
+    const deadLetter = createDeadLetter(aDeadLetterInput(), settings);
+
+    expect(DeadLetterSchema.safeParse({ ...deadLetter, spec: { before: '1.0.0', after: '2.0.0' } }).success).toBe(false);
   });
 
   it('createDeadLetter_sameInputWithOtherReason_keepsId', () => {

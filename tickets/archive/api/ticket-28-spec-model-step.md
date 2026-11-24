@@ -20,13 +20,13 @@ The spec agent runs hybrid analysers like the adapt agent: rules and a model ste
 - `runSpecAgent` deps gain `model: BaseChatModel` and `deadLetters: DeadLetterSink`. It calls `requestModelFindings` from `src/shared/`, checks targets against the operations in `before` and `after`, and fills `deadLetters` as `runAdapt` does.
 - `renamed-operations` model step: input is each rule pairing with both operations' summaries, parameters and response fields. The model may only report pairs the rules found; a pair it doesn't confirm stays as the rule finding. Model findings carry `method: 'model'`.
 - Fixtures: `llm/renamed-operations-valid.json`, `llm/renamed-operations-malformed.json`.
-- PIPELINE's `spec` command builds the model from `config.models.analyser`.
+- PIPELINE's `spec` command builds the model from `config.models.analyser`. The command isn't built yet, so [PIPELINE ticket 04](../../pipeline/ticket-04-spec-command.md) carries it.
 
 ## Definition of done
 
-- [ ] Tests written first (TDD) with the fake model
-- [ ] `api/v2-renamed-operation` yields the rule finding and the model finding; `api/v1` makes no model call
-- [ ] Malformed output after one repair is a `model` dead letter, and the rule finding stays
-- [ ] A target the model invents is rejected as invalid output
-- [ ] Typecheck, lint and the relevant tests pass
-- [ ] API plan `runSpecAgent` contract updated with `model` and `deadLetters`
+- [x] Tests written first (TDD) with the fake model
+- [x] `api/v2-renamed-operation` yields the rule finding and the model finding; `api/v1` makes no model call
+- [x] Malformed output after one repair is a `model` dead letter, and the rule finding stays
+- [x] A target the model invents is rejected as invalid output
+- [x] Typecheck, lint and the relevant tests pass
+- [x] API plan `runSpecAgent` contract updated with `model` and `deadLetters`

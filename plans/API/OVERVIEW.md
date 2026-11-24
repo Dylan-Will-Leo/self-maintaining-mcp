@@ -76,7 +76,7 @@ The API area watches the APIs our MCP servers wrap. The company hiring us owns t
 Both areas emit the same findings, so the finding types and the orchestration parts that don't depend on the inputs live in `src/shared/`, imported through `src/shared/index.ts`:
 
 - `Finding`, `Evidence`, `Urgency`, `FindingCategory` and their schemas, `findingId`, canonical JSON, `Clock`, `TimestampSchema` and the redaction rules.
-- The model step's call and repair loop, `requestModelFindings`, and the dead letter queue. Each area builds the prompt and checks its own allowed targets.
+- The model step's call and repair loop, `requestModelFindings`, the prompt builder `buildAnalyserPrompt`, and the dead letter queue. Each area words its own data and output rules, and checks its own allowed targets.
 - The model factory, `createModel` and `AgentConfig`.
 - `mergeFindings`: merge by id, relate findings on the same target, sort by urgency, confidence and id. `runAdapt` and `runSpecAgent` both call it.
 
@@ -245,13 +245,13 @@ type SpecReport = {
   spec: { title: string; before: string; after: string }; // info.version of each spec
   findings: Finding[];        // shared type
   skipped: { analyser: ApiAnalyserName; reason: string }[];
-  deadLetters: { analyser: ApiAnalyserName; method: 'rules' | 'model'; id: string; reason: string }[]; // empty until phase 2, as in AdaptReport
+  deadLetters: { analyser: ApiAnalyserName; method: 'model'; id: string; reason: string }[]; // failed model steps, sorted by analyser. A failed rules step lands in skipped
 };
 
 type SpecSettings = {         // config/spec.yaml, parsed by parseSpecSettings
   analysers: Record<ApiAnalyserName, { enabled: boolean; confidence: number } & Record<string, number>>; // each section's own thresholds
   model: AdaptSettings['model'];
-  report: { deadLetterOutputChars: number };
+  report: { deadLetterOutputChars: number; redaction: SecretRules }; // redaction: the secret-exposure rules applied to dead letter output
 };
 ```
 
@@ -348,10 +348,10 @@ Runs the enabled analysers over one spec context and returns the merged spec rep
 
 | | |
 |---|---|
-| Input | `(ctx: SpecContext, deps: { settings: SpecSettings; analysers: SpecAnalyser[]; clock: Clock })`. `model: BaseChatModel` joins `deps` in phase 2, with the first analyser that calls a model |
+| Input | `(ctx: SpecContext, deps: { settings: SpecSettings; analysers: SpecAnalyser[]; clock: Clock; model: BaseChatModel; deadLetters: DeadLetterSink })` |
 | Output | `Promise<SpecReport>` |
-| Errors | `InvalidBindings` — a binding names an operation that isn't in `before`, or a tool that isn't in `tools`. An analyser with `enabled: false` lands in `skipped` with `disabled in spec.yaml`, without running. One that throws, doesn't apply or returns an invalid finding lands in `skipped` with the reason. None of these fail the run |
-| Side effects | None in phase 1. From phase 2: LLM call — model from `config.models.analyser`, via OpenRouter, only for analysers with an LLM step |
+| Errors | `InvalidBindings` — a binding names an operation that isn't in `before`, or a tool that isn't in `tools`. An analyser with `enabled: false` lands in `skipped` with `disabled in spec.yaml`, without running. One that throws, doesn't apply or returns an invalid finding lands in `skipped` with the reason, and its model step doesn't run. A model step whose output is still invalid after one repair call, names a target outside its allowed targets or in neither spec, or whose call throws, becomes a `model` dead letter, and the analyser's rule findings stay. None of these fail the run. A `DeadLetterSink` that throws fails the run |
+| Side effects | One LLM call per analyser whose model step has targets, plus at most one repair call — model built by `createModel(config, 'analyser', settings.model)` from `config.models.analyser`, via OpenRouter. Writes one dead letter per failed model step to `deadLetters`, scoped by `spec: { before, after }` |
 
 ### `SpecAnalyser`
 The interface every API analyser implements. Adding an analyser means adding one file under `src/api/analysers/`, its section in `config/spec.yaml` and its fixtures.
@@ -362,8 +362,16 @@ type SpecAnalyser = {
   category: 'compatibility' | 'coverage';
   appliesTo(ctx: SpecContext): boolean;
   analyse(ctx: SpecContext, delta: SpecDelta, deps: AnalyserDeps): Promise<Finding[]>;
+  modelStep?: SpecModelStep;  // hybrid analysers only. runSpecAgent runs it, never the analyser
+};
+type SpecModelStep = {
+  prompt: SpecAnalyserPrompt;  // src/api/prompts/<analyser>.ts, built by specAnalyserPrompt, snapshots in __snapshots__/
+  input(ctx: SpecContext, delta: SpecDelta, ruleFindings: RuleFinding[]): Record<string, string>;  // one <data> block per key
+  targets(ctx: SpecContext, delta: SpecDelta, ruleFindings: RuleFinding[]): ReadonlySet<string>;  // operation names the model may use. Empty: no model call
 };
 ```
+
+Model findings target an operation, carry `method: 'model'` and `settings.model.findingConfidence`. `renamed-operations` runs in `confirm` mode: the model sees each pairing the rules reported, with both operations' summaries, parameters and response fields, and may only confirm one of them. A pairing it doesn't confirm keeps its rule finding.
 
 ### Spec settings
 `config/spec.yaml`, parsed by `parseSpecSettings(text)` into `SpecSettings` with `SpecSettingsSchema`.
@@ -371,7 +379,7 @@ type SpecAnalyser = {
 | | |
 |---|---|
 | Input | YAML text of `config/spec.yaml`. An entry point reads the file |
-| Output | `SpecSettings`: `analysers`, one section per analyser with `enabled` (default `true`), `confidence` and its thresholds; `model`, with the same limits as `AdaptSettings` `model`; `report.deadLetterOutputChars` |
+| Output | `SpecSettings`: `analysers`, one section per analyser with `enabled` (default `true`), `confidence` and its thresholds; `model`, with the same limits as `AdaptSettings` `model`; `report.deadLetterOutputChars` and `report.redaction`, the same keys as `secret-exposure` in `adapt.yaml` |
 | Errors | `InvalidApiInput` — invalid YAML, or a missing, unknown or out-of-bounds key, named by its path |
 | Side effects | None |
 
@@ -440,7 +448,7 @@ Phase 0 builds the collectors, as epic `epic/api-phase-0`. Phase 1 builds the sp
    6. Check phase 1 end to end — [ticket](../../tickets/archive/api/ticket-24-phase-1-acceptance.md). Done: `phase1SpecAnalysers` runs the eight phase 1 analysers, and the analysers tables match what was built.
 7. Phase 2, as epic `epic/api-phase-2`: add `ObservationSignals`, the observation analysers, `changelog-review` and the model steps, reusing the shared model step — `api/v1` with `gateway/healthy` yields zero findings, and a failed model step is dead-lettered and its rule findings stay:
    1. Move every tunable value to `config/spec.yaml` — [ticket](../../tickets/archive/api/ticket-27-spec-settings.md).
-   2. Add the model step and confirm renames with it — [ticket](../../tickets/api/ticket-28-spec-model-step.md). Then the coverage model steps — [ticket](../../tickets/api/ticket-29-coverage-model-steps.md).
+   2. Add the model step and confirm renames with it — [ticket](../../tickets/archive/api/ticket-28-spec-model-step.md). Then the coverage model steps — [ticket](../../tickets/api/ticket-29-coverage-model-steps.md).
    3. Build `ObservationSignals` — [ticket](../../tickets/api/ticket-30-observation-signals.md).
    4. Build the phase 2 analysers — tickets: [`spec-drift`](../../tickets/api/ticket-31-spec-drift-analyser.md), [`deprecation-headers`](../../tickets/api/ticket-32-deprecation-headers-analyser.md), [`undocumented-operations`](../../tickets/api/ticket-33-undocumented-operations-analyser.md), [`changelog-review`](../../tickets/api/ticket-34-changelog-review-analyser.md).
    5. Check phase 2 end to end — [ticket](../../tickets/api/ticket-35-phase-2-acceptance.md). Done: `phase2SpecAnalysers` runs all twelve analysers, and the analysers tables match what was built.

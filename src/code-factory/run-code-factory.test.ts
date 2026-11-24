@@ -1122,7 +1122,7 @@ describe('runCodeFactory', () => {
         const spec = await loadSpec(newSpec);
         const report = await runSpecAgent(
           { server: 'orders', before: spec, after: spec, observations: [], bindings: await readApiBindings(checkout), tools: await fixtureToolLister.listTools(checkout) },
-          { settings: specSettings, analysers: phase1SpecAnalysers(specSettings), clock },
+          { settings: specSettings, analysers: phase1SpecAnalysers(specSettings), clock, model: unusedModel(), deadLetters: createMemoryDeadLetterSink() },
         );
 
         expect(report.findings).toEqual([]);
