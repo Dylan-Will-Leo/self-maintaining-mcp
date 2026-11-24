@@ -1,8 +1,10 @@
 import { findingId } from '../../shared/index.js';
 import type { RuleFinding } from '../finding.js';
-import type { SpecAnalyser } from '../spec-analyser.js';
+import { NEW_FIELDS_PROMPT } from '../prompts/new-fields.js';
+import type { SpecAnalyser, SpecModelStep } from '../spec-analyser.js';
+import type { SpecContext } from '../spec-context.js';
 import type { SpecAnalyserSettings } from '../spec-settings.js';
-import type { FieldChange, OperationDelta } from '../spec-delta.js';
+import type { FieldChange, OperationDelta, SpecDelta } from '../spec-delta.js';
 import { fieldPath, responseSegments, unescapePointer } from './response-field.js';
 
 const NAME = 'new-fields';
@@ -71,8 +73,10 @@ function suggestion(changes: readonly Widening[], tools: string): string {
   ].join(' ');
 }
 
+const nameOf = (delta: OperationDelta) => delta.operation.operationId ?? delta.operation.key;
+
 function toFinding(delta: OperationDelta, changes: readonly Widening[], confidence: number): RuleFinding {
-  const name = delta.operation.operationId ?? delta.operation.key;
+  const name = nameOf(delta);
   const target = { kind: 'operation', name } as const;
   const tools = delta.tools.map((tool) => `\`${tool}\``).join(', ');
   return {
@@ -104,5 +108,37 @@ export function createNewFieldsAnalyser(settings: SpecAnalyserSettings<'new-fiel
           return d.tools.length === 0 || changes.length === 0 ? [] : [toFinding(d, changes, settings.confidence)];
         }),
       ),
+    modelStep: MODEL_STEP,
   };
 }
+
+const reportedDeltas = (delta: SpecDelta, ruleFindings: readonly RuleFinding[]) => {
+  const reported = new Set(ruleFindings.map((f) => f.target.name));
+  return delta.matched.filter((d) => reported.has(nameOf(d)));
+};
+
+const fieldInput = (change: Widening) => ({
+  field: change.field,
+  change: change.change,
+  ref: change.location,
+  ...(change.change === 'added' ? {} : { value: enumValue(change) }),
+});
+
+function toolsInput(ctx: SpecContext, deltas: readonly OperationDelta[]) {
+  const bound = new Set(deltas.flatMap((d) => d.tools));
+  return ctx.tools
+    .filter((tool) => bound.has(tool.name))
+    .map(({ name, description, inputSchema }) => ({ name, ...(description === undefined ? {} : { description }), ...(inputSchema === undefined ? {} : { inputSchema }) }));
+}
+
+const MODEL_STEP: SpecModelStep = {
+  prompt: NEW_FIELDS_PROMPT,
+  input: (ctx, delta, ruleFindings) => {
+    const deltas = reportedDeltas(delta, ruleFindings);
+    return {
+      fields: JSON.stringify(deltas.map((d) => ({ target: nameOf(d), tools: d.tools, fields: widenings(d).map(fieldInput) }))),
+      tools: JSON.stringify(toolsInput(ctx, deltas)),
+    };
+  },
+  targets: (_ctx, delta, ruleFindings) => new Set(reportedDeltas(delta, ruleFindings).map(nameOf)),
+};

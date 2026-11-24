@@ -1,8 +1,9 @@
+import type { BaseChatModel } from '@langchain/core/language_models/chat_models';
 import { describe, expect, it } from 'vitest';
-import { unusedModel } from '../../../test/fake-model.js';
-import { createMemoryDeadLetterSink } from '../../shared/index.js';
+import { createFakeModel, type FakeModel, unusedModel } from '../../../test/fake-model.js';
+import { createMemoryDeadLetterSink, type MemoryDeadLetterSink } from '../../shared/index.js';
 import healthyTools from '../../../fixtures/mcp/healthy/expected-tools.json' with { type: 'json' };
-import { loadApiFixture, loadBindingsFixture, loadSpecSettingsFixture } from '../../../test/fixtures.js';
+import { loadApiFixture, loadBindingsFixture, loadLlmFixture, loadSpecSettingsFixture } from '../../../test/fixtures.js';
 import { type ApiSpec, loadSpec, runSpecAgent, type SpecContext } from '../index.js';
 import { createNewFieldsAnalyser } from './new-fields.js';
 
@@ -11,7 +12,9 @@ const settings = await loadSpecSettingsFixture();
 const NOW = new Date('2026-11-09T10:00:00.000Z');
 const load = async (name: string) => loadSpec(await loadApiFixture(name));
 
-const reportFor = async (after: string | ApiSpec, bindings?: SpecContext['bindings']) => {
+type ReportOptions = { readonly model?: BaseChatModel; readonly deadLetters?: MemoryDeadLetterSink };
+
+const reportFor = async (after: string | ApiSpec, bindings?: SpecContext['bindings'], options: ReportOptions = {}) => {
   const ctx: SpecContext = {
     server: 'orders',
     before: await load('v1'),
@@ -20,7 +23,13 @@ const reportFor = async (after: string | ApiSpec, bindings?: SpecContext['bindin
     bindings: bindings ?? (await loadBindingsFixture('v1')),
     tools: healthyTools.tools,
   };
-  return runSpecAgent(ctx, { settings, analysers: [createNewFieldsAnalyser(settings.analysers['new-fields'])], clock: () => NOW, model: unusedModel(), deadLetters: createMemoryDeadLetterSink() });
+  return runSpecAgent(ctx, {
+    settings,
+    analysers: [createNewFieldsAnalyser(settings.analysers['new-fields'])],
+    clock: () => NOW,
+    model: options.model ?? createFakeModel(),
+    deadLetters: options.deadLetters ?? createMemoryDeadLetterSink(),
+  });
 };
 
 describe('newFieldsAnalyser', () => {
@@ -103,4 +112,70 @@ describe('newFieldsAnalyser', () => {
       expect((await reportFor(fixture)).findings).toEqual([]);
     },
   );
+});
+
+describe('newFieldsAnalyser model step', () => {
+  const blockSent = (model: FakeModel, block: string) => {
+    const human = model.callsFor('new-fields')[0]?.messages.at(-1)?.text ?? '';
+    const text = new RegExp(`<data name="${block}">\\n(.*?)\\n</data>`, 's').exec(human)?.[1];
+    return text === undefined ? undefined : (JSON.parse(text) as unknown);
+  };
+
+  it('modelStep_v2NewField_yieldsTheRuleFindingAndOneLowModelFinding', async () => {
+    const model = createFakeModel({ 'new-fields': await loadLlmFixture('new-fields', 'valid') });
+    const deadLetters = createMemoryDeadLetterSink();
+
+    const report = await reportFor('v2-new-field', undefined, { model, deadLetters });
+
+    expect(deadLetters.deadLetters).toEqual([]);
+    expect(report.findings.map((f) => [f.method, f.target.name, f.urgency])).toEqual([
+      ['rules', 'listOrders', 'low'],
+      ['model', 'listOrders', 'low'],
+    ]);
+    expect(report.findings[1]).toMatchObject({ analyser: 'new-fields', category: 'coverage', confidence: settings.model.findingConfidence });
+  });
+
+  it('modelStep_v2NewField_sendsEachFieldWithItsOperationAndTheBoundToolsInputSchemas', async () => {
+    const model = createFakeModel();
+
+    await reportFor('v2-new-field', undefined, { model });
+
+    expect(blockSent(model, 'fields')).toEqual([
+      { target: 'listOrders', tools: ['list_orders'], fields: [{ field: 'currency', change: 'added', ref: '/paths/~1orders/get/parameters/query/currency' }] },
+    ]);
+    const listOrders = healthyTools.tools.find((t) => t.name === 'list_orders');
+    expect(blockSent(model, 'tools')).toEqual([{ name: 'list_orders', description: listOrders?.description, inputSchema: listOrders?.inputSchema }]);
+  });
+
+  it('modelStep_malformedOutputAfterRepair_isAModelDeadLetterAndTheRuleFindingStays', async () => {
+    const model = createFakeModel({ 'new-fields': await loadLlmFixture('new-fields', 'malformed') });
+    const deadLetters = createMemoryDeadLetterSink();
+
+    const report = await reportFor('v2-new-field', undefined, { model, deadLetters });
+
+    expect(model.callsFor('new-fields')).toHaveLength(2);
+    expect(report.findings.map((f) => f.method)).toEqual(['rules']);
+    expect(deadLetters.deadLetters).toEqual([expect.objectContaining({ analyser: 'new-fields', method: 'model', attempts: 2, promptVersion: 1 })]);
+  });
+
+  it.each([
+    ['AnOperationTheRulesDidNotReport', { target: 'getOrder' }, 'target getOrder is not one of the allowed targets'],
+    ['AnUrgencyAboveLow', { urgency: 'high' }, 'urgency high is not one of the allowed urgencies'],
+  ])('modelStep_findingWith%s_isRejectedAsInvalidOutput', async (_, change, reason) => {
+    const valid = (await loadLlmFixture('new-fields', 'valid')) as { findings: object[] };
+    const deadLetters = createMemoryDeadLetterSink();
+
+    const report = await reportFor('v2-new-field', undefined, { model: createFakeModel({ 'new-fields': { findings: [{ ...valid.findings[0], ...change }] } }), deadLetters });
+
+    expect(report.findings.map((f) => f.method)).toEqual(['rules']);
+    expect(deadLetters.deadLetters[0]?.reason).toContain(reason);
+  });
+
+  it.each(['v1', 'v2-added-endpoint'])('modelStep_%s_makesNoModelCall', async (fixture) => {
+    const deadLetters = createMemoryDeadLetterSink();
+
+    await reportFor(fixture, undefined, { model: unusedModel(), deadLetters });
+
+    expect(deadLetters.deadLetters).toEqual([]);
+  });
 });

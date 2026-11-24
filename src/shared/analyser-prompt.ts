@@ -31,6 +31,7 @@ export type AnalyserPrompt<N extends string = string> = {
   readonly analyser: N;
   readonly version: number;
   readonly mode: AnalyserPromptMode;
+  readonly urgencies: readonly Urgency[];
   readonly data: Readonly<Record<string, string>>;
   readonly template: ChatPromptTemplate;
 };
@@ -47,10 +48,8 @@ const dataBlock = (key: string): string => `<data name="${key}">\n{${key}}\n</da
 // The area rules are added here, not in the specs, so no analyser prompt can leave them out.
 export function buildAnalyserPrompt<N extends string>(spec: AnalyserPromptSpec<N>, rules: AreaPromptRules): AnalyserPrompt<N> {
   const withRules = usesRuleFindings(spec.mode);
-  const urgency = URGENCIES.flatMap((level) => {
-    const when = spec.urgency[level];
-    return when === undefined ? [] : [`${level}: ${when}`];
-  });
+  const urgencies = URGENCIES.filter((level) => spec.urgency[level] !== undefined);
+  const urgency = urgencies.map((level) => `${level}: ${spec.urgency[level] ?? ''}`);
   const data = Object.entries(spec.data).map(([key, line]) => `${key}: ${line}`);
   const system = [
     spec.role,
@@ -70,6 +69,7 @@ export function buildAnalyserPrompt<N extends string>(spec: AnalyserPromptSpec<N
     analyser: spec.analyser,
     version: spec.version,
     mode: spec.mode,
+    urgencies,
     data: spec.data,
     template: ChatPromptTemplate.fromMessages([
       ['system', system.join('\n\n')],

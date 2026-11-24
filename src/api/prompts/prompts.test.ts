@@ -28,7 +28,7 @@ const systemMessage = async ({ modelStep }: WithModelStep): Promise<string> => {
 
 describe('spec analyser prompts', () => {
   it('prompts_everyAnalyserWithAModelStep_isCovered', () => {
-    expect(ANALYSERS.map((a) => a.name)).toEqual(['renamed-operations']);
+    expect(ANALYSERS.map((a) => a.name)).toEqual(['renamed-operations', 'new-operations', 'new-fields']);
   });
 
   it.each(cases)('prompt_%s_belongsToItsAnalyserAndHasAVersion', (name, analyser) => {
