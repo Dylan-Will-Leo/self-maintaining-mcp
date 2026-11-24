@@ -25,6 +25,15 @@ export {
   parseLessonsFile,
   renderLessonsFile,
 } from './memory-store.js';
+export {
+  ALLOWED_CHILD_ENV,
+  createProcessToolLister,
+  DEFAULT_TOOL_LIST_TIMEOUT_MS,
+  type ProcessToolListerOptions,
+  type ServerProcess,
+  type SpawnTransport,
+  ToolListFailed,
+} from './process-tool-lister.js';
 export { type PullRequestOutcomeDeps, recordPullRequestOutcome } from './pull-request-outcome.js';
 export { renderPullRequest } from './render-pull-request.js';
 export { type AdaptRerunDeps, type ApiRerunDeps, type RerunResult, type ToolLister } from './rerun.js';
