@@ -30,9 +30,9 @@ One server folder per MCP server, outside its repo, with a `pipeline.yaml` that 
 
 ## Definition of done
 
-- [ ] Tests written first (TDD) and passing for each load step and each `InvalidServerFolder` case
-- [ ] `fixtures/servers/orders` loads with no override; an override that only tunes an optimisation analyser loads and merges
-- [ ] An override that disables a security analyser, a missing `server.yaml` and a name mismatch each throw naming the file
-- [ ] `test/area-boundaries.test.ts` checks no area imports `src/pipeline/`
-- [ ] Typecheck, lint and the relevant tests pass
-- [ ] PIPELINE plan step 1 updated; glossary entries for **Server folder** and **Pipeline config** still match the code
+- [x] Tests written first (TDD) and passing for each load step and each `InvalidServerFolder` case
+- [x] `fixtures/servers/orders` loads with no override; an override that only tunes an optimisation analyser loads and merges
+- [x] An override that disables a security analyser, a missing `server.yaml` and a name mismatch each throw naming the file
+- [x] `test/area-boundaries.test.ts` checks no area imports `src/pipeline/`
+- [x] Typecheck, lint and the relevant tests pass
+- [x] PIPELINE plan step 1 updated; glossary entries for **Server folder** and **Pipeline config** still match the code

@@ -8,7 +8,7 @@ import { isDeepStrictEqual, promisify } from 'node:util';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { parse } from 'yaml';
+import { parse, parseDocument } from 'yaml';
 import type { z } from 'zod';
 import type { FixtureHooks } from '../fixtures/mcp/fixture-hooks.js';
 import healthyTools from '../fixtures/mcp/healthy/expected-tools.json' with { type: 'json' };
@@ -451,6 +451,24 @@ export async function createMemoryRepoFixture(files: Readonly<Record<string, str
     for (const [key, value] of FIXTURE_GIT_CONFIG) await runFile('git', ['config', key, value], { cwd: path });
     await runFile('git', ['add', '--all'], { cwd: path });
     await runFile('git', ['commit', '--quiet', '--message', 'Initial commit'], { cwd: path });
+    return { path, cleanup };
+  } catch (error) {
+    await cleanup();
+    throw error;
+  }
+}
+
+// Copies fixtures/servers/<name> to a temp dir, points its pipeline.yaml at repo and adds logs/healthy as usage.jsonl.
+export async function createServerFolderFixture(name: string, repo: string): Promise<RepoFixture> {
+  const path = await mkdtemp(join(tmpdir(), 'server-folder-'));
+  const cleanup = () => rm(path, { recursive: true, force: true });
+  try {
+    await cp(fixturePath(`servers/${name}`), path, { recursive: true });
+    const pipelinePath = join(path, 'pipeline.yaml');
+    const pipeline = parseDocument(await readFile(pipelinePath, 'utf8'));
+    pipeline.set('repo', repo);
+    await writeFile(pipelinePath, pipeline.toString(), 'utf8');
+    await cp(fixturePath('logs/healthy.jsonl'), join(path, 'usage.jsonl'));
     return { path, cleanup };
   } catch (error) {
     await cleanup();

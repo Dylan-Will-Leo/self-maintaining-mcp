@@ -1,6 +1,6 @@
 # Move the CLI commands to `src/pipeline/`
 
-Branch: `feature/pipeline-phase-0--command-layout`, from `epic/pipeline-phase-0`. Phase 0, ticket 2 of 8. Depends on [server folder](ticket-01-server-folder.md).
+Branch: `feature/pipeline-phase-0--command-layout`, from `epic/pipeline-phase-0`. Phase 0, ticket 2 of 8. Depends on [server folder](../archive/pipeline/ticket-01-server-folder.md).
 
 ## What is the problem we are trying to solve?
 
