@@ -1,4 +1,4 @@
-export { BudgetSpent, DEFAULT_RUN_BUDGET, type RunBudget } from './budget.js';
+export { BudgetSpent, type CodeFactoryCost, DEFAULT_RUN_BUDGET, type RunBudget } from './budget.js';
 export { createGitClient, type GitClient, type Run, type RunOptions } from './git-client.js';
 export {
   createGitHubClient,

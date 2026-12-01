@@ -20,12 +20,12 @@ Every `CodeFactoryRun` carries a `cost` block, totalled and per agent and per wo
 - `CodeFactoryRun.cost`: `{ totalUsd; inputTokens; outputTokens; byAgent: Record<MemoryAgent, number>; byWorkItem: Record<string, number> }`, rounded to cents only when rendered.
 - `renderPullRequest` adds `Model cost: US$<total> of US$<budget>`, with the per-agent split.
 - Each work item trace gains `costUsd`, so the learning loop's measure step can compare cost across lesson versions later.
-- Same shape as MCP's [cost reporting ticket](../mcp/ticket-45-cost-reporting.md), so PIPELINE can sum both. Define `RunCost` once in `src/shared/`.
+- Same shape as MCP's [cost reporting ticket](../../mcp/ticket-45-cost-reporting.md), so PIPELINE can sum both. Define `RunCost` once in `src/shared/`.
 
 ## Definition of done
 
-- [ ] Tests written first (TDD): a run with fake models reporting known token usage gives the exact `cost` block
-- [ ] A run with no work items has a zero cost and no cost line
-- [ ] The PR body shows the cost line, covered by the `renderPullRequest` tests
-- [ ] Typecheck, lint and the relevant tests pass
-- [ ] Code factory `## Types` updated with `cost` and `Trace.costUsd`
+- [x] Tests written first (TDD): a run with fake models reporting known token usage gives the exact `cost` block
+- [x] A run with no work items has a zero cost and no cost line
+- [x] The PR body shows the cost line, covered by the `renderPullRequest` tests
+- [x] Typecheck, lint and the relevant tests pass
+- [x] Code factory `## Types` updated with `cost` and `Trace.costUsd`

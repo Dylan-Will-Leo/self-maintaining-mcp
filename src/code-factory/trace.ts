@@ -20,6 +20,7 @@ export const TraceSchema = z
       .readonly(),
     toolCalls: z.array(z.strictObject({ tool: z.string().min(1), argsHash: z.string().regex(/^[0-9a-f]{64}$/), ok: z.boolean() }).readonly()).readonly(),
     diffSummary: z.string().optional(),  // files and line counts, never file contents
+    costUsd: z.number().nonnegative().optional(),  // what the step's model calls cost. None on a step that charged no call
     checks: z.array(z.strictObject({ command: z.enum(['npm test', 'npm run lint', 'npm run typecheck']), passed: z.boolean() }).readonly()).readonly().optional(),
     rerun: z.strictObject({ analysers: z.array(z.string()).readonly(), remaining: z.array(z.string()).readonly(), toConfirm: z.array(z.string()).readonly() }).readonly().optional(),
     commit: z.string().min(1).optional(),
