@@ -22,8 +22,7 @@ Where each part of self-maintaining-mcp lives. For what the parts do and how the
 | Path | Area | Start here |
 |---|---|---|
 | `src/bin.ts` | PIPELINE | The CLI entry point and composition root: the only file that reads `process.env` |
-| `src/cli.ts` | PIPELINE | `runCli`, command dispatch. *Planned:* moves to `src/pipeline/cli.ts` |
-| `src/pipeline/` | PIPELINE | `server-folder.ts` (`loadServerFolder`), `pipeline-config.ts`. *Planned:* `deps.ts`, `commands/<command>.ts` |
+| `src/pipeline/` | PIPELINE | `cli.ts` (`runCli`), `command.ts` (`defineCommand`, `CommandDeps`), `server-folder.ts` (`loadServerFolder`, `serverFolderPaths`), `pipeline-config.ts`, `commands/collect.ts`, `commands/collect-spec.ts`. *Planned:* `deps.ts`, the other commands |
 | `src/shared/` | shared | `finding.ts`, `merge-findings.ts`, `model-step.ts`, `model.ts`, `agent-config.ts`, `dead-letter.ts`, `redact.ts`, `render-findings.ts` |
 | `src/mcp/` | MCP | `with-usage.ts` (usage middleware), `run-adapt.ts`, `signals.ts`, `adapt-settings.ts`, `render-report.ts` |
 | `src/mcp/analysers/` | MCP | One file per adapt analyser; `index.ts` builds them by phase |
@@ -31,7 +30,6 @@ Where each part of self-maintaining-mcp lives. For what the parts do and how the
 | `src/api/` | API | `run-collectors.ts`, `load-spec.ts`, `spec-delta.ts`, `run-spec-agent.ts`, `render-spec-report.ts`, `tool-bindings.ts` |
 | `src/api/collectors/` | API | `spec-source`, `sandbox-probe`, `production-probe`, `gateway-logs` |
 | `src/api/analysers/` | API | One file per spec analyser; `index.ts` builds the phase 1 set |
-| `src/api/cli/` | API | `collect` and `collect-spec`. *Planned:* move to `src/pipeline/commands/` |
 | `src/code-factory/` | CODE-FACTORY | `run-code-factory.ts`, `intake.ts`, `routing.ts`, `work-item-graph.ts`, `workspace.ts`, `tools.ts`, `rerun.ts` |
 | `src/code-factory/` | CODE-FACTORY | Memory and learning: `memory-store.ts`, `trace.ts`, `work-history.ts`, `learning-loop.ts`, `pull-request-outcome.ts` |
 | `src/code-factory/` | CODE-FACTORY | Outside world: `git-client.ts`, `github-client.ts`, `budget.ts`, `render-pull-request.ts` |

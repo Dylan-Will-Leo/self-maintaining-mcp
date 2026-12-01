@@ -24,9 +24,9 @@ All commands live in `src/pipeline/commands/`, share one way to parse flags, loa
 
 ## Definition of done
 
-- [ ] Existing `collect` and `collect-spec` tests pass unchanged after the move, apart from imports
-- [ ] Tests written first for `defineCommand`: exit `2` on bad flags, `1` on a known error, `0` on success
-- [ ] `collect --server fixtures/servers/orders` appends observations to the folder's log
-- [ ] Nothing in `src/api/` parses CLI flags or prints usage
-- [ ] Typecheck, lint, build and the relevant tests pass
-- [ ] API and PIPELINE plans updated
+- [x] Existing `collect` and `collect-spec` tests pass unchanged after the move, apart from imports
+- [x] Tests written first for `defineCommand`: exit `2` on bad flags, `1` on a known error, `0` on success
+- [x] `collect --server fixtures/servers/orders` appends observations to the folder's log
+- [x] Nothing in `src/api/` parses CLI flags or prints usage
+- [x] Typecheck, lint, build and the relevant tests pass
+- [x] API and PIPELINE plans updated

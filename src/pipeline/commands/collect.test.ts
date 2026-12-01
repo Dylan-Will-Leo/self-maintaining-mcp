@@ -4,7 +4,8 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createFakeApi, FAKE_PROBE_KEY } from '../../../test/fake-api.js';
-import { createJsonlObservationSink, type RunCollectorsSummary } from '../index.js';
+import { createServerFolderFixture } from '../../../test/fixtures.js';
+import { createJsonlObservationSink, parseObservationLog, type RunCollectorsSummary } from '../../api/index.js';
 import { collect, type CollectDeps } from './collect.js';
 
 const FIXTURES_DIR = fileURLToPath(new URL('../../../fixtures/', import.meta.url));
@@ -90,5 +91,54 @@ describe('collect', () => {
   ])('collect_%s_exits2WithUsage', async (_, args) => {
     expect(await collect(args, await deps())).toBe(2);
     expect(stderr.join('\n')).toMatch(/Usage: self-maintaining-mcp collect --config <api\.yaml> --log <observations\.jsonl> \[--gateway-log <access\.jsonl>\]/);
+  });
+
+  describe('--server', () => {
+    let server: Awaited<ReturnType<typeof createServerFolderFixture>>;
+
+    beforeEach(async () => {
+      server = await createServerFolderFixture('orders', dir);
+    });
+
+    afterEach(async () => {
+      await server.cleanup();
+    });
+
+    const folderLog = async () => parseObservationLog(await readFile(join(server.path, 'observations.jsonl'), 'utf8'));
+
+    it('collect_server_appendsObservationsToTheFolderLog', async () => {
+      const exitCode = await collect(['--server', server.path, '--gateway-log', GATEWAY_LOG], await deps());
+
+      expect(exitCode).toBe(0);
+      expect(new Set((await folderLog()).map((o) => o.collector))).toEqual(new Set(['spec-source', 'sandbox-probe', 'production-probe', 'gateway-logs']));
+      expect(stderr).toEqual([]);
+    });
+
+    it('collect_serverRunTwice_appendsToTheSameLog', async () => {
+      await collect(['--server', server.path, '--gateway-log', GATEWAY_LOG], await deps());
+      const first = (await folderLog()).length;
+
+      await collect(['--server', server.path, '--gateway-log', GATEWAY_LOG], await deps());
+
+      expect((await folderLog()).length).toBeGreaterThan(first);
+    });
+
+    it('collect_serverWithoutApiYaml_exits1NamingIt', async () => {
+      await rm(join(server.path, 'api.yaml'));
+
+      expect(await collect(['--server', server.path], await deps())).toBe(1);
+      expect(stderr.join('\n')).toContain(join(server.path, 'api.yaml'));
+    });
+
+    it('collect_serverWithConfigOrLog_exits2WithUsage', async () => {
+      expect(await collect(['--server', server.path, '--log', log], await deps())).toBe(2);
+      expect(stderr.join('\n')).toContain('Usage: self-maintaining-mcp collect --server <dir>');
+    });
+  });
+
+  it('collect_configAndLog_printsDeprecationToStderr', async () => {
+    await collect(['--config', CONFIG, '--log', log, '--gateway-log', GATEWAY_LOG], await deps());
+
+    expect(stderr).toEqual([expect.stringMatching(/--config and --log are deprecated: use --server <dir>/)]);
   });
 });

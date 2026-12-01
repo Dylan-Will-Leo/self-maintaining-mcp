@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { loadApiFixture } from '../../../test/fixtures.js';
-import { createJsonlObservationSink, parseObservationLog } from '../index.js';
+import { createJsonlObservationSink, parseObservationLog } from '../../api/index.js';
 import { collectSpec, type CollectSpecDeps } from './collect-spec.js';
 
 const API_FIXTURES_DIR = fileURLToPath(new URL('../../../fixtures/api/', import.meta.url));
