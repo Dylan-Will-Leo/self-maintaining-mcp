@@ -1,6 +1,6 @@
 # Worked examples from merged PRs
 
-Branch: `feature/code-factory-phase-3--worked-examples`, from `epic/code-factory-phase-3`. Phase 3, ticket 21. Depends on [fixture check](../archive/code-factory/ticket-19-fixture-check.md).
+Branch: `feature/code-factory-phase-3--worked-examples`, from `epic/code-factory-phase-3`. Phase 3, ticket 21. Depends on [fixture check](ticket-19-fixture-check.md).
 
 ## What is the problem we are trying to solve?
 
@@ -25,8 +25,8 @@ The learning loop proposes a worked example from a work item whose commit merged
 
 ## Definition of done
 
-- [ ] Tests written first (TDD): fixture traces with a merged, comment-free commit propose one example; a commit with comments or changes requested proposes none
-- [ ] A diff over 200 lines, or holding a fake secret, gives no example or a redacted one
-- [ ] `MemoryStore` loads the example for its analyser only, and traces record its version
-- [ ] Typecheck, lint and the relevant tests pass
-- [ ] Code factory `## Memory and learning` updated
+- [x] Tests written first (TDD): fixture traces with a merged, comment-free commit propose one example; a commit with comments or changes requested proposes none
+- [x] A diff over 200 lines, or holding a fake secret, gives no example or a redacted one
+- [x] `MemoryStore` loads the example for its analyser only, and traces record its version
+- [x] Typecheck, lint and the relevant tests pass
+- [x] Code factory `## Memory and learning` updated

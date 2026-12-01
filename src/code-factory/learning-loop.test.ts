@@ -9,12 +9,12 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { createFakeEmbeddings } from '../../test/fake-embeddings.js';
 import { createFakeGitHub, type FakeGitHub } from '../../test/fake-github.js';
 import { createFakeModel, routeByPrompt, unusedModel } from '../../test/fake-model.js';
-import { createMemoryRepoFixture, fixtureToolLister, loadAdaptSettingsFixture, loadAgentLlmFixture } from '../../test/fixtures.js';
+import { createMemoryRepoFixture, createRepoFixture, fixtureToolLister, loadAdaptSettingsFixture, loadAgentLlmFixture } from '../../test/fixtures.js';
 import { FIXTURE_CASES } from './fixture-cases.js';
 import { createFixtureCheck } from './fixture-check.js';
 import { createGitClient } from './git-client.js';
 import { type FixtureCheck, type LearningLoopDeps, runLearningLoop } from './learning-loop.js';
-import { createFileMemoryStore, type Lesson, type MemoryAgent, parseLessonsFile, renderLessonsFile } from './memory-store.js';
+import { createFileMemoryStore, type Lesson, type MemoryAgent, parseExampleFile, parseLessonsFile, renderExampleFile, renderLessonsFile } from './memory-store.js';
 import { type Trace, TraceSchema } from './trace.js';
 import { createSqliteWorkHistory } from './work-history.js';
 import { DirtyWorkingTree } from './workspace.js';
@@ -39,18 +39,20 @@ type WorkItemTraces = {
   readonly reviews?: readonly Review[];
   readonly outcome?: 'merged' | 'closed' | 'changes-requested';
   readonly peopleSaid?: readonly string[];
+  readonly commit?: string;  // the sha the outcome trace names
+  readonly ts?: string;
 };
 
 // One tool-design work item: its change step, each review, and the PR outcome once the PR closed.
-function tracesOf({ run: runId, lessons, reviews = [{ verdict: 'approved', comments: ['Looks right.'] }], outcome, peopleSaid = [] }: WorkItemTraces): Trace[] {
+function tracesOf({ run: runId, lessons, reviews = [{ verdict: 'approved', comments: ['Looks right.'] }], outcome, peopleSaid = [], commit = traceId(runId, 'commit'), ts = '2026-11-01T00:00:00.000Z' }: WorkItemTraces): Trace[] {
   const workItem = traceId(runId, 'work-item');
-  const base = { run: runId, workItem, ts: '2026-11-01T00:00:00.000Z', toolCalls: [] };
+  const base = { run: runId, workItem, ts, toolCalls: [] };
   return [
     { ...base, id: traceId(runId, 'change'), agent: 'tool-design', step: 'change', versions: { skill: 1, lessons, analyserSkills: { 'tool-schema': 1 }, prompt: 2 }, diffSummary: 'src/server.ts +3 -1', result: 'passed' },
     ...reviews.map((review, i) => ({ ...base, id: traceId(runId, 'review', String(i)), agent: 'reviewer', step: 'review', versions: { skill: 1, lessons: 1, prompt: 2 }, result: review.verdict, comments: review.comments })),
     ...(outcome === undefined
       ? []
-      : [{ ...base, id: traceId(runId, 'outcome'), agent: 'orchestrator', step: 'outcome', commit: traceId(runId, 'commit'), versions: {}, toolCalls: [], outcome: { pr: outcome, comments: peopleSaid.map((body) => ({ path: 'src/server.ts', body })) } }]),
+      : [{ ...base, id: traceId(runId, 'outcome'), agent: 'orchestrator', step: 'outcome', commit, versions: {}, toolCalls: [], outcome: { pr: outcome, comments: peopleSaid.map((body) => ({ path: 'src/server.ts', body })) } }]),
   ].map((trace) => TraceSchema.parse(trace));
 }
 
@@ -74,6 +76,10 @@ const fixtureCheck = (failsOn?: RegExp): FixtureCheck => async (memory) => {
   const passed = failsOn === undefined || !lessons.some((lesson) => failsOn.test(lesson.text));
   return [{ fixture: 'loose-schema', passed, reviewRounds: 1 }];
 };
+
+const EXAMPLE_FILE = 'agents/tool-design/examples/tool-schema.md';
+const FAKE_KEY = 'sk-fake0000000000000000';
+const COMMIT_MESSAGE = 'fix(list_orders): tool-schema\n\nFindings:\n- list_orders.status takes any string (finding-0001)\nSpecialist: tool-design\n';
 
 const settings = await loadAdaptSettingsFixture();
 const rules = settings.analysers['secret-exposure'];
@@ -118,6 +124,21 @@ describe.each(Object.entries(TRACE_SOURCES))('runLearningLoop with traces from %
     clock,
     ...overrides,
   });
+
+  // An MCP server repo with the code factory's commits on main, as after its PR merged.
+  const aServerRepo = async () => {
+    const repo = await createRepoFixture({ mcp: 'healthy', config: 'healthy' });
+    cleanups.push(repo.cleanup);
+    const commit = async (file: string, text: string): Promise<string> => {
+      await writeFile(join(repo.path, file), text);
+      await git(repo.path, 'add', '--all');
+      await git(repo.path, 'commit', '--quiet', '--message', COMMIT_MESSAGE);
+      return git(repo.path, 'rev-parse', 'HEAD');
+    };
+    return { path: repo.path, commit };
+  };
+
+  const branchExample = async (repo: string) => parseExampleFile(EXAMPLE_FILE, await git(repo, 'show', `${BRANCH}:memory/${EXAMPLE_FILE}`));
 
   const branchLessons = async (repo: string) => parseLessonsFile(LESSONS_FILE, await git(repo, 'show', `${BRANCH}:memory/${LESSONS_FILE}`));
 
@@ -259,6 +280,120 @@ describe.each(Object.entries(TRACE_SOURCES))('runLearningLoop with traces from %
 
     const [, human] = model.callsFor('learner-propose')[0]?.messages ?? [];
     expect(human?.text).toMatch(new RegExp(`<data name="patterns">[\\s\\S]*${RECURRING_COMMENT}`));
+  });
+
+  describe('worked examples', () => {
+    const merged = (runId: string, commit: string, ts?: string) => tracesOf({ run: runId, lessons: 2, outcome: 'merged', commit, ...(ts === undefined ? {} : { ts }) });
+
+    it('runLearningLoop_commitMergedWithNoComments_proposesItAsTheExampleForItsAnalyserInItsOwnFile', async () => {
+      const server = await aServerRepo();
+      const sha = await server.commit('notes.md', 'Describe the status values.\n');
+      const repo = await aMemoryRepo(lessonsFile(2, []));
+      const github = createFakeGitHub();
+
+      const result = await runLearningLoop('tool-design', depsFor(repo, { traces: await tracesFrom(merged('run-m', sha)), github, examples: { serverRepo: server.path, rules } }));
+
+      const sources = [traceId('run-m', 'outcome')];
+      expect(result.kept).toEqual([{ kind: 'add-example', analyser: 'tool-schema', workItem: traceId('run-m', 'work-item'), title: 'fix(list_orders): tool-schema', body: expect.stringContaining('+Describe the status values.'), sources }]);
+      const example = await branchExample(repo);
+      expect(example).toEqual(expect.objectContaining({ version: 3, analyser: 'tool-schema', sources, description: 'fix(list_orders): tool-schema' }));
+      expect(example.body).toContain('- list_orders.status takes any string (finding-0001)');
+      expect((await git(repo, 'diff', '--name-only', 'main', BRANCH)).split('\n')).toEqual([`memory/${EXAMPLE_FILE}`]);
+      expect(github.pullRequests[0]?.body).toMatch(/comes from a customer's repo/);
+    });
+
+    it.each([
+      ['changes requested in review', { reviews: [{ verdict: 'changes-requested', comments: ['Name the statuses.'] }, { verdict: 'approved', comments: ['Fixed.'] }] }],
+      ['a comment from people', { outcome: 'changes-requested', peopleSaid: ['Why this file?'] }],
+      ['a closed PR', { outcome: 'closed' }],
+    ] as const)('runLearningLoop_commitWith %s_proposesNoExample', async (_, overrides) => {
+      const server = await aServerRepo();
+      const commit = await server.commit('notes.md', 'Describe the status values.\n');
+      const repo = await aMemoryRepo(lessonsFile(2, []));
+
+      const traces = tracesOf({ run: 'run-m', lessons: 2, outcome: 'merged', commit, ...overrides });
+      const result = await runLearningLoop('tool-design', depsFor(repo, { traces: await tracesFrom(traces), examples: { serverRepo: server.path, rules } }));
+
+      expect(result.kept).toEqual([]);
+      expect(result.pullRequest).toBeUndefined();
+    });
+
+    it('runLearningLoop_diffOver200Lines_proposesNoExample', async () => {
+      const server = await aServerRepo();
+      const sha = await server.commit('notes.md', Array.from({ length: 200 }, (_, i) => `line ${i}\n`).join(''));
+      const repo = await aMemoryRepo(lessonsFile(2, []));
+
+      const result = await runLearningLoop('tool-design', depsFor(repo, { traces: await tracesFrom(merged('run-m', sha)), examples: { serverRepo: server.path, rules } }));
+
+      expect(result.kept).toEqual([]);
+    });
+
+    it('runLearningLoop_diffHoldingAFakeKey_redactsItInTheExample', async () => {
+      const server = await aServerRepo();
+      const sha = await server.commit('src/key.ts', `export const apiKey = '${FAKE_KEY}';\n`);
+      const repo = await aMemoryRepo(lessonsFile(2, []));
+
+      await runLearningLoop('tool-design', depsFor(repo, { traces: await tracesFrom(merged('run-m', sha)), examples: { serverRepo: server.path, rules } }));
+
+      const { body } = await branchExample(repo);
+      expect(body).toContain('+export const apiKey =');
+      expect(body).toContain('(23 characters)');
+      expect(body).not.toContain(FAKE_KEY);
+    });
+
+    it('runLearningLoop_twoCandidates_proposesOnlyTheNewest', async () => {
+      const server = await aServerRepo();
+      const older = await server.commit('notes.md', 'Older.\n');
+      const newer = await server.commit('notes.md', 'Newer.\n');
+      const repo = await aMemoryRepo(lessonsFile(2, []));
+      const traces = [...merged('run-new', newer, '2026-11-02T00:00:00.000Z'), ...merged('run-old', older, '2026-11-01T00:00:00.000Z')];
+
+      const result = await runLearningLoop('tool-design', depsFor(repo, { traces: await tracesFrom(traces), examples: { serverRepo: server.path, rules } }));
+
+      expect(result.kept).toEqual([expect.objectContaining({ kind: 'add-example', workItem: traceId('run-new', 'work-item') })]);
+    });
+
+    it('runLearningLoop_exampleAlreadyFromThatWorkItem_proposesNoExample', async () => {
+      const server = await aServerRepo();
+      const sha = await server.commit('notes.md', 'Describe the status values.\n');
+      const current = renderExampleFile({ name: 'tool-design example for tool-schema', version: 1, description: 'fix(list_orders): tool-schema', analyser: 'tool-schema', sources: [traceId('run-m', 'outcome')] }, 'The same example.\n');
+      const repo = await createMemoryRepoFixture({ [LESSONS_FILE]: lessonsFile(2, []), [EXAMPLE_FILE]: current });
+      cleanups.push(repo.cleanup);
+
+      const result = await runLearningLoop('tool-design', depsFor(repo.path, { traces: await tracesFrom(merged('run-m', sha)), examples: { serverRepo: server.path, rules } }));
+
+      expect(result.kept).toEqual([]);
+    });
+
+    it('runLearningLoop_exampleThatFailsAFixture_dropsIt', async () => {
+      const server = await aServerRepo();
+      const sha = await server.commit('notes.md', 'Describe the status values.\n');
+      const repo = await aMemoryRepo(lessonsFile(2, []));
+      const check: FixtureCheck = async (memory) => {
+        const { example = '' } = await memory.load('tool-design', 'orders', 'tool-schema');
+        return [{ fixture: 'loose-schema', passed: !example.includes('Describe the status values'), reviewRounds: 1 }];
+      };
+
+      const result = await runLearningLoop('tool-design', depsFor(repo, { traces: await tracesFrom(merged('run-m', sha)), check, examples: { serverRepo: server.path, rules } }));
+
+      expect(result.kept).toEqual([]);
+      expect(result.dropped).toEqual([{ proposal: expect.objectContaining({ kind: 'add-example' }), reason: 'fixture loose-schema fails with it' }]);
+    });
+
+    it('runLearningLoop_commitTheServerCheckoutLacks_throws', async () => {
+      const server = await aServerRepo();
+      const repo = await aMemoryRepo(lessonsFile(2, []));
+
+      await expect(runLearningLoop('tool-design', depsFor(repo, { traces: await tracesFrom(merged('run-m', '0123456789abcdef0123456789abcdef01234567')), examples: { serverRepo: server.path, rules } }))).rejects.toThrow();
+    });
+
+    it('runLearningLoop_noServerRepo_proposesNoExample', async () => {
+      const server = await aServerRepo();
+      const sha = await server.commit('notes.md', 'Describe the status values.\n');
+      const repo = await aMemoryRepo(lessonsFile(2, []));
+
+      expect((await runLearningLoop('tool-design', depsFor(repo, { traces: await tracesFrom(merged('run-m', sha)) }))).kept).toEqual([]);
+    });
   });
 });
 

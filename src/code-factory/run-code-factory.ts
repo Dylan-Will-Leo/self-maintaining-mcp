@@ -300,7 +300,7 @@ const commitMessage = (workItem: WorkItem): string => {
   const { handoff, target, specialist, findings } = workItem;
   if (handoff !== undefined) return `fix(${target.name}): follow-up to ${handoff.from}\n\nHandoff: ${handoff.reason}\nSpecialist: ${specialist}\n`;
   const analysers = [...new Set(findings.map((f) => f.analyser))].join(', ');
-  return `fix(${target.name}): ${analysers}\n\nFindings: ${findings.map((f) => f.id).join(', ')}\nSpecialist: ${specialist}\n`;
+  return `fix(${target.name}): ${analysers}\n\nFindings:\n${findings.map((f) => `- ${f.title} (${f.id})`).join('\n')}\nSpecialist: ${specialist}\n`;
 };
 
 const hash = (text: string): string => createHash('sha256').update(text).digest('hex').slice(0, 16);
