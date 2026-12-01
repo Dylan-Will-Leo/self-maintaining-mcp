@@ -1,0 +1,10 @@
+{
+  "findings": [
+    {
+      "target": "listOrders",
+      "urgency": "low",
+      "title": "Expose `currency`",
+      "evidence": []
+    }
+  ]
+}

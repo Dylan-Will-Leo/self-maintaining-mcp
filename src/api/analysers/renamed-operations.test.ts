@@ -256,6 +256,16 @@ describe('renamedOperationsAnalyser model step', () => {
     expect(deadLetters.deadLetters[0]?.reason).toContain('target getOrder is not one of the allowed targets');
   });
 
+  it('modelStep_urgencyThePromptDoesNotList_isRejectedAsInvalidOutput', async () => {
+    const lowered = { findings: [{ ...((await loadLlmFixture('renamed-operations', 'valid')) as { findings: object[] }).findings[0], urgency: 'low' }] };
+    const deadLetters = createMemoryDeadLetterSink();
+
+    const report = await reportFor('v2-renamed-operation', { model: createFakeModel({ 'renamed-operations': lowered }), deadLetters });
+
+    expect(report.findings.map((f) => f.method)).toEqual(['rules']);
+    expect(deadLetters.deadLetters[0]?.reason).toContain('urgency low is not one of the allowed urgencies');
+  });
+
   it.each(['v1', 'v2-added-endpoint', 'v2-removed-endpoint', 'v2-new-field'])('modelStep_%s_makesNoModelCall', async (fixture) => {
     const deadLetters = createMemoryDeadLetterSink();
 

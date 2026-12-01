@@ -1,5 +1,5 @@
 import type { BaseChatModel } from '@langchain/core/language_models/chat_models';
-import { asData, errorReason, findingId, type ModelFinding, type ModelStepFailure, RULE_FINDINGS_KEY, requestModelFindings } from '../shared/index.js';
+import { asData, errorReason, findingId, type ModelFinding, type ModelStepFailure, RULE_FINDINGS_KEY, requestModelFindings, type Urgency } from '../shared/index.js';
 import { findOperation } from './api-spec.js';
 import type { Finding, RuleFinding } from './finding.js';
 import type { SpecAnalyser, SpecModelStep } from './spec-analyser.js';
@@ -22,7 +22,7 @@ export async function runSpecModelStep(run: SpecModelStepRun, model: BaseChatMod
     const targets = step.targets(ctx, delta, ruleFindings);
     if (targets.size === 0) return { findings: [] };
     const messages = await step.prompt.template.formatMessages(promptInput(step.input(ctx, delta, ruleFindings), ruleFindings));
-    const result = await requestModelFindings({ name: analyser.name, messages, check: (findings) => check(findings, targets, ctx) }, model);
+    const result = await requestModelFindings({ name: analyser.name, messages, check: (findings) => check(findings, targets, step.prompt.urgencies, ctx) }, model);
     return 'failure' in result ? result : { findings: result.findings.map((f) => toFinding(analyser, f, confidence)) };
   } catch (error) {
     return { failure: { reason: errorReason(error), attempts: 0 } };
@@ -35,9 +35,11 @@ const promptInput = (input: Record<string, string>, ruleFindings: readonly RuleF
 });
 
 // A target must be allowed by the step and name an operation in either spec, so no step can let an invented one through.
-function check(findings: readonly ModelFinding[], targets: ReadonlySet<string>, ctx: SpecContext): string | undefined {
+function check(findings: readonly ModelFinding[], targets: ReadonlySet<string>, urgencies: readonly Urgency[], ctx: SpecContext): string | undefined {
   const invented = findings.find((f) => !targets.has(f.target) || (findOperation(ctx.before, f.target) ?? findOperation(ctx.after, f.target)) === undefined);
-  return invented === undefined ? undefined : `target ${invented.target} is not one of the allowed targets`;
+  if (invented !== undefined) return `target ${invented.target} is not one of the allowed targets`;
+  const raised = findings.find((f) => !urgencies.includes(f.urgency));
+  return raised === undefined ? undefined : `urgency ${raised.urgency} is not one of the allowed urgencies`;
 }
 
 const toFinding = (analyser: SpecAnalyser, finding: ModelFinding, confidence: number): Finding => {
