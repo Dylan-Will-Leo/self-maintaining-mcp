@@ -1,14 +1,17 @@
 import { ChatOpenAI, OpenAIEmbeddings } from '@langchain/openai';
 import { describe, expect, it } from 'vitest';
+import { ClaudeCodeChatModel } from './claude-code-model.js';
 import { type AgentConfig, createEmbeddings, createModel, InvalidAgentConfig, type ModelRole } from './index.js';
 
 const anAgentConfig = (): AgentConfig => ({
+  provider: 'openrouter',
   openRouterApiKey: 'sk-or-fake-0000',
   models: { analyser: 'vendor/fake-model' },
   prices: {},
 });
 
 const agentConfigWithEveryRole = (): AgentConfig => ({
+  provider: 'openrouter',
   openRouterApiKey: 'sk-or-fake-0000',
   models: {
     analyser: 'vendor/fake-analyser',
@@ -88,5 +91,24 @@ describe('createEmbeddings', () => {
 
   it('createEmbeddings_embeddingModelNotSet_throwsInvalidAgentConfig', () => {
     expect(() => createEmbeddings(anAgentConfig())).toThrow('ADAPT_MODEL_EMBEDDING');
+  });
+});
+
+describe('createModel with the claude-code provider', () => {
+  const claudeConfig = (): AgentConfig => ({ provider: 'claude-code', models: { analyser: 'haiku' }, prices: {}, childEnv: { PATH: '/usr/bin' } });
+
+  it('createModel_claudeCodeProvider_buildsAClaudeCodeModelWithAtLeastTheCliTimeout', () => {
+    const model = createModel(claudeConfig(), 'analyser', { timeoutMs: 30_000 });
+
+    expect(model).toBeInstanceOf(ClaudeCodeChatModel);
+    expect(model._llmType()).toBe('claude-code');
+  });
+
+  it('createModel_claudeCodeRoleNotSet_throwsInvalidAgentConfig', () => {
+    expect(() => createModel(claudeConfig(), 'coder')).toThrow('ADAPT_MODEL_CODER is not set');
+  });
+
+  it('createEmbeddings_claudeCodeProvider_throwsInvalidAgentConfig', () => {
+    expect(() => createEmbeddings({ ...claudeConfig(), models: { analyser: 'haiku', embedding: 'fake/embedding' } })).toThrow(InvalidAgentConfig);
   });
 });

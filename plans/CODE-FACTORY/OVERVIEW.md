@@ -218,7 +218,7 @@ The finding types, model step, dead letter queue and model factory live in `src/
 
 - Each model's price, in US$ per million input and output tokens, comes from `ADAPT_MODEL_PRICES` as JSON keyed by model ID, in `AgentConfig.prices`. `modelPrice(config, role)` throws `InvalidAgentConfig` when the role's model has no price.
 - Starting run budget, `DEFAULT_RUN_BUDGET`: 10 work items, 3 review rounds per work item, and US$5 of model cost per run. The reviewer gets a stronger model because a missed problem costs more than a slower review.
-- All models still go through OpenRouter, built only by `createModel`.
+- All models still go through `createModel`: OpenRouter, or a local `claude -p` per call with `ADAPT_MODEL_PROVIDER=claude-code`. There every role defaults to `sonnet`, a model with no price costs `0`, so `maxCostUsd` can't stop a run, and there are no embeddings, so no work history.
 - `AgentConfig.githubToken` is read from `GITHUB_TOKEN` at the entry point and optional, since only the code factory needs it. It is never logged, traced or dead-lettered.
 
 ## Types

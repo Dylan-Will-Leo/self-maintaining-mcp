@@ -1,6 +1,6 @@
 # CLI demo and first real-model run
 
-Branch: `feature/pipeline-phase-0--demo`, from `epic/pipeline-phase-0`. Phase 0, ticket 8 of 8, last. Depends on [phase 0 acceptance](ticket-07-phase-0-acceptance.md).
+Branch: `feature/pipeline-phase-0--demo`, from `epic/pipeline-phase-0`. Phase 0, ticket 8, last. Depends on [phase 0 acceptance](ticket-07-phase-0-acceptance.md) and [local Claude Code models](../archive/pipeline/ticket-09-claude-code-model.md).
 
 ## What is the problem we are trying to solve?
 
@@ -32,7 +32,7 @@ Anyone showing the software to a company, a teammate or an investor, and the fir
   4. `factory --dry-run` with both reports: commits on a `code-factory/` branch; show them with `git log -p`.
   5. Optional: `factory` without `--dry-run` against a throwaway GitHub repo, opening a real draft PR.
   - The environment each step needs (`OPENROUTER_API_KEY`, `ADAPT_MODEL_*`, `ADAPT_MODEL_PRICES`, `GITHUB_TOKEN`), the expected cost, and what to do when a step dead-letters.
-- Real-model rehearsal, run by hand with a real key, never in CI:
+- Real-model rehearsal, run by hand, never in CI. With no OpenRouter key, it runs with `ADAPT_MODEL_PROVIDER=claude-code`:
   - Run the script end to end with the models from the code factory plan's starting table and `maxCostUsd: 5`.
   - Fix each prompt or output schema that fails, one commit per fix with a test against the new recording.
   - Save the real responses as `fixtures/llm/<analyser or agent>-real-<case>.json`, redacted, beside the demo responses. Tests use them as recorded responses; no test calls OpenRouter.
