@@ -1,5 +1,5 @@
 import { parseArgs } from 'node:util';
-import { InvalidSpec } from '../api/index.js';
+import { InvalidBindings, InvalidSpec } from '../api/index.js';
 import { InvalidReport, ToolListFailed } from '../code-factory/index.js';
 import { InvalidAdaptInput } from '../mcp/index.js';
 import { type Clock, InvalidAgentConfig } from '../shared/index.js';
@@ -33,7 +33,7 @@ export type CommandSpec<O extends OptionSpecs, R extends keyof O & string, D> = 
 export type DefinedCommand<D> = (argv: readonly string[], deps: D) => Promise<number>;
 
 // Errors a user can fix from the message alone. Anything else is a bug and keeps its stack.
-const KNOWN_ERRORS = [InvalidServerFolder, InvalidSpec, InvalidReport, InvalidAdaptInput, InvalidAgentConfig, ToolListFailed] as const;
+const KNOWN_ERRORS = [InvalidServerFolder, InvalidSpec, InvalidBindings, InvalidReport, InvalidAdaptInput, InvalidAgentConfig, ToolListFailed] as const;
 
 const isKnownError = (error: unknown): error is Error => KNOWN_ERRORS.some((known) => error instanceof known);
 
