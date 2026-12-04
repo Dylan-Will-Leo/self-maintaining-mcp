@@ -1,0 +1,39 @@
+import { createHash } from 'node:crypto';
+import { type Lesson, renderLessonsFile, type Trace, TraceSchema } from '../src/code-factory/index.js';
+
+export const RECURRING_COMMENT = 'Say which values each parameter takes in its description.';
+
+export const traceId = (...parts: string[]): string => createHash('sha256').update(parts.join(':')).digest('hex').slice(0, 16);
+
+type Review = { readonly verdict: 'approved' | 'changes-requested'; readonly comments: readonly string[] };
+
+export type WorkItemTraces = {
+  readonly run: string;
+  readonly lessons: number;  // the lessons version the specialist loaded
+  readonly reviews?: readonly Review[];
+  readonly outcome?: 'merged' | 'closed' | 'changes-requested';
+  readonly peopleSaid?: readonly string[];
+};
+
+// One tool-design work item: its change step, each review, and the PR outcome once the PR closed.
+export function tracesOf({ run: runId, lessons, reviews = [{ verdict: 'approved', comments: ['Looks right.'] }], outcome, peopleSaid = [] }: WorkItemTraces): Trace[] {
+  const workItem = traceId(runId, 'work-item');
+  const base = { run: runId, workItem, ts: '2026-11-01T00:00:00.000Z', toolCalls: [] };
+  return [
+    { ...base, id: traceId(runId, 'change'), agent: 'tool-design', step: 'change', versions: { skill: 1, lessons, analyserSkills: { 'tool-schema': 1 }, prompt: 2 }, diffSummary: 'src/server.ts +3 -1', result: 'passed' },
+    ...reviews.map((review, i) => ({ ...base, id: traceId(runId, 'review', String(i)), agent: 'reviewer', step: 'review', versions: { skill: 1, lessons: 1, prompt: 2 }, result: review.verdict, comments: review.comments })),
+    ...(outcome === undefined
+      ? []
+      : [{ ...base, id: traceId(runId, 'outcome'), agent: 'orchestrator', step: 'outcome', commit: traceId(runId, 'commit'), versions: {}, toolCalls: [], outcome: { pr: outcome, comments: peopleSaid.map((body) => ({ path: 'src/server.ts', body })) } }]),
+  ].map((trace) => TraceSchema.parse(trace));
+}
+
+export const lessonsFile = (version: number, lessons: readonly Lesson[]) =>
+  renderLessonsFile({ name: 'tool-design lessons', version, description: 'Fixture lessons for tool-design.', lessons: [...lessons] });
+
+// Three work items at lessons version 2, each asked the same change once.
+export const recurringComment = ['run-a', 'run-b', 'run-c'].flatMap((runId) =>
+  tracesOf({ run: runId, lessons: 2, reviews: [{ verdict: 'changes-requested', comments: [RECURRING_COMMENT] }, { verdict: 'approved', comments: ['Fixed.'] }], outcome: 'merged' }),
+);
+
+export const recurringReviewIds = ['run-a', 'run-b', 'run-c'].map((runId) => traceId(runId, 'review', '0'));

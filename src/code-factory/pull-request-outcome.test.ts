@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createFakeGitHub, type FakeGitHub } from '../../test/fake-github.js';
 import { loadAdaptSettingsFixture } from '../../test/fixtures.js';
-import { recordPullRequestOutcome } from './pull-request-outcome.js';
+import { PullRequestRunSchema, recordPullRequestOutcome } from './pull-request-outcome.js';
 import type { CodeFactoryRun, WorkItemOutcome } from './run-code-factory.js';
 import { createMemoryTraceSink, type MemoryTraceSink } from './trace.js';
 
@@ -92,5 +92,19 @@ describe('recordPullRequestOutcome', () => {
 
     expect(pullRequest).toBeDefined();
     expect(await recordPullRequestOutcome(run, { github: offline, traces: createMemoryTraceSink(), clock, rules })).toEqual([]);
+  });
+});
+
+describe('PullRequestRunSchema', () => {
+  it('PullRequestRunSchema_aCodeFactoryRunWrittenAsJson_parsesKeepingEveryField', async () => {
+    const run = await aRunWithPullRequest(createFakeGitHub());
+
+    expect(PullRequestRunSchema.parse(JSON.parse(JSON.stringify(run)))).toEqual(run);
+  });
+
+  it('PullRequestRunSchema_committedOutcomeWithoutCommit_fails', async () => {
+    const run = await aRunWithPullRequest(createFakeGitHub());
+
+    expect(PullRequestRunSchema.safeParse({ ...run, outcomes: [{ workItem: 'w1', status: 'committed' }] }).success).toBe(false);
   });
 });

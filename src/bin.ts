@@ -6,10 +6,10 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { createJsonlObservationSink } from './api/index.js';
-import { createGitHubClient, createProcessToolLister } from './code-factory/index.js';
+import { createFixtureCheck, createGitHubClient, createProcessToolLister } from './code-factory/index.js';
 import { createJsonlDeadLetterSink, createModel } from './mcp/index.js';
 import { createEmbeddings, type SecretRules } from './shared/index.js';
-import { adapt, collect, collectSpec, type CommandDeps, factory, globFiles, runCli, spec } from './pipeline/index.js';
+import { adapt, collect, collectSpec, type CommandDeps, factory, globFiles, learn, prOutcome, runCli, spec } from './pipeline/index.js';
 
 const MEMORY_DIR = fileURLToPath(new URL('../memory', import.meta.url));
 
@@ -24,6 +24,17 @@ const deps: CommandDeps = {
   },
   stdout: (line) => process.stdout.write(`${line}\n`),
   stderr: (line) => process.stderr.write(`${line}\n`),
+};
+
+// What the code factory commands share: the environment, processes, network, and the model and GitHub factories.
+const agentDeps = {
+  env: process.env,
+  run: promisify(execFile),
+  fetch,
+  sleep: (ms: number) => sleep(ms),
+  createModel,
+  createEmbeddings,
+  createGitHubClient,
 };
 
 process.exitCode = await runCli(process.argv.slice(2), {
@@ -41,19 +52,9 @@ process.exitCode = await runCli(process.argv.slice(2), {
         createDeadLetterSink: createJsonlDeadLetterSink,
       }),
     spec: (args) => spec(args, { ...deps, createToolLister }),
-    factory: (args) =>
-      factory(args, {
-        ...deps,
-        env: process.env,
-        run: promisify(execFile),
-        fetch,
-        sleep: (ms) => sleep(ms),
-        memoryDir: MEMORY_DIR,
-        createToolLister,
-        createModel,
-        createEmbeddings,
-        createGitHubClient,
-      }),
+    factory: (args) => factory(args, { ...deps, ...agentDeps, memoryDir: MEMORY_DIR, createToolLister }),
+    'pr-outcome': (args) => prOutcome(args, { ...deps, ...agentDeps }),
+    learn: (args) => learn(args, { ...deps, ...agentDeps, createFixtureCheck }),
   },
   stderr: deps.stderr,
 });

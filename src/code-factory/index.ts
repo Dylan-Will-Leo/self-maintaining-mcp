@@ -34,7 +34,7 @@ export {
   type SpawnTransport,
   ToolListFailed,
 } from './process-tool-lister.js';
-export { type PullRequestOutcomeDeps, recordPullRequestOutcome } from './pull-request-outcome.js';
+export { type PullRequestOutcomeDeps, type PullRequestRun, PullRequestRunSchema, recordPullRequestOutcome } from './pull-request-outcome.js';
 export { FIXTURE_CASES } from './fixture-cases.js';
 export { createFixtureCheck, DEFAULT_FIXTURE_CHECK_COST_USD, type FixtureCase, type FixtureCheckDeps, fixtureRepoToolLister } from './fixture-check.js';
 export { renderPullRequest } from './render-pull-request.js';

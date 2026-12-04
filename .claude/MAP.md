@@ -9,7 +9,7 @@ Where each part of self-maintaining-mcp lives. For what the parts do and how the
 | `plans/` | `OVERVIEW.md` (goal, areas, architecture, roadmap, glossary) and one `<AREA>/OVERVIEW.md` per area |
 | `tickets/<area>/` | Open tickets. `tickets/archive/<area>/` holds done ones: the log of past work |
 | `src/` | Code, one folder per area, tests next to source as `<file>.test.ts` |
-| `test/` | Cross-area test helpers and fakes: `fixtures.ts`, `fake-model.ts`, `fake-github.ts`, `fake-api.ts`, `fake-embeddings.ts`, and `area-boundaries.test.ts` |
+| `test/` | Cross-area test helpers and fakes: `fixtures.ts`, `fake-model.ts`, `fake-github.ts`, `fake-api.ts`, `fake-embeddings.ts`, `trace-fixtures.ts`, and `area-boundaries.test.ts` |
 | `fixtures/` | Dummy MCP servers, configs, API specs, usage and gateway logs, reports, LLM responses, repos and memory. See `fixtures/README.md` |
 | `config/adapt.yaml` | Every tunable adapt agent value. *Planned:* `config/spec.yaml` for the spec agent |
 | `memory/agents/<agent>/` | Code factory agent skills and lessons, loaded at runtime. Not `.claude/skills/` |
@@ -22,7 +22,7 @@ Where each part of self-maintaining-mcp lives. For what the parts do and how the
 | Path | Area | Start here |
 |---|---|---|
 | `src/bin.ts` | PIPELINE | The CLI entry point and composition root: the only file that reads `process.env` |
-| `src/pipeline/` | PIPELINE | `cli.ts` (`runCli`), `command.ts` (`defineCommand`, `CommandDeps`), `server-folder.ts` (`loadServerFolder`, `serverFolderPaths`), `pipeline-config.ts`, `source-files.ts` (`readSourceFiles`), `folder-files.ts` (report and required-file helpers), `no-model.ts`, `deps.ts` (`createCodeFactoryDeps`), `dry-run.ts`, `observations.ts`, `usage-log.ts`, `commands/collect.ts`, `commands/collect-spec.ts`, `commands/adapt.ts`, `commands/spec.ts`, `commands/factory.ts`. *Planned:* `pr-outcome`, `learn`, `run` |
+| `src/pipeline/` | PIPELINE | `cli.ts` (`runCli`), `command.ts` (`defineCommand`, `CommandDeps`), `server-folder.ts` (`loadServerFolder`, `serverFolderPaths`), `pipeline-config.ts`, `source-files.ts` (`readSourceFiles`), `folder-files.ts` (report and required-file helpers), `no-model.ts`, `builders.ts` (`agentModels`, `openTraceStore`, `requireGitHubToken`), `deps.ts` (`createCodeFactoryDeps`), `dry-run.ts`, `observations.ts`, `usage-log.ts`, `commands/collect.ts`, `commands/collect-spec.ts`, `commands/adapt.ts`, `commands/spec.ts`, `commands/factory.ts`, `commands/pr-outcome.ts`, `commands/learn.ts`. *Planned:* `run` |
 | `src/shared/` | shared | `finding.ts`, `merge-findings.ts`, `model-step.ts`, `model.ts`, `agent-config.ts`, `dead-letter.ts`, `redact.ts`, `render-findings.ts`, `run-cost.ts` |
 | `src/mcp/` | MCP | `with-usage.ts` (usage middleware), `run-adapt.ts`, `signals.ts`, `adapt-settings.ts`, `render-report.ts` |
 | `src/mcp/analysers/` | MCP | One file per adapt analyser; `index.ts` builds them by phase |
