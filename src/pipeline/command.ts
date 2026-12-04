@@ -1,6 +1,6 @@
 import { parseArgs } from 'node:util';
 import { InvalidBindings, InvalidSpec } from '../api/index.js';
-import { DetachedHead, DirtyWorkingTree, GitHubAuthFailed, GitHubNotFound, InvalidReport, ToolListFailed } from '../code-factory/index.js';
+import { DetachedHead, DirtyWorkingTree, GitHubAuthFailed, GitHubNotFound, InvalidMemoryFile, InvalidReport, InvalidTraceLog, ToolListFailed } from '../code-factory/index.js';
 import { InvalidAdaptInput } from '../mcp/index.js';
 import { type Clock, InvalidAgentConfig } from '../shared/index.js';
 import { InvalidServerFolder } from './invalid-server-folder.js';
@@ -34,7 +34,7 @@ export type DefinedCommand<D> = (argv: readonly string[], deps: D) => Promise<nu
 
 // Errors a user can fix from the message alone. Anything else is a bug and keeps its stack.
 const KNOWN_ERRORS = [InvalidServerFolder, InvalidSpec, InvalidBindings, InvalidReport, InvalidAdaptInput, InvalidAgentConfig, ToolListFailed,
-  DirtyWorkingTree, DetachedHead, GitHubAuthFailed, GitHubNotFound] as const;
+  DirtyWorkingTree, DetachedHead, GitHubAuthFailed, GitHubNotFound, InvalidTraceLog, InvalidMemoryFile] as const;
 
 const isKnownError = (error: unknown): error is Error => KNOWN_ERRORS.some((known) => error instanceof known);
 

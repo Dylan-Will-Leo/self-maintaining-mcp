@@ -397,7 +397,7 @@ Adds a run's PR outcome to its traces once the PR is merged or closed.
 
 | | |
 |---|---|
-| Input | `(run: CodeFactoryRun, deps: { github: GitHubClient; traces: TraceSink; clock: Clock; rules: SecretRules })` |
+| Input | `(run: PullRequestRun, deps: { github: GitHubClient; traces: TraceSink; clock: Clock; rules: SecretRules })`. `PullRequestRun` is the part of a `CodeFactoryRun` it reads: `id`, `pullRequest` and each outcome's `workItem`, `status` and `commit`. `PullRequestRunSchema` parses it from a `runs/<id>.json` file, keeping the other fields |
 | Output | `Trace[]`: one outcome trace per committed work item. A commit with review comments is `changes-requested`, the others take the PR's state. Empty while the PR is open or when the run has no PR |
 | Errors | Any `GitHubClient` error |
 | Side effects | Reads the PR from GitHub. Writes to the `TraceSink`. Recording a closed PR again repeats the same trace ids |
