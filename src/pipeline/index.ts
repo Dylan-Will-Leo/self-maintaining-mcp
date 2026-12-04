@@ -6,5 +6,6 @@ export { collect, type CollectDeps } from './commands/collect.js';
 export { collectSpec, type CollectSpecDeps } from './commands/collect-spec.js';
 export { adapt, type AdaptDeps } from './commands/adapt.js';
 export { spec, type SpecDeps } from './commands/spec.js';
+export { factory, type FactoryDeps } from './commands/factory.js';
 export { globFiles } from './source-files.js';
 export { type CommandDeps, type CommandSpec, type CommandValues, type DefinedCommand, defineCommand, EXIT } from './command.js';

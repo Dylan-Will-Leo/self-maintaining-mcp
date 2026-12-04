@@ -6,7 +6,8 @@ import { createFakeModel, unusedModel } from '../../../test/fake-model.js';
 import { createRepoFixture, createServerFolderFixture, fixtureToolLister, loadReportFixture, type RepoFixture } from '../../../test/fixtures.js';
 import { type AdaptReport, AdaptReportSchema, createJsonlDeadLetterSink, type UsageEvent } from '../../mcp/index.js';
 import { globFiles } from '../source-files.js';
-import { adapt, type AdaptDeps, eventsInWindow } from './adapt.js';
+import { eventsInWindow } from '../usage-log.js';
+import { adapt, type AdaptDeps } from './adapt.js';
 
 const CLOCK = new Date('2026-10-01T00:00:00.000Z');
 const WINDOW = ['--since', '2026-09-01T00:00:00Z', '--until', '2026-09-30T23:59:59Z'];
