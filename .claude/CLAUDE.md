@@ -63,6 +63,7 @@ Use the project skill for the task instead of improvising. Each skill holds the 
 | All tests | `npm test` |
 | One test file | `npx vitest run src/mcp/diff-tools.test.ts` |
 | One area | `npx vitest run src/code-factory` |
+| The built binary, end to end | `npm run build && npx vitest run src/pipeline/bin.e2e.test.ts` |
 | Regenerate log fixtures | `npm run fixtures:logs` |
 | Regenerate report fixtures | `npm run fixtures:reports` |
 

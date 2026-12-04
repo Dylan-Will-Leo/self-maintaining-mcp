@@ -300,7 +300,7 @@ The CLI that runs collection for one server, on a schedule we own. Part of the [
 
 | | |
 |---|---|
-| Input | `npx self-maintaining-mcp collect --server <dir> [--gateway-log <access.jsonl>]`, with each `probeKeyEnv` set in the environment. Reads the folder's `api.yaml`. `--config <api.yaml> --log <observations.jsonl>` still works, with a deprecation line on stderr, until PIPELINE phase 0 acceptance |
+| Input | `npx self-maintaining-mcp collect --server <dir> [--gateway-log <access.jsonl>]`, with each `probeKeyEnv` set in the environment. Reads the folder's `api.yaml` and appends to its `observations.jsonl` |
 | Output | New observations appended to the folder's `observations.jsonl`, the `runCollectors` summary as JSON on stdout. Exit code `0`, or `1` when a collector failed |
 | Errors | Exit code `1` naming the file when `api.yaml` or the observation log can't be read or doesn't parse. A missing log starts a new one. Exit code `2` with usage for missing or unknown flags, or `--server` with `--config` or `--log` |
 | Side effects | Those of `runCollectors`. The only code that reads `process.env` (through `src/bin.ts`) |

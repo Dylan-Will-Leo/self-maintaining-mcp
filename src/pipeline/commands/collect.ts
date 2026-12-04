@@ -15,12 +15,7 @@ import { defineCommand, EXIT } from '../command.js';
 import { InvalidServerFolder } from '../invalid-server-folder.js';
 import { serverFolderPaths } from '../server-folder.js';
 
-const USAGE = [
-  'Usage: self-maintaining-mcp collect --server <dir> [--gateway-log <access.jsonl>]',
-  'Usage: self-maintaining-mcp collect --config <api.yaml> --log <observations.jsonl> [--gateway-log <access.jsonl>]  (deprecated)',
-].join('\n');
-
-const DEPRECATED = '--config and --log are deprecated: use --server <dir>. They are removed in PIPELINE phase 0 acceptance.';
+const USAGE = 'Usage: self-maintaining-mcp collect --server <dir> [--gateway-log <access.jsonl>]';
 
 export type CollectDeps = {
   readonly clock: Clock;
@@ -73,37 +68,20 @@ function probeKeysFrom(config: ApiSourceConfig, env: CollectDeps['env']): Readon
   }));
 }
 
-type Paths = { readonly config: string; readonly log: string };
-
-function pathsFrom({ server, config, log }: { readonly server?: string; readonly config?: string; readonly log?: string }): Paths | undefined {
-  if (server !== undefined) {
-    if (config !== undefined || log !== undefined) return undefined;
-    const paths = serverFolderPaths(server);
-    return { config: paths.sourceConfig, log: paths.observationLog };
-  }
-  return config === undefined || log === undefined ? undefined : { config, log };
-}
-
 export const collect = defineCommand({
   usage: USAGE,
-  options: { server: { type: 'string' }, config: { type: 'string' }, log: { type: 'string' }, 'gateway-log': { type: 'string' } },
-  run: async (values, deps: CollectDeps) => {
-    const paths = pathsFrom(values);
-    if (paths === undefined) {
-      deps.stderr(USAGE);
-      return EXIT.usage;
-    }
-    if (values.server === undefined) deps.stderr(DEPRECATED);
-
-    const [config, observations] = await Promise.all([readConfig(paths.config, deps.readFile), readLog(paths.log, deps.readFile)]);
-    const gatewayLog = values['gateway-log'];
+  options: { server: { type: 'string' }, 'gateway-log': { type: 'string' } },
+  required: ['server'],
+  run: async ({ server, 'gateway-log': gatewayLog }, deps: CollectDeps) => {
+    const paths = serverFolderPaths(server);
+    const [config, observations] = await Promise.all([readConfig(paths.sourceConfig, deps.readFile), readLog(paths.observationLog, deps.readFile)]);
     const summary = await runCollectors(config, {
       clock: deps.clock,
       fetch: deps.fetch,
       probeKeys: probeKeysFrom(config, deps.env),
       observations,
       collectors: phase0Collectors(gatewayLog === undefined ? {} : { readGatewayLog: () => deps.readFile(gatewayLog) }),
-      sink: deps.createSink(paths.log),
+      sink: deps.createSink(paths.observationLog),
     });
     deps.stdout(JSON.stringify(summary, null, 2));
     return summary.failed.length === 0 ? EXIT.ok : EXIT.failed;
