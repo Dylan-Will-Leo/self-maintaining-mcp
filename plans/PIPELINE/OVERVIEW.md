@@ -125,7 +125,7 @@ Reads and validates one server folder and the config files in its repo.
 | `collect-spec` | One `SpecObservation` from the company's CI. See [API contract](../API/OVERVIEW.md#collect-spec) | `--spec --ref --out` | `--out` | built |
 | `collect` | `runCollectors` over the folder's `api.yaml`. See [API contract](../API/OVERVIEW.md#collect) | `[--gateway-log <file>]` | the observation log | built |
 | `spec` | `runSpecAgent` over `api-snapshot.yaml` and the newest spec observation | `[--changelog <file>]` | `reports/<date>-spec.{json,md}` | 0 |
-| `adapt` | `runAdapt` over the usage log for a window | `--since <iso> --until <iso> [--rules-only]` | `reports/<date>-adapt.{json,md}`, dead letters | 0 |
+| `adapt` | `runAdapt` over the usage log for a window, `--since` inclusive and `--until` exclusive | `[--since <iso>] [--until <iso>] [--rules-only] [--settings <file>]`. `--until` defaults to now, `--since` to `unused-tools` `confidentWindowDays` before it | `reports/<until date>-adapt.{json,md}`, dead letters | built |
 | `factory` | `runCodeFactory` over report files | `--report <file>... [--dry-run] [--max-cost <usd>]` | `runs/<id>.json`, a branch, a draft PR unless `--dry-run` | 0 |
 | `pr-outcome` | `recordPullRequestOutcome` for one run | `--run <runs/id.json>` | outcome traces | 0 |
 | `learn` | `runLearningLoop` for one agent, on this repo | `--agent <name> --repo <path> --github-repo <owner/name>`, no `--server` | a `learning-loop/` branch and draft PR | 0 |
@@ -133,7 +133,7 @@ Reads and validates one server folder and the config files in its repo.
 
 - Model keys, prices and `GITHUB_TOKEN` come from the environment through `loadAgentConfig`. A command that needs none of them, such as `adapt --rules-only`, never reads them.
 - Exit codes: `0` success, `1` the run failed or a collector, analyser or work item failed, `2` usage. The JSON summary names what failed.
-- Each command is built with `defineCommand({ usage, options, required, run })` in `src/pipeline/command.ts`. It returns `2` with usage on a missing, empty or unknown flag, and `1` with the message when `run` throws `InvalidServerFolder`, `InvalidSpec` or `InvalidReport`. Any other error keeps its stack.
+- Each command is built with `defineCommand({ usage, options, required, run })` in `src/pipeline/command.ts`. It returns `2` with usage on a missing, empty or unknown flag, and `1` with the message when `run` throws `InvalidServerFolder`, `InvalidSpec`, `InvalidReport`, `InvalidAdaptInput`, `InvalidAgentConfig` or `ToolListFailed`. Any other error keeps its stack.
 
 ## Fixtures
 
@@ -154,7 +154,7 @@ Phase 0 builds the CLI, as epic `epic/pipeline-phase-0`. `factory` and `learn` n
 
 1. Define `PipelineConfigSchema` and `loadServerFolder` with the server folder fixtures — [ticket](../../tickets/archive/pipeline/ticket-01-server-folder.md). Done.
 2. Move the commands to `src/pipeline/` and give `collect` `--server` — [ticket](../../tickets/archive/pipeline/ticket-02-command-layout.md). Done.
-3. Build `adapt` — `fixtures/servers/orders` with `--rules-only` yields zero findings — [ticket](../../tickets/pipeline/ticket-03-adapt-command.md).
+3. Build `adapt` — `fixtures/servers/orders` with `--rules-only` yields zero findings — [ticket](../../tickets/archive/pipeline/ticket-03-adapt-command.md). Done.
 4. Build `spec` — `api/v1` against itself yields zero findings — [ticket](../../tickets/pipeline/ticket-04-spec-command.md).
 5. Build `factory` — `--dry-run` on `reports/loose-schema.json` commits one work item and opens no PR — [ticket](../../tickets/pipeline/ticket-05-factory-command.md).
 6. Build `pr-outcome` and `learn` — [ticket](../../tickets/pipeline/ticket-06-pr-outcome-and-learn-commands.md).

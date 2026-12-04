@@ -1,14 +1,15 @@
 import { parseArgs } from 'node:util';
 import { InvalidSpec } from '../api/index.js';
-import { InvalidReport } from '../code-factory/index.js';
-import type { Clock } from '../shared/index.js';
+import { InvalidReport, ToolListFailed } from '../code-factory/index.js';
+import { InvalidAdaptInput } from '../mcp/index.js';
+import { type Clock, InvalidAgentConfig } from '../shared/index.js';
 import { InvalidServerFolder } from './invalid-server-folder.js';
 
 // What every command gets from src/bin.ts. Each command adds what it needs, such as fetch or env.
 export type CommandDeps = {
   readonly clock: Clock;
   readonly readFile: (path: string) => Promise<string>;
-  readonly writeFile: (path: string, text: string) => Promise<void>;
+  readonly writeFile: (path: string, text: string) => Promise<void>;  // creates missing parent folders
   readonly stdout: (line: string) => void;
   readonly stderr: (line: string) => void;
 };
@@ -32,7 +33,7 @@ export type CommandSpec<O extends OptionSpecs, R extends keyof O & string, D> = 
 export type DefinedCommand<D> = (argv: readonly string[], deps: D) => Promise<number>;
 
 // Errors a user can fix from the message alone. Anything else is a bug and keeps its stack.
-const KNOWN_ERRORS = [InvalidServerFolder, InvalidSpec, InvalidReport] as const;
+const KNOWN_ERRORS = [InvalidServerFolder, InvalidSpec, InvalidReport, InvalidAdaptInput, InvalidAgentConfig, ToolListFailed] as const;
 
 const isKnownError = (error: unknown): error is Error => KNOWN_ERRORS.some((known) => error instanceof known);
 
