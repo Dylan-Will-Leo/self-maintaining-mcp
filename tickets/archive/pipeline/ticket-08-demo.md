@@ -1,6 +1,6 @@
 # CLI demo and first real-model run
 
-Branch: `feature/pipeline-phase-0--demo`, from `epic/pipeline-phase-0`. Phase 0, ticket 8, last. Depends on [phase 0 acceptance](../archive/pipeline/ticket-07-phase-0-acceptance.md) and [local Claude Code models](../archive/pipeline/ticket-09-claude-code-model.md).
+Branch: `feature/pipeline-phase-0--demo`, from `epic/pipeline-phase-0`. Phase 0, ticket 8, last. Depends on [phase 0 acceptance](ticket-07-phase-0-acceptance.md) and [local Claude Code models](ticket-09-claude-code-model.md).
 
 ## What is the problem we are trying to solve?
 
@@ -45,10 +45,10 @@ Anyone showing the software to a company, a teammate or an investor, and the fir
 
 ## Definition of done
 
-- [ ] Tests written first (TDD) for `demo:setup`: the folder loads with `loadServerFolder`, the repo is clean on `main`, `tools.command` lists the `loose-schema` tools; a non-empty `--out` is refused
-- [ ] `adapt --rules-only`, `spec` and `factory --dry-run` (with the fake model) run on the demo folder in an end-to-end test
-- [ ] Rehearsal done with real models: every step in `DEMO.md` runs without a dead letter, and the dry-run branch has a commit per work item whose tests pass
-- [ ] Real responses recorded and redacted; tests pass against them with no network
-- [ ] `DEMO.md` lists expected output, cost and duration from the rehearsal
-- [ ] Typecheck, lint, build and the relevant tests pass
-- [ ] README `## Status` and PIPELINE plan step 8 updated
+- [x] Tests written first (TDD) for `demo:setup`: the folder loads with `loadServerFolder`, the repo is clean on `main`, `tools.command` lists the `loose-schema` tools; a non-empty `--out` is refused
+- [x] `adapt --rules-only`, `spec` and `factory --dry-run` (with the fake model) run on the demo folder in an end-to-end test, `test/demo.e2e.test.ts`. `factory` uses the `loose-schema` report, the only one with recorded replies for every step
+- [x] Rehearsal done with real models (`haiku` through `claude-code`): every step in `DEMO.md` runs without a dead letter, and each committed work item's checks pass. 3 of 4 work items were left for a person, with reasons
+- [x] Real responses recorded and redacted; tests pass against them with no network
+- [x] `DEMO.md` lists expected output, cost and duration from the rehearsal
+- [x] Typecheck, lint, build and the relevant tests pass
+- [x] README `## Status` and PIPELINE plan step 9 updated

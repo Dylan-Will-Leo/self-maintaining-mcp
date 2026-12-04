@@ -29,7 +29,7 @@ A person merges every PR. See the [architecture](plans/OVERVIEW.md#architecture)
 
 ## Status
 
-The analysers, spec agent and code factory are built and tested on fixtures, and the CLI runs every phase 0 command: `collect-spec`, `collect`, `spec`, `adapt`, `factory`, `pr-outcome` and `learn`. Next, in the [roadmap](plans/OVERVIEW.md#roadmap), is a demo rehearsed with real models.
+The analysers, spec agent and code factory are built and tested on fixtures, and the CLI runs every phase 0 command: `collect-spec`, `collect`, `spec`, `adapt`, `factory`, `pr-outcome` and `learn`. [`DEMO.md`](plans/PIPELINE/DEMO.md) runs the whole loop on a demo server, built with `npm run demo:setup`, and was rehearsed with real models. Next, in the [roadmap](plans/OVERVIEW.md#roadmap), is phase 1.
 
 ## Run it
 

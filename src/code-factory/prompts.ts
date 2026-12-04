@@ -18,8 +18,11 @@ const dataBlock = (key: string): string => `<data name="${key}">\n{${key}}\n</da
 
 export const TESTER_WRITE = agentPrompt({
   step: 'write',
-  version: 2,
-  task: 'Write the failing test that shows each finding, or what the handoff asks for. Return patch: one unified diff with a/ and b/ path prefixes that changes only test files.',
+  version: 3,
+  task: [
+    'Write the failing test that shows each finding, or what the handoff asks for. Return patch: one unified diff with a/ and b/ path prefixes that changes only test files.',
+    "Return needsPerson instead of patch, with the reason in one sentence, when no test can show a finding through the server's behaviour.",
+  ].join(' '),
   data: { findings: 'the work item findings, as JSON. A follow-up holds the handoff that asked for it, beside them', files: 'every file in the worktree, each after a --- path --- line' },
 });
 
