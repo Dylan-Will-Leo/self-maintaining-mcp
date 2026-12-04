@@ -1,4 +1,3 @@
-import { join } from 'node:path';
 import type { BaseChatModel } from '@langchain/core/language_models/chat_models';
 import type { ToolLister } from '../../code-factory/index.js';
 import {
@@ -15,15 +14,15 @@ import {
   runAdapt,
   type UsageEvent,
 } from '../../mcp/index.js';
-import { type AgentConfig, errorReason, type ModelRole, type ModelSettings, type SecretRules, UrgencySchema } from '../../shared/index.js';
+import type { AgentConfig, ModelRole, ModelSettings, SecretRules } from '../../shared/index.js';
 import { type CommandDeps, defineCommand, EXIT } from '../command.js';
+import { countByUrgency, DEFAULT_SETTINGS_PATH, readRequired, writeReportFiles } from '../folder-files.js';
 import { InvalidServerFolder } from '../invalid-server-folder.js';
 import { noModel } from '../no-model.js';
 import { loadServerFolder, type ServerFolder, serverFolderPaths } from '../server-folder.js';
 import { readSourceFiles, type SourceFileDeps } from '../source-files.js';
 
 const USAGE = 'Usage: self-maintaining-mcp adapt --server <dir> [--since <iso>] [--until <iso>] [--rules-only] [--settings <adapt.yaml>]';
-const DEFAULT_SETTINGS_PATH = 'config/adapt.yaml';
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 export type AdaptDeps = CommandDeps &
@@ -48,7 +47,7 @@ export const adapt = defineCommand({
   options: { server: { type: 'string' }, since: { type: 'string' }, until: { type: 'string' }, 'rules-only': { type: 'boolean' }, settings: { type: 'string' } },
   required: ['server'],
   run: async ({ server, since, until, 'rules-only': rulesOnly = false, settings: settingsPath = DEFAULT_SETTINGS_PATH }, deps: AdaptDeps) => {
-    const folder = await loadServerFolder(server, { readFile: deps.readFile, defaults: await readSettings(settingsPath, deps) });
+    const folder = await loadServerFolder(server, { readFile: deps.readFile, defaults: await readRequired(settingsPath, deps.readFile) });
     const window = parseWindow(since, until, deps.clock(), folder.settings);
     if (window === undefined) {
       deps.stderr(USAGE);
@@ -62,14 +61,6 @@ export const adapt = defineCommand({
     return report.deadLetters.length > 0 ? EXIT.failed : EXIT.ok;
   },
 });
-
-async function readSettings(path: string, deps: AdaptDeps): Promise<string> {
-  try {
-    return await deps.readFile(path);
-  } catch (error) {
-    throw new InvalidServerFolder(path, `could not be read: ${errorReason(error)}`, { cause: error });
-  }
-}
 
 // --until defaults to now and --since to the unused-tools confident window before it, so a default run is never a short window.
 function parseWindow(since: string | undefined, until: string | undefined, now: Date, settings: AdaptSettings): Window | undefined {
@@ -99,12 +90,7 @@ async function loadContext(folder: ServerFolder, window: Window, deps: AdaptDeps
 }
 
 async function readUsageLog(path: string, deps: AdaptDeps): Promise<UsageEvent[]> {
-  let text: string;
-  try {
-    text = await deps.readFile(path);
-  } catch (error) {
-    throw new InvalidServerFolder(path, isMissing(error) ? 'missing' : `could not be read: ${errorReason(error)}`, { cause: error });
-  }
+  const text = await readRequired(path, deps.readFile);
   try {
     return parseUsageLog(text);
   } catch (error) {
@@ -117,12 +103,6 @@ const analysersFor = (settings: AdaptSettings, rulesOnly: boolean): Analyser[] =
   defaultAnalysers(settings).map((analyser) => (rulesOnly ? { ...analyser, modelStep: undefined } : analyser));
 
 async function writeReport(server: string, report: AdaptReport, deps: AdaptDeps) {
-  const base = join(serverFolderPaths(server).reports, `${report.window.to.slice(0, 10)}-adapt`);
-  const reports = { json: `${base}.json`, markdown: `${base}.md` };
-  await deps.writeFile(reports.json, `${JSON.stringify(report, null, 2)}\n`);
-  await deps.writeFile(reports.markdown, renderReport(report));
-  const findings = Object.fromEntries(UrgencySchema.options.map((urgency) => [urgency, report.findings.filter((f) => f.urgency === urgency).length]));
-  return { reports, findings, skipped: report.skipped, deadLetters: report.deadLetters };
+  const reports = await writeReportFiles(server, `${report.window.to.slice(0, 10)}-adapt`, report, renderReport(report), deps);
+  return { reports, findings: countByUrgency(report.findings), skipped: report.skipped, deadLetters: report.deadLetters };
 }
-
-const isMissing = (error: unknown): boolean => error instanceof Error && 'code' in error && error.code === 'ENOENT';

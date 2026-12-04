@@ -4,7 +4,10 @@ import { dirname } from 'node:path';
 import { createJsonlObservationSink } from './api/index.js';
 import { createProcessToolLister } from './code-factory/index.js';
 import { createJsonlDeadLetterSink, createModel } from './mcp/index.js';
-import { adapt, collect, collectSpec, type CommandDeps, globFiles, runCli } from './pipeline/index.js';
+import type { SecretRules } from './shared/index.js';
+import { adapt, collect, collectSpec, type CommandDeps, globFiles, runCli, spec } from './pipeline/index.js';
+
+const createToolLister = (command: readonly string[], rules: SecretRules) => createProcessToolLister({ command, rules });
 
 const deps: CommandDeps = {
   clock: () => new Date(),
@@ -27,10 +30,11 @@ process.exitCode = await runCli(process.argv.slice(2), {
         env: process.env,
         glob: globFiles,
         realpath,
-        createToolLister: (command, rules) => createProcessToolLister({ command, rules }),
+        createToolLister,
         createModel,
         createDeadLetterSink: createJsonlDeadLetterSink,
       }),
+    spec: (args) => spec(args, { ...deps, createToolLister }),
   },
   stderr: deps.stderr,
 });

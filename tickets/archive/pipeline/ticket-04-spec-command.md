@@ -1,6 +1,6 @@
 # `spec` command
 
-Branch: `feature/pipeline-phase-0--spec-command`, from `epic/pipeline-phase-0`. Phase 0, ticket 4 of 8. Depends on [command layout](../archive/pipeline/ticket-02-command-layout.md) and the code factory's [process tool lister](../archive/code-factory/ticket-18-process-tool-lister.md).
+Branch: `feature/pipeline-phase-0--spec-command`, from `epic/pipeline-phase-0`. Phase 0, ticket 4 of 8. Depends on [command layout](ticket-02-command-layout.md) and the code factory's [process tool lister](../code-factory/ticket-18-process-tool-lister.md).
 
 ## What is the problem we are trying to solve?
 
@@ -28,9 +28,9 @@ MCP server maintainers whose API changed, and the code factory's `api-compatibil
 
 ## Definition of done
 
-- [ ] Tests written first (TDD), in process with a fake tool lister
-- [ ] `fixtures/servers/orders` with an `api/v1` spec observation yields zero findings
-- [ ] With an `api/v2-removed-endpoint` observation, the report equals `fixtures/reports/api-v2-removed-endpoint.json` apart from `generatedAt`
-- [ ] No spec observation, and stale bindings, each exit `1` naming the problem
-- [ ] Typecheck, lint and the relevant tests pass
-- [ ] PIPELINE CLI table updated
+- [x] Tests written first (TDD), in process with a fake tool lister
+- [x] `fixtures/servers/orders` with an `api/v1` spec observation yields zero findings
+- [x] With an `api/v2-removed-endpoint` observation, the report equals `fixtures/reports/api-v2-removed-endpoint.json` apart from `generatedAt`
+- [x] No spec observation, and stale bindings, each exit `1` naming the problem
+- [x] Typecheck, lint and the relevant tests pass
+- [x] PIPELINE CLI table updated
