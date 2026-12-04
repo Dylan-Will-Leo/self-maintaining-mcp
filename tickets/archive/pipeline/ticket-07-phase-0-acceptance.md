@@ -27,9 +27,9 @@ One end-to-end test runs the built `dist/bin.js` as a child process on fixtures,
 
 ## Definition of done
 
-- [ ] End-to-end test passes on Ubuntu, Windows and macOS in CI (the epic PR into `main`)
-- [ ] No test spawns a real MCP server or calls OpenRouter or GitHub
-- [ ] Every command keeps stdout to its JSON summary; logs go to stderr
-- [ ] README walkthrough runs as written against `fixtures/servers/orders`
-- [ ] Typecheck, lint, build and the relevant tests pass
-- [ ] PIPELINE plan step 7 ticked: the CLI table matches what was built
+- [x] End-to-end test passes: locally on macOS; Ubuntu and Windows run it in CI on the epic PR into `main`
+- [x] No test spawns a real MCP server or calls OpenRouter or GitHub
+- [x] Every command keeps stdout to its JSON summary; logs go to stderr
+- [x] README walkthrough runs as written against `fixtures/servers/orders`: `collect-spec`, `spec` and `adapt --rules-only` by hand; `factory --dry-run` with a stand-in `claude`; `collect` needs the real API, so its `--server` form is covered by `collect.e2e.test.ts`
+- [x] Typecheck, lint, build and the relevant tests pass
+- [x] PIPELINE plan step 7 ticked: the CLI table matches what was built

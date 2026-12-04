@@ -1,6 +1,6 @@
 # CLI demo and first real-model run
 
-Branch: `feature/pipeline-phase-0--demo`, from `epic/pipeline-phase-0`. Phase 0, ticket 8, last. Depends on [phase 0 acceptance](ticket-07-phase-0-acceptance.md) and [local Claude Code models](../archive/pipeline/ticket-09-claude-code-model.md).
+Branch: `feature/pipeline-phase-0--demo`, from `epic/pipeline-phase-0`. Phase 0, ticket 8, last. Depends on [phase 0 acceptance](../archive/pipeline/ticket-07-phase-0-acceptance.md) and [local Claude Code models](../archive/pipeline/ticket-09-claude-code-model.md).
 
 ## What is the problem we are trying to solve?
 

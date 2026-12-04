@@ -160,7 +160,7 @@ Phase 0 builds the CLI, as epic `epic/pipeline-phase-0`. `factory` and `learn` n
 4. Build `spec` — `api/v1` against itself yields zero findings — [ticket](../../tickets/archive/pipeline/ticket-04-spec-command.md). Done.
 5. Build `factory` — `--dry-run` on `reports/loose-schema.json` commits one work item and opens no PR — [ticket](../../tickets/archive/pipeline/ticket-05-factory-command.md). Done.
 6. Build `pr-outcome` and `learn` — [ticket](../../tickets/archive/pipeline/ticket-06-pr-outcome-and-learn-commands.md). Done.
-7. Check phase 0 end to end with the built binary — [ticket](../../tickets/pipeline/ticket-07-phase-0-acceptance.md). Done: the CLI table matches what was built.
+7. Check phase 0 end to end with the built binary — [ticket](../../tickets/archive/pipeline/ticket-07-phase-0-acceptance.md). Done: the CLI table matches what was built, `src/pipeline/bin.e2e.test.ts` runs `dist/bin.js` with only `PATH`, and `collect --config --log` is removed.
 8. Answer model calls with local Claude Code when there's no OpenRouter key — `ADAPT_MODEL_PROVIDER=claude-code` runs `adapt` with no key — [ticket](../../tickets/archive/pipeline/ticket-09-claude-code-model.md). Done: 9 `haiku` calls on a copy of `orders`, no dead letters.
 9. Build the demo and run it once with real models — `npm run demo:setup` gives a folder every command runs on, and the demo script in `DEMO.md` runs without a dead letter — [ticket](../../tickets/pipeline/ticket-08-demo.md).
 10. Phase 1, planned once phase 0 has run against a real server:

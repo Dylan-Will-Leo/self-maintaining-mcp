@@ -1,4 +1,4 @@
-import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
+import { copyFile, mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -39,7 +39,7 @@ describe('collect end to end', () => {
   let stdout: string[];
 
   const run = (env: Readonly<Record<string, string | undefined>> = ENV) =>
-    collect(['--config', CONFIG, '--log', log, '--gateway-log', GATEWAY_LOG], {
+    collect(['--server', dir, '--gateway-log', GATEWAY_LOG], {
       clock: () => new Date('2026-10-26T00:00:00.000Z'),
       fetch: api.fetch,
       env,
@@ -56,6 +56,7 @@ describe('collect end to end', () => {
   beforeEach(async () => {
     dir = await mkdtemp(join(tmpdir(), 'collect-e2e-'));
     log = join(dir, 'observations.jsonl');
+    await copyFile(CONFIG, join(dir, 'api.yaml'));
     api = await createFakeApi('v1');
     stdout = [];
   });
