@@ -4,7 +4,7 @@ import type { BaseChatModel } from '@langchain/core/language_models/chat_models'
 import { afterEach, describe, expect, it } from 'vitest';
 import { createFakeModel, unusedModel } from '../../../test/fake-model.js';
 import { createRepoFixture, createServerFolderFixture, fixtureToolLister, loadReportFixture, type RepoFixture } from '../../../test/fixtures.js';
-import { type AdaptReport, AdaptReportSchema, createJsonlDeadLetterSink, type UsageEvent } from '../../mcp/index.js';
+import { type AdaptReport, AdaptReportSchema, createJsonlDeadLetterSink, createModel, type UsageEvent } from '../../mcp/index.js';
 import { globFiles } from '../source-files.js';
 import { eventsInWindow } from '../usage-log.js';
 import { adapt, type AdaptDeps } from './adapt.js';
@@ -118,6 +118,37 @@ describe('adapt', () => {
     expect(report.findings.map((finding) => finding.analyser)).toEqual(['rug-pull', 'tool-schema']);
     const written = (await readFile(join(dir, 'dead-letters.jsonl'), 'utf8')).trim().split('\n');
     expect(written).toHaveLength(report.deadLetters.length);
+  });
+
+  describe('with the claude-code provider', () => {
+    const CLAUDE_ENV = { ADAPT_MODEL_PROVIDER: 'claude-code', ADAPT_MODEL_ANALYSER: 'haiku', PATH: '/usr/bin:/bin', HOME: '/home/fake' };
+    const envelope = (fields: Record<string, unknown>) =>
+      JSON.stringify({ type: 'result', subtype: 'success', is_error: false, result: '', usage: { input_tokens: 10, output_tokens: 5 }, ...fields });
+    const claudeDeps = (stdout: string): AdaptDeps => ({
+      ...deps({ env: CLAUDE_ENV }),
+      createModel: (config, role, settings) => createModel(config, role, settings, () => Promise.resolve({ stdout })),
+    });
+
+    it('adapt_claudeCodeProvider_yieldsTheSameFindingsAsTheFakeModel', async () => {
+      const dir = await setUp('loose-schema', 'loose-schema');
+
+      const exitCode = await adapt(['--server', dir, ...WINDOW], claudeDeps(envelope({ structured_output: { findings: [] } })));
+
+      expect(stderr).toEqual([]);
+      expect(exitCode).toBe(0);
+      expect((await readReport(summary().reports.json)).findings).toEqual((await loadReportFixture('loose-schema')).findings);
+    });
+
+    it('adapt_claudeCodeCallFails_deadLettersTheModelStepAndExits1', async () => {
+      const dir = await setUp('loose-schema', 'loose-schema');
+
+      const exitCode = await adapt(['--server', dir, ...WINDOW], claudeDeps(envelope({ is_error: true, subtype: 'error_max_budget' })));
+
+      expect(exitCode).toBe(1);
+      const report = await readReport(summary().reports.json);
+      expect(report.deadLetters.length).toBeGreaterThan(0);
+      expect(report.findings.map((finding) => finding.analyser)).toEqual(['rug-pull', 'tool-schema']);
+    });
   });
 
   it('adapt_noWindow_endsAtTheClockAndStartsConfidentWindowDaysBefore', async () => {

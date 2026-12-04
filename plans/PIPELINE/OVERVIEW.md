@@ -133,6 +133,7 @@ Reads and validates one server folder and the config files in its repo.
 | `run` | `collect`, `spec`, `adapt` and `factory` in order | `--since --until [--dry-run]` | all of the above | 1 |
 
 - Model keys, prices and `GITHUB_TOKEN` come from the environment through `loadAgentConfig`. A command that needs none of them, such as `adapt --rules-only`, never reads them.
+- `ADAPT_MODEL_PROVIDER` picks who answers model calls: `openrouter` (default, needs `OPENROUTER_API_KEY`) or `claude-code`, which needs no key and runs one headless `claude -p` per call on the user's Claude plan. Each call costs about 4,000 input tokens of CLI overhead before its prompt.
 - Exit codes: `0` success, `1` the run failed or a collector, analyser or work item failed, `2` usage. The JSON summary names what failed.
 - Each command is built with `defineCommand({ usage, options, required, run })` in `src/pipeline/command.ts`. It returns `2` with usage on a missing, empty or unknown flag, and `1` with the message when `run` throws `InvalidServerFolder`, `InvalidSpec`, `InvalidBindings`, `InvalidReport`, `InvalidAdaptInput`, `InvalidAgentConfig`, `ToolListFailed`, `DirtyWorkingTree`, `DetachedHead`, `GitHubAuthFailed`, `GitHubNotFound`, `InvalidTraceLog` or `InvalidMemoryFile`. Any other error keeps its stack.
 
@@ -160,8 +161,9 @@ Phase 0 builds the CLI, as epic `epic/pipeline-phase-0`. `factory` and `learn` n
 5. Build `factory` — `--dry-run` on `reports/loose-schema.json` commits one work item and opens no PR — [ticket](../../tickets/archive/pipeline/ticket-05-factory-command.md). Done.
 6. Build `pr-outcome` and `learn` — [ticket](../../tickets/archive/pipeline/ticket-06-pr-outcome-and-learn-commands.md). Done.
 7. Check phase 0 end to end with the built binary — [ticket](../../tickets/pipeline/ticket-07-phase-0-acceptance.md). Done: the CLI table matches what was built.
-8. Build the demo and run it once with real models — `npm run demo:setup` gives a folder every command runs on, and the demo script in `DEMO.md` runs without a dead letter — [ticket](../../tickets/pipeline/ticket-08-demo.md).
-9. Phase 1, planned once phase 0 has run against a real server:
+8. Answer model calls with local Claude Code when there's no OpenRouter key — `ADAPT_MODEL_PROVIDER=claude-code` runs `adapt` with no key — [ticket](../../tickets/archive/pipeline/ticket-09-claude-code-model.md). Done: 9 `haiku` calls on a copy of `orders`, no dead letters.
+9. Build the demo and run it once with real models — `npm run demo:setup` gives a folder every command runs on, and the demo script in `DEMO.md` runs without a dead letter — [ticket](../../tickets/pipeline/ticket-08-demo.md).
+10. Phase 1, planned once phase 0 has run against a real server:
    - `run`: chain `collect`, `spec`, `adapt` and `factory` for one server.
    - Filter findings before the code factory, by urgency and confidence. A report with an override of a security analyser needs human review first.
    - Schedule `run`, `pr-outcome` and `learn`.

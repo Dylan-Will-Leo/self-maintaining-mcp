@@ -6,7 +6,7 @@ A team of AI agents that maintains, improves and optimises MCP servers and integ
 
 - TypeScript (strict, ESM), Node 24, npm
 - `@modelcontextprotocol/sdk` for MCP servers and clients
-- LangChain.js with all models through OpenRouter
+- LangChain.js with all models through OpenRouter, or local Claude Code when `ADAPT_MODEL_PROVIDER=claude-code`
 - zod at every boundary, Vitest for tests
 
 ## Layout
@@ -72,7 +72,7 @@ CI (`.github/workflows/ci.yml`) runs these on Ubuntu, Windows and macOS for PRs 
 
 The `review` and `test` skills hold the full conventions. These are the ones that break things when missed:
 
-- **No real network, MCP servers or OpenRouter calls in tests.** Use fixtures and fakes.
+- **No real network, MCP servers, OpenRouter or `claude` calls in tests.** Use fixtures and fakes.
 - **stdio MCP servers never write to stdout** outside the transport. Logs go to stderr.
 - **Dependencies, config, clock and model are passed in**, never imported singletons or read from `process.env` inside logic.
 - **Model output is untrusted input.** Validate it with zod before acting on it.
