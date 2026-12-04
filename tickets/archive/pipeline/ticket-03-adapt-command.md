@@ -1,6 +1,6 @@
 # `adapt` command
 
-Branch: `feature/pipeline-phase-0--adapt-command`, from `epic/pipeline-phase-0`. Phase 0, ticket 3 of 8. Depends on [command layout](../archive/pipeline/ticket-02-command-layout.md) and on the code factory's [process tool lister](../archive/code-factory/ticket-18-process-tool-lister.md).
+Branch: `feature/pipeline-phase-0--adapt-command`, from `epic/pipeline-phase-0`. Phase 0, ticket 3 of 8. Depends on [command layout](ticket-02-command-layout.md) and on the code factory's [process tool lister](../code-factory/ticket-18-process-tool-lister.md).
 
 ## What is the problem we are trying to solve?
 
@@ -28,10 +28,10 @@ MCP server maintainers who want an adapt report, and the code factory, which nee
 
 ## Definition of done
 
-- [ ] Tests written first (TDD), running the command in process with a fake tool lister and the fake model
-- [ ] `fixtures/servers/orders` with `--rules-only` yields zero findings
-- [ ] `fixtures/servers/loose-schema` yields the same findings as `fixtures/reports/loose-schema.json`
-- [ ] A failing model step writes a dead letter and exits `1`, and the rule findings stay
-- [ ] `--rules-only` succeeds with an empty environment
-- [ ] Typecheck, lint and the relevant tests pass
-- [ ] PIPELINE CLI table updated
+- [x] Tests written first (TDD), running the command in process with a fake tool lister and the fake model
+- [x] `fixtures/servers/orders` with `--rules-only` yields zero findings
+- [x] `fixtures/servers/loose-schema` yields the same findings as `fixtures/reports/loose-schema.json`
+- [x] A failing model step writes a dead letter and exits `1`, and the rule findings stay
+- [x] `--rules-only` succeeds with an empty environment
+- [x] Typecheck, lint and the relevant tests pass
+- [x] PIPELINE CLI table updated

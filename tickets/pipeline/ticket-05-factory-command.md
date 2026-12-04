@@ -1,6 +1,6 @@
 # `factory` command
 
-Branch: `feature/pipeline-phase-0--factory-command`, from `epic/pipeline-phase-0`. Phase 0, ticket 5 of 8. Depends on [adapt command](ticket-03-adapt-command.md) and the code factory's [process tool lister](../archive/code-factory/ticket-18-process-tool-lister.md).
+Branch: `feature/pipeline-phase-0--factory-command`, from `epic/pipeline-phase-0`. Phase 0, ticket 5 of 8. Depends on [adapt command](../archive/pipeline/ticket-03-adapt-command.md) and the code factory's [process tool lister](../archive/code-factory/ticket-18-process-tool-lister.md).
 
 ## What is the problem we are trying to solve?
 

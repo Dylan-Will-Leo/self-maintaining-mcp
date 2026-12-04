@@ -1,12 +1,18 @@
 #!/usr/bin/env node
-import { readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, realpath, writeFile } from 'node:fs/promises';
+import { dirname } from 'node:path';
 import { createJsonlObservationSink } from './api/index.js';
-import { collect, collectSpec, type CommandDeps, runCli } from './pipeline/index.js';
+import { createProcessToolLister } from './code-factory/index.js';
+import { createJsonlDeadLetterSink, createModel } from './mcp/index.js';
+import { adapt, collect, collectSpec, type CommandDeps, globFiles, runCli } from './pipeline/index.js';
 
 const deps: CommandDeps = {
   clock: () => new Date(),
   readFile: (path) => readFile(path, 'utf8'),
-  writeFile: (path, text) => writeFile(path, text, 'utf8'),
+  writeFile: async (path, text) => {
+    await mkdir(dirname(path), { recursive: true });
+    await writeFile(path, text, 'utf8');
+  },
   stdout: (line) => process.stdout.write(`${line}\n`),
   stderr: (line) => process.stderr.write(`${line}\n`),
 };
@@ -15,6 +21,16 @@ process.exitCode = await runCli(process.argv.slice(2), {
   commands: {
     'collect-spec': (args) => collectSpec(args, { ...deps, createSink: createJsonlObservationSink }),
     collect: (args) => collect(args, { ...deps, fetch, env: process.env, createSink: createJsonlObservationSink }),
+    adapt: (args) =>
+      adapt(args, {
+        ...deps,
+        env: process.env,
+        glob: globFiles,
+        realpath,
+        createToolLister: (command, rules) => createProcessToolLister({ command, rules }),
+        createModel,
+        createDeadLetterSink: createJsonlDeadLetterSink,
+      }),
   },
   stderr: deps.stderr,
 });
