@@ -1,6 +1,6 @@
 # `factory` command
 
-Branch: `feature/pipeline-phase-0--factory-command`, from `epic/pipeline-phase-0`. Phase 0, ticket 5 of 8. Depends on [adapt command](../archive/pipeline/ticket-03-adapt-command.md) and the code factory's [process tool lister](../archive/code-factory/ticket-18-process-tool-lister.md).
+Branch: `feature/pipeline-phase-0--factory-command`, from `epic/pipeline-phase-0`. Phase 0, ticket 5 of 8. Depends on [adapt command](ticket-03-adapt-command.md) and the code factory's [process tool lister](../code-factory/ticket-18-process-tool-lister.md).
 
 ## What is the problem we are trying to solve?
 
@@ -34,10 +34,10 @@ MCP server maintainers who want fixes, not just reports.
 
 ## Definition of done
 
-- [ ] Tests written first (TDD), in process with the fake model, `fake-github` and a repo fixture
-- [ ] `--dry-run` on `fixtures/reports/loose-schema.json` commits one work item on a `code-factory/` branch, pushes nothing and opens no PR
-- [ ] Without `--dry-run`, the fake GitHub client records one draft PR
-- [ ] A dirty repo exits `1` with `DirtyWorkingTree` before any model call
-- [ ] `--dry-run` succeeds without `GITHUB_TOKEN`; a real run without it exits `1`
-- [ ] Typecheck, lint and the relevant tests pass
-- [ ] PIPELINE CLI table updated
+- [x] Tests written first (TDD), in process with the fake model, `fake-github` and a repo fixture
+- [x] `--dry-run` on `fixtures/reports/loose-schema.json` commits one work item on a `code-factory/` branch, pushes nothing and opens no PR
+- [x] Without `--dry-run`, the fake GitHub client records one draft PR
+- [x] A dirty repo exits `1` with `DirtyWorkingTree` before any model call
+- [x] `--dry-run` succeeds without `GITHUB_TOKEN`; a real run without it exits `1`
+- [x] Typecheck, lint and the relevant tests pass
+- [x] PIPELINE CLI table updated

@@ -7,20 +7,17 @@ import {
   type Analyser,
   type DeadLetterSink,
   defaultAnalysers,
-  InvalidAdaptInput,
   loadAgentConfig,
-  parseUsageLog,
   renderReport,
   runAdapt,
-  type UsageEvent,
 } from '../../mcp/index.js';
 import type { AgentConfig, ModelRole, ModelSettings, SecretRules } from '../../shared/index.js';
 import { type CommandDeps, defineCommand, EXIT } from '../command.js';
 import { countByUrgency, DEFAULT_SETTINGS_PATH, readRequired, writeReportFiles } from '../folder-files.js';
-import { InvalidServerFolder } from '../invalid-server-folder.js';
 import { noModel } from '../no-model.js';
 import { loadServerFolder, type ServerFolder, serverFolderPaths } from '../server-folder.js';
 import { readSourceFiles, type SourceFileDeps } from '../source-files.js';
+import { eventsInWindow, readUsageLog } from '../usage-log.js';
 
 const USAGE = 'Usage: self-maintaining-mcp adapt --server <dir> [--since <iso>] [--until <iso>] [--rules-only] [--settings <adapt.yaml>]';
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -34,13 +31,6 @@ export type AdaptDeps = CommandDeps &
   };
 
 type Window = AdaptContext['window'];
-
-// from inclusive, to exclusive, so back-to-back windows never count an event twice.
-export const eventsInWindow = (events: readonly UsageEvent[], { from, to }: Window): UsageEvent[] =>
-  events.filter((event) => {
-    const ts = Date.parse(event.ts);
-    return ts >= Date.parse(from) && ts < Date.parse(to);
-  });
 
 export const adapt = defineCommand({
   usage: USAGE,
@@ -73,7 +63,7 @@ function parseWindow(since: string | undefined, until: string | undefined, now: 
 async function loadContext(folder: ServerFolder, window: Window, deps: AdaptDeps): Promise<AdaptContext> {
   const rules = folder.settings.analysers['secret-exposure'];
   const [events, tools, source] = await Promise.all([
-    readUsageLog(serverFolderPaths(folder.dir).usageLog, deps),
+    readUsageLog(serverFolderPaths(folder.dir).usageLog, deps.readFile),
     deps.createToolLister(folder.pipeline.tools.command, rules).listTools(folder.pipeline.repo),
     readSourceFiles(folder.pipeline.repo, folder.pipeline.source, deps),
   ]);
@@ -87,16 +77,6 @@ async function loadContext(folder: ServerFolder, window: Window, deps: AdaptDeps
     source,
     ...(toolSnapshot === undefined ? {} : { toolSnapshot }),
   };
-}
-
-async function readUsageLog(path: string, deps: AdaptDeps): Promise<UsageEvent[]> {
-  const text = await readRequired(path, deps.readFile);
-  try {
-    return parseUsageLog(text);
-  } catch (error) {
-    if (!(error instanceof InvalidAdaptInput)) throw error;
-    throw new InvalidServerFolder(path, error.message, { cause: error });
-  }
 }
 
 const analysersFor = (settings: AdaptSettings, rulesOnly: boolean): Analyser[] =>

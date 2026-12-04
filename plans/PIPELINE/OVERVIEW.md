@@ -50,7 +50,8 @@ servers/<server>/
   usage.jsonl          # usage log, written by the company's withUsage sink
   observations.jsonl   # observation log
   dead-letters.jsonl
-  traces.sqlite        # work history
+  traces.sqlite        # work history, when ADAPT_MODEL_EMBEDDING is set
+  traces.jsonl         # traces, when it isn't
   reports/<date>-adapt.json, <date>-adapt.md, <date>-spec.json, <date>-spec.md
   runs/<id>.json       # one CodeFactoryRun per factory run
 ```
@@ -126,14 +127,14 @@ Reads and validates one server folder and the config files in its repo.
 | `collect` | `runCollectors` over the folder's `api.yaml`. See [API contract](../API/OVERVIEW.md#collect) | `[--gateway-log <file>]` | the observation log | built |
 | `spec` | `runSpecAgent` over `api-snapshot.yaml` and the newest spec observation, by `collectedAt` | `[--changelog <file>] [--settings <file>]` | `reports/<date>-spec.{json,md}` | built |
 | `adapt` | `runAdapt` over the usage log for a window, `--since` inclusive and `--until` exclusive | `[--since <iso>] [--until <iso>] [--rules-only] [--settings <file>]`. `--until` defaults to now, `--since` to `unused-tools` `confidentWindowDays` before it | `reports/<until date>-adapt.{json,md}`, dead letters | built |
-| `factory` | `runCodeFactory` over report files | `--report <file>... [--dry-run] [--max-cost <usd>]` | `runs/<id>.json`, a branch, a draft PR unless `--dry-run` | 0 |
+| `factory` | `runCodeFactory` over report files, with every dependency from `createCodeFactoryDeps` in `src/pipeline/deps.ts` | `--report <file>... [--dry-run] [--max-cost <usd>] [--settings <file>]`. `--dry-run` commits on the local branch, never pushes or opens a PR, and never reads `GITHUB_TOKEN` | `runs/<id>.json`, a branch, a draft PR unless `--dry-run` | built |
 | `pr-outcome` | `recordPullRequestOutcome` for one run | `--run <runs/id.json>` | outcome traces | 0 |
 | `learn` | `runLearningLoop` for one agent, on this repo | `--agent <name> --repo <path> --github-repo <owner/name>`, no `--server` | a `learning-loop/` branch and draft PR | 0 |
 | `run` | `collect`, `spec`, `adapt` and `factory` in order | `--since --until [--dry-run]` | all of the above | 1 |
 
 - Model keys, prices and `GITHUB_TOKEN` come from the environment through `loadAgentConfig`. A command that needs none of them, such as `adapt --rules-only`, never reads them.
 - Exit codes: `0` success, `1` the run failed or a collector, analyser or work item failed, `2` usage. The JSON summary names what failed.
-- Each command is built with `defineCommand({ usage, options, required, run })` in `src/pipeline/command.ts`. It returns `2` with usage on a missing, empty or unknown flag, and `1` with the message when `run` throws `InvalidServerFolder`, `InvalidSpec`, `InvalidBindings`, `InvalidReport`, `InvalidAdaptInput`, `InvalidAgentConfig` or `ToolListFailed`. Any other error keeps its stack.
+- Each command is built with `defineCommand({ usage, options, required, run })` in `src/pipeline/command.ts`. It returns `2` with usage on a missing, empty or unknown flag, and `1` with the message when `run` throws `InvalidServerFolder`, `InvalidSpec`, `InvalidBindings`, `InvalidReport`, `InvalidAdaptInput`, `InvalidAgentConfig`, `ToolListFailed`, `DirtyWorkingTree`, `DetachedHead`, `GitHubAuthFailed` or `GitHubNotFound`. Any other error keeps its stack.
 
 ## Fixtures
 
@@ -156,7 +157,7 @@ Phase 0 builds the CLI, as epic `epic/pipeline-phase-0`. `factory` and `learn` n
 2. Move the commands to `src/pipeline/` and give `collect` `--server` — [ticket](../../tickets/archive/pipeline/ticket-02-command-layout.md). Done.
 3. Build `adapt` — `fixtures/servers/orders` with `--rules-only` yields zero findings — [ticket](../../tickets/archive/pipeline/ticket-03-adapt-command.md). Done.
 4. Build `spec` — `api/v1` against itself yields zero findings — [ticket](../../tickets/archive/pipeline/ticket-04-spec-command.md). Done.
-5. Build `factory` — `--dry-run` on `reports/loose-schema.json` commits one work item and opens no PR — [ticket](../../tickets/pipeline/ticket-05-factory-command.md).
+5. Build `factory` — `--dry-run` on `reports/loose-schema.json` commits one work item and opens no PR — [ticket](../../tickets/archive/pipeline/ticket-05-factory-command.md). Done.
 6. Build `pr-outcome` and `learn` — [ticket](../../tickets/pipeline/ticket-06-pr-outcome-and-learn-commands.md).
 7. Check phase 0 end to end with the built binary — [ticket](../../tickets/pipeline/ticket-07-phase-0-acceptance.md). Done: the CLI table matches what was built.
 8. Build the demo and run it once with real models — `npm run demo:setup` gives a folder every command runs on, and the demo script in `DEMO.md` runs without a dead letter — [ticket](../../tickets/pipeline/ticket-08-demo.md).

@@ -1,11 +1,17 @@
 #!/usr/bin/env node
+import { execFile } from 'node:child_process';
 import { mkdir, readFile, realpath, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
 import { createJsonlObservationSink } from './api/index.js';
-import { createProcessToolLister } from './code-factory/index.js';
+import { createGitHubClient, createProcessToolLister } from './code-factory/index.js';
 import { createJsonlDeadLetterSink, createModel } from './mcp/index.js';
-import type { SecretRules } from './shared/index.js';
-import { adapt, collect, collectSpec, type CommandDeps, globFiles, runCli, spec } from './pipeline/index.js';
+import { createEmbeddings, type SecretRules } from './shared/index.js';
+import { adapt, collect, collectSpec, type CommandDeps, factory, globFiles, runCli, spec } from './pipeline/index.js';
+
+const MEMORY_DIR = fileURLToPath(new URL('../memory', import.meta.url));
 
 const createToolLister = (command: readonly string[], rules: SecretRules) => createProcessToolLister({ command, rules });
 
@@ -35,6 +41,19 @@ process.exitCode = await runCli(process.argv.slice(2), {
         createDeadLetterSink: createJsonlDeadLetterSink,
       }),
     spec: (args) => spec(args, { ...deps, createToolLister }),
+    factory: (args) =>
+      factory(args, {
+        ...deps,
+        env: process.env,
+        run: promisify(execFile),
+        fetch,
+        sleep: (ms) => sleep(ms),
+        memoryDir: MEMORY_DIR,
+        createToolLister,
+        createModel,
+        createEmbeddings,
+        createGitHubClient,
+      }),
   },
   stderr: deps.stderr,
 });

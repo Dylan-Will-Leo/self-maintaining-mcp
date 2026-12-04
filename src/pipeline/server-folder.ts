@@ -40,6 +40,7 @@ export const serverFolderPaths = (dir: string) =>
     observationLog: join(dir, 'observations.jsonl'),
     deadLetters: join(dir, 'dead-letters.jsonl'),
     traces: join(dir, 'traces.sqlite'),
+    traceLog: join(dir, 'traces.jsonl'),  // when no embedding model is set, so there's no work history
     reports: join(dir, 'reports'),
     runs: join(dir, 'runs'),
   }) as const;
