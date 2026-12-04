@@ -25,9 +25,9 @@ A `FixtureCheck` that reruns the agent on a fixed set of fixture work items, eac
 
 ## Definition of done
 
-- [ ] Tests written first (TDD) with the fake model: a memory that makes the fake reviewer request changes raises `reviewRounds`; the current memory passes every case
-- [ ] Only the agent's own cases run for a specialist
-- [ ] A spent check budget fails the check and the learning loop drops the proposal
-- [ ] No test calls OpenRouter or GitHub
-- [ ] Typecheck, lint and the relevant tests pass
-- [ ] Code factory plan updated: the learning loop's check step names `createFixtureCheck`
+- [x] Tests written first (TDD) with the fake model: a memory that makes the fake reviewer request changes raises `reviewRounds`; the current memory passes every case
+- [x] Only the agent's own cases run for a specialist
+- [x] A spent check budget fails the check and the learning loop drops the proposal
+- [x] No test calls OpenRouter or GitHub
+- [x] Typecheck, lint and the relevant tests pass
+- [x] Code factory plan updated: the learning loop's check step names `createFixtureCheck`

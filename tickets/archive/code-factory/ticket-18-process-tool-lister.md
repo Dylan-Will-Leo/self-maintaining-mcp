@@ -28,8 +28,8 @@ A `ToolLister` that starts the server's own stdio command in the repo or worktre
 
 ## Definition of done
 
-- [ ] Tests written first (TDD) and passing: lists `mcp/healthy`'s tools through `fixtures/mcp/stdio.ts`, equal to `expected-tools.json`
-- [ ] A command that exits early, writes no MCP, or hangs past the timeout throws `ToolListFailed`, and no child process is left running
-- [ ] The child's environment holds no variable beyond the allow-list
-- [ ] Typecheck, lint and the relevant tests pass
-- [ ] Code factory plan updated: `ToolLister` implementations
+- [x] Tests written first (TDD) and passing: lists `mcp/healthy`'s tools through `fixtures/mcp/stdio.ts`, equal to `expected-tools.json`
+- [x] A command that exits early, writes no MCP, or hangs past the timeout throws `ToolListFailed`, and no child process is left running
+- [x] The child's environment holds no variable beyond the allow-list
+- [x] Typecheck, lint and the relevant tests pass
+- [x] Code factory plan updated: `ToolLister` implementations

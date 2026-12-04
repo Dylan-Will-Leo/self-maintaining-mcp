@@ -1,6 +1,6 @@
 # Worked examples from merged PRs
 
-Branch: `feature/code-factory-phase-3--worked-examples`, from `epic/code-factory-phase-3`. Phase 3, ticket 21. Depends on [fixture check](ticket-19-fixture-check.md).
+Branch: `feature/code-factory-phase-3--worked-examples`, from `epic/code-factory-phase-3`. Phase 3, ticket 21. Depends on [fixture check](../archive/code-factory/ticket-19-fixture-check.md).
 
 ## What is the problem we are trying to solve?
 
