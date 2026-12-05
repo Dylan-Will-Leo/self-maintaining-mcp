@@ -50,7 +50,8 @@ servers/<server>/
   usage.jsonl          # usage log, written by the company's withUsage sink
   observations.jsonl   # observation log
   dead-letters.jsonl
-  traces.sqlite        # work history
+  traces.sqlite        # work history, when ADAPT_MODEL_EMBEDDING is set
+  traces.jsonl         # traces, when it isn't. factory, pr-outcome and learn pick the same one (openTraceStore)
   reports/<date>-adapt.json, <date>-adapt.md, <date>-spec.json, <date>-spec.md
   runs/<id>.json       # one CodeFactoryRun per factory run
 ```
@@ -112,7 +113,7 @@ Reads and validates one server folder and the config files in its repo.
 
 | | |
 |---|---|
-| Input | `(dir: string, deps: { readFile; defaults: AdaptSettings })` |
+| Input | `(dir: string, deps: { readFile; defaults: string })`, `defaults` the `config/adapt.yaml` text for `parseAdaptSettings` |
 | Output | `Promise<ServerFolder>` |
 | Errors | `InvalidServerFolder` — a required file is missing or fails its schema, naming the file and the zod path. `pipeline.yaml` `server` differs from `server.yaml` `name`. An `adapt.yaml` override that breaks a security rule throws as `parseAdaptSettings` does |
 | Side effects | Reads files |
@@ -123,24 +124,26 @@ Reads and validates one server folder and the config files in its repo.
 | Command | Runs | Flags | Writes | Phase |
 |---|---|---|---|---|
 | `collect-spec` | One `SpecObservation` from the company's CI. See [API contract](../API/OVERVIEW.md#collect-spec) | `--spec --ref --out` | `--out` | built |
-| `collect` | `runCollectors`. See [API contract](../API/OVERVIEW.md#collect). Moves to `--server` in phase 0 | `--config --log [--gateway-log]` | the observation log | built |
-| `spec` | `runSpecAgent` over `api-snapshot.yaml` and the newest spec observation | `[--changelog <file>]` | `reports/<date>-spec.{json,md}` | 0 |
-| `adapt` | `runAdapt` over the usage log for a window | `--since <iso> --until <iso> [--rules-only]` | `reports/<date>-adapt.{json,md}`, dead letters | 0 |
-| `factory` | `runCodeFactory` over report files | `--report <file>... [--dry-run] [--max-cost <usd>]` | `runs/<id>.json`, a branch, a draft PR unless `--dry-run` | 0 |
-| `pr-outcome` | `recordPullRequestOutcome` for one run | `--run <runs/id.json>` | outcome traces | 0 |
-| `learn` | `runLearningLoop` for one agent, on this repo | `--agent <name> --repo <path> --github-repo <owner/name>`, no `--server` | a `learning-loop/` branch and draft PR | 0 |
+| `collect` | `runCollectors` over the folder's `api.yaml`. See [API contract](../API/OVERVIEW.md#collect) | `[--gateway-log <file>]` | the observation log | built |
+| `spec` | `runSpecAgent` over `api-snapshot.yaml` and the newest spec observation, by `collectedAt` | `[--changelog <file>] [--settings <file>]` | `reports/<date>-spec.{json,md}` | built |
+| `adapt` | `runAdapt` over the usage log for a window, `--since` inclusive and `--until` exclusive | `[--since <iso>] [--until <iso>] [--rules-only] [--settings <file>]`. `--until` defaults to now, `--since` to `unused-tools` `confidentWindowDays` before it | `reports/<until date>-adapt.{json,md}`, dead letters | built |
+| `factory` | `runCodeFactory` over report files, with every dependency from `createCodeFactoryDeps` in `src/pipeline/deps.ts` | `--report <file>... [--dry-run] [--max-cost <usd>] [--settings <file>]`. `--dry-run` commits on the local branch, never pushes or opens a PR, and never reads `GITHUB_TOKEN` | `runs/<id>.json`, a branch, a draft PR unless `--dry-run` | built |
+| `pr-outcome` | `recordPullRequestOutcome` for one run, parsed with `PullRequestRunSchema`. Nothing while the PR is open | `--run <runs/id.json> [--settings <file>]` | outcome traces | built |
+| `learn` | `runLearningLoop` for one agent, on this repo, over the traces of every `--server` folder, with the code factory's fixture check | `--agent <name> --repo <path> --github-repo <owner/name> [--server <dir>]... [--settings <file>]`. `--server` is optional and repeatable. An unknown `--agent` exits `2` | a `learning-loop/` branch and draft PR | built |
 | `run` | `collect`, `spec`, `adapt` and `factory` in order | `--since --until [--dry-run]` | all of the above | 1 |
 
 - Model keys, prices and `GITHUB_TOKEN` come from the environment through `loadAgentConfig`. A command that needs none of them, such as `adapt --rules-only`, never reads them.
+- `ADAPT_MODEL_PROVIDER` picks who answers model calls: `openrouter` (default, needs `OPENROUTER_API_KEY`) or `claude-code`, which needs no key and runs one headless `claude -p` per call on the user's Claude plan. Each call costs about 4,000 input tokens of CLI overhead before its prompt.
 - Exit codes: `0` success, `1` the run failed or a collector, analyser or work item failed, `2` usage. The JSON summary names what failed.
+- Each command is built with `defineCommand({ usage, options, required, run })` in `src/pipeline/command.ts`. It returns `2` with usage on a missing, empty or unknown flag, and `1` with the message when `run` throws `InvalidServerFolder`, `InvalidSpec`, `InvalidBindings`, `InvalidReport`, `InvalidAdaptInput`, `InvalidAgentConfig`, `ToolListFailed`, `DirtyWorkingTree`, `DetachedHead`, `GitHubAuthFailed`, `GitHubNotFound`, `InvalidTraceLog` or `InvalidMemoryFile`. Any other error keeps its stack.
 
 ## Fixtures
 
 ```
 fixtures/
-  servers/orders/        # server folder for mcp/healthy + config/healthy + api/v1: pipeline.yaml, api.yaml, usage.jsonl from logs/healthy.jsonl
+  servers/orders/        # server folder for mcp/healthy + config/healthy + api/v1: pipeline.yaml, api.yaml, usage.jsonl copied from logs/healthy.jsonl by createServerFolderFixture
   servers/loose-schema/  # same, repo built from mcp/loose-schema
-  servers/invalid/       # one broken file each: pipeline.yaml, a server name mismatch, an override that disables a security analyser
+  servers/invalid/<case>/ # bad-pipeline, name-mismatch, security-override: one broken file each
   mcp/stdio.ts           # starts any mcp/ fixture's createServer over stdio, for tools.command
 ```
 
@@ -151,15 +154,16 @@ fixtures/
 
 Phase 0 builds the CLI, as epic `epic/pipeline-phase-0`. `factory` and `learn` need the code factory's process tool lister and fixture check from [code factory phase 3](../CODE-FACTORY/OVERVIEW.md#steps).
 
-1. Define `PipelineConfigSchema` and `loadServerFolder` with the server folder fixtures — [ticket](../../tickets/pipeline/ticket-01-server-folder.md).
-2. Move the commands to `src/pipeline/` and give `collect` `--server` — [ticket](../../tickets/pipeline/ticket-02-command-layout.md).
-3. Build `adapt` — `fixtures/servers/orders` with `--rules-only` yields zero findings — [ticket](../../tickets/pipeline/ticket-03-adapt-command.md).
-4. Build `spec` — `api/v1` against itself yields zero findings — [ticket](../../tickets/pipeline/ticket-04-spec-command.md).
-5. Build `factory` — `--dry-run` on `reports/loose-schema.json` commits one work item and opens no PR — [ticket](../../tickets/pipeline/ticket-05-factory-command.md).
-6. Build `pr-outcome` and `learn` — [ticket](../../tickets/pipeline/ticket-06-pr-outcome-and-learn-commands.md).
-7. Check phase 0 end to end with the built binary — [ticket](../../tickets/pipeline/ticket-07-phase-0-acceptance.md). Done: the CLI table matches what was built.
-8. Build the demo and run it once with real models — `npm run demo:setup` gives a folder every command runs on, and the demo script in `DEMO.md` runs without a dead letter — [ticket](../../tickets/pipeline/ticket-08-demo.md).
-9. Phase 1, planned once phase 0 has run against a real server:
+1. Define `PipelineConfigSchema` and `loadServerFolder` with the server folder fixtures — [ticket](../../tickets/archive/pipeline/ticket-01-server-folder.md). Done.
+2. Move the commands to `src/pipeline/` and give `collect` `--server` — [ticket](../../tickets/archive/pipeline/ticket-02-command-layout.md). Done.
+3. Build `adapt` — `fixtures/servers/orders` with `--rules-only` yields zero findings — [ticket](../../tickets/archive/pipeline/ticket-03-adapt-command.md). Done.
+4. Build `spec` — `api/v1` against itself yields zero findings — [ticket](../../tickets/archive/pipeline/ticket-04-spec-command.md). Done.
+5. Build `factory` — `--dry-run` on `reports/loose-schema.json` commits one work item and opens no PR — [ticket](../../tickets/archive/pipeline/ticket-05-factory-command.md). Done.
+6. Build `pr-outcome` and `learn` — [ticket](../../tickets/archive/pipeline/ticket-06-pr-outcome-and-learn-commands.md). Done.
+7. Check phase 0 end to end with the built binary — [ticket](../../tickets/archive/pipeline/ticket-07-phase-0-acceptance.md). Done: the CLI table matches what was built, `src/pipeline/bin.e2e.test.ts` runs `dist/bin.js` with only `PATH`, and `collect --config --log` is removed.
+8. Answer model calls with local Claude Code when there's no OpenRouter key — `ADAPT_MODEL_PROVIDER=claude-code` runs `adapt` with no key — [ticket](../../tickets/archive/pipeline/ticket-09-claude-code-model.md). Done: 9 `haiku` calls on a copy of `orders`, no dead letters.
+9. Build the demo and run it once with real models — `npm run demo:setup` gives a folder every command runs on, and the demo script in [`DEMO.md`](DEMO.md) runs without a dead letter — [ticket](../../tickets/archive/pipeline/ticket-08-demo.md). Done: rehearsed on `haiku` through `claude-code`, no dead letters, 15 model calls.
+10. Phase 1, planned once phase 0 has run against a real server:
    - `run`: chain `collect`, `spec`, `adapt` and `factory` for one server.
    - Filter findings before the code factory, by urgency and confidence. A report with an override of a security analyser needs human review first.
    - Schedule `run`, `pr-outcome` and `learn`.

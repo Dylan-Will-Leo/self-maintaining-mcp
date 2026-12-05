@@ -67,7 +67,7 @@ Review the current uncommitted changes (or a specific file if provided via `$ARG
 
 ### LLM (LangChain + OpenRouter)
 - LangChain.js (`@langchain/core`, `@langchain/openai`, `@langchain/mcp-adapters`). Flag direct OpenAI/Anthropic SDKs or raw `fetch` calls to an LLM provider.
-- **All models go through OpenRouter**, created in one model factory: `ChatOpenAI` with `configuration: { baseURL: 'https://openrouter.ai/api/v1' }` and the key from config (`OPENROUTER_API_KEY`). Flag any second place that builds a model.
+- **All models go through OpenRouter**, created in one model factory: `ChatOpenAI` with `configuration: { baseURL: 'https://openrouter.ai/api/v1' }` and the key from config (`OPENROUTER_API_KEY`). The one exception is `ADAPT_MODEL_PROVIDER=claude-code`, where the same factory builds a `ClaudeCodeChatModel` that runs a headless `claude -p` per call, with no tools, settings or MCP servers and only `PATH`, `HOME` and `USER` in its environment. Flag any second place that builds a model, and any change that widens what the `claude` child can do or see.
 - Model IDs (`anthropic/claude-sonnet-5.5`, …) come from config, never hardcoded in logic.
 - Logic takes a `BaseChatModel` (or a `Runnable`) as a parameter, like any other dependency, so tests pass a fake model.
 - Structured results use `withStructuredOutput(zodSchema)`. Flag regex or `JSON.parse` on free-text model output.
@@ -80,7 +80,7 @@ Review the current uncommitted changes (or a specific file if provided via `$ARG
 ### Test Conventions
 - Vitest. Flag Jest globals or other runners in new code.
 - Test naming: `describe('<unit>')` + `it('<method>_<condition>_<expectedResult>')`.
-- Tests run against `fixtures/`. No real network calls, no real MCP servers outside `fixtures/`, no real OpenRouter calls.
+- Tests run against `fixtures/`. No real network calls, no real MCP servers outside `fixtures/`, no real OpenRouter or `claude` calls.
 - New behavior has a test showing clean/unchanged input is **not** flagged.
 - Tests that modify files work on a temp copy, never on `fixtures/` in place.
 - See the `test` skill for the full rules (TDD flow, fixtures, helper naming, redundant test patterns, fakes vs mocks).

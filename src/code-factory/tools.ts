@@ -130,7 +130,8 @@ async function realpathOfNearest(path: string): Promise<string> {
 
 async function gitApply(root: string, run: Run, args: readonly string[]): Promise<string> {
   try {
-    return (await run('git', ['apply', '-p1', ...args], { cwd: root })).stdout;
+    // Models miscount the line totals in hunk headers, which truncates or corrupts the patch. --recount ignores them.
+    return (await run('git', ['apply', '-p1', '--recount', ...args], { cwd: root })).stdout;
   } catch (error) {
     throw new ToolRejected(`the patch does not apply: ${outputOf(error) || errorReason(error)}`, { cause: error });
   }

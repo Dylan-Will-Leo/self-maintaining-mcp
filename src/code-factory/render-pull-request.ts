@@ -1,4 +1,5 @@
 import type { Finding } from '../shared/index.js';
+import type { RunBudget } from './budget.js';
 import type { WorkItem } from './intake.js';
 import type { ApiSnapshotMove, CodeFactoryRun, WorkItemOutcome } from './run-code-factory.js';
 
@@ -21,7 +22,14 @@ function apiSnapshotLines({ from, to, moved, open, commit }: ApiSnapshotMove): s
   return [`\`api-snapshot.yaml\` moves from API version ${from} to ${to} in commit ${commit.slice(0, 7)}: every finding of the spec report was committed or left for a person.`];
 }
 
-export function renderPullRequest(run: CodeFactoryRun): string {
+const usd = (amount: number): string => `US$${amount.toFixed(2)}`;
+
+function costLine({ cost }: CodeFactoryRun, { maxCostUsd }: Pick<RunBudget, 'maxCostUsd'>): string[] {
+  const byAgent = Object.entries(cost.byAgent).map(([agent, amount]) => `${agent} ${usd(amount)}`);
+  return byAgent.length === 0 ? [] : [`Model cost: ${usd(cost.totalUsd)} of ${usd(maxCostUsd)}: ${byAgent.join(', ')}.`];
+}
+
+export function renderPullRequest(run: CodeFactoryRun, budget: Pick<RunBudget, 'maxCostUsd'>): string {
   const workItems = new Map(run.workItems.map((workItem) => [workItem.id, workItem]));
   const withStatus = <S extends WorkItemOutcome['status']>(status: S): Outcome<S>[] =>
     run.outcomes.filter((outcome): outcome is Outcome<S> => outcome.status === status);
@@ -78,5 +86,6 @@ export function renderPullRequest(run: CodeFactoryRun): string {
     '',
     ...fixed,
     ...sections.flatMap(([heading, lines]) => (lines.length === 0 ? [] : [`## ${heading}`, '', ...lines, ''])),
+    ...costLine(run, budget),
   ].join('\n').trimEnd() + '\n';
 }

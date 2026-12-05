@@ -9,7 +9,9 @@ Where each part of self-maintaining-mcp lives. For what the parts do and how the
 | `plans/` | `OVERVIEW.md` (goal, areas, architecture, roadmap, glossary) and one `<AREA>/OVERVIEW.md` per area |
 | `tickets/<area>/` | Open tickets. `tickets/archive/<area>/` holds done ones: the log of past work |
 | `src/` | Code, one folder per area, tests next to source as `<file>.test.ts` |
-| `test/` | Cross-area test helpers and fakes: `fixtures.ts`, `fake-model.ts`, `fake-github.ts`, `fake-api.ts`, `fake-embeddings.ts`, and `area-boundaries.test.ts` |
+| `test/` | Cross-area test helpers and fakes: `fixtures.ts`, `fake-model.ts`, `fake-github.ts`, `fake-api.ts`, `fake-embeddings.ts`, `trace-fixtures.ts`, `demo-setup.ts` (the demo repo and server folder) with `demo.e2e.test.ts`, and `area-boundaries.test.ts` |
+| `scripts/` | `demo-setup.ts`, the `npm run demo:setup` entry point |
+| `plans/PIPELINE/DEMO.md` | The demo script and its rehearsal results |
 | `fixtures/` | Dummy MCP servers, configs, API specs, usage and gateway logs, reports, LLM responses, repos and memory. See `fixtures/README.md` |
 | `config/adapt.yaml` | Every tunable adapt agent value. *Planned:* `config/spec.yaml` for the spec agent |
 | `memory/agents/<agent>/` | Code factory agent skills and lessons, loaded at runtime. Not `.claude/skills/` |
@@ -22,19 +24,17 @@ Where each part of self-maintaining-mcp lives. For what the parts do and how the
 | Path | Area | Start here |
 |---|---|---|
 | `src/bin.ts` | PIPELINE | The CLI entry point and composition root: the only file that reads `process.env` |
-| `src/cli.ts` | PIPELINE | `runCli`, command dispatch. *Planned:* moves to `src/pipeline/cli.ts` |
-| `src/pipeline/` | PIPELINE | *Planned:* `server-folder.ts`, `deps.ts`, `commands/<command>.ts` |
-| `src/shared/` | shared | `finding.ts`, `merge-findings.ts`, `model-step.ts`, `model.ts`, `agent-config.ts`, `dead-letter.ts`, `redact.ts`, `render-findings.ts` |
+| `src/pipeline/` | PIPELINE | `cli.ts` (`runCli`), `command.ts` (`defineCommand`, `CommandDeps`), `server-folder.ts` (`loadServerFolder`, `serverFolderPaths`), `pipeline-config.ts`, `source-files.ts` (`readSourceFiles`), `folder-files.ts` (report and required-file helpers), `no-model.ts`, `builders.ts` (`agentModels`, `openTraceStore`, `requireGitHubToken`), `deps.ts` (`createCodeFactoryDeps`), `dry-run.ts`, `observations.ts`, `usage-log.ts`, `commands/collect.ts`, `commands/collect-spec.ts`, `commands/adapt.ts`, `commands/spec.ts`, `commands/factory.ts`, `commands/pr-outcome.ts`, `commands/learn.ts`. *Planned:* `run` |
+| `src/shared/` | shared | `finding.ts`, `merge-findings.ts`, `model-step.ts`, `model.ts`, `agent-config.ts`, `dead-letter.ts`, `redact.ts`, `render-findings.ts`, `run-cost.ts`, `claude-code-model.ts` (`ClaudeCodeChatModel`, `createClaudeRun`) |
 | `src/mcp/` | MCP | `with-usage.ts` (usage middleware), `run-adapt.ts`, `signals.ts`, `adapt-settings.ts`, `render-report.ts` |
 | `src/mcp/analysers/` | MCP | One file per adapt analyser; `index.ts` builds them by phase |
 | `src/mcp/prompts/` | MCP | One versioned prompt per model step, snapshots in `__snapshots__/` |
 | `src/api/` | API | `run-collectors.ts`, `load-spec.ts`, `spec-delta.ts`, `run-spec-agent.ts`, `render-spec-report.ts`, `tool-bindings.ts` |
 | `src/api/collectors/` | API | `spec-source`, `sandbox-probe`, `production-probe`, `gateway-logs` |
 | `src/api/analysers/` | API | One file per spec analyser; `index.ts` builds the phase 1 set |
-| `src/api/cli/` | API | `collect` and `collect-spec`. *Planned:* move to `src/pipeline/commands/` |
 | `src/code-factory/` | CODE-FACTORY | `run-code-factory.ts`, `intake.ts`, `routing.ts`, `work-item-graph.ts`, `workspace.ts`, `tools.ts`, `rerun.ts` |
-| `src/code-factory/` | CODE-FACTORY | Memory and learning: `memory-store.ts`, `trace.ts`, `work-history.ts`, `learning-loop.ts`, `pull-request-outcome.ts` |
-| `src/code-factory/` | CODE-FACTORY | Outside world: `git-client.ts`, `github-client.ts`, `budget.ts`, `render-pull-request.ts` |
+| `src/code-factory/` | CODE-FACTORY | Memory and learning: `memory-store.ts`, `trace.ts`, `work-history.ts`, `learning-loop.ts`, `fixture-check.ts`, `fixture-cases.ts`, `repo-fixture.ts`, `pull-request-outcome.ts` |
+| `src/code-factory/` | CODE-FACTORY | Outside world: `git-client.ts`, `github-client.ts`, `process-tool-lister.ts`, `budget.ts`, `render-pull-request.ts` |
 
 Each area's public API is its `index.ts`. Import another area only through it.
 
@@ -46,7 +46,7 @@ What a run reads and writes, outside this repo.
 |---|---|---|---|
 | `server.yaml`, `permissions.yaml`, `tool-snapshot.yaml` | MCP server repo | People, code factory PRs | adapt agent |
 | `api-bindings.yaml`, `api-snapshot.yaml` | MCP server repo | People, code factory PRs | spec agent |
-| `pipeline.yaml`, `adapt.yaml`, `api.yaml` | Server folder (*planned*) | Whoever runs the agents | CLI |
+| `pipeline.yaml`, `adapt.yaml`, `api.yaml` | Server folder | Whoever runs the agents | CLI |
 | `usage.jsonl` | Server folder | `withUsage` sink | adapt agent |
 | `observations.jsonl` | Server folder | collectors, `collect-spec` | spec agent |
 | `reports/`, `runs/`, `dead-letters.jsonl`, `traces.sqlite` | Server folder | CLI commands | code factory, learning loop |

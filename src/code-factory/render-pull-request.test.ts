@@ -34,12 +34,15 @@ const aRun = (overrides: Partial<CodeFactoryRun> = {}): CodeFactoryRun => ({
   ],
   needsPerson: intake.needsPerson,
   deadLetters: [],
+  cost: { totalUsd: 0, inputTokens: 0, outputTokens: 0, byAgent: {}, byWorkItem: {} },
   ...overrides,
 });
 
+const render = (run: CodeFactoryRun): string => renderPullRequest(run, { maxCostUsd: 5 });
+
 describe('renderPullRequest', () => {
   it('renderPullRequest_committedWorkItem_listsFixedFindingsAndThoseLeftForAPerson', () => {
-    expect(renderPullRequest(aRun())).toMatchInlineSnapshot(`
+    expect(render(aRun())).toMatchInlineSnapshot(`
       "The code factory's changes for \`orders\`, one commit per work item. Review each commit before merging.
 
       ## Fixed
@@ -82,7 +85,7 @@ describe('renderPullRequest', () => {
       deadLetters: [{ analyser: 'tool-naming', method: 'model', id: 'letter0000000000', reason: 'invalid output' }],
     });
 
-    const body = renderPullRequest(run);
+    const body = render(run);
 
     expect(body).toContain('To be confirmed by the next adapt run, since their evidence is only logs: `logs0000000000aa`');
     expect(body).not.toContain('Rerun of unused-tools');
@@ -93,7 +96,7 @@ describe('renderPullRequest', () => {
   });
 
   it('renderPullRequest_needsPersonWorkItem_listsItsFindingsWithTheReason', () => {
-    const body = renderPullRequest(aRun({ outcomes: [{ workItem: workItem.id, status: 'needs-person', reason: 'Typing status would break a client that sends "Open".' }], needsPerson: [] }));
+    const body = render(aRun({ outcomes: [{ workItem: workItem.id, status: 'needs-person', reason: 'Typing status would break a client that sends "Open".' }], needsPerson: [] }));
 
     expect(body).toContain(
       '## Left for a person\n\n- `3ab4863a3b93ac58` tool-schema: list_orders has 2 schema problems, on tool `list_orders`. `tool-design` says: Typing status would break a client that sends "Open".',
@@ -101,7 +104,7 @@ describe('renderPullRequest', () => {
   });
 
   it('renderPullRequest_notAttemptedWorkItem_listsItAndItsFindings', () => {
-    const body = renderPullRequest(aRun({ outcomes: [{ workItem: workItem.id, status: 'not-attempted', reason: 'the run started its maximum of 10 work items' }] }));
+    const body = render(aRun({ outcomes: [{ workItem: workItem.id, status: 'not-attempted', reason: 'the run started its maximum of 10 work items' }] }));
 
     expect(body).toContain(
       `## Not attempted\n\n- \`${workItem.id}\`, \`tool-design\` on tool \`list_orders\`: the run started its maximum of 10 work items\n  - \`3ab4863a3b93ac58\` tool-schema: list_orders has 2 schema problems`,
@@ -116,7 +119,7 @@ describe('renderPullRequest', () => {
     if (committed?.status !== 'committed') expect.fail('aRun has no committed outcome');
     const handoff = { specialist: 'security-hardening' as const, target: followUp.target, reason };
 
-    const body = renderPullRequest(
+    const body = render(
       aRun({
         workItems: [workItem, followUp, failedFollowUp],
         outcomes: [
@@ -133,18 +136,28 @@ describe('renderPullRequest', () => {
   });
 
   it('renderPullRequest_apiSnapshotMoved_saysToWhichVersionAndInWhichCommit', () => {
-    const body = renderPullRequest(aRun({ apiSnapshot: { from: '1.0.0', to: '2.0.0', moved: true, open: [], commit: 'fedcba9876543210fedcba9876543210fedcba98' } }));
+    const body = render(aRun({ apiSnapshot: { from: '1.0.0', to: '2.0.0', moved: true, open: [], commit: 'fedcba9876543210fedcba9876543210fedcba98' } }));
 
     expect(body).toContain('## API snapshot\n\n`api-snapshot.yaml` moves from API version 1.0.0 to 2.0.0 in commit fedcba9: every finding of the spec report was committed or left for a person.\n');
   });
 
   it('renderPullRequest_apiSnapshotNotMoved_listsTheOpenFindings', () => {
-    const body = renderPullRequest(aRun({ apiSnapshot: { from: '1.0.0', to: '2.0.0', moved: false, open: ['f8af040c38773d9f'] } }));
+    const body = render(aRun({ apiSnapshot: { from: '1.0.0', to: '2.0.0', moved: false, open: ['f8af040c38773d9f'] } }));
 
     expect(body).toContain('## API snapshot\n\n`api-snapshot.yaml` stays at API version 1.0.0, not 2.0.0, so the spec agent reports these findings again:\n- `f8af040c38773d9f`\n');
   });
 
   it('renderPullRequest_noSpecReport_hasNoApiSnapshotSection', () => {
-    expect(renderPullRequest(aRun())).not.toContain('API snapshot');
+    expect(render(aRun())).not.toContain('API snapshot');
+  });
+
+  it('renderPullRequest_modelCalls_endsWithTheCostInCentsSplitByAgent', () => {
+    const cost = { totalUsd: 0.12345, inputTokens: 30_000, outputTokens: 6_000, byAgent: { tester: 0.02, 'tool-design': 0.03345, reviewer: 0.07 }, byWorkItem: { [workItem.id]: 0.12345 } };
+
+    expect(render(aRun({ cost }))).toMatch(/\n\nModel cost: US\$0\.12 of US\$5\.00: tester US\$0\.02, tool-design US\$0\.03, reviewer US\$0\.07\.\n$/);
+  });
+
+  it('renderPullRequest_noModelCalls_hasNoCostLine', () => {
+    expect(render(aRun())).not.toContain('Model cost');
   });
 });

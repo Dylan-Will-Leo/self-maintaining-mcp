@@ -1,18 +1,60 @@
 #!/usr/bin/env node
-import { readFile } from 'node:fs/promises';
-import { collect, collectSpec, createJsonlObservationSink } from './api/index.js';
-import { runCli } from './cli.js';
+import { execFile } from 'node:child_process';
+import { mkdir, readFile, realpath, writeFile } from 'node:fs/promises';
+import { dirname } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
+import { createJsonlObservationSink } from './api/index.js';
+import { createFixtureCheck, createGitHubClient, createProcessToolLister } from './code-factory/index.js';
+import { createJsonlDeadLetterSink, createModel } from './mcp/index.js';
+import { createEmbeddings, type SecretRules } from './shared/index.js';
+import { adapt, collect, collectSpec, type CommandDeps, factory, globFiles, learn, prOutcome, runCli, spec } from './pipeline/index.js';
 
-const stderr = (line: string) => process.stderr.write(`${line}\n`);
-const stdout = (line: string) => process.stdout.write(`${line}\n`);
-const clock = () => new Date();
-const readText = (path: string) => readFile(path, 'utf8');
+const MEMORY_DIR = fileURLToPath(new URL('../memory', import.meta.url));
+
+const createToolLister = (command: readonly string[], rules: SecretRules) => createProcessToolLister({ command, rules });
+
+const deps: CommandDeps = {
+  clock: () => new Date(),
+  readFile: (path) => readFile(path, 'utf8'),
+  writeFile: async (path, text) => {
+    await mkdir(dirname(path), { recursive: true });
+    await writeFile(path, text, 'utf8');
+  },
+  stdout: (line) => process.stdout.write(`${line}\n`),
+  stderr: (line) => process.stderr.write(`${line}\n`),
+};
+
+// What the code factory commands share: the environment, processes, network, and the model and GitHub factories.
+const agentDeps = {
+  env: process.env,
+  run: promisify(execFile),
+  fetch,
+  sleep: (ms: number) => sleep(ms),
+  createModel,
+  createEmbeddings,
+  createGitHubClient,
+};
 
 process.exitCode = await runCli(process.argv.slice(2), {
   commands: {
-    'collect-spec': (args) => collectSpec(args, { clock, readFile: readText, createSink: createJsonlObservationSink, stderr }),
-    collect: (args) =>
-      collect(args, { clock, fetch, env: process.env, readFile: readText, createSink: createJsonlObservationSink, stdout, stderr }),
+    'collect-spec': (args) => collectSpec(args, { ...deps, createSink: createJsonlObservationSink }),
+    collect: (args) => collect(args, { ...deps, fetch, env: process.env, createSink: createJsonlObservationSink }),
+    adapt: (args) =>
+      adapt(args, {
+        ...deps,
+        env: process.env,
+        glob: globFiles,
+        realpath,
+        createToolLister,
+        createModel,
+        createDeadLetterSink: createJsonlDeadLetterSink,
+      }),
+    spec: (args) => spec(args, { ...deps, createToolLister }),
+    factory: (args) => factory(args, { ...deps, ...agentDeps, memoryDir: MEMORY_DIR, createToolLister }),
+    'pr-outcome': (args) => prOutcome(args, { ...deps, ...agentDeps }),
+    learn: (args) => learn(args, { ...deps, ...agentDeps, createFixtureCheck }),
   },
-  stderr,
+  stderr: deps.stderr,
 });

@@ -52,9 +52,14 @@ export type WorkItemDeps = {
 
 export type WorkItemRequest = { readonly run: string; readonly server: string; readonly worktree: string; readonly workItem: WorkItem };
 
-const PatchSchema = z.strictObject({ patch: z.string().min(1) });
-
 // One object rather than a union, since a function call's parameters must be an object.
+const TestSchema = z
+  .strictObject({
+    patch: z.string().min(1).optional(),
+    needsPerson: z.string().min(1).optional(),  // why no test can show the findings
+  })
+  .refine((test) => (test.patch === undefined) !== (test.needsPerson === undefined), { message: 'return either patch or needsPerson' });
+
 const ChangeSchema = z
   .strictObject({
     patch: z.string().min(1).optional(),
@@ -87,7 +92,7 @@ class StepFailed extends Error {
 }
 
 // What one step did, for its trace: filled in as the step calls tools and loads memory.
-type StepRecord = { readonly toolCalls: ToolCall[]; versions: Trace['versions']; diffSummary?: string };
+type StepRecord = { readonly toolCalls: ToolCall[]; versions: Trace['versions']; diffSummary?: string; costUsd?: number };
 
 // tester.write → specialist.change → tester.verify → reviewer.review, and back to specialist.change while the reviewer
 // requests changes and review rounds are left. A failed step, or a specialist that says it needs a person, ends the graph.
@@ -120,7 +125,7 @@ export async function runWorkItem({ run, server, worktree, workItem }: WorkItemR
     record.versions = versions;
     const messages: BaseMessage[] = await prompt.template.formatMessages({ instructions, ...data });
     const { raw } = await deps.models[agent].withStructuredOutput(schema, { name: `${agent}-${prompt.step}`, method: 'functionCalling', includeRaw: true }).invoke(messages);
-    deps.budget.charge(agent, tokenUsage(raw));
+    record.costUsd = (record.costUsd ?? 0) + deps.budget.charge(agent, workItem.id, tokenUsage(raw));
     // The tool call's own arguments, so a schema error names the field the model got wrong.
     const parsed = schema.safeParse(AIMessage.isInstance(raw) ? raw.tool_calls?.[0]?.args : undefined);
     if (!parsed.success) throw new StepFailed(`invalid output: ${z.prettifyError(parsed.error)}`);
@@ -164,6 +169,7 @@ export async function runWorkItem({ run, server, worktree, workItem }: WorkItemR
         versions: record.versions,
         toolCalls: record.toolCalls,
         ...(record.diffSummary === undefined ? {} : { diffSummary: record.diffSummary }),
+        ...(record.costUsd === undefined ? {} : { costUsd: record.costUsd }),
         ...(checks === undefined ? {} : { checks }),
         ...(rerun === undefined ? {} : { rerun }),
         ...(update.verdict === undefined || update.comments === undefined ? {} : { comments: update.comments }),
@@ -173,7 +179,8 @@ export async function runWorkItem({ run, server, worktree, workItem }: WorkItemR
     };
 
   const testerWrite = step('tester', 'write', async (_, record) => {
-    const { patch } = await ask(record, 'tester', TESTER_WRITE, PatchSchema, { findings, files: await files(record) });
+    const { patch, needsPerson } = await ask(record, 'tester', TESTER_WRITE, TestSchema, { findings, files: await files(record) });
+    if (patch === undefined) return { needsPerson };
     const notTests = patchPaths(patch).filter((path) => !isTestPath(path));
     if (notTests.length > 0) throw new StepFailed(`the tester may change only test files, not ${notTests.join(', ')}`);
     await applyPatch(record, patch);

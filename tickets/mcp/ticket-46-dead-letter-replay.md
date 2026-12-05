@@ -1,6 +1,6 @@
 # Replay a dead letter: `replay` command
 
-Branch: `feature/adapt-phase-5--dead-letter-replay`, from `epic/adapt-phase-5`. Phase 5, ticket 46. Depends on PIPELINE [ticket 03](../pipeline/ticket-03-adapt-command.md), the `adapt` command.
+Branch: `feature/adapt-phase-5--dead-letter-replay`, from `epic/adapt-phase-5`. Phase 5, ticket 46. Depends on PIPELINE [ticket 03](../archive/pipeline/ticket-03-adapt-command.md), the `adapt` command.
 
 ## What is the problem we are trying to solve?
 
