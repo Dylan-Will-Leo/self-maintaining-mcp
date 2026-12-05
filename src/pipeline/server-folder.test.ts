@@ -110,7 +110,7 @@ describe('loadServerFolder', () => {
     const { repo, dir } = await setUp('orders');
     await writeFile(join(repo, 'server.yaml'), 'name: orders\ntransport: carrier-pigeon\n');
 
-    await expect(load(dir)).rejects.toThrow(new RegExp(`${join(repo, 'server.yaml')}: .*transport`, 's'));
+    await expect(load(dir)).rejects.toThrow(`${join(repo, 'server.yaml')}: transport`);
   });
 
   it('loadServerFolder_invalidApiYaml_wrapsInvalidApiInput', async () => {

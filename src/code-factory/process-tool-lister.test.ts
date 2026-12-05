@@ -11,7 +11,7 @@ import { ALLOWED_CHILD_ENV, createProcessToolLister, type SpawnTransport, ToolLi
 
 const REPO_ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const SPAWN_TIMEOUT = 20_000;
-const OS_SET_ENV = ['__CF_USER_TEXT_ENCODING'];  // macOS sets it in every process
+const OS_SET_ENV = ['__CF_USER_TEXT_ENCODING', 'LOGONSERVER', 'USERDOMAIN', 'WINDIR'];  // macOS and Windows add these to every process
 const FAKE_KEY = 'sk_live_FAKE0000000000000000';
 const { analysers } = await loadAdaptSettingsFixture();
 const rules = analysers['secret-exposure'];
