@@ -120,6 +120,9 @@ export async function loadLlmFixture(analyser: AnalyserName, kind: LlmFixtureKin
 }
 
 export const AGENT_LLM_FIXTURES = [
+  'tester-write-real-hunk-count-short',
+  'tester-write-real-hunk-count-long',
+  'tester-write-real-needs-person',
   'tester-write',
   'tool-design-change',
   'reviewer-review',

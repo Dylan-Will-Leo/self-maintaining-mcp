@@ -22,6 +22,7 @@ memory/agents/             # code factory agent skills and lessons, loaded at ru
 src/<area>/                # code, tests next to source as <file>.test.ts
 src/bin.ts                 # CLI entry point: the only code that reads process.env
 test/                      # cross-area fixtures helpers and fakes
+scripts/                   # npm run entry points, such as demo:setup
 .claude/MAP.md             # where each part lives
 .claude/skills/            # project skills, see below
 ```
@@ -66,6 +67,7 @@ Use the project skill for the task instead of improvising. Each skill holds the 
 | The built binary, end to end | `npm run build && npx vitest run src/pipeline/bin.e2e.test.ts` |
 | Regenerate log fixtures | `npm run fixtures:logs` |
 | Regenerate report fixtures | `npm run fixtures:reports` |
+| Build the demo | `npm run demo:setup -- --out <dir>`, then [`plans/PIPELINE/DEMO.md`](../plans/PIPELINE/DEMO.md) |
 
 CI (`.github/workflows/ci.yml`) runs these on Ubuntu, Windows and macOS for PRs into `main` and pushes to `main`. PRs into an epic don't run CI. The repo has no branch protection, so a red `ci` job doesn't block a merge: check it before merging.
 

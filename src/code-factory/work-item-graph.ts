@@ -52,9 +52,14 @@ export type WorkItemDeps = {
 
 export type WorkItemRequest = { readonly run: string; readonly server: string; readonly worktree: string; readonly workItem: WorkItem };
 
-const PatchSchema = z.strictObject({ patch: z.string().min(1) });
-
 // One object rather than a union, since a function call's parameters must be an object.
+const TestSchema = z
+  .strictObject({
+    patch: z.string().min(1).optional(),
+    needsPerson: z.string().min(1).optional(),  // why no test can show the findings
+  })
+  .refine((test) => (test.patch === undefined) !== (test.needsPerson === undefined), { message: 'return either patch or needsPerson' });
+
 const ChangeSchema = z
   .strictObject({
     patch: z.string().min(1).optional(),
@@ -174,7 +179,8 @@ export async function runWorkItem({ run, server, worktree, workItem }: WorkItemR
     };
 
   const testerWrite = step('tester', 'write', async (_, record) => {
-    const { patch } = await ask(record, 'tester', TESTER_WRITE, PatchSchema, { findings, files: await files(record) });
+    const { patch, needsPerson } = await ask(record, 'tester', TESTER_WRITE, TestSchema, { findings, files: await files(record) });
+    if (patch === undefined) return { needsPerson };
     const notTests = patchPaths(patch).filter((path) => !isTestPath(path));
     if (notTests.length > 0) throw new StepFailed(`the tester may change only test files, not ${notTests.join(', ')}`);
     await applyPatch(record, patch);

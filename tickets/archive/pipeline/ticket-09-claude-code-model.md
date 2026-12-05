@@ -1,6 +1,6 @@
 # Answer model calls with local Claude Code
 
-Branch: `feature/pipeline-phase-0--claude-code-model`, from `epic/pipeline-phase-0`. Phase 0, ticket 9. Independent of ticket 07. The [demo](../../pipeline/ticket-08-demo.md) depends on it.
+Branch: `feature/pipeline-phase-0--claude-code-model`, from `epic/pipeline-phase-0`. Phase 0, ticket 9. Independent of ticket 07. The [demo](ticket-08-demo.md) depends on it.
 
 ## What is the problem we are trying to solve?
 
