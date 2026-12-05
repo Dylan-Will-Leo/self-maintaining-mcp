@@ -528,6 +528,7 @@ describe('runCodeFactory', () => {
 
         expect(report.findings.map((f) => f.id).filter((id) => fixed.includes(id))).toEqual([]);
       } finally {
+        await rm(join(checkout, 'node_modules'), { force: true });  // Git for Windows follows the junction and empties node_modules
         await git(repo.path, 'worktree', 'remove', '--force', checkout);
       }
     });
@@ -625,6 +626,7 @@ describe('runCodeFactory', () => {
 
         expect(report.findings.map((f) => f.id).filter((id) => fixed.includes(id))).toEqual([]);
       } finally {
+        await rm(join(checkout, 'node_modules'), { force: true });  // Git for Windows follows the junction and empties node_modules
         await git(repo.path, 'worktree', 'remove', '--force', checkout);
       }
     });
@@ -1181,6 +1183,7 @@ describe('runCodeFactory', () => {
 
         expect(report.findings).toEqual([]);
       } finally {
+        await rm(join(checkout, 'node_modules'), { force: true });  // Git for Windows follows the junction and empties node_modules
         await git(repo.path, 'worktree', 'remove', '--force', checkout);
       }
     });
@@ -1198,6 +1201,7 @@ describe('runCodeFactory', () => {
 
         expect(report.findings).toEqual([]);
       } finally {
+        await rm(join(checkout, 'node_modules'), { force: true });  // Git for Windows follows the junction and empties node_modules
         await git(repo.path, 'worktree', 'remove', '--force', checkout);
       }
     });
