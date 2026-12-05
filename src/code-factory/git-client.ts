@@ -1,4 +1,4 @@
-import { mkdtemp, realpath } from 'node:fs/promises';
+import { lstat, mkdtemp, realpath, unlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -11,6 +11,8 @@ export type Run = (file: string, args: readonly string[], options: RunOptions) =
 export const LINKED_DEPENDENCIES = 'node_modules';
 
 const WITHOUT_LINKED = `:(exclude)${LINKED_DEPENDENCIES}`;
+
+const isNotFound = (error: unknown): boolean => error instanceof Error && 'code' in error && error.code === 'ENOENT';
 
 export type GitClient = {
   isClean(repo: string): Promise<boolean>;
@@ -63,6 +65,13 @@ export function createGitClient(run: Run): GitClient {
       await git(worktree, 'push', '--quiet', '--set-upstream', 'origin', branch);
     },
     removeWorktree: async (repo, worktree) => {
+      // Git for Windows follows a junction and empties the folder it points to, so remove the link first.
+      const link = join(worktree, LINKED_DEPENDENCIES);
+      const stats = await lstat(link).catch((error: unknown) => {
+        if (isNotFound(error)) return undefined;
+        throw error;
+      });
+      if (stats?.isSymbolicLink()) await unlink(link);
       await git(repo, 'worktree', 'remove', '--force', worktree);
     },
     deleteBranch: async (repo, branch) => {
