@@ -33,7 +33,7 @@ export {
   SettingsOverrideSchema,
 } from './adapt-settings.js';
 export { analyserPrompt, type AnalyserPrompt, type AnalyserPromptMode, type AnalyserPromptSpec } from './prompts/shared.js';
-export { type AdaptReport, AdaptReportSchema, type ReportDeadLetter } from './adapt-report.js';
+export { type AdaptCost, type AdaptReport, AdaptReportSchema, type ReportDeadLetter } from './adapt-report.js';
 export type { Analyser, AnalyserDeps, ModelStep } from './analyser.js';
 export { type AnalyserName, AnalyserNameSchema, type Finding, FindingSchema, type RuleFinding, RuleFindingSchema } from './finding.js';
 export { runAdapt, type RunAdaptDeps } from './run-adapt.js';

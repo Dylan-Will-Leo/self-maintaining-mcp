@@ -69,7 +69,7 @@ Models come from the environment:
 | `ADAPT_MODEL_PROVIDER` | `openrouter` (default) or `claude-code`, which runs a local `claude -p` per call on your Claude plan, with no key |
 | `OPENROUTER_API_KEY` | every model call, with `openrouter` |
 | `ADAPT_MODEL_ANALYSER`, `ADAPT_MODEL_CODER`, `ADAPT_MODEL_TESTER`, `ADAPT_MODEL_REVIEWER`, `ADAPT_MODEL_LEARNER` | the model for each role. With `claude-code` they default to `sonnet` |
-| `ADAPT_MODEL_PRICES` | US$ per million tokens per model, as JSON, for the run's cost budget |
+| `ADAPT_MODEL_PRICES` | US$ per million tokens per model, as JSON, for the code factory's cost budget and the adapt report's cost |
 | `ADAPT_MODEL_EMBEDDING` | the code factory's work history, `openrouter` only |
 | `GITHUB_TOKEN` | `factory` without `--dry-run`, `pr-outcome` and `learn` |
 

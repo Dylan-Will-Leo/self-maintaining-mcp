@@ -2,7 +2,7 @@ import type { BaseMessage } from '@langchain/core/messages';
 import { describe, expect, it } from 'vitest';
 import { createFakeModel, inTurn, unusedModel } from '../../test/fake-model.js';
 import { loadAdaptContextFixture, loadAdaptSettingsFixture } from '../../test/fixtures.js';
-import { type Analyser, analyserPrompt, type AnalyserPromptSpec, createMemoryDeadLetterSink, findingId, type ModelStep, type RuleFinding, runAdapt } from './index.js';
+import { type Analyser, analyserPrompt, type AnalyserPromptSpec, createMemoryDeadLetterSink, findingId, type ModelStep, renderReport, type RuleFinding, runAdapt } from './index.js';
 
 const settings = await loadAdaptSettingsFixture();
 
@@ -67,6 +67,57 @@ const aHybridAnalyser = (ruleFindings: readonly RuleFinding[] = [], overrides: P
 });
 
 const text = (messages: readonly BaseMessage[]): string => messages.map((m) => m.text).join('\n');
+
+describe('runAdapt cost', () => {
+  const PRICE = { input: 2, output: 10 };  // US$ per million tokens
+  const USAGE = { inputTokens: 1000, outputTokens: 100 };  // US$0.003 a call at PRICE
+  const overlap = aHybridAnalyser([], { name: 'tool-overlap', modelStep: aModelStep({ prompt: analyserPrompt(aPromptSpec({ analyser: 'tool-overlap' })) }) });
+
+  it('runAdapt_modelStepsWithKnownUsage_reportsTheExactCostRepairsIncluded', async () => {
+    const model = createFakeModel({ 'tool-naming': inTurn({ findings: [{ target: 'get_order' }] }, { findings: [] }), 'tool-overlap': { findings: [] } }, USAGE);
+
+    const report = await runAdapt(await healthyContext(), { settings, analysers: [aHybridAnalyser(), overlap], clock, model, price: PRICE, deadLetters: createMemoryDeadLetterSink() });
+
+    expect(report.cost).toEqual({ totalUsd: 0.009, inputTokens: 3000, outputTokens: 300, calls: 3, byAnalyser: { 'tool-naming': 0.006, 'tool-overlap': 0.003 } });
+    expect(renderReport(report)).toContain('\nModel cost: US$0.0090, 3 calls\n');
+  });
+
+  it('runAdapt_noModelSteps_reportsZeroAndRendersNoCostLine', async () => {
+    const analyser = aHybridAnalyser([aRuleFinding()], { modelStep: undefined });
+
+    const report = await runAdapt(await healthyContext(), { settings, analysers: [analyser], clock, model: unusedModel(), price: PRICE, deadLetters: createMemoryDeadLetterSink() });
+
+    expect(report.cost).toEqual({ totalUsd: 0, inputTokens: 0, outputTokens: 0, calls: 0, byAnalyser: {} });
+    expect(renderReport(report)).not.toContain('Model cost');
+  });
+
+  it('runAdapt_modelReportsNoUsage_countsTheCallAtZeroAndSaysUsageIsMissing', async () => {
+    const model = createFakeModel({ 'tool-naming': { findings: [] } }, 'none');
+
+    const report = await runAdapt(await healthyContext(), { settings, analysers: [aHybridAnalyser()], clock, model, price: PRICE, deadLetters: createMemoryDeadLetterSink() });
+
+    expect(report.cost).toEqual({ totalUsd: 0, inputTokens: 0, outputTokens: 0, calls: 1, byAnalyser: { 'tool-naming': 0 }, usageMissing: 1 });
+    expect(renderReport(report)).toContain('Model cost: US$0.0000, 1 call, 1 with no usage reported');
+  });
+
+  it('runAdapt_noPrice_countsTokensAndMarksTheCostUnpriced', async () => {
+    const model = createFakeModel({ 'tool-naming': { findings: [] } }, USAGE);
+
+    const report = await runAdapt(await healthyContext(), { settings, analysers: [aHybridAnalyser()], clock, model, deadLetters: createMemoryDeadLetterSink() });
+
+    expect(report.cost).toEqual({ totalUsd: 0, inputTokens: 1000, outputTokens: 100, calls: 1, byAnalyser: { 'tool-naming': 0 }, unpriced: true });
+    expect(renderReport(report)).toContain('Model cost: unpriced, 1 call, 1000 input and 100 output tokens');
+  });
+
+  it('runAdapt_failedModelStep_stillCountsItsCalls', async () => {
+    const model = createFakeModel({ 'tool-naming': { findings: [{ target: 'nope' }] } }, USAGE);
+
+    const report = await runAdapt(await healthyContext(), { settings, analysers: [aHybridAnalyser()], clock, model, price: PRICE, deadLetters: createMemoryDeadLetterSink() });
+
+    expect(report.deadLetters).toHaveLength(1);
+    expect(report.cost).toEqual(expect.objectContaining({ calls: 2, totalUsd: 0.006 }));
+  });
+});
 
 describe('runAdapt model step', () => {
   it('runAdapt_hybridAnalyserWithNoRuleFindings_callsModelOnce', async () => {
