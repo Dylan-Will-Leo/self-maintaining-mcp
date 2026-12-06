@@ -1,3 +1,3 @@
 {
-  "patch": "diff --git a/server.yaml b/server.yaml\nindex eafcd5f..01b8d99 100644\n--- a/server.yaml\n+++ b/server.yaml\n@@ -1,7 +1,7 @@\n name: orders\n transport: http\n http:\n-  host: 0.0.0.0\n+  host: 127.0.0.1\n   allowedOrigins: []\n auth:\n   kind: api-key\n"
+  "patch": "diff --git a/server.yaml b/server.yaml\nindex eafcd5f..01b8d99 100644\n--- a/server.yaml\n+++ b/server.yaml\n@@ -1,7 +1,7 @@\n name: orders\n transport: http\n http:\n-  host: 0.0.0.0\n+  host: 127.0.0.1\n   allowedOrigins: []\n   sessionAuth: per-request\n auth:\n"
 }
