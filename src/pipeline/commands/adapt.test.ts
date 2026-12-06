@@ -120,6 +120,37 @@ describe('adapt', () => {
     expect(written).toHaveLength(report.deadLetters.length);
   });
 
+  it('adapt_analyserModelHasAPrice_reportsTheRunCost', async () => {
+    const dir = await setUp('loose-schema', 'loose-schema');
+    const env = { ...MODEL_ENV, ADAPT_MODEL_PRICES: '{"fake/analyser":{"input":2,"output":10}}' };
+
+    await adapt(['--server', dir, ...WINDOW], deps({ env, model: createFakeModel({}, { inputTokens: 1000, outputTokens: 100 }) }));
+
+    const { cost } = await readReport(summary().reports.json);
+    expect(cost?.calls).toBeGreaterThan(0);
+    expect(cost?.totalUsd).toBeCloseTo((cost?.calls ?? 0) * 0.003, 10);
+    expect(cost?.unpriced).toBeUndefined();
+  });
+
+  it('adapt_analyserModelHasNoPrice_countsTokensAndSaysTheCostIsUnpriced', async () => {
+    const dir = await setUp('loose-schema', 'loose-schema');
+
+    const exitCode = await adapt(['--server', dir, ...WINDOW], deps({ model: createFakeModel({}, { inputTokens: 1000, outputTokens: 100 }) }));
+
+    expect(exitCode).toBe(0);
+    const { cost } = await readReport(summary().reports.json);
+    expect(cost).toEqual(expect.objectContaining({ totalUsd: 0, unpriced: true }));
+    expect(await readFile(summary().reports.markdown, 'utf8')).toMatch(/Model cost: unpriced, \d+ calls?, \d+ input and \d+ output tokens/);
+  });
+
+  it('adapt_rulesOnly_reportsZeroCost', async () => {
+    const dir = await setUp('loose-schema', 'loose-schema');
+
+    await adapt(['--server', dir, ...WINDOW, '--rules-only'], deps({ env: {} }));
+
+    expect((await readReport(summary().reports.json)).cost).toEqual({ totalUsd: 0, inputTokens: 0, outputTokens: 0, calls: 0, byAnalyser: {} });
+  });
+
   describe('with the claude-code provider', () => {
     const CLAUDE_ENV = { ADAPT_MODEL_PROVIDER: 'claude-code', ADAPT_MODEL_ANALYSER: 'haiku', PATH: '/usr/bin:/bin', HOME: '/home/fake' };
     const envelope = (fields: Record<string, unknown>) =>

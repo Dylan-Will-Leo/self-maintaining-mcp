@@ -1,9 +1,9 @@
 import type { BaseChatModel } from '@langchain/core/language_models/chat_models';
 import { z } from 'zod';
-import { type AnalyserDeadLetterInput, type Clock, createDeadLetter, type DeadLetterSink, errorReason, mergeFindings, type ModelStepFailure } from '../shared/index.js';
+import { type AnalyserDeadLetterInput, callCostUsd, type Clock, createDeadLetter, type DeadLetterSink, errorReason, mergeFindings, type ModelPrice, type ModelStepFailure, type TokenUsage } from '../shared/index.js';
 import type { AdaptContext } from './adapt-context.js';
 import type { AdaptSettings } from './adapt-settings.js';
-import type { AdaptReport } from './adapt-report.js';
+import type { AdaptCost, AdaptReport } from './adapt-report.js';
 import type { Analyser, AnalyserDeps } from './analyser.js';
 import { type AnalyserName, type Finding, type RuleFinding, RuleFindingSchema } from './finding.js';
 import { InvalidAdaptInput } from './invalid-adapt-input.js';
@@ -15,6 +15,7 @@ export type RunAdaptDeps = {
   readonly analysers: readonly Analyser[];
   readonly clock: Clock;
   readonly model: BaseChatModel;
+  readonly price?: ModelPrice;  // the analyser model's price. Without it, tokens are still counted and the cost is unpriced
   readonly deadLetters: DeadLetterSink;
 };
 
@@ -24,6 +25,7 @@ type AnalyserOutcome = {
   readonly skipped?: string;
   readonly rulesFailure?: string;
   readonly modelFailure?: ModelStepFailure & { readonly promptVersion: number };
+  readonly usage?: readonly (TokenUsage | undefined)[];
 };
 type RulesOutcome = { readonly findings: readonly RuleFinding[] } | { readonly failure: string };
 
@@ -72,6 +74,33 @@ export async function runAdapt(ctx: AdaptContext, deps: RunAdaptDeps): Promise<A
     skipped: outcomes.flatMap((o) => (o.skipped === undefined ? [] : [{ analyser: o.analyser.name, reason: o.skipped }])),
     deadLetters: deadLetters.map(({ analyser, method, id, reason }) => ({ analyser, method, id, reason })),
     overrides: deps.settings.overrides,
+    cost: costOf(outcomes, deps.price),
+  };
+}
+
+const FREE: ModelPrice = { input: 0, output: 0 };
+
+// Prices summed tokens rather than adding per-call amounts, so the totals carry no floating point drift.
+function costOf(outcomes: readonly AnalyserOutcome[], price: ModelPrice | undefined): AdaptCost {
+  const byAnalyser = new Map<AnalyserName, { inputTokens: number; outputTokens: number }>();
+  let calls = 0;
+  let usageMissing = 0;
+  for (const { analyser, usage = [] } of outcomes) {
+    for (const call of usage) {
+      calls += 1;
+      if (call === undefined) usageMissing += 1;
+      const tokens = byAnalyser.get(analyser.name) ?? { inputTokens: 0, outputTokens: 0 };
+      byAnalyser.set(analyser.name, { inputTokens: tokens.inputTokens + (call?.inputTokens ?? 0), outputTokens: tokens.outputTokens + (call?.outputTokens ?? 0) });
+    }
+  }
+  const total = [...byAnalyser.values()].reduce((sum, t) => ({ inputTokens: sum.inputTokens + t.inputTokens, outputTokens: sum.outputTokens + t.outputTokens }), { inputTokens: 0, outputTokens: 0 });
+  return {
+    totalUsd: callCostUsd(price ?? FREE, total),
+    ...total,
+    calls,
+    byAnalyser: Object.fromEntries([...byAnalyser].map(([name, tokens]) => [name, callCostUsd(price ?? FREE, tokens)])),
+    ...(usageMissing === 0 ? {} : { usageMissing }),
+    ...(price === undefined && calls > 0 ? { unpriced: true as const } : {}),
   };
 }
 
@@ -91,8 +120,8 @@ async function runAnalyser(
   const run = { analyser, step: analyser.modelStep, ctx, signals, ruleFindings: 'findings' in rules ? rules.findings : [] };
   const model = await runModelStep(run, deps.model, modelConfidence);
   return 'failure' in model
-    ? { ...rulesOutcome, modelFailure: { ...model.failure, promptVersion: analyser.modelStep.prompt.version } }
-    : { ...rulesOutcome, findings: [...ruleFindings, ...model.findings] };
+    ? { ...rulesOutcome, modelFailure: { ...model.failure, promptVersion: analyser.modelStep.prompt.version }, usage: model.usage }
+    : { ...rulesOutcome, findings: [...ruleFindings, ...model.findings], usage: model.usage };
 }
 
 async function runRules(analyser: Analyser, ctx: AdaptContext, signals: Signals, deps: AnalyserDeps): Promise<RulesOutcome> {

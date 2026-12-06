@@ -303,6 +303,7 @@ describe('runAdapt end to end', () => {
     expect(markdown).toMatchInlineSnapshot(`
       "# Adapt report: orders
       2026-09-01 to 2026-09-30 · generated 2026-10-01T00:00:00.000Z · 6 findings (3 critical, 1 high, 2 medium)
+      Model cost: unpriced, 9 calls, 0 input and 0 output tokens
 
       ## Critical
 

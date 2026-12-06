@@ -223,6 +223,14 @@ type AdaptReport = {
   skipped: { analyser: AnalyserName; reason: string }[];  // analysers not meant to run: appliesTo returned false
   deadLetters: { analyser: AnalyserName; method: FindingMethod; id: string; reason: string }[];  // every failure, sorted by analyser, rules before model
   overrides: SettingsOverride[];  // every value a server's adapt.yaml changed
+  cost?: AdaptCost;               // optional only so reports written before it parse
+};
+
+type AdaptCost = RunCost & {     // RunCost: { totalUsd; inputTokens; outputTokens }, from src/shared/run-cost.ts
+  calls: number;                 // model calls, repairs and failed steps included
+  byAnalyser: Partial<Record<AnalyserName, number>>;  // US$, only analysers that called the model
+  usageMissing?: number;         // calls the provider reported no usage for, counted at zero
+  unpriced?: true;               // the analyser model has no price, so only the tokens are known
 };
 
 type DeadLetter = {
@@ -276,8 +284,8 @@ Runs the enabled analysers over one adapt context and returns the merged adapt r
 
 | | |
 |---|---|
-| Input | `(ctx: AdaptContext, deps: { settings: AdaptSettings; analysers: Analyser[]; clock: Clock; model: BaseChatModel; deadLetters: DeadLetterSink })` |
-| Output | `Promise<AdaptReport>` |
+| Input | `(ctx: AdaptContext, deps: { settings: AdaptSettings; analysers: Analyser[]; clock: Clock; model: BaseChatModel; price?: ModelPrice; deadLetters: DeadLetterSink })`. `price` is `ADAPT_MODEL_PRICES` for `config.models.analyser`; without it the cost is `unpriced` |
+| Output | `Promise<AdaptReport>`, with `cost` summed from every call's usage metadata. The Markdown report adds `Model cost: US$<total>, <n> calls` after the summary when the run called a model |
 | Errors | `InvalidAdaptInput` — `window.from` isn't before `window.to`. An analyser that doesn't apply lands in `skipped` with the reason `does not apply`, and one with `enabled: false` with `disabled in adapt.yaml`, without running. Rules or `appliesTo` that throw, or return an invalid finding, become a `rules` dead letter. A model step whose output is still invalid after one repair call, or whose call throws, becomes a `model` dead letter, and the analyser's rule findings stay. None of these fail the run. A `DeadLetterSink` that throws fails the run |
 | Side effects | One LLM call per analyser with a `modelStep`, plus at most one repair call — model built by `createModel(config, 'analyser', settings.model)` from `config.models.analyser`, via OpenRouter. Writes one dead letter per failed rules or model step to `deadLetters` (`createJsonlDeadLetterSink(path)` or `createMemoryDeadLetterSink()`) |
 
@@ -377,7 +385,7 @@ Phase 0 unblocks everything and runs first, as epic `epic/adapt-fixtures`. Withi
 12. Phase 5, as epic `epic/adapt-phase-5`: the seven items deferred from phase 4. **The MCP area isn't finished until all seven are built or dropped.** Each ticket states its decision; a person confirms it before the ticket starts.
     1. Session ID used as authentication: a `server.yaml` field, `http.sessionAuth`, checked by `transport-exposure`. Done — [ticket](../../tickets/archive/mcp/ticket-43-session-id-auth.md).
     2. `tool-shadowing`: built from an optional `neighbours.yaml` in the server folder. Done — [ticket](../../tickets/archive/mcp/ticket-44-tool-shadowing-analyser.md).
-    3. Per-run cost reporting: a `cost` block on `AdaptReport` — [ticket](../../tickets/mcp/ticket-45-cost-reporting.md).
+    3. Per-run cost reporting: a `cost` block on `AdaptReport`. Done — [ticket](../../tickets/archive/mcp/ticket-45-cost-reporting.md).
     4. Dead letter replay: a PIPELINE `replay` command — [ticket](../../tickets/mcp/ticket-46-dead-letter-replay.md).
     5. Rule provenance: a `provenance` block in each `config/adapt.yaml` section — [ticket](../../tickets/mcp/ticket-47-rule-provenance.md).
     6. Improvement loop: `MCP` owns it, PIPELINE schedules it; finding feedback and dead letters in, proposed overrides as a PR out. Plan first — [ticket](../../tickets/mcp/ticket-48-improvement-loop-plan.md).

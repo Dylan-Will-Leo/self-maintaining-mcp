@@ -24,8 +24,8 @@ Decision: a `cost` block on `AdaptReport`, not a separate log. Each report carri
 
 ## Definition of done
 
-- [ ] Tests written first (TDD): fake models reporting known usage give the exact cost block, repair calls included
-- [ ] A run with no model steps reports zero
-- [ ] The code factory still parses every report fixture
-- [ ] Typecheck, lint and the relevant tests pass
-- [ ] MCP `## Types` and `runAdapt` contract updated; phase 5 list updated
+- [x] Tests written first (TDD): fake models reporting known usage give the exact cost block, repair calls included
+- [x] A run with no model steps reports zero
+- [x] The code factory still parses every report fixture
+- [x] Typecheck, lint and the relevant tests pass
+- [x] MCP `## Types` and `runAdapt` contract updated; phase 5 list updated
