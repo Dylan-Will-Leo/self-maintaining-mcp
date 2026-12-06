@@ -11,9 +11,8 @@ The MCP area runs and maintains the MCP servers we host. A usage middleware auth
 
 ## Scope
 
-- In: usage middleware, adapt agent (orchestrator and analysers), adapt report, fixtures for all of them.
+- In: usage middleware, adapt agent (orchestrator and analysers), adapt report, fixtures for all of them. `tool-shadowing` checks names against the neighbours file, a list a person keeps, not against live servers.
 - Out: changing code or config — the adapt agent only flags issues and suggests changes. Writing the change belongs to [`CODE-FACTORY`](../CODE-FACTORY/OVERVIEW.md), which consumes the adapt report.
-- Out until phase 5: `tool-shadowing` (tool names colliding with other servers a client uses) — needs a list of those servers, [ticket 44](../../tickets/mcp/ticket-44-tool-shadowing-analyser.md).
 - Out: upstream API spec changes — belongs to `API`.
 - Out: blocking attacks at request time — the adapt agent runs asynchronously over logs. The middleware only enforces permissions.
 
@@ -68,6 +67,7 @@ Each analyser is one subagent of the orchestrator. Method: `Rules`, `LLM`, or bo
 | `tool-naming` | Vague, inconsistent or misleading names and descriptions. The model gets every tool's name, description and input schema, and suggests a clearer name or description. No rules | LLM | 3 |
 | `tool-schema` | Parameters without descriptions or types, read tools (named with a prefix in `readVerbs`, such as `get_`) without `readOnlyHint`. Free-text fields that should be enums need argument values, which `UsageEvent` doesn't store. Missing `required` is a judgement left to `tool-naming` | Rules | 2 |
 | `tool-overlap` | Near-duplicate tools an agent can't tell apart. The model gets every tool's name, description, input schema and annotations, targets the tool to drop and suggests merging it into the one to keep. No rules | LLM | 3 |
+| `tool-shadowing` | Applies only with a neighbours file. Our tools whose names, lower-cased with `_` and `-` removed, equal a neighbour's tool (`equalUrgency`, medium) or are within `maxDistance` edits of one when both are at least `minLength` long (`nearUrgency`, low). Suggests a server-name prefix | Rules | 5 |
 | `tool-confusion` | Agents getting a tool wrong: a `tool_error` followed in the same session by a retry with changed arguments, or by a different tool. Timeouts, protocol errors and unknown tools belong to other analysers. Rules in phase 2. Phase 3 model step: gets the called tools' definitions and each one's `tool_error` count, confused and retried sessions and replacement tools, and says which parameter or description misleads agents | Rules + LLM | 2 |
 | `tool-performance` | High p95 latency, timeouts, error rate by tool | Rules | 1 |
 | `context-footprint` | One tool's definition over `maxToolBytes`, the tool list over `maxToolListBytes`, or a tool's p95 output over `maxOutputBytes`, as canonical JSON. Suggests trimming descriptions or paginating | Rules | 2 |
@@ -171,7 +171,10 @@ type AdaptContext = {
   permissions: PermissionFile;
   events: UsageEvent[];
   source?: SourceFile[];      // set only for security analysers
+  neighbours?: Neighbours;    // the server folder's neighbours file
 };
+
+type Neighbours = { servers: { name: string; tools: string[] }[] };
 
 type ToolStats = {
   calls: number;              // every event for the tool, including denied
@@ -373,7 +376,7 @@ Phase 0 unblocks everything and runs first, as epic `epic/adapt-fixtures`. Withi
 11. Close the phase 2 and 3 gaps that need more on `UsageEvent`, on the same epic — no finding on any existing log fixture changes. Tickets: [tool output injection flags](../../tickets/archive/mcp/ticket-40-tool-output-injection-flags.md), [shared API keys](../../tickets/archive/mcp/ticket-41-shared-api-keys.md).
 12. Phase 5, as epic `epic/adapt-phase-5`: the seven items deferred from phase 4. **The MCP area isn't finished until all seven are built or dropped.** Each ticket states its decision; a person confirms it before the ticket starts.
     1. Session ID used as authentication: a `server.yaml` field, `http.sessionAuth`, checked by `transport-exposure`. Done — [ticket](../../tickets/archive/mcp/ticket-43-session-id-auth.md).
-    2. `tool-shadowing`: built from an optional `neighbours.yaml` in the server folder — [ticket](../../tickets/mcp/ticket-44-tool-shadowing-analyser.md).
+    2. `tool-shadowing`: built from an optional `neighbours.yaml` in the server folder. Done — [ticket](../../tickets/archive/mcp/ticket-44-tool-shadowing-analyser.md).
     3. Per-run cost reporting: a `cost` block on `AdaptReport` — [ticket](../../tickets/mcp/ticket-45-cost-reporting.md).
     4. Dead letter replay: a PIPELINE `replay` command — [ticket](../../tickets/mcp/ticket-46-dead-letter-replay.md).
     5. Rule provenance: a `provenance` block in each `config/adapt.yaml` section — [ticket](../../tickets/mcp/ticket-47-rule-provenance.md).

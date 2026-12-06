@@ -27,6 +27,12 @@ analysers:
     urgency: low
     confidence: 0.9
   tool-overlap: {}
+  tool-shadowing:
+    maxDistance: 1      # edits between two normalised names that still count as near
+    minLength: 6        # shorter names are left alone: too many near misses
+    equalUrgency: medium
+    nearUrgency: low
+    confidence: 0.9
   tool-confusion:
     minSessions: 5
     confusedRate: 0.1

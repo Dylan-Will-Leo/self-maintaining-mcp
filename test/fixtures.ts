@@ -34,6 +34,8 @@ import {
   type AnalyserName,
   createMemoryDeadLetterSink,
   defaultAnalysers,
+  type Neighbours,
+  NeighboursSchema,
   parseAdaptInput,
   parseAdaptSettings,
   parseUsageLog,
@@ -72,6 +74,8 @@ export async function loadConfigFixture(name: string): Promise<ConfigFixture> {
   ]);
   return { config, permissions, toolSnapshot };
 }
+
+export const loadNeighboursFixture = (name: string): Promise<Neighbours> => loadYaml(NeighboursSchema, `config/${name}/neighbours.yaml`);
 
 export const readAdaptSettingsDefaults = (): Promise<string> => readFile(ADAPT_SETTINGS_PATH, 'utf8');
 

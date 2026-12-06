@@ -60,6 +60,7 @@ The next four epics. Each runs as in `## Git` in `.claude/CLAUDE.md`. PIPELINE p
 | Permission file | `permissions.yaml`: the grants that say which user may call which tools |
 | Grant | One entry in the permission file: a user, its scopes and an optional expiry |
 | Server config | `server.yaml`: transport, auth and rate-limit settings of one MCP server |
+| Neighbours file | `neighbours.yaml` in a server folder: the other MCP servers its clients commonly load beside it, with their tool names. `Neighbours` |
 | API key | Secret a caller sends to the usage middleware, which resolves it to a user |
 | Key ID | First 12 hex characters of the SHA-256 of an API key: tells keys apart in usage logs without revealing them. `keyId` |
 | Tool snapshot | `tool-snapshot.yaml`: the last approved copy of a server's tool definitions, used to detect rug pulls |

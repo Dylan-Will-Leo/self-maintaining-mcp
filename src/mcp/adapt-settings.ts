@@ -61,6 +61,7 @@ export const AdaptSettingsSchema = z
           confidence: rate,
         }),
         'tool-overlap': section({}),
+        'tool-shadowing': section({ maxDistance: count, minLength: count, equalUrgency: UrgencySchema, nearUrgency: UrgencySchema, confidence: rate }),
         'tool-confusion': section({
           minSessions: count,
           confusedRate: rate,

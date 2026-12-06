@@ -4,6 +4,8 @@ import type { z } from 'zod';
 import { type ApiSourceConfig, ApiSourceConfigSchema, type ToolBindings, ToolBindingsSchema } from '../api/index.js';
 import {
   type AdaptSettings,
+  type Neighbours,
+  NeighboursSchema,
   parseAdaptSettings,
   type PermissionFile,
   PermissionFileSchema,
@@ -21,6 +23,7 @@ export type ServerFolder = {
   readonly pipeline: PipelineConfig;  // repo is absolute
   readonly settings: AdaptSettings;  // config/adapt.yaml merged with the folder's adapt.yaml
   readonly sourceConfig?: ApiSourceConfig;
+  readonly neighbours?: Neighbours;
   readonly repo: {
     readonly config: ServerConfig;
     readonly permissions: PermissionFile;
@@ -36,6 +39,7 @@ export const serverFolderPaths = (dir: string) =>
     pipeline: join(dir, 'pipeline.yaml'),
     adaptOverride: join(dir, 'adapt.yaml'),
     sourceConfig: join(dir, 'api.yaml'),
+    neighbours: join(dir, 'neighbours.yaml'),
     usageLog: join(dir, 'usage.jsonl'),
     observationLog: join(dir, 'observations.jsonl'),
     deadLetters: join(dir, 'dead-letters.jsonl'),
@@ -57,7 +61,7 @@ export async function loadServerFolder(dir: string, deps: LoadServerFolderDeps):
   const pipeline = { ...parsed, repo: resolve(dir, parsed.repo) };
   const inRepo = (file: string) => join(pipeline.repo, file);
 
-  const [config, permissions, toolSnapshot, bindings, apiSnapshot, settings, sourceConfig] = await Promise.all([
+  const [config, permissions, toolSnapshot, bindings, apiSnapshot, settings, sourceConfig, neighbours] = await Promise.all([
     readYaml(deps, inRepo('server.yaml'), ServerConfigSchema),
     readYaml(deps, inRepo('permissions.yaml'), PermissionFileSchema),
     readOptionalYaml(deps, inRepo('tool-snapshot.yaml'), ToolSnapshotSchema),
@@ -65,6 +69,7 @@ export async function loadServerFolder(dir: string, deps: LoadServerFolderDeps):
     readOptional(deps, inRepo('api-snapshot.yaml')),
     loadSettings(deps, paths.adaptOverride),
     readOptionalYaml(deps, paths.sourceConfig, ApiSourceConfigSchema),
+    readOptionalYaml(deps, paths.neighbours, NeighboursSchema),
   ]);
 
   if (pipeline.server !== config.name) {
@@ -76,6 +81,7 @@ export async function loadServerFolder(dir: string, deps: LoadServerFolderDeps):
     pipeline,
     settings,
     ...(sourceConfig === undefined ? {} : { sourceConfig }),
+    ...(neighbours === undefined ? {} : { neighbours }),
     repo: {
       config,
       permissions,
