@@ -6,7 +6,7 @@ A team of AI agents that maintains, improves and optimises MCP servers and integ
 
 - TypeScript (strict, ESM), Node 24, npm
 - `@modelcontextprotocol/sdk` for MCP servers and clients
-- LangChain.js with all models through OpenRouter
+- LangChain.js with all models through OpenRouter, or local Claude Code when `ADAPT_MODEL_PROVIDER=claude-code`
 - zod at every boundary, Vitest for tests
 
 ## Layout
@@ -22,6 +22,7 @@ memory/agents/             # code factory agent skills and lessons, loaded at ru
 src/<area>/                # code, tests next to source as <file>.test.ts
 src/bin.ts                 # CLI entry point: the only code that reads process.env
 test/                      # cross-area fixtures helpers and fakes
+scripts/                   # npm run entry points, such as demo:setup
 .claude/MAP.md             # where each part lives
 .claude/skills/            # project skills, see below
 ```
@@ -63,8 +64,10 @@ Use the project skill for the task instead of improvising. Each skill holds the 
 | All tests | `npm test` |
 | One test file | `npx vitest run src/mcp/diff-tools.test.ts` |
 | One area | `npx vitest run src/code-factory` |
+| The built binary, end to end | `npm run build && npx vitest run src/pipeline/bin.e2e.test.ts` |
 | Regenerate log fixtures | `npm run fixtures:logs` |
 | Regenerate report fixtures | `npm run fixtures:reports` |
+| Build the demo | `npm run demo:setup -- --out <dir>`, then [`plans/PIPELINE/DEMO.md`](../plans/PIPELINE/DEMO.md) |
 
 CI (`.github/workflows/ci.yml`) runs these on Ubuntu, Windows and macOS for PRs into `main` and pushes to `main`. PRs into an epic don't run CI. The repo has no branch protection, so a red `ci` job doesn't block a merge: check it before merging.
 
@@ -72,7 +75,7 @@ CI (`.github/workflows/ci.yml`) runs these on Ubuntu, Windows and macOS for PRs 
 
 The `review` and `test` skills hold the full conventions. These are the ones that break things when missed:
 
-- **No real network, MCP servers or OpenRouter calls in tests.** Use fixtures and fakes.
+- **No real network, MCP servers, OpenRouter or `claude` calls in tests.** Use fixtures and fakes.
 - **stdio MCP servers never write to stdout** outside the transport. Logs go to stderr.
 - **Dependencies, config, clock and model are passed in**, never imported singletons or read from `process.env` inside logic.
 - **Model output is untrusted input.** Validate it with zod before acting on it.

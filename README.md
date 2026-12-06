@@ -29,9 +29,48 @@ A person merges every PR. See the [architecture](plans/OVERVIEW.md#architecture)
 
 ## Status
 
-The analysers, spec agent and code factory are built and tested on fixtures. The CLI runs `collect` and `collect-spec` today. The next epics, in the [roadmap](plans/OVERVIEW.md#roadmap), add the `adapt`, `spec`, `factory`, `pr-outcome` and `learn` commands so the whole loop runs against a real server, then a demo rehearsed with real models.
+The analysers, spec agent and code factory are built and tested on fixtures, and the CLI runs every phase 0 command: `collect-spec`, `collect`, `spec`, `adapt`, `factory`, `pr-outcome` and `learn`. [`DEMO.md`](plans/PIPELINE/DEMO.md) runs the whole loop on a demo server, built with `npm run demo:setup`, and was rehearsed with real models. Next, in the [roadmap](plans/OVERVIEW.md#roadmap), is phase 1.
+
+## Run it
+
+Every command works on a **server folder**: one MCP server's settings and logs. [`fixtures/servers/orders`](fixtures/servers/orders) is an example:
+
+| File | What it holds |
+|---|---|
+| `pipeline.yaml` | `server`, the path to its `repo`, `githubRepo`, the `tools` command that starts it, `source` globs and the code factory `budget` |
+| `api.yaml` | where `collect` finds the API's spec, sandbox, production and gateway logs |
+| `usage.jsonl` | the tool calls the usage middleware recorded, for `adapt` |
+| `observations.jsonl` | what `collect` and `collect-spec` saw of the API, for `spec` |
+
+The repo it names holds the server's code, its `server.yaml` and an `api-snapshot.yaml`. Run the commands from this repo's root, so `config/adapt.yaml` is found:
 
 ```sh
 npm ci && npm run build
-npx self-maintaining-mcp collect-spec --spec openapi.yaml --ref <sha> --out observations.jsonl
+SERVER=path/to/server-folder
+
+# Record the API: the spec from CI, then probes and gateway logs. Probe keys come from the env names in api.yaml.
+node dist/bin.js collect-spec --spec openapi.yaml --ref <sha> --out $SERVER/observations.jsonl
+ORDERS_SANDBOX_PROBE_KEY=... ORDERS_PROBE_KEY=... node dist/bin.js collect --server $SERVER --gateway-log access.jsonl
+
+# Report what changed in the API, and what to fix in the server. --rules-only needs no model.
+node dist/bin.js spec --server $SERVER
+node dist/bin.js adapt --server $SERVER --rules-only
+
+# Turn the reports into commits on a local branch. --dry-run never pushes or opens a PR.
+ADAPT_MODEL_PROVIDER=claude-code node dist/bin.js factory --server $SERVER --report $SERVER/reports/<date>-adapt.json --dry-run
 ```
+
+Each command except `collect-spec` prints one JSON summary on stdout. All of them log to stderr and exits `0` when done, `1` when something failed and `2` on wrong usage.
+
+Models come from the environment:
+
+| Variable | For |
+|---|---|
+| `ADAPT_MODEL_PROVIDER` | `openrouter` (default) or `claude-code`, which runs a local `claude -p` per call on your Claude plan, with no key |
+| `OPENROUTER_API_KEY` | every model call, with `openrouter` |
+| `ADAPT_MODEL_ANALYSER`, `ADAPT_MODEL_CODER`, `ADAPT_MODEL_TESTER`, `ADAPT_MODEL_REVIEWER`, `ADAPT_MODEL_LEARNER` | the model for each role. With `claude-code` they default to `sonnet` |
+| `ADAPT_MODEL_PRICES` | US$ per million tokens per model, as JSON, for the run's cost budget |
+| `ADAPT_MODEL_EMBEDDING` | the code factory's work history, `openrouter` only |
+| `GITHUB_TOKEN` | `factory` without `--dry-run`, `pr-outcome` and `learn` |
+
+`adapt` without `--rules-only` and `factory` make model calls: with `claude-code` each call counts against your Claude plan.

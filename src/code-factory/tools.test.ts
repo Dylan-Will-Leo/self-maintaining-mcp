@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { ToolInputParsingException } from '@langchain/core/tools';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createRepoFixture, type RepoFixture } from '../../test/fixtures.js';
+import { createRepoFixture, loadAgentLlmFixture, type RepoFixture } from '../../test/fixtures.js';
 import type { Run } from './git-client.js';
 import { createWorkspaceTools, ToolRejected, type WorkspaceTools } from './tools.js';
 
@@ -103,6 +103,20 @@ describe('createWorkspaceTools', () => {
     await expect(tools.applyPatch.invoke({ patch: newFilePatch('big.txt', lines) })).rejects.toThrow(ToolRejected);
 
     expect(await git(repo.path, 'status', '--porcelain')).toBe(statusBefore);
+  });
+
+  it.each([
+    ['tester-write-real-hunk-count-short', 'test/server.test.ts', 'listTools_createRefund_requiresReason'],
+    ['tester-write-real-hunk-count-long', 'test/tool-schema.test.ts', 'listTools_listOrders_statusIsTypedAndReadOnly'],
+  ] as const)('applyPatch_%s_appliesEveryLineDespiteTheMiscountedHunk', async (fixture, path, testName) => {
+    const { patch } = (await loadAgentLlmFixture(fixture)) as { patch: string };
+
+    await tools.applyPatch.invoke({ patch });
+
+    const written = await readFile(join(repo.path, path), 'utf8');
+    expect(written).toContain(testName);
+    expect(written.trimEnd().endsWith('});')).toBe(true);
+    expect(written.split('\n').filter((line) => line.startsWith('it(')).length).toBe(written.split('\n').filter((line) => line === '});').length);
   });
 
   it('applyPatch_patchThatDoesNotApply_isRejectedAndWorktreeUnchanged', async () => {

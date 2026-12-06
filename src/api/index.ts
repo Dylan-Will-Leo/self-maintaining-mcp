@@ -26,7 +26,6 @@ export { checkBindings, type ToolBinding, type ToolBindings, ToolBindingsSchema 
 export { computeSpecDelta, type FieldChange, type OperationDelta, type SpecDelta } from './spec-delta.js';
 export { InvalidSpec } from './invalid-spec.js';
 export { loadSpec } from './load-spec.js';
-export { collectSpec, type CollectSpecDeps } from './cli/collect-spec.js';
 export { type ApiAnalyserName, ApiAnalyserNameSchema, type Finding, FindingSchema, type RuleFinding, RuleFindingSchema } from './finding.js';
 export { type Collector, type CollectorDeps, type CollectorResult, SKIP_REASONS, type SkipReason, type Skipped } from './collector.js';
 export { createSpecSourceCollector } from './collectors/spec-source.js';
@@ -35,7 +34,6 @@ export { createSandboxProbeCollector } from './collectors/sandbox-probe.js';
 export { createProductionProbeCollector } from './collectors/production-probe.js';
 export { createGatewayLogsCollector, type GatewayLogsDeps } from './collectors/gateway-logs.js';
 export { type CollectorFailure, runCollectors, type RunCollectorsDeps, type RunCollectorsSummary } from './run-collectors.js';
-export { collect, type CollectDeps } from './cli/collect.js';
 export { type Phase0CollectorDeps, phase0Collectors } from './collectors/index.js';
 export { runSpecAgent, type RunSpecAgentDeps } from './run-spec-agent.js';
 export type { AnalyserDeps, SpecAnalyser } from './spec-analyser.js';

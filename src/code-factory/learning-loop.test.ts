@@ -1,5 +1,4 @@
 import { execFile } from 'node:child_process';
-import { createHash } from 'node:crypto';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -10,12 +9,13 @@ import { createFakeEmbeddings } from '../../test/fake-embeddings.js';
 import { createFakeGitHub, type FakeGitHub } from '../../test/fake-github.js';
 import { createFakeModel, routeByPrompt, unusedModel } from '../../test/fake-model.js';
 import { createMemoryRepoFixture, createRepoFixture, fixtureToolLister, loadAdaptSettingsFixture, loadAgentLlmFixture } from '../../test/fixtures.js';
+import { lessonsFile, RECURRING_COMMENT, recurringComment, recurringReviewIds, traceId, tracesOf } from '../../test/trace-fixtures.js';
 import { FIXTURE_CASES } from './fixture-cases.js';
 import { createFixtureCheck } from './fixture-check.js';
 import { createGitClient } from './git-client.js';
 import { type FixtureCheck, type LearningLoopDeps, runLearningLoop } from './learning-loop.js';
-import { createFileMemoryStore, type Lesson, type MemoryAgent, parseExampleFile, parseLessonsFile, renderExampleFile, renderLessonsFile } from './memory-store.js';
-import { type Trace, TraceSchema } from './trace.js';
+import { createFileMemoryStore, type Lesson, type MemoryAgent, parseExampleFile, parseLessonsFile, renderExampleFile } from './memory-store.js';
+import { type Trace } from './trace.js';
 import { createSqliteWorkHistory } from './work-history.js';
 import { DirtyWorkingTree } from './workspace.js';
 
@@ -27,45 +27,8 @@ const clock = () => new Date('2026-11-13T09:00:00.000Z');
 const BRANCH = 'learning-loop/tool-design-2026-11-13';
 const GITHUB_REPO = 'fake-org/self-maintaining-mcp';
 const LESSONS_FILE = 'agents/tool-design/lessons.md';
-const RECURRING_COMMENT = 'Say which values each parameter takes in its description.';
-
-const traceId = (...parts: string[]): string => createHash('sha256').update(parts.join(':')).digest('hex').slice(0, 16);
-
-type Review = { readonly verdict: 'approved' | 'changes-requested'; readonly comments: readonly string[] };
-
-type WorkItemTraces = {
-  readonly run: string;
-  readonly lessons: number;  // the lessons version the specialist loaded
-  readonly reviews?: readonly Review[];
-  readonly outcome?: 'merged' | 'closed' | 'changes-requested';
-  readonly peopleSaid?: readonly string[];
-  readonly commit?: string;  // the sha the outcome trace names
-  readonly ts?: string;
-};
-
-// One tool-design work item: its change step, each review, and the PR outcome once the PR closed.
-function tracesOf({ run: runId, lessons, reviews = [{ verdict: 'approved', comments: ['Looks right.'] }], outcome, peopleSaid = [], commit = traceId(runId, 'commit'), ts = '2026-11-01T00:00:00.000Z' }: WorkItemTraces): Trace[] {
-  const workItem = traceId(runId, 'work-item');
-  const base = { run: runId, workItem, ts, toolCalls: [] };
-  return [
-    { ...base, id: traceId(runId, 'change'), agent: 'tool-design', step: 'change', versions: { skill: 1, lessons, analyserSkills: { 'tool-schema': 1 }, prompt: 2 }, diffSummary: 'src/server.ts +3 -1', result: 'passed' },
-    ...reviews.map((review, i) => ({ ...base, id: traceId(runId, 'review', String(i)), agent: 'reviewer', step: 'review', versions: { skill: 1, lessons: 1, prompt: 2 }, result: review.verdict, comments: review.comments })),
-    ...(outcome === undefined
-      ? []
-      : [{ ...base, id: traceId(runId, 'outcome'), agent: 'orchestrator', step: 'outcome', commit, versions: {}, toolCalls: [], outcome: { pr: outcome, comments: peopleSaid.map((body) => ({ path: 'src/server.ts', body })) } }]),
-  ].map((trace) => TraceSchema.parse(trace));
-}
 
 const aLesson = (id: string, addedIn: number): Lesson => ({ id, text: `Lesson ${id}.`, sources: [traceId('earlier', id)], addedIn });
-
-const lessonsFile = (version: number, lessons: readonly Lesson[]) =>
-  renderLessonsFile({ name: 'tool-design lessons', version, description: 'Fixture lessons for tool-design.', lessons: [...lessons] });
-
-// Three work items at lessons version 2, each asked the same change once.
-const recurringComment = ['run-a', 'run-b', 'run-c'].flatMap((runId) =>
-  tracesOf({ run: runId, lessons: 2, reviews: [{ verdict: 'changes-requested', comments: [RECURRING_COMMENT] }, { verdict: 'approved', comments: ['Fixed.'] }], outcome: 'merged' }),
-);
-const recurringReviewIds = ['run-a', 'run-b', 'run-c'].map((runId) => traceId(runId, 'review', '0'));
 
 const RENAME_COMMENT = "Don't rename tools: agents call them by name.";
 const rejectedOutcomeIds = ['run-p', 'run-q'].map((runId) => traceId(runId, 'outcome'));
@@ -396,7 +359,6 @@ describe.each(Object.entries(TRACE_SOURCES))('runLearningLoop with traces from %
     });
   });
 });
-
 
 describe('runLearningLoop with the fixture check', () => {
   const cleanups: (() => Promise<void>)[] = [];

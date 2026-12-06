@@ -307,7 +307,7 @@ describe('runCodeFactory', () => {
       expect(traces.traces.map((trace) => TraceSchema.parse(trace))).toEqual(traces.traces);
       expect(traces.traces.map(({ run: runId, workItem: id, agent, step, versions, result: stepResult, commit: sha }) => ({ runId, id, agent, step, versions, stepResult, sha }))).toEqual([
         { runId: result.id, id: undefined, agent: 'orchestrator', step: 'intake', versions: {}, stepResult: 'passed', sha: undefined },
-        { runId: result.id, id: workItem, agent: 'tester', step: 'write', versions: memoryVersions(tester, 2), stepResult: 'passed', sha: undefined },
+        { runId: result.id, id: workItem, agent: 'tester', step: 'write', versions: memoryVersions(tester, 3), stepResult: 'passed', sha: undefined },
         { runId: result.id, id: workItem, agent: 'tool-design', step: 'change', versions: memoryVersions(specialist, 3), stepResult: 'passed', sha: undefined },
         { runId: result.id, id: workItem, agent: 'tester', step: 'verify', versions: {}, stepResult: 'passed', sha: undefined },
         { runId: result.id, id: workItem, agent: 'reviewer', step: 'review', versions: memoryVersions(reviewer, 2), stepResult: 'approved', sha: undefined },
@@ -528,6 +528,7 @@ describe('runCodeFactory', () => {
 
         expect(report.findings.map((f) => f.id).filter((id) => fixed.includes(id))).toEqual([]);
       } finally {
+        await rm(join(checkout, 'node_modules'), { force: true });  // Git for Windows follows the junction and empties node_modules
         await git(repo.path, 'worktree', 'remove', '--force', checkout);
       }
     });
@@ -625,6 +626,7 @@ describe('runCodeFactory', () => {
 
         expect(report.findings.map((f) => f.id).filter((id) => fixed.includes(id))).toEqual([]);
       } finally {
+        await rm(join(checkout, 'node_modules'), { force: true });  // Git for Windows follows the junction and empties node_modules
         await git(repo.path, 'worktree', 'remove', '--force', checkout);
       }
     });
@@ -791,6 +793,21 @@ describe('runCodeFactory', () => {
           branches: 'main',
           deadLetters: [],
         });
+      },
+      TIMEOUT_MS,
+    );
+
+    it(
+      'runCodeFactory_testerNeedsPerson_endsTheWorkItemBeforeTheSpecialist',
+      async () => {
+        const repo = await aRepo('loose-schema');
+        const recorded = (await loadAgentLlmFixture('tester-write-real-needs-person')) as { needsPerson: string };
+        const model = await agentModel({ 'tester-write': recorded });
+
+        const result = await runCodeFactory({ reports: [looseSchema], repo: repo.path, githubRepo: GITHUB_REPO }, depsWith(model, createFakeGitHub()));
+
+        expect(result.outcomes).toEqual([{ workItem: result.workItems[0]?.id, status: 'needs-person', reason: recorded.needsPerson }]);
+        expect(model.callsFor('tool-design-change')).toEqual([]);
       },
       TIMEOUT_MS,
     );
@@ -1166,6 +1183,7 @@ describe('runCodeFactory', () => {
 
         expect(report.findings).toEqual([]);
       } finally {
+        await rm(join(checkout, 'node_modules'), { force: true });  // Git for Windows follows the junction and empties node_modules
         await git(repo.path, 'worktree', 'remove', '--force', checkout);
       }
     });
@@ -1183,6 +1201,7 @@ describe('runCodeFactory', () => {
 
         expect(report.findings).toEqual([]);
       } finally {
+        await rm(join(checkout, 'node_modules'), { force: true });  // Git for Windows follows the junction and empties node_modules
         await git(repo.path, 'worktree', 'remove', '--force', checkout);
       }
     });

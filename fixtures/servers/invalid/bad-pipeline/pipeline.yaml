@@ -1,0 +1,7 @@
+server: orders
+# repo is set by createServerFolderFixture to a createRepoFixture checkout.
+repo: ../../repos/orders-mcp
+githubRepo: acme/orders-mcp
+tools:
+  command: []
+source: []

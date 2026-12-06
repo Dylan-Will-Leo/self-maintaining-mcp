@@ -1,0 +1,109 @@
+# Demo
+
+The whole loop on one MCP server, `orders`: its upstream API changes, the CLI reports what breaks and what to fix in the server, and the code factory writes the fixes as commits on a branch. About 2 minutes end to end. Run every command from this repo's root.
+
+## Set up
+
+```sh
+npm ci && npm run build
+npm run demo:setup -- --out ~/demo
+SERVER=~/demo/servers/orders
+```
+
+`demo:setup` refuses a folder that isn't empty. It writes:
+
+| Path | What it is |
+|---|---|
+| `repos/orders-mcp/` | the `orders` MCP server as a git repo, one commit on `main`. Its `list_orders` tool has a loose input schema |
+| `servers/orders/` | its server folder: `pipeline.yaml` naming the repo, `api.yaml`, a usage log where agents overuse `list_orders`, and the `v1` API spec as the last spec seen |
+
+Models go through OpenRouter:
+
+```sh
+export OPENROUTER_API_KEY=<your key>
+export ADAPT_MODEL_ANALYSER=anthropic/claude-haiku-5.5 ADAPT_MODEL_TESTER=anthropic/claude-sonnet-5.5
+export ADAPT_MODEL_CODER=anthropic/claude-sonnet-5.5 ADAPT_MODEL_REVIEWER=anthropic/claude-opus-5.5
+export ADAPT_MODEL_PRICES='{"anthropic/claude-haiku-5.5":{"input":0.1,"output":0.5},"anthropic/claude-sonnet-5.5":{"input":2,"output":10},"anthropic/claude-opus-5.5":{"input":4,"output":20}}'
+```
+
+Each role takes an OpenRouter model id; the plan's choice is a sonnet coder and an opus reviewer. `ADAPT_MODEL_PRICES` lets `--max-cost` stop a run. This path has not been rehearsed with real calls yet.
+
+With no OpenRouter key, each model call can instead run a local `claude -p` on your Claude plan. The rehearsal below ran this way:
+
+```sh
+export ADAPT_MODEL_PROVIDER=claude-code
+export ADAPT_MODEL_ANALYSER=haiku ADAPT_MODEL_CODER=haiku ADAPT_MODEL_TESTER=haiku ADAPT_MODEL_REVIEWER=haiku
+export ADAPT_MODEL_PRICES='{"haiku":{"input":0.1,"output":0.5}}'
+```
+
+`ADAPT_MODEL_PRICES` is optional with `claude-code`, but without it every call costs `0` and `--max-cost` can't stop a run.
+
+## Script
+
+### 1. The API changed
+
+```sh
+node dist/bin.js collect-spec --spec fixtures/api/v2-required-field/openapi.yaml --ref demo-v2 --out $SERVER/observations.jsonl
+```
+
+Records version 2 of the API spec, as the company's CI would on each release. Prints nothing.
+
+### 2. What breaks
+
+```sh
+node dist/bin.js spec --server $SERVER
+```
+
+Compares the new spec with the one the server was built against. No model call. Expect one critical finding: `create_refund` doesn't send the newly required `reason`. Show `$SERVER/reports/<date>-spec.md`.
+
+### 3. What to fix in the server
+
+```sh
+node dist/bin.js adapt --server $SERVER
+```
+
+Reads the usage log, tool definitions, config and permissions. The rules find `list_orders`' loose schema and a description changed since it was approved, and grants for `alice` and `support-bot` unused for 28 days. 9 model steps look for the rest. Expect 4 findings: 1 critical, 2 medium, 1 low. Show `$SERVER/reports/<date>-adapt.md`. Add `--rules-only` to skip the models.
+
+### 4. The fixes
+
+```sh
+node dist/bin.js factory --server $SERVER --report $SERVER/reports/<date>-spec.json --report $SERVER/reports/<date>-adapt.json --dry-run --max-cost 1
+git -C ~/demo/repos/orders-mcp log -p main..code-factory/orders-<date>
+```
+
+One work item per fix. For each, a tester writes a failing test, a specialist changes the code until it passes, and a reviewer approves or asks for changes. A work item that passes is committed on a `code-factory/` branch; `--dry-run` never pushes or opens a PR. A fix that isn't safe to automate, or that no test can show, is left for a person, with the reason. Expect a commit fixing `list_orders`' schema, a commit moving the API snapshot to 2.0.0, and 3 work items left for a person. Exits `1` when any work item was dead-lettered. The run's details are in `$SERVER/runs/<id>.json`.
+
+### 5. Optional: a real draft PR
+
+Point `githubRepo` in `pipeline.yaml` at a throwaway GitHub repo you own, add it as the demo repo's `origin`, set `GITHUB_TOKEN`, and run step 4 without `--dry-run`.
+
+## When a step dead-letters
+
+A dead letter is a model call whose output failed validation, or a work item that failed a step. The run carries on without it.
+
+- `adapt`: the report's `deadLetters` and `$SERVER/dead-letters.jsonl` name the analyser and the reason. Rerun, or use `--rules-only`.
+- `factory`: the outcome names the agent, the step and the reason. `the patch does not apply` means the model wrote a diff `git apply` refuses. Rerun the step.
+
+## Rehearsal
+
+Run on 2026-12-04 with every role on `haiku` through `claude-code`, after the fixes below. Tokens include the CLI's own prompt, about 2,400 per call.
+
+| Step | Duration | Model calls | Input tokens | Output tokens | Cost at list price |
+|---|---|---|---|---|---|
+| `collect-spec` | 1 s | 0 | | | |
+| `spec` | under 1 s | 0 | | | |
+| `adapt` | 5 s | 9 | 21,714 | 1,516 | $0.003 |
+| `factory --dry-run` | 52 s | 6 | 47,766 | 8,787 | $0.009 |
+
+No step dead-lettered. `factory` exited `0` with 4 work items and 2 commits on `code-factory/orders-<date>`:
+
+- `fix(list_orders): tool-schema`: types `list_orders`' input schema, with a new test. `npm test`, lint and typecheck pass, and the analyser rerun finds nothing left.
+- `chore(api-snapshot): move to 2.0.0`, in its own commit.
+- 3 work items left for a person, each with a reason: the two unused grants live in `permissions.yaml`, which no test through the server can observe, and the `create_refund` change, where the tester found no `reason` field in the worktree's `api-snapshot.yaml`.
+
+The first rehearsal, before the fixes, committed 1 work item of 4 and dead-lettered 2. It found two problems, both fixed and tested against the recorded responses:
+
+- The model miscounted the line totals in a diff's hunk headers, so `git apply` cut a test file short or refused the patch. Patches now apply with `--recount`, which ignores those totals.
+- The tester had no way to say no test could show a finding, so it wrote its reason where the patch goes. It can now return `needsPerson`, as the specialist does.
+
+Open question for the next rehearsal: the API snapshot moves to the new spec after the work items run, so the tester working on the `create_refund` finding still sees the old snapshot.

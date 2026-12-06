@@ -35,7 +35,7 @@ A team of AI agents that maintains, improves and optimises MCP servers and integ
 - **Areas import each other only through `src/<area>/index.ts`.** `src/shared/` holds what `API`, `MCP` and `CODE-FACTORY` share: findings, merge, the model step, dead letters and the model factory. `PIPELINE` may import every area; no area imports `PIPELINE`. `test/area-boundaries.test.ts` enforces it.
 - **Reports are the contract between watching and fixing.** `API` and `MCP` emit the same `Finding`; the code factory parses either report and never trusts it.
 - **Nothing merges without a person:** code factory PRs, learning loop PRs and proposed overrides.
-- All models go through OpenRouter, built only by `createModel` and `createEmbeddings`.
+- All models go through OpenRouter, built only by `createModel` and `createEmbeddings`. The one exception: with `ADAPT_MODEL_PROVIDER=claude-code`, `createModel` answers each call with a headless `claude -p` session on this machine, for runs without an OpenRouter key.
 
 See [`.claude/MAP.md`](../.claude/MAP.md) for where each part lives in the repo.
 

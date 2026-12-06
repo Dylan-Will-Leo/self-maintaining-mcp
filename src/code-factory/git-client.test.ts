@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { lstat, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
+import { lstat, mkdtemp, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
@@ -183,6 +183,19 @@ describe('createGitClient', () => {
       await client.reset(worktree);
 
       expect((await lstat(join(worktree, 'node_modules'))).isSymbolicLink()).toBe(true);
+    });
+
+    it('removeWorktree_nodeModulesJunction_leavesTheLinkedFolderIntact', async () => {
+      const repo = await aRepo();
+      const linked = await mkdtemp(join(tmpdir(), 'linked-node-modules-'));
+      cleanups.push(() => rm(linked, { recursive: true, force: true }));
+      await writeFile(join(linked, 'package.json'), '{}\n');
+      const worktree = await aWorktree(repo);
+      await symlink(linked, join(worktree, 'node_modules'), 'junction');
+
+      await client.removeWorktree(repo, worktree);
+
+      expect(await readdir(linked)).toEqual(['package.json']);
     });
   });
 
