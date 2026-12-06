@@ -172,7 +172,16 @@ memory/
 
 ### Learning loop
 
-`runLearningLoop(agent, deps)` in `src/code-factory/learning-loop.ts` runs on demand or on a schedule, for one agent at a time. In phase 2 it proposes lesson changes only. Phase 3 adds worked examples, analyser skill edits and server memory entries (step 10).
+`runLearningLoop(agent, deps)` in `src/code-factory/learning-loop.ts` runs on demand or on a schedule, for one agent at a time. It proposes each `Proposal` kind:
+
+| Kind | Changes | Fixture checked |
+|---|---|---|
+| `add-lesson` | adds a lesson to `lessons.md` | yes |
+| `remove-lesson` | removes a lesson | yes |
+| `rollback` | removes the lessons the current version added | yes |
+| `promote-lesson` | moves a lesson into `skills/<analyser>.md` | yes |
+| `add-example` | replaces `examples/<analyser>.md` | yes |
+| `add-server-entry` | adds an entry to `memory/servers/<server>/` | no: the fixtures are other servers |
 
 1. **Collect** the agent's work items from its traces: the lessons version it loaded, its reviews and the PR outcome. Patterns use only the work items that loaded the current skill and lessons versions.
 2. **Find patterns**, by rules (`DEFAULT_LEARNING_OPTIONS`):
@@ -299,6 +308,7 @@ type Trace = {
   id: string;                 // 16 hex characters, unique in the run
   run: string;
   workItem?: string;
+  server?: string;            // the MCP server the run worked on. None on an outcome trace
   agent: AgentName;
   step: string;
   ts: string;
@@ -393,14 +403,14 @@ JSONL, one `Trace` per line, validated by `TraceSchema`. Written through a `Trac
 - Every string is redacted with the `secret-exposure` rules before it is written. Tool arguments are hashed, and diffs are summarised.
 
 ### `runLearningLoop`
-Proposes lesson changes and worked examples for one agent from its traces and opens them as a PR on this repo.
+Proposes memory changes for one agent from its traces, one `Proposal` kind per row of the [learning loop](#learning-loop) table, and opens them as a PR on this repo.
 
 | | |
 |---|---|
 | Input | `(agent: MemoryAgent, deps: { traces: Trace[]; model: BaseChatModel; memory: MemoryStore; check: FixtureCheck; repo: string; githubRepo: string; git: GitClient; github: GitHubClient; clock: Clock; options?: Partial<LearningLoopOptions>; examples?: { serverRepo: string; rules: SecretRules } })`. `traces` from `parseTraceLog`. `examples.serverRepo` is the local checkout of the MCP server the traces come from. `check` reruns the agent on the fixture work items with the memory it's given, returning `{ fixture, passed, reviewRounds }[]` |
 | Output | `Promise<LearningLoopResult>`: the patterns, the kept and dropped proposals, and the PR URL when a proposal was kept |
-| Errors | `DirtyWorkingTree` — the repo has uncommitted changes. `DetachedHead` — it isn't on a branch. An invalid learner output throws. Any `GitHubClient` error, and a `GitClient.show` error when `examples.serverRepo` lacks a commit the traces name |
-| Side effects | LLM call — model from `config.models.learner`, via OpenRouter, only when there are patterns. Reads commits from `examples.serverRepo`. Creates a worktree and a `learning-loop/<agent>-<date>` branch, pushes it and opens one draft PR when a proposal is kept |
+| Errors | `DirtyWorkingTree` — the repo has uncommitted changes. `DetachedHead` — it isn't on a branch. An invalid learner output for lessons or server entries throws. One for a promotion is dropped with its reason. Any `GitHubClient` error, and a `GitClient.show` error when `examples.serverRepo` lacks a commit the traces name |
+| Side effects | LLM call — model from `config.models.learner`, via OpenRouter, only when there are patterns or a lesson to promote. Reads commits from `examples.serverRepo`. Creates a worktree and a `learning-loop/<agent>-<date>` branch, pushes it and opens one draft PR when a proposal is kept |
 
 ### `recordPullRequestOutcome`
 Adds a run's PR outcome to its traces once the PR is merged or closed.
@@ -450,11 +460,11 @@ fixtures/
 7. Record traces and PR outcomes, and load server memory — every agent step writes one valid `Trace`, a closed fake PR adds its outcome, and an agent loads only the `memory/servers/<server>/` entries its `INDEX.md` marks for it. Tickets: [traces and PR outcomes](../../tickets/archive/code-factory/ticket-14-traces-and-pr-outcomes.md), [server memory](../../tickets/archive/code-factory/ticket-15-server-memory.md).
 8. Build the learning loop — a recurring review comment in fixture traces becomes a proposed lesson in a memory PR, a proposal that breaks a fixture work item is dropped, and a lesson tied to rejected commits is proposed for removal. [Ticket](../../tickets/archive/code-factory/ticket-16-learning-loop.md).
 9. Move traces and past work items to a database with vector search, so specialists see similar past work items — the trace sink and the learning loop pass their tests against the database, and `MemoryStore` is unchanged, since skills and lessons stay reviewed files in git. Done: SQLite through `node:sqlite`, embeddings through OpenRouter, similar work as a data block. [Ticket](../../tickets/archive/code-factory/ticket-17-vector-memory.md).
-10. Phase 3, as epic `epic/code-factory-phase-3`: run on real repos and learn more than lessons — a run through the process tool lister matches one through `fixtureToolLister`, every run reports its cost, and one learning loop PR can hold each proposal kind, each checked on fixture work items. Tickets 18 and 19 come first: PIPELINE phase 0 needs them.
+10. Phase 3, as epic `epic/code-factory-phase-3`: run on real repos and learn more than lessons — a run through the process tool lister matches one through `fixtureToolLister`, every run reports its cost, and one learning loop PR can hold each proposal kind, each checked on fixture work items. Done: both checked in `src/code-factory/phase-3.e2e.test.ts`.
     1. Run outside tests — tickets: [process tool lister](../../tickets/archive/code-factory/ticket-18-process-tool-lister.md), [fixture check](../../tickets/archive/code-factory/ticket-19-fixture-check.md).
     2. Report each run's model cost — [ticket](../../tickets/archive/code-factory/ticket-20-run-cost.md).
     3. Grow the learning loop's proposals — tickets: [worked examples](../../tickets/archive/code-factory/ticket-21-worked-examples.md), [analyser skill edits](../../tickets/archive/code-factory/ticket-22-skill-edit-proposals.md), [server memory entries](../../tickets/archive/code-factory/ticket-23-server-memory-proposals.md).
-    4. Check phase 3 end to end — [ticket](../../tickets/code-factory/ticket-24-phase-3-acceptance.md).
+    4. Check phase 3 end to end — [ticket](../../tickets/archive/code-factory/ticket-24-phase-3-acceptance.md).
 
 ## Open questions
 
