@@ -46,7 +46,7 @@ The next four epics. Each runs as in `## Git` in `.claude/CLAUDE.md`. PIPELINE p
 | Epic | Delivers | Tickets |
 |---|---|---|
 | `epic/pipeline-phase-0` | The CLI: `adapt`, `spec`, `factory`, `pr-outcome`, `learn` over a server folder, and a demo rehearsed with real models | [`tickets/pipeline/`](../tickets/pipeline/) 01 to 08 |
-| `epic/code-factory-phase-3` | Runs on real repos, cost per run, worked examples, skill edits and server memory from the learning loop | [`tickets/code-factory/`](../tickets/code-factory/) 18 to 24 |
+| `epic/code-factory-phase-3` | Runs on real repos, cost per run, worked examples, skill edits and server memory from the learning loop | [`tickets/archive/code-factory/`](../tickets/archive/code-factory/) 18 to 24 |
 | `epic/api-phase-2` | `config/spec.yaml`, model steps, observation signals, `spec-drift`, `deprecation-headers`, `undocumented-operations`, `changelog-review` | [`tickets/api/`](../tickets/api/) 27 to 35 |
 | `epic/adapt-phase-5` | Session auth, `tool-shadowing`, cost, dead letter replay, rule provenance, improvement loop and rule review plans, MCP spec watch | [`tickets/mcp/`](../tickets/mcp/) 43 to 50 |
 

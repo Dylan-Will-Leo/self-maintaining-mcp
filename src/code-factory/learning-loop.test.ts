@@ -9,7 +9,7 @@ import { createFakeEmbeddings } from '../../test/fake-embeddings.js';
 import { createFakeGitHub, type FakeGitHub } from '../../test/fake-github.js';
 import { createFakeModel, routeByPrompt, unusedModel } from '../../test/fake-model.js';
 import { createMemoryRepoFixture, createRepoFixture, fixtureToolLister, loadAdaptSettingsFixture, loadAgentLlmFixture } from '../../test/fixtures.js';
-import { lessonsFile, RECURRING_COMMENT, recurringComment, recurringReviewIds, traceId, tracesOf } from '../../test/trace-fixtures.js';
+import { lessonsFile, RECURRING_COMMENT, recurringComment, recurringReviewIds, TOOL_SCHEMA_SKILL, traceId, tracesOf } from '../../test/trace-fixtures.js';
 import { FIXTURE_CASES } from './fixture-cases.js';
 import { createFixtureCheck } from './fixture-check.js';
 import { createGitClient } from './git-client.js';
@@ -247,24 +247,6 @@ describe.each(Object.entries(TRACE_SOURCES))('runLearningLoop with traces from %
 
   describe('promoting a lesson to an analyser skill', () => {
     const SKILL_FILE = 'agents/tool-design/skills/tool-schema.md';
-    const SKILL = [
-      '---',
-      'name: tool-schema',
-      'version: 1',
-      'description: How to fix tool-schema findings.',
-      '---',
-      '',
-      '# tool-schema',
-      '',
-      '## Describing a parameter',
-      '',
-      '- Say what the value is and its format.',
-      '',
-      '## Typing a parameter',
-      '',
-      '- Type the parameter by what the handler accepts.',
-      '',
-    ].join('\n');
     const PROMOTED_TEXT = 'Name every value a parameter takes, such as the statuses list_orders.status accepts.';
     const RUNS = ['run-1', 'run-2', 'run-3', 'run-4', 'run-5'];
 
@@ -274,7 +256,7 @@ describe.each(Object.entries(TRACE_SOURCES))('runLearningLoop with traces from %
     const promotable = (sources: readonly string[], addedIn = 2): Lesson => ({ id: 'values', text: PROMOTED_TEXT, sources: [...sources], addedIn });
     const firstReviews = (runs: readonly string[]) => runs.map((runId) => traceId(runId, 'review', '0'));
 
-    const aMemoryRepoWithSkill = async (lessons: string, skill = SKILL) => {
+    const aMemoryRepoWithSkill = async (lessons: string, skill = TOOL_SCHEMA_SKILL) => {
       const repo = await createMemoryRepoFixture({ [LESSONS_FILE]: lessons, [SKILL_FILE]: skill });
       const remote = await mkdtemp(join(tmpdir(), 'remote-'));
       await git(remote, 'init', '--quiet', '--bare');

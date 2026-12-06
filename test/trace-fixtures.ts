@@ -42,3 +42,23 @@ export const recurringComment = ['run-a', 'run-b', 'run-c'].flatMap((runId) =>
 );
 
 export const recurringReviewIds = ['run-a', 'run-b', 'run-c'].map((runId) => traceId(runId, 'review', '0'));
+
+// tool-design's tool-schema analyser skill, which fixtures/llm/learner-promote rewrites.
+export const TOOL_SCHEMA_SKILL = [
+  '---',
+  'name: tool-schema',
+  'version: 1',
+  'description: How to fix tool-schema findings.',
+  '---',
+  '',
+  '# tool-schema',
+  '',
+  '## Describing a parameter',
+  '',
+  '- Say what the value is and its format.',
+  '',
+  '## Typing a parameter',
+  '',
+  '- Type the parameter by what the handler accepts.',
+  '',
+].join('\n');
