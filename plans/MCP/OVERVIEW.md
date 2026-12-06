@@ -289,6 +289,16 @@ Runs the enabled analysers over one adapt context and returns the merged adapt r
 | Errors | `InvalidAdaptInput` — `window.from` isn't before `window.to`. An analyser that doesn't apply lands in `skipped` with the reason `does not apply`, and one with `enabled: false` with `disabled in adapt.yaml`, without running. Rules or `appliesTo` that throw, or return an invalid finding, become a `rules` dead letter. A model step whose output is still invalid after one repair call, or whose call throws, becomes a `model` dead letter, and the analyser's rule findings stay. None of these fail the run. A `DeadLetterSink` that throws fails the run |
 | Side effects | One LLM call per analyser with a `modelStep`, plus at most one repair call — model built by `createModel(config, 'analyser', settings.model)` from `config.models.analyser`, via OpenRouter. Writes one dead letter per failed rules or model step to `deadLetters` (`createJsonlDeadLetterSink(path)` or `createMemoryDeadLetterSink()`) |
 
+### `runAnalyserStep`
+Reruns one method of one analyser over an adapt context, as the PIPELINE `replay` command does for a dead letter. Shares `runAdapt`'s analyser runner, settings and prompts, so a replay uses today's prompt versions.
+
+| | |
+|---|---|
+| Input | `(ctx: AdaptContext, analyser: Analyser, method: FindingMethod, deps: Omit<RunAdaptDeps, 'analysers'>)` |
+| Output | `Promise<{ findings: Finding[]; deadLetter?: ReportDeadLetter; cost: AdaptCost }>`. `findings` holds only that method's: a `model` step still runs the rules for their findings as input, but drops them |
+| Errors | `InvalidAdaptInput` — `window.from` isn't before `window.to`, the analyser doesn't apply to the context, or `method` is `model` and the analyser has no model step. A step that fails again returns `deadLetter` |
+| Side effects | For `model`, one LLM call plus at most one repair call. Writes the new dead letter, if any, to `deadLetters` |
+
 ### `Analyser`
 The interface every analyser implements. Adding an analyser means adding one file under `src/mcp/analysers/`, its section in `config/adapt.yaml` and its fixtures.
 
@@ -386,7 +396,7 @@ Phase 0 unblocks everything and runs first, as epic `epic/adapt-fixtures`. Withi
     1. Session ID used as authentication: a `server.yaml` field, `http.sessionAuth`, checked by `transport-exposure`. Done — [ticket](../../tickets/archive/mcp/ticket-43-session-id-auth.md).
     2. `tool-shadowing`: built from an optional `neighbours.yaml` in the server folder. Done — [ticket](../../tickets/archive/mcp/ticket-44-tool-shadowing-analyser.md).
     3. Per-run cost reporting: a `cost` block on `AdaptReport`. Done — [ticket](../../tickets/archive/mcp/ticket-45-cost-reporting.md).
-    4. Dead letter replay: a PIPELINE `replay` command — [ticket](../../tickets/mcp/ticket-46-dead-letter-replay.md).
+    4. Dead letter replay: a PIPELINE `replay` command. Done — [ticket](../../tickets/archive/mcp/ticket-46-dead-letter-replay.md).
     5. Rule provenance: a `provenance` block in each `config/adapt.yaml` section — [ticket](../../tickets/mcp/ticket-47-rule-provenance.md).
     6. Improvement loop: `MCP` owns it, PIPELINE schedules it; finding feedback and dead letters in, proposed overrides as a PR out. Plan first — [ticket](../../tickets/mcp/ticket-48-improvement-loop-plan.md).
     7. Rule review: plan first — [ticket](../../tickets/mcp/ticket-49-rule-review-plan.md). Then provenance, then the deterministic MCP spec watch — [ticket](../../tickets/mcp/ticket-50-mcp-spec-watch.md), then the model step that drafts proposals, ticketed from the plan.
