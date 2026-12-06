@@ -5,9 +5,9 @@ import type { RuleFinding } from '../finding.js';
 
 const ANY_ORIGIN = '*';
 
-type Exposure = { readonly field: 'host' | 'allowedOrigins'; readonly title: string; readonly detail: string; readonly suggestion: string };
+type Exposure = { readonly field: 'host' | 'allowedOrigins' | 'sessionAuth'; readonly urgency: RuleFinding['urgency']; readonly title: string; readonly detail: string; readonly suggestion: string };
 
-export function createTransportExposureAnalyser({ allInterfaces, urgency, confidence }: AnalyserSettings<'transport-exposure'>): Analyser {
+export function createTransportExposureAnalyser({ allInterfaces, urgency, sessionAuthUrgency, confidence }: AnalyserSettings<'transport-exposure'>): Analyser {
   return {
     name: 'transport-exposure',
     category: 'security',
@@ -19,6 +19,7 @@ export function createTransportExposureAnalyser({ allInterfaces, urgency, confid
       if (allInterfaces.includes(http.host)) {
         exposures.push({
           field: 'host',
+          urgency,
           title: `HTTP server is bound to ${http.host}, every network interface`,
           detail: `bound to ${http.host}, all interfaces`,
           suggestion: 'Bind to 127.0.0.1 unless remote callers need the server.',
@@ -27,17 +28,27 @@ export function createTransportExposureAnalyser({ allInterfaces, urgency, confid
       if (http.allowedOrigins.length === 0 || http.allowedOrigins.includes(ANY_ORIGIN)) {
         exposures.push({
           field: 'allowedOrigins',
+          urgency,
           title: 'HTTP server does not check the Origin header',
           detail: 'no Origin check',
           suggestion: 'List the exact origins of the agents that call the server, to block DNS rebinding.',
         });
       }
-      return Promise.resolve(exposures.map((exposure) => toFinding(exposure, urgency, confidence)));
+      if (http.sessionAuth === 'session-id') {
+        exposures.push({
+          field: 'sessionAuth',
+          urgency: sessionAuthUrgency,
+          title: 'HTTP server trusts the session ID as authentication',
+          detail: 'sessionAuth: session-id, so anyone who learns a session ID can use the session',
+          suggestion: 'Authenticate every request with the API key or OAuth token, and treat the session ID as an identifier only.',
+        });
+      }
+      return Promise.resolve(exposures.map((exposure) => toFinding(exposure, confidence)));
     },
   };
 }
 
-function toFinding({ field, title, detail, suggestion }: Exposure, urgency: RuleFinding['urgency'], confidence: number): RuleFinding {
+function toFinding({ field, urgency, title, detail, suggestion }: Exposure, confidence: number): RuleFinding {
   const target = { kind: 'config', name: `http.${field}` } as const;
   return {
     id: findingId('transport-exposure', target),

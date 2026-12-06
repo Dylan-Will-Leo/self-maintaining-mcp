@@ -25,9 +25,9 @@ Decision: a `server.yaml` field, not a source scan. `http.sessionAuth` says whet
 
 ## Definition of done
 
-- [ ] Tests written first (TDD)
-- [ ] `config/session-auth` yields exactly one `critical` `transport-exposure` finding
-- [ ] `config/healthy`, `config/oauth-healthy` and every other fixture's findings are unchanged
-- [ ] An `http` `server.yaml` without `sessionAuth` fails validation naming the field
-- [ ] Typecheck, lint and the relevant tests pass
-- [ ] MCP analysers table, phase 5 list and `server.yaml` contract updated; `npm run fixtures:reports` rerun
+- [x] Tests written first (TDD)
+- [x] `config/session-auth` yields exactly one `critical` `transport-exposure` finding
+- [x] `config/healthy`, `config/oauth-healthy` and every other fixture's findings are unchanged
+- [x] An `http` `server.yaml` without `sessionAuth` fails validation naming the field
+- [x] Typecheck, lint and the relevant tests pass
+- [x] MCP analysers table, phase 5 list and `server.yaml` contract updated; `npm run fixtures:reports` rerun

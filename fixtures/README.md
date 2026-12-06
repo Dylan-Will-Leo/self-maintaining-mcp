@@ -21,6 +21,7 @@ One line per fixture. Load them through `test/fixtures.ts`, never by path.
 | `config/unused-grant` | Adds a grant for `bob`, who never calls anything |
 | `config/weak-api-keys` | `keysInQuery: true` and no `maxKeyAgeDays` |
 | `config/exposed-transport` | `host: 0.0.0.0` and no allowed origins |
+| `config/session-auth` | A safe host and origins, but `sessionAuth: session-id`: the server trusts the session ID after `initialize` |
 | `config/no-rate-limit` | No `rateLimit` |
 | `config/oauth-healthy` | OAuth that meets the MCP authorization spec: metadata, audience check, no passthrough, PKCE `S256`, exact redirect URIs, 900 s access tokens |
 | `config/oauth-weak` | Every `mcp-oauth` weakness: no metadata, no audience check, token passthrough, PKCE `plain`, a wildcard and a remote `http` redirect URI, 86,400 s access tokens |

@@ -108,6 +108,7 @@ analysers:
   transport-exposure:
     allInterfaces: ['0.0.0.0', '::']   # only grows
     urgency: high
+    sessionAuthUrgency: critical   # only rises
     confidence: 1
   secret-exposure:
     minSecretLength: 16          # only lowers

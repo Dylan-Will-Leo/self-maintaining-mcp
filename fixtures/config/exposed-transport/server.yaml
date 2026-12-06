@@ -3,6 +3,7 @@ transport: http
 http:
   host: 0.0.0.0
   allowedOrigins: []
+  sessionAuth: per-request
 auth:
   kind: api-key
   keysInQuery: false

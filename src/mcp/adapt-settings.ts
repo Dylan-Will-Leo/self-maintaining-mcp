@@ -125,6 +125,7 @@ export const AdaptSettingsSchema = z
         'transport-exposure': section({
           allInterfaces: z.array(z.string().regex(/^[0-9A-Fa-f:.]{2,45}$/, 'must be an IP address')).readonly(),
           urgency: UrgencySchema,
+          sessionAuthUrgency: UrgencySchema,
           confidence: rate,
         }),
         'secret-exposure': section({
@@ -213,6 +214,7 @@ const STRICTER: ReadonlyMap<string, Direction> = new Map(
     tokenTtlUrgency: 'more urgent',
     metadataUrgency: 'more urgent',
     newToolUrgency: 'more urgent',
+    sessionAuthUrgency: 'more urgent',
     changedToolUrgency: 'more urgent',
     allInterfaces: 'grows',
     secretNames: 'grows',
