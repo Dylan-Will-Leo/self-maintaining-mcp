@@ -1,14 +1,27 @@
 import { createHash } from 'node:crypto';
-import { readFile, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
 import type { BaseChatModel } from '@langchain/core/language_models/chat_models';
 import { AIMessage } from '@langchain/core/messages';
 import { z } from 'zod';
-import { asData, type Clock } from '../shared/index.js';
+import { asData, type Clock, redactSecrets, type SecretRules } from '../shared/index.js';
 import type { GitClient } from './git-client.js';
 import type { GitHubClient } from './github-client.js';
-import { type Lesson, type LessonsFile, MAX_LESSONS, type MemoryAgent, type MemoryStore, parseLessonsFile, parseMemoryFile, renderLessonsFile } from './memory-store.js';
+import {
+  type ExampleFile,
+  type Lesson,
+  type LessonsFile,
+  MAX_LESSONS,
+  type MemoryAgent,
+  type MemoryStore,
+  parseExampleFile,
+  parseLessonsFile,
+  parseMemoryFile,
+  renderExampleFile,
+  renderLessonsFile,
+} from './memory-store.js';
 import { LEARNER_PROPOSE, learnerInstructions } from './prompts.js';
+import { isRoutedAnalyserName, SPECIALIST_NAMES } from './routing.js';
 import type { Trace } from './trace.js';
 import { DirtyWorkingTree, openWorkspace } from './workspace.js';
 
@@ -20,6 +33,9 @@ export type LearningLoopOptions = {
 };
 
 export const DEFAULT_LEARNING_OPTIONS: LearningLoopOptions = { minWorkItems: 3, maxAverageReviewRounds: 2, minRejectedRuns: 2, minRejectedWorkItems: 2 };
+
+// A diff longer than this gives no worked example, so an example stays small in the specialist's context.
+export const MAX_EXAMPLE_DIFF_LINES = 200;
 
 export type FixtureResult = { readonly fixture: string; readonly passed: boolean; readonly reviewRounds: number };
 
@@ -37,7 +53,11 @@ export type LearningLoopDeps = {
   readonly github: GitHubClient;
   readonly clock: Clock;
   readonly options?: Partial<LearningLoopOptions>;
+  readonly examples?: ExampleDeps;  // without it, the loop proposes no worked examples
 };
+
+// serverRepo: the local checkout of the MCP server the traces come from, which holds their commits.
+export type ExampleDeps = { readonly serverRepo: string; readonly rules: SecretRules };
 
 export type Pattern =
   | { readonly kind: 'recurring-comment'; readonly comment: string; readonly sources: readonly string[] }
@@ -48,7 +68,9 @@ export type Pattern =
 export type Proposal =
   | { readonly kind: 'add-lesson'; readonly text: string; readonly sources: readonly string[] }
   | { readonly kind: 'remove-lesson'; readonly lesson: string; readonly reason: string; readonly sources: readonly string[] }
-  | { readonly kind: 'rollback'; readonly from: number; readonly to: number; readonly lessons: readonly string[]; readonly reason: string; readonly sources: readonly string[] };
+  | { readonly kind: 'rollback'; readonly from: number; readonly to: number; readonly lessons: readonly string[]; readonly reason: string; readonly sources: readonly string[] }
+  // title: the commit's subject. body: the example file's body, redacted.
+  | { readonly kind: 'add-example'; readonly analyser: string; readonly workItem: string; readonly title: string; readonly body: string; readonly sources: readonly string[] };
 
 export type DroppedProposal = { readonly proposal: Proposal; readonly reason: string };
 
@@ -67,6 +89,7 @@ const ProposalsSchema = z.strictObject({
 // One work item the agent took part in, from its traces across steps.
 type WorkItemView = {
   readonly run: string;
+  readonly workItem: string;
   readonly lessons: number;  // the lessons version the agent loaded
   readonly skill?: number;
   readonly analysers: readonly string[];
@@ -92,7 +115,8 @@ export async function runLearningLoop(agent: MemoryAgent, deps: LearningLoopDeps
   const rolledBack = new Set(rollback?.kind === 'rollback' ? rollback.lessons : []);
   const removals = rejectedLessons(workItems, lessonsFile.lessons, options).filter((p) => p.kind === 'remove-lesson' && !rolledBack.has(p.lesson));
   const proposed = await propose(agent, patterns, lessonsFile.lessons, deps.model);
-  const candidates = [...(rollback === undefined ? [] : [rollback]), ...removals, ...proposed.candidates];
+  const examples = await proposeExamples(agent, workItems, deps);
+  const candidates = [...(rollback === undefined ? [] : [rollback]), ...removals, ...proposed.candidates, ...examples];
   if (candidates.length === 0) return { agent, patterns, kept: [], dropped: proposed.dropped };
 
   const version = lessonsFile.version + 1;
@@ -100,8 +124,9 @@ export async function runLearningLoop(agent: MemoryAgent, deps: LearningLoopDeps
   const result = { agent, patterns, kept, dropped: [...proposed.dropped, ...dropped] };
   if (kept.length === 0) return result;
 
-  const lessons = applyProposals(lessonsFile.lessons, kept, version);
-  const pullRequest = await openMemoryPullRequest({ agent, lessonsPath, file: { ...lessonsFile, version, lessons }, result }, deps);
+  const lessonsChanged = kept.some((proposal) => proposal.kind !== 'add-example');
+  const lessons = lessonsChanged ? { path: lessonsPath, file: { ...lessonsFile, version, lessons: applyProposals(lessonsFile.lessons, kept, version) } } : undefined;
+  const pullRequest = await openMemoryPullRequest({ agent, lessons, result }, deps);
   return { ...result, pullRequest };
 }
 
@@ -119,6 +144,7 @@ function workItemsOf(agent: MemoryAgent, traces: readonly Trace[]): WorkItemView
     return [
       {
         run: own.run,
+        workItem: own.workItem ?? '',
         lessons: own.versions.lessons,
         ...(own.versions.skill === undefined ? {} : { skill: own.versions.skill }),
         analysers: Object.keys(own.versions.analyserSkills ?? {}),
@@ -225,6 +251,56 @@ async function propose(agent: MemoryAgent, patterns: readonly Pattern[], lessons
   return { candidates, dropped };
 }
 
+// Approved in the first review round, then merged with no comment from people.
+const isCleanMerge = (workItem: WorkItemView): boolean =>
+  isMerged(workItem) && workItem.outcome?.outcome?.comments.length === 0 && workItem.reviews.length === 1 && workItem.reviews[0]?.result === 'approved';
+
+const isSpecialist = (agent: MemoryAgent): boolean => (SPECIALIST_NAMES as readonly string[]).includes(agent);
+
+const examplePath = (agent: MemoryAgent, analyser: string): string => join('memory', 'agents', agent, 'examples', `${analyser}.md`);
+
+async function readExample(repo: string, agent: MemoryAgent, analyser: string): Promise<ExampleFile | undefined> {
+  const path = examplePath(agent, analyser);
+  try {
+    return parseExampleFile(path, await readFile(join(repo, path), 'utf8'));
+  } catch (error) {
+    if (error instanceof Error && 'code' in error && error.code === 'ENOENT') return undefined;
+    throw error;
+  }
+}
+
+// The newest clean merge for each analyser the agent fixed. A diff over the cap gives no example, and neither does the work
+// item the current example already comes from.
+async function proposeExamples(agent: MemoryAgent, workItems: readonly WorkItemView[], deps: LearningLoopDeps): Promise<Proposal[]> {
+  const { examples } = deps;
+  if (examples === undefined || !isSpecialist(agent)) return [];
+  const analysers = [...new Set(workItems.flatMap((w) => w.analysers))].filter(isRoutedAnalyserName).toSorted();
+  const proposals = await Promise.all(
+    analysers.map(async (analyser): Promise<Proposal[]> => {
+      const [newest] = workItems.filter((w) => w.analysers.includes(analyser) && isCleanMerge(w)).toSorted((a, b) => (b.outcome?.ts ?? '').localeCompare(a.outcome?.ts ?? ''));
+      const outcome = newest?.outcome;
+      if (newest === undefined || outcome?.commit === undefined) return [];
+      const sources = [outcome.id];
+      if ((await readExample(deps.repo, agent, analyser))?.sources.join() === sources.join()) return [];
+      const shown = await deps.git.show(examples.serverRepo, outcome.commit);
+      if (shown.diff.split('\n').length > MAX_EXAMPLE_DIFF_LINES) return [];
+      const message = redactSecrets(shown.message, examples.rules);
+      const title = message.split('\n')[0]?.trim() || 'A merged change';
+      return [{ kind: 'add-example', analyser, workItem: newest.workItem, title, body: exampleBody(analyser, message, redactSecrets(shown.diff, examples.rules)), sources }];
+    }),
+  );
+  return proposals.flat();
+}
+
+// A fence longer than any run of backticks in the text, so a diff that holds one can't close it.
+function fenced(language: string, text: string): string {
+  const fence = '`'.repeat(Math.max(3, ...(text.match(/`+/g) ?? []).map((run) => run.length + 1)));
+  return `${fence}${language}\n${text}\n${fence}`;
+}
+
+const exampleBody = (analyser: string, message: string, diff: string): string =>
+  [`A change people merged with no review comments, for \`${analyser}\` findings.`, '', '## Commit message', '', fenced('text', message), '', '## Diff', '', fenced('diff', diff), ''].join('\n');
+
 type CheckRequest = { readonly agent: MemoryAgent; readonly lessons: readonly Lesson[]; readonly version: number; readonly deps: LearningLoopDeps };
 
 // Each proposal is checked alone against the memory agents load now. One that fails a fixture, or needs more review rounds, is dropped.
@@ -233,7 +309,7 @@ async function checkProposals(proposals: readonly Proposal[], { agent, lessons, 
   const kept: Proposal[] = [];
   const dropped: DroppedProposal[] = [];
   for (const proposal of proposals) {
-    const results = await deps.check(withLessons(deps.memory, agent, applyProposals(lessons, [proposal], version), version));
+    const results = await deps.check(withProposal(deps.memory, agent, proposal, { lessons, version }));
     const reason = results.flatMap((result) => {
       const before = baseline.find((b) => b.fixture === result.fixture);
       if (before?.passed === true && !result.passed) return [`fixture ${result.fixture} fails with it`];
@@ -246,10 +322,14 @@ async function checkProposals(proposals: readonly Proposal[], { agent, lessons, 
   return { kept, dropped };
 }
 
-const withLessons = (store: MemoryStore, agent: MemoryAgent, lessons: readonly Lesson[], version: number): MemoryStore => ({
+// The memory as the agent would load it with the proposal merged. An example replaces the analyser's current one.
+const withProposal = (store: MemoryStore, agent: MemoryAgent, proposal: Proposal, { lessons, version }: { readonly lessons: readonly Lesson[]; readonly version: number }): MemoryStore => ({
   load: async (loading, server, analyser) => {
     const memory = await store.load(loading, server, analyser);
-    return loading === agent ? { ...memory, lessons, versions: { ...memory.versions, lessons: version } } : memory;
+    if (loading !== agent) return memory;
+    if (proposal.kind !== 'add-example') return { ...memory, lessons: applyProposals(lessons, [proposal], version), versions: { ...memory.versions, lessons: version } };
+    if (analyser !== proposal.analyser) return memory;
+    return { ...memory, example: proposal.body, versions: { ...memory.versions, example: (memory.versions.example ?? 0) + 1 } };
   },
 });
 
@@ -268,15 +348,31 @@ function applyProposals(lessons: readonly Lesson[], proposals: readonly Proposal
   return result;
 }
 
-type MemoryPullRequest = { readonly agent: MemoryAgent; readonly lessonsPath: string; readonly file: LessonsFile; readonly result: Omit<LearningLoopResult, 'pullRequest'> };
+type MemoryPullRequest = {
+  readonly agent: MemoryAgent;
+  readonly lessons: { readonly path: string; readonly file: LessonsFile } | undefined;  // undefined when only examples change
+  readonly result: Omit<LearningLoopResult, 'pullRequest'>;
+};
 
 // The loop never writes memory/ in place: it commits on its own branch, in a worktree, and a person merges the PR.
-async function openMemoryPullRequest({ agent, lessonsPath, file, result }: MemoryPullRequest, deps: LearningLoopDeps): Promise<string> {
+async function openMemoryPullRequest({ agent, lessons, result }: MemoryPullRequest, deps: LearningLoopDeps): Promise<string> {
   const { worktree, branch, base } = await openWorkspace({ repo: deps.repo, branch: `learning-loop/${agent}-${deps.clock().toISOString().slice(0, 10)}` }, deps);
   let committed = false;
   try {
-    await writeFile(join(worktree, lessonsPath), renderLessonsFile(file), 'utf8');
-    await deps.git.commit(worktree, `memory(${agent}): lessons version ${file.version}\n\n${result.kept.map(proposalLine).join('\n')}\n`);
+    const changes: string[] = [];
+    if (lessons !== undefined) {
+      await writeFile(join(worktree, lessons.path), renderLessonsFile(lessons.file), 'utf8');
+      changes.push(`lessons version ${lessons.file.version}`);
+    }
+    for (const proposal of result.kept) {
+      if (proposal.kind !== 'add-example') continue;
+      const version = ((await readExample(worktree, agent, proposal.analyser))?.version ?? 0) + 1;
+      const path = join(worktree, examplePath(agent, proposal.analyser));
+      await mkdir(dirname(path), { recursive: true });
+      await writeFile(path, renderExampleFile({ name: `${agent} example for ${proposal.analyser}`, version, description: proposal.title, analyser: proposal.analyser, sources: [...proposal.sources] }, proposal.body), 'utf8');
+      changes.push(`${proposal.analyser} example version ${version}`);
+    }
+    await deps.git.commit(worktree, `memory(${agent}): ${changes.join(', ')}\n\n${result.kept.map(proposalLine).join('\n')}\n`);
     committed = true;
     await deps.git.push(worktree, branch);
   } finally {
@@ -297,6 +393,8 @@ function proposalLine(proposal: Proposal): string {
       return `- Remove lesson \`${proposal.lesson}\`: ${proposal.reason}. ${cited(proposal.sources)}`;
     case 'rollback':
       return `- Roll lessons back from version ${proposal.from} to ${proposal.to}, removing ${proposal.lessons.map((id) => `\`${id}\``).join(', ')}: ${proposal.reason}. ${cited(proposal.sources)}`;
+    case 'add-example':
+      return `- Add worked example for \`${proposal.analyser}\` from work item \`${proposal.workItem}\`: ${proposal.title}. ${cited(proposal.sources)}`;
   }
 }
 
@@ -315,6 +413,9 @@ function renderBody({ agent, patterns, kept, dropped }: Omit<LearningLoopResult,
   return [
     `The learning loop's proposals for \`${agent}\`'s memory, from its traces and PR outcomes. Each was checked on the fixture work items. Review each before merging: the agent loads them on its next run.`,
     '',
+    ...(kept.some((proposal) => proposal.kind === 'add-example')
+      ? ["**Each worked example comes from a customer's repo.** Check it quotes nothing private, such as a name, a URL or a business rule, before merging. Examples never leave this repo.", '']
+      : []),
     '## Proposed',
     '',
     ...kept.map(proposalLine),

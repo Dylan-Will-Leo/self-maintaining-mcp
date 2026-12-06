@@ -1,9 +1,9 @@
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { MEMORY_FIXTURE_ROOT } from '../../test/fixtures.js';
-import { createFileMemoryStore, InvalidMemoryFile, parseLessonsFile, parseMemoryFile, renderLessonsFile } from './memory-store.js';
+import { createFileMemoryStore, InvalidMemoryFile, parseExampleFile, parseLessonsFile, parseMemoryFile, renderExampleFile, renderLessonsFile } from './memory-store.js';
 
 const MEMORY = resolve(import.meta.dirname, '../../memory');
 
@@ -247,6 +247,45 @@ describe('createFileMemoryStore', () => {
     it.each(['..', '../orders', 'orders/../orders', ''])('load_serverName %j_throwsInvalidMemoryFile', async (server) => {
       await expect(createFileMemoryStore(MEMORY_FIXTURE_ROOT).load('tool-design', server)).rejects.toThrow(InvalidMemoryFile);
     });
+  });
+});
+
+describe('worked examples', () => {
+  const roots: string[] = [];
+
+  afterEach(async () => {
+    await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true })));
+  });
+
+  it('load_toolDesignWithToolSchema_returnsTheExampleForToolSchemaAndItsVersion', async () => {
+    const memory = await createFileMemoryStore(MEMORY_FIXTURE_ROOT).load('tool-design', 'billing', 'tool-schema');
+
+    expect(memory.example).toContain("+    inputSchema: { id: z.string().describe('The order id");
+    expect(memory.example).not.toContain('analyser: tool-schema');
+    expect(memory.versions).toEqual({ skill: 1, lessons: 1, example: 2 });
+  });
+
+  it.each([['another analyser', 'tool-naming'], ['no analyser', undefined]] as const)('load_%s_returnsNoExample', async (_, analyser) => {
+    const memory = await createFileMemoryStore(MEMORY_FIXTURE_ROOT).load('tool-design', 'billing', analyser);
+
+    expect(memory.example).toBeUndefined();
+    expect(memory.versions.example).toBeUndefined();
+  });
+
+  it('load_exampleNamingAnotherAnalyser_throwsInvalidMemoryFile', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'memory-'));
+    roots.push(root);
+    await cp(MEMORY_FIXTURE_ROOT, root, { recursive: true });
+    const file = join(root, 'agents/tool-design/examples/tool-schema.md');
+    await writeFile(file, (await readFile(file, 'utf8')).replace('analyser: tool-schema', 'analyser: tool-naming'));
+
+    await expect(createFileMemoryStore(root).load('tool-design', 'billing', 'tool-schema')).rejects.toThrow(/agents\/tool-design\/examples\/tool-schema\.md.*tool-naming/);
+  });
+
+  it('renderExampleFile_example_parsesBackToTheSameFile', () => {
+    const file = { name: 'tool-design example for tool-schema', version: 1, description: 'fix(get_order): tool-schema', analyser: 'tool-schema', sources: ['0123456789abcdef'] };
+
+    expect(parseExampleFile('agents/tool-design/examples/tool-schema.md', renderExampleFile(file, 'A worked example.\n'))).toEqual({ ...file, body: 'A worked example.\n' });
   });
 });
 

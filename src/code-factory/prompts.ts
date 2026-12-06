@@ -1,6 +1,6 @@
 import { ChatPromptTemplate } from '@langchain/core/prompts';
 import { DATA_RULES } from '../shared/index.js';
-import type { MemoryAgent, MemoryStore } from './memory-store.js';
+import type { MemoryAgent, MemoryStore, MemoryVersions } from './memory-store.js';
 import type { RoutedAnalyserName } from './routing.js';
 
 export type AgentPromptSpec = {
@@ -92,7 +92,14 @@ function agentPrompt(spec: AgentPromptSpec): AgentPrompt {
 
 export type Instructions = {
   readonly instructions: string;
-  readonly versions: { readonly skill: number; readonly lessons: number; readonly analyserSkills?: Readonly<Record<string, number>>; readonly server?: number; readonly prompt: number };
+  readonly versions: {
+    readonly skill: number;
+    readonly lessons: number;
+    readonly analyserSkills?: Readonly<Record<string, number>>;
+    readonly examples?: Readonly<Record<string, number>>;
+    readonly server?: number;
+    readonly prompt: number;
+  };
 };
 
 export type InstructionsRequest = { readonly agent: MemoryAgent; readonly server: string; readonly analysers: readonly RoutedAnalyserName[] };
@@ -103,14 +110,18 @@ export async function loadInstructions(prompt: AgentPrompt, store: MemoryStore, 
   const memories = await Promise.all(analysers.length === 0 ? [store.load(agent, server)] : analysers.map((analyser) => store.load(agent, server, analyser)));
   const [memory] = memories;
   if (memory === undefined) throw new Error(`no memory loaded for ${agent}`);
-  const analyserSkills = Object.fromEntries(analysers.flatMap((analyser, i) => {
-    const version = memories[i]?.versions.analyserSkill;
-    return version === undefined ? [] : [[analyser, version] as const];
-  }));
+  const byAnalyser = (versionOf: (versions: MemoryVersions) => number | undefined) =>
+    Object.fromEntries(analysers.flatMap((analyser, i) => {
+      const version = memories[i] === undefined ? undefined : versionOf(memories[i].versions);
+      return version === undefined ? [] : [[analyser, version] as const];
+    }));
+  const analyserSkills = byAnalyser((v) => v.analyserSkill);
+  const examples = byAnalyser((v) => v.example);
   const versions = {
     skill: memory.versions.skill,
     lessons: memory.versions.lessons,
     ...(Object.keys(analyserSkills).length === 0 ? {} : { analyserSkills }),
+    ...(Object.keys(examples).length === 0 ? {} : { examples }),
     ...(memory.versions.server === undefined ? {} : { server: memory.versions.server }),
     prompt: prompt.version,
   };
@@ -118,6 +129,10 @@ export async function loadInstructions(prompt: AgentPrompt, store: MemoryStore, 
     memory.skill,
     ...memories.flatMap((m) => (m.analyserSkill === undefined ? [] : [m.analyserSkill])),
     ...(memory.lessons.length === 0 ? [] : [`Lessons:\n${bullets(memory.lessons.map((lesson) => lesson.text))}`]),
+    ...analysers.flatMap((analyser, i) => {
+      const example = memories[i]?.example;
+      return example === undefined ? [] : [`Worked example for ${analyser}, a change people merged:\n${example.trimEnd()}`];
+    }),
     ...(memory.server.length === 0 ? [] : [`Server memory:\n${memory.server.map((entry) => entry.trimEnd()).join('\n\n')}`]),
     `Task: ${prompt.task}`,
     `Data blocks:\n${bullets(Object.entries(prompt.data).map(([key, line]) => `${key}: ${line}`))}`,

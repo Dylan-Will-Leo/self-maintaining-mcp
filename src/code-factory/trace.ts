@@ -16,7 +16,7 @@ export const TraceSchema = z
     ts: TimestampSchema,
     // The memory and prompt versions the step loaded. Empty for a step that calls no model.
     versions: z
-      .strictObject({ skill: version.optional(), analyserSkills: z.record(z.string(), version).optional(), lessons: version.optional(), server: version.optional(), prompt: version.optional() })
+      .strictObject({ skill: version.optional(), analyserSkills: z.record(z.string(), version).optional(), examples: z.record(z.string(), version).optional(), lessons: version.optional(), server: version.optional(), prompt: version.optional() })
       .readonly(),
     toolCalls: z.array(z.strictObject({ tool: z.string().min(1), argsHash: z.string().regex(/^[0-9a-f]{64}$/), ok: z.boolean() }).readonly()).readonly(),
     diffSummary: z.string().optional(),  // files and line counts, never file contents
