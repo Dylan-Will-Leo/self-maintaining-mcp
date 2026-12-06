@@ -10,10 +10,12 @@ import type { GitHubClient } from './github-client.js';
 import {
   type ExampleFile,
   InvalidMemoryFile,
+  isOneSegment,
   type Lesson,
   type LessonsFile,
   MAX_LESSONS,
   type MemoryAgent,
+  MemoryAgentSchema,
   type MemoryFile,
   type MemoryStore,
   parseExampleFile,
@@ -21,8 +23,9 @@ import {
   parseMemoryFile,
   renderExampleFile,
   renderLessonsFile,
+  renderServerMemoryFile,
 } from './memory-store.js';
-import { LEARNER_PROMOTE, LEARNER_PROPOSE, learnerInstructions } from './prompts.js';
+import { LEARNER_PROMOTE, LEARNER_PROPOSE, LEARNER_SERVER_ENTRY, learnerInstructions } from './prompts.js';
 import { isRoutedAnalyserName, SPECIALIST_NAMES } from './routing.js';
 import type { Trace } from './trace.js';
 import { DirtyWorkingTree, openWorkspace } from './workspace.js';
@@ -64,7 +67,8 @@ export type LearningLoopDeps = {
 export type ExampleDeps = { readonly serverRepo: string; readonly rules: SecretRules };
 
 export type Pattern =
-  | { readonly kind: 'recurring-comment'; readonly comment: string; readonly sources: readonly string[] }
+  // server: set when every work item with the comment is on that one server, so it becomes a server entry, not a lesson.
+  | { readonly kind: 'recurring-comment'; readonly comment: string; readonly server?: string; readonly sources: readonly string[] }
   | { readonly kind: 'review-rounds'; readonly analyser: string; readonly average: number; readonly sources: readonly string[] }
   // People closed the commits or asked for changes. Their comments and the diff summaries are all the learner has to go on.
   | { readonly kind: 'rejected-commits'; readonly analyser: string; readonly diffSummaries: readonly string[]; readonly comments: readonly string[]; readonly sources: readonly string[] };
@@ -76,7 +80,9 @@ export type Proposal =
   // title: the commit's subject. body: the example file's body, redacted.
   | { readonly kind: 'add-example'; readonly analyser: string; readonly workItem: string; readonly title: string; readonly body: string; readonly sources: readonly string[] }
   // Moves a lesson into the analyser skill, skills/<analyser>.md. skill: the whole new skill file, as the learner wrote it.
-  | { readonly kind: 'promote-lesson'; readonly lesson: string; readonly text: string; readonly analyser: string; readonly skill: string; readonly sources: readonly string[] };
+  | { readonly kind: 'promote-lesson'; readonly lesson: string; readonly text: string; readonly analyser: string; readonly skill: string; readonly sources: readonly string[] }
+  // Adds memory/servers/<server>/<slug>.md and its INDEX.md line. Not fixture checked: the fixtures are other servers.
+  | { readonly kind: 'add-server-entry'; readonly server: string; readonly title: string; readonly description: string; readonly text: string; readonly agents: readonly string[]; readonly sources: readonly string[] };
 
 export type DroppedProposal = { readonly proposal: Proposal; readonly reason: string };
 
@@ -94,12 +100,26 @@ const ProposalsSchema = z.strictObject({
 
 const PromotionSchema = z.strictObject({ skill: z.string().min(1).max(50_000) });
 
+// A title becomes an INDEX.md link text, so it holds no ] and no line break.
+const ServerEntriesSchema = z.strictObject({
+  entries: z.array(
+    z.strictObject({
+      title: z.string().min(1).max(80).regex(/^[^\]\r\n]+$/),
+      description: z.string().min(1).max(200).regex(/^[^\r\n]+$/),
+      text: z.string().min(1).max(1000),
+      agents: z.array(z.string()).min(1),
+      sources: z.array(z.string().regex(/^[0-9a-f]{16}$/)).min(1),
+    }),
+  ),
+});
+
 // One work item the agent took part in, from its traces across steps.
 type WorkItemView = {
   readonly run: string;
   readonly workItem: string;
   readonly lessons: number;  // the lessons version the agent loaded
   readonly skill?: number;
+  readonly server?: string;
   readonly analysers: readonly string[];
   readonly diffSummary?: string;
   readonly reviews: readonly Trace[];
@@ -123,19 +143,21 @@ export async function runLearningLoop(agent: MemoryAgent, deps: LearningLoopDeps
   const rolledBack = new Set(rollback?.kind === 'rollback' ? rollback.lessons : []);
   const removals = rejectedLessons(workItems, lessonsFile.lessons, options).filter((p) => p.kind === 'remove-lesson' && !rolledBack.has(p.lesson));
   const leaving = new Set([...rolledBack, ...removals.flatMap((p) => (p.kind === 'remove-lesson' ? [p.lesson] : []))]);
-  const proposed = await propose(agent, patterns, lessonsFile.lessons, deps.model);
+  const proposed = await propose(agent, patterns.filter((pattern) => !isServerPattern(pattern)), lessonsFile.lessons, deps.model);
   const examples = await proposeExamples(agent, workItems, deps);
   const promotions = await proposePromotions(agent, workItems, { ...lessonsFile, lessons: lessonsFile.lessons.filter((lesson) => !leaving.has(lesson.id)) }, options, deps);
+  const entries = await proposeServerEntries(agent, patterns, workItems, options, deps);
   const candidates = [...(rollback === undefined ? [] : [rollback]), ...removals, ...proposed.candidates, ...examples, ...promotions.candidates];
-  const notProposed = [...proposed.dropped, ...promotions.dropped];
-  if (candidates.length === 0) return { agent, patterns, kept: [], dropped: notProposed };
+  const notProposed = [...proposed.dropped, ...promotions.dropped, ...entries.dropped];
+  if (candidates.length === 0 && entries.candidates.length === 0) return { agent, patterns, kept: [], dropped: notProposed };
 
   const version = lessonsFile.version + 1;
-  const { kept, dropped } = await checkProposals(candidates, { agent, lessons: lessonsFile.lessons, version, deps });
-  const result = { agent, patterns, kept, dropped: [...notProposed, ...dropped] };
+  const checked = candidates.length === 0 ? { kept: [], dropped: [] } : await checkProposals(candidates, { agent, lessons: lessonsFile.lessons, version, deps });
+  const kept = [...checked.kept, ...entries.candidates];
+  const result = { agent, patterns, kept, dropped: [...notProposed, ...checked.dropped] };
   if (kept.length === 0) return result;
 
-  const lessonsChanged = kept.some((proposal) => proposal.kind !== 'add-example');
+  const lessonsChanged = kept.some((proposal) => LESSON_KINDS.has(proposal.kind));
   const lessons = lessonsChanged ? { path: lessonsPath, file: { ...lessonsFile, version, lessons: applyProposals(lessonsFile.lessons, kept, version) } } : undefined;
   const pullRequest = await openMemoryPullRequest({ agent, lessons, result }, deps);
   return { ...result, pullRequest };
@@ -158,6 +180,7 @@ function workItemsOf(agent: MemoryAgent, traces: readonly Trace[]): WorkItemView
         workItem: own.workItem ?? '',
         lessons: own.versions.lessons,
         ...(own.versions.skill === undefined ? {} : { skill: own.versions.skill }),
+        ...(own.server === undefined ? {} : { server: own.server }),
         analysers: Object.keys(own.versions.analyserSkills ?? {}),
         ...(own.diffSummary === undefined ? {} : { diffSummary: own.diffSummary }),
         reviews: group.filter((trace) => trace.step === 'review' && (trace.result === 'approved' || trace.result === 'changes-requested')),
@@ -182,7 +205,12 @@ function findPatterns(workItems: readonly WorkItemView[], options: LearningLoopO
     for (const review of workItem.reviews) if (review.result === 'changes-requested') for (const comment of review.comments ?? []) add(comment, workItem, review.id);
     for (const comment of workItem.outcome?.outcome?.comments ?? []) add(comment.body, workItem, workItem.outcome?.id ?? '');
   }
-  const comments = [...said.values()].filter((entry) => entry.workItems.size >= options.minWorkItems).map(({ comment, sources }): Pattern => ({ kind: 'recurring-comment', comment, sources }));
+  const comments = [...said.values()]
+    .filter((entry) => entry.workItems.size >= options.minWorkItems)
+    .map(({ comment, workItems: seenOn, sources }): Pattern => {
+      const [server, ...others] = new Set([...seenOn].map((w) => w.server));
+      return { kind: 'recurring-comment', comment, ...(server === undefined || others.length > 0 ? {} : { server }), sources };
+    });
 
   const analysers = [...new Set(workItems.flatMap((w) => w.analysers))].toSorted();
   const rounds = analysers.flatMap((analyser): Pattern[] => {
@@ -205,6 +233,10 @@ function findPatterns(workItems: readonly WorkItemView[], options: LearningLoopO
   });
   return [...comments, ...rounds, ...rejected];
 }
+
+const isServerPattern = (pattern: Pattern): boolean => pattern.kind === 'recurring-comment' && pattern.server !== undefined;
+
+const LESSON_KINDS: ReadonlySet<Proposal['kind']> = new Set(['add-lesson', 'remove-lesson', 'rollback', 'promote-lesson']);
 
 const isMerged = (workItem: WorkItemView): boolean => workItem.outcome?.outcome?.pr === 'merged';
 
@@ -381,6 +413,88 @@ function skillChangeProblem(path: string, before: MemoryFile & { body: string },
   return undefined;
 }
 
+const indexPath = (server: string): string => join('memory', 'servers', server, 'INDEX.md');
+
+// A recurring comment seen only on one server is a fact about that server's repo. The learner words one entry per pattern,
+// and each must cite at least minWorkItems work items on the server, since no fixture check applies.
+async function proposeServerEntries(agent: MemoryAgent, patterns: readonly Pattern[], workItems: readonly WorkItemView[], options: LearningLoopOptions, deps: LearningLoopDeps): Promise<{ candidates: Proposal[]; dropped: DroppedProposal[] }> {
+  const byServer = new Map<string, Pattern[]>();
+  for (const pattern of patterns) if (pattern.kind === 'recurring-comment' && pattern.server !== undefined) byServer.set(pattern.server, [...(byServer.get(pattern.server) ?? []), pattern]);
+  const workItemOf = new Map<string, WorkItemView>();
+  for (const workItem of workItems) for (const trace of [...workItem.reviews, ...(workItem.outcome === undefined ? [] : [workItem.outcome])]) workItemOf.set(trace.id, workItem);
+
+  const candidates: Proposal[] = [];
+  const dropped: DroppedProposal[] = [];
+  for (const [server, serverPatterns] of byServer) {
+    const index = isOneSegment(server) ? await readIfFound(join(deps.repo, indexPath(server))) : undefined;
+    const messages = await LEARNER_SERVER_ENTRY.template.formatMessages({
+      instructions: learnerInstructions(LEARNER_SERVER_ENTRY),
+      agent: asData(agent),
+      server: asData(server),
+      patterns: asData(JSON.stringify(serverPatterns, null, 2)),
+      entries: asData(index ?? 'none'),
+    });
+    const { raw } = await deps.model.withStructuredOutput(ServerEntriesSchema, { name: 'learner-server-entry', method: 'functionCalling', includeRaw: true }).invoke(messages);
+    const parsed = ServerEntriesSchema.safeParse(AIMessage.isInstance(raw) ? raw.tool_calls?.[0]?.args : undefined);
+    if (!parsed.success) throw new Error(`the learner's output is invalid: ${z.prettifyError(parsed.error)}`);
+
+    const known = new Set(serverPatterns.flatMap((pattern) => pattern.sources));
+    for (const entry of parsed.data.entries) {
+      const proposal: Proposal = { kind: 'add-server-entry', server, ...entry };
+      const unknownAgents = entry.agents.filter((name) => !MemoryAgentSchema.safeParse(name).success);
+      const unknownSources = entry.sources.filter((source) => !known.has(source));
+      const onServer = new Set(entry.sources.flatMap((source) => workItemOf.get(source) ?? []).filter((w) => w.server === server));
+      const reason = !isOneSegment(server)
+        ? `server name "${server}" is not one folder name`
+        : unknownAgents.length > 0
+          ? `it names agents that have no memory: ${unknownAgents.join(', ')}`
+          : unknownSources.length > 0
+            ? `it cites traces no pattern holds: ${unknownSources.join(', ')}`
+            : onServer.size < options.minWorkItems
+              ? `it cites ${onServer.size} work items on ${server}, not ${options.minWorkItems}`
+              : undefined;
+      if (reason === undefined) candidates.push(proposal);
+      else dropped.push({ proposal, reason });
+    }
+  }
+  return { candidates, dropped };
+}
+
+const slugOf = (title: string): string =>
+  title
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 60) || 'entry';
+
+const exists = async (path: string): Promise<boolean> => (await readIfFound(path)) !== undefined;
+
+// Writes the entry beside the server's other entries and adds its INDEX.md line, bumping the index's version. A server with
+// no memory folder gets one. Returns the entry's file name.
+async function writeServerEntry(worktree: string, proposal: Extract<Proposal, { kind: 'add-server-entry' }>): Promise<string> {
+  const folder = join(worktree, 'memory', 'servers', proposal.server);
+  await mkdir(folder, { recursive: true });
+  const base = slugOf(proposal.title);
+  let file = `${base}.md`;
+  for (let n = 2; await exists(join(folder, file)); n += 1) file = `${base}-${n}.md`;
+  const agents = proposal.agents.map((name) => MemoryAgentSchema.parse(name));
+  await writeFile(join(folder, file), renderServerMemoryFile({ name: proposal.title, version: 1, description: proposal.description, agents }, `${proposal.text}\n`), 'utf8');
+
+  const line = `- [${proposal.title}](${file}) — agents: ${agents.join(', ')} — ${proposal.description}`;
+  const path = indexPath(proposal.server);
+  const current = await readIfFound(join(worktree, path));
+  await writeFile(join(worktree, path), current === undefined ? newIndex(proposal.server, line) : withIndexLine(path, current, line), 'utf8');
+  return file;
+}
+
+const newIndex = (server: string, line: string): string =>
+  renderServerMemoryFile({ name: `${server} server memory`, version: 1, description: `What holds for the ${server} server's repo.` }, `# ${server}\n\n${line}\n`);
+
+function withIndexLine(path: string, text: string, line: string): string {
+  const { name, version, description, body } = parseMemoryFile(path, text);
+  return renderServerMemoryFile({ name, version: version + 1, description }, `${body.trimEnd()}\n${line}\n`);
+}
+
 type CheckRequest = { readonly agent: MemoryAgent; readonly lessons: readonly Lesson[]; readonly version: number; readonly deps: LearningLoopDeps };
 
 // Each proposal is checked alone against the memory agents load now. One that fails a fixture, or needs more review rounds, is dropped.
@@ -457,6 +571,10 @@ async function openMemoryPullRequest({ agent, lessons, result }: MemoryPullReque
       changes.push(`${proposal.analyser} skill version ${parseMemoryFile(path, proposal.skill).version}`);
     }
     for (const proposal of result.kept) {
+      if (proposal.kind !== 'add-server-entry') continue;
+      changes.push(`${proposal.server} server entry ${await writeServerEntry(worktree, proposal)}`);
+    }
+    for (const proposal of result.kept) {
       if (proposal.kind !== 'add-example') continue;
       const version = ((await readExample(worktree, agent, proposal.analyser))?.version ?? 0) + 1;
       const path = join(worktree, examplePath(agent, proposal.analyser));
@@ -487,6 +605,8 @@ function proposalLine(proposal: Proposal): string {
       return `- Roll lessons back from version ${proposal.from} to ${proposal.to}, removing ${proposal.lessons.map((id) => `\`${id}\``).join(', ')}: ${proposal.reason}. ${cited(proposal.sources)}`;
     case 'promote-lesson':
       return `- Promote lesson \`${proposal.lesson}\` into the \`${proposal.analyser}\` skill: ${proposal.text} ${cited(proposal.sources)}`;
+    case 'add-server-entry':
+      return `- Add \`${proposal.server}\` server entry "${proposal.title}", for ${proposal.agents.map((name) => `\`${name}\``).join(', ')}: ${proposal.text} ${cited(proposal.sources)}`;
     case 'add-example':
       return `- Add worked example for \`${proposal.analyser}\` from work item \`${proposal.workItem}\`: ${proposal.title}. ${cited(proposal.sources)}`;
   }
@@ -495,7 +615,7 @@ function proposalLine(proposal: Proposal): string {
 function patternLine(pattern: Pattern): string {
   switch (pattern.kind) {
     case 'recurring-comment':
-      return `- Recurring comment: ${pattern.comment}`;
+      return pattern.server === undefined ? `- Recurring comment: ${pattern.comment}` : `- Recurring comment on \`${pattern.server}\`: ${pattern.comment}`;
     case 'review-rounds':
       return `- \`${pattern.analyser}\` averages ${pattern.average.toFixed(1)} review rounds`;
     case 'rejected-commits':
@@ -507,6 +627,9 @@ function renderBody({ agent, patterns, kept, dropped }: Omit<LearningLoopResult,
   return [
     `The learning loop's proposals for \`${agent}\`'s memory, from its traces and PR outcomes. Each was checked on the fixture work items. Review each before merging: the agent loads them on its next run.`,
     '',
+    ...(kept.some((proposal) => proposal.kind === 'add-server-entry')
+      ? ['Server entries skip the fixture check, since the fixtures are other servers. Each cites the work items on its server that it comes from.', '']
+      : []),
     ...(kept.some((proposal) => proposal.kind === 'add-example')
       ? ["**Each worked example comes from a customer's repo.** Check it quotes nothing private, such as a name, a URL or a business rule, before merging. Examples never leave this repo.", '']
       : []),

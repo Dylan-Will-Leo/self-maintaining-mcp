@@ -305,6 +305,7 @@ describe('runCodeFactory', () => {
       const commit = await git(repo.remote, 'rev-parse', BRANCH);
 
       expect(traces.traces.map((trace) => TraceSchema.parse(trace))).toEqual(traces.traces);
+      expect(new Set(traces.traces.map((trace) => trace.server))).toEqual(new Set([result.server]));
       expect(traces.traces.map(({ run: runId, workItem: id, agent, step, versions, result: stepResult, commit: sha }) => ({ runId, id, agent, step, versions, stepResult, sha }))).toEqual([
         { runId: result.id, id: undefined, agent: 'orchestrator', step: 'intake', versions: {}, stepResult: 'passed', sha: undefined },
         { runId: result.id, id: workItem, agent: 'tester', step: 'write', versions: memoryVersions(tester, 3), stepResult: 'passed', sha: undefined },

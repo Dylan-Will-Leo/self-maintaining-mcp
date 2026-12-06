@@ -82,7 +82,7 @@ export async function runCodeFactory({ reports, repo, githubRepo }: RunCodeFacto
   if (specReport !== undefined && deps.api === undefined) throw new InvalidReport('reports', 'a spec report needs the new API spec: pass deps.api');
   const startedAt = deps.clock();
   const id = hash(`${server}:${startedAt.toISOString()}`);
-  const trace = createTracer({ run: id, sink: deps.traces, clock: deps.clock, rules: deps.adapt.settings.analysers['secret-exposure'] });
+  const trace = createTracer({ run: id, server, sink: deps.traces, clock: deps.clock, rules: deps.adapt.settings.analysers['secret-exposure'] });
   const orchestrator = { agent: 'orchestrator', versions: {}, toolCalls: [] } as const;
   await trace({ ...orchestrator, step: 'intake', result: 'passed' });
   const budget = { ...DEFAULT_RUN_BUDGET, ...deps.budget };

@@ -192,6 +192,7 @@ export const AGENT_LLM_FIXTURES = [
   'reviewer-review-list-orders-currency',
   'learner-propose',
   'learner-promote',
+  'learner-server-entry',
   'learner-propose-two-lessons',
   'learner-propose-rejected-commits',
 ] as const;

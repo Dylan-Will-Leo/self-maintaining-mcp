@@ -57,7 +57,7 @@ export type AgentMemory = {
 // The orchestrator is code and has no memory.
 export type MemoryAgent = Exclude<AgentName, 'orchestrator'>;
 
-const MemoryAgentSchema = z.enum(['tester', 'reviewer', ...SPECIALIST_NAMES] satisfies MemoryAgent[]);
+export const MemoryAgentSchema = z.enum(['tester', 'reviewer', ...SPECIALIST_NAMES] satisfies MemoryAgent[]);
 
 const ServerEntryFileSchema = MemoryFileSchema.extend({ agents: z.array(MemoryAgentSchema).min(1) });
 
@@ -85,7 +85,7 @@ const sameAgents = (a: readonly MemoryAgent[], b: readonly MemoryAgent[]): boole
 };
 
 // The server name comes from a report, so it must stay one folder under servers/.
-const isOneSegment = (server: string): boolean => server !== '' && server !== '.' && server !== '..' && !/[/\\]/.test(server);
+export const isOneSegment = (server: string): boolean => server !== '' && server !== '.' && server !== '..' && !/[/\\]/.test(server);
 
 export type MemoryStore = { load(agent: MemoryAgent, server: string, analyser?: RoutedAnalyserName): Promise<AgentMemory> };
 
@@ -104,6 +104,9 @@ export const renderLessonsFile = (file: LessonsFile): string => `---\n${stringif
 export const parseExampleFile = (file: string, text: string): ExampleFile & { body: string } => parseWith(file, text, ExampleFileSchema);
 
 export const renderExampleFile = (file: ExampleFile, body: string): string => `---\n${stringifyYaml(file).trimEnd()}\n---\n\n${body}`;
+
+// A server's INDEX.md, or one of its entries, which also lists its agents.
+export const renderServerMemoryFile = (file: MemoryFile & { readonly agents?: readonly MemoryAgent[] }, body: string): string => `---\n${stringifyYaml(file).trimEnd()}\n---\n\n${body}`;
 
 function parseWith<T extends object>(file: string, text: string, schema: z.ZodType<T>): T & { body: string } {
   const match = FRONTMATTER.exec(text);
