@@ -39,6 +39,7 @@ export { analyserPrompt, type AnalyserPrompt, type AnalyserPromptMode, type Anal
 export { type AdaptCost, type AdaptReport, AdaptReportSchema, type ReportDeadLetter } from './adapt-report.js';
 export type { Analyser, AnalyserDeps, ModelStep } from './analyser.js';
 export { type AnalyserName, AnalyserNameSchema, type Finding, FindingSchema, type RuleFinding, RuleFindingSchema } from './finding.js';
+export { checkMcpSpecVersions, MCP_SPEC_VERSIONS_URL, type SpecWatchDeps, type SpecWatchResult } from './spec-watch.js';
 export { type AnalyserStepDeps, type AnalyserStepResult, runAdapt, type RunAdaptDeps, runAnalyserStep } from './run-adapt.js';
 export { renderReport } from './render-report.js';
 export { defaultAnalysers, phase1Analysers, phase2Analysers, phase3Analysers, phase4Analysers, phase5Analysers } from './analysers/index.js';

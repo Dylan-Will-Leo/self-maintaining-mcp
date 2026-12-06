@@ -19,7 +19,8 @@
     "fixtures:reports": "tsx fixtures/reports/scripts/record.ts",
     "fixtures:api": "tsx fixtures/api/scripts/v2.ts",
     "demo:setup": "tsx scripts/demo-setup.ts",
-    "rules:stale": "tsx scripts/rules-stale.ts"
+    "rules:stale": "tsx scripts/rules-stale.ts",
+    "rules:watch": "tsx scripts/rules-watch.ts"
   },
   "dependencies": {
     "@apidevtools/swagger-parser": "13.1.0",
