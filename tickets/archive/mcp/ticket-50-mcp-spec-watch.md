@@ -23,8 +23,8 @@ A deterministic watch, no model: it reads the published list of MCP spec version
 
 ## Definition of done
 
-- [ ] Tests written first (TDD) with a fake `fetch`: a fixture with a newer version lists the analysers citing older ones; the current version lists none
-- [ ] A fetch failure returns an error result, never throws past the command
-- [ ] No test touches the network
-- [ ] Typecheck, lint and the relevant tests pass
-- [ ] MCP phase 5 list updated
+- [x] Tests written first (TDD) with a fake `fetch`: a fixture with a newer version lists the analysers citing older ones; the current version lists none
+- [x] A fetch failure returns an error result, never throws past the command
+- [x] No test touches the network
+- [x] Typecheck, lint and the relevant tests pass
+- [x] MCP phase 5 list updated

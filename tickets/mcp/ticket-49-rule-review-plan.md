@@ -1,6 +1,6 @@
 # Plan rule review
 
-Branch: `feature/adapt-phase-5--rule-review-plan`, from `epic/adapt-phase-5`. Phase 5, ticket 49. Docs only. Depends on [rule provenance](ticket-47-rule-provenance.md). Its build tickets follow from it.
+Branch: `feature/adapt-phase-5--rule-review-plan`, from `epic/adapt-phase-5`. Phase 5, ticket 49. Docs only. Depends on [rule provenance](../archive/mcp/ticket-47-rule-provenance.md). Its build tickets follow from it.
 
 ## What is the problem we are trying to solve?
 
@@ -19,7 +19,7 @@ Write `plans/MCP/RULE-REVIEW.md` from the phase 5 sketch, deciding each point:
 - **Fetching:** a collector at the edge, like the `API` area's `spec-source`, tested against recorded fixture pages. Decide whether `spec-source` is reused or a new `rule-sources` collector shares its fetch code.
 - **Output:** proposals only. Stricter patterns or thresholds in `config/adapt.yaml` open as a PR; new rules or analysers become tickets. A human merges every PR.
 - **Guardrails:** fetched content is untrusted; model output validated with zod; a proposal may only make a security analyser stricter, by the strictness table in `src/mcp/adapt-settings.ts`; each proposal brings a fixture of the attack and a test that it's flagged while `healthy` stays clean.
-- **Order:** provenance ([ticket 47](ticket-47-rule-provenance.md)), then the deterministic MCP spec watch ([ticket 50](ticket-50-mcp-spec-watch.md)), then the model step that drafts proposals.
+- **Order:** provenance ([ticket 47](../archive/mcp/ticket-47-rule-provenance.md)), then the deterministic MCP spec watch ([ticket 50](../archive/mcp/ticket-50-mcp-spec-watch.md)), then the model step that drafts proposals.
 
 ## Technical approach
 
