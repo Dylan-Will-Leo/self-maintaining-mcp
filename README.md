@@ -56,6 +56,9 @@ ORDERS_SANDBOX_PROBE_KEY=... ORDERS_PROBE_KEY=... node dist/bin.js collect --ser
 node dist/bin.js spec --server $SERVER
 node dist/bin.js adapt --server $SERVER --rules-only
 
+# Rerun one failed analyser step from dead-letters.jsonl and merge its findings into <date>-adapt-replayed.json.
+node dist/bin.js replay --server $SERVER --dead-letter <id>
+
 # Turn the reports into commits on a local branch. --dry-run never pushes or opens a PR.
 ADAPT_MODEL_PROVIDER=claude-code node dist/bin.js factory --server $SERVER --report $SERVER/reports/<date>-adapt.json --dry-run
 ```

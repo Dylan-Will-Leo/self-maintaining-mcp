@@ -23,8 +23,8 @@ Decision: a CLI command, not part of the improvement loop. `self-maintaining-mcp
 
 ## Definition of done
 
-- [ ] Tests written first (TDD) with the fake model: a malformed-then-valid fake turns a `model` dead letter into findings in the replayed report
-- [ ] A rules dead letter replays without a model
-- [ ] An unknown id exits `1`; a replay that fails again writes a new dead letter
-- [ ] Typecheck, lint and the relevant tests pass
-- [ ] MCP phase 5 list and PIPELINE CLI table updated
+- [x] Tests written first (TDD) with the fake model: a malformed-then-valid fake turns a `model` dead letter into findings in the replayed report
+- [x] A rules dead letter replays without a model
+- [x] An unknown id exits `1`; a replay that fails again writes a new dead letter
+- [x] Typecheck, lint and the relevant tests pass
+- [x] MCP phase 5 list and PIPELINE CLI table updated

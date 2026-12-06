@@ -46,7 +46,7 @@ export const adapt = defineCommand({
     const config = rulesOnly ? undefined : loadAgentConfig(deps.env);
     const model = config === undefined ? noModel() : deps.createModel(config, 'analyser', folder.settings.model);
     const price = config === undefined ? undefined : analyserPrice(config);
-    const ctx = await loadContext(folder, window, deps);
+    const ctx = await loadAdaptContext(folder, window, deps);
     const deadLetters = deps.createDeadLetterSink(serverFolderPaths(server).deadLetters);
     const report = await runAdapt(ctx, { settings: folder.settings, analysers: analysersFor(folder.settings, rulesOnly), clock: deps.clock, model, ...(price === undefined ? {} : { price }), deadLetters });
     deps.stdout(JSON.stringify(await writeReport(server, report, deps)));
@@ -55,7 +55,7 @@ export const adapt = defineCommand({
 });
 
 // Unlike the code factory, adapt has no budget to enforce, so a model without a price runs and the report says it is unpriced.
-const analyserPrice = (config: AgentConfig): ModelPrice | undefined => config.prices[config.models.analyser];
+export const analyserPrice = (config: AgentConfig): ModelPrice | undefined => config.prices[config.models.analyser];
 
 // --until defaults to now and --since to the unused-tools confident window before it, so a default run is never a short window.
 function parseWindow(since: string | undefined, until: string | undefined, now: Date, settings: AdaptSettings): Window | undefined {
@@ -65,7 +65,7 @@ function parseWindow(since: string | undefined, until: string | undefined, now: 
   return { from: new Date(from).toISOString(), to: new Date(to).toISOString() };
 }
 
-async function loadContext(folder: ServerFolder, window: Window, deps: AdaptDeps): Promise<AdaptContext> {
+export async function loadAdaptContext(folder: ServerFolder, window: Window, deps: AdaptDeps): Promise<AdaptContext> {
   const rules = folder.settings.analysers['secret-exposure'];
   const [events, tools, source] = await Promise.all([
     readUsageLog(serverFolderPaths(folder.dir).usageLog, deps.readFile),
