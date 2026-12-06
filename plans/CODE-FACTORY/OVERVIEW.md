@@ -164,7 +164,7 @@ memory/
 - **Traces:**
   - One trace record per agent step, as JSONL, written to a `TraceSink` outside git, like `DeadLetterSink`.
   - Each holds:
-    - the run, work item, agent and memory versions;
+    - the run, server, work item, agent and memory versions. An outcome trace has no server;
     - the tool calls, with a redacted diff summary;
     - the test and rerun results;
     - the reviewer's verdict and comments.
@@ -176,21 +176,22 @@ memory/
 
 1. **Collect** the agent's work items from its traces: the lessons version it loaded, its reviews and the PR outcome. Patterns use only the work items that loaded the current skill and lessons versions.
 2. **Find patterns**, by rules (`DEFAULT_LEARNING_OPTIONS`):
-   - a change request from the reviewer, or a comment from people on a commit, on at least 3 work items, compared ignoring case, spacing and a trailing full stop;
+   - a change request from the reviewer, or a comment from people on a commit, on at least 3 work items, compared ignoring case, spacing and a trailing full stop. When every one of those work items is on one server, it is a server pattern, with that `server`;
    - analysers whose work items average over 2 review rounds;
    - analysers with at least 2 work items whose commits people closed or asked to change, with the diff summaries and people's comments.
 3. **Propose**:
-   - The `learner` model words each pattern as a lesson, citing the trace ids it comes from. Its output is validated with zod. A lesson that cites a trace no pattern holds is dropped.
+   - The `learner` model words each pattern but server patterns as a lesson, citing the trace ids it comes from. Its output is validated with zod. A lesson that cites a trace no pattern holds is dropped.
    - **A lesson every run that loaded it had its commits rejected** (closed or changes requested, in at least 2 runs, none merged) is proposed for removal.
    - **A lesson promoted to an analyser skill**: one with at least `promoteMinSources` (5) sources, all on one analyser's work items, added at least `promoteMinVersions` (3) lessons versions ago, when the agent has `skills/<analyser>.md`. The `learner` model rewrites the skill to hold the rule and returns the whole file. Output that changes the frontmatter other than bumping `version` by 1, or drops a heading, is dropped with its reason. One promotion per analyser per run, the lesson with the most sources first.
+   - **A server memory entry**, for each server pattern: the `learner` words it with a title, a one-line description, its text and the agents it applies to. An entry is dropped with its reason when an agent has no memory, the server name isn't one folder name, it cites a trace no pattern holds, or it cites fewer than 3 work items on that server.
    - **A worked example**, for a specialist and only with `deps.examples`: for each analyser, the newest work item approved in its first review round and merged with no comment from people. Its diff comes from the server checkout through `GitClient.show`. A diff over `MAX_EXAMPLE_DIFF_LINES` (200), or the work item the current example already comes from, gives none.
-4. **Check**: rerun the agent on the fixture work items, through an injected `FixtureCheck`, with each proposal applied alone. A promotion applies whole: the new skill and the lesson removed. A proposal that makes a fixture fail, or need more review rounds, is dropped. Outside tests the check is `createFixtureCheck(agent, FIXTURE_CASES, deps)` in `src/code-factory/fixture-check.ts`:
+4. **Check**: rerun the agent on the fixture work items, through an injected `FixtureCheck`, with each proposal applied alone. A promotion applies whole: the new skill and the lesson removed. Server entries skip the check, since the fixtures are other servers. A proposal that makes a fixture fail, or need more review rounds, is dropped. Outside tests the check is `createFixtureCheck(agent, FIXTURE_CASES, deps)` in `src/code-factory/fixture-check.ts`:
    - `FIXTURE_CASES` holds one case per specialist: a report from `fixtures/reports/`, the usage log it was built from, and the `createRepoFixture` input. A spec report's case names its new spec too.
    - A specialist runs its own cases; `tester` and `reviewer` run every case, since they take part in each.
    - Each case runs `runCodeFactory` in a fresh fixture repo with the given memory and one work item. It pushes nothing and opens no PR. `passed` is a committed outcome, and `reviewRounds` comes from it.
    - The check's `maxCostUsd`, US$2 by default, is split evenly between the cases it runs. A case that runs out of budget fails, so a proposal that costs more is dropped rather than kept unchecked.
    - Tools come from `fixtureRepoToolLister`, which serves the fixture repo's `src/server.ts` through `fixtures/mcp/stdio.ts` with the process tool lister.
-5. **Open a PR** on this repo with the surviving proposals. It changes only `memory/agents/<agent>/lessons.md`, `skills/` and `examples/`, in one commit. A lesson change bumps the lessons `version` and gives each new lesson that version as `addedIn`. A promotion removes the lesson and writes the learner's skill file. A new example replaces the analyser's old one and bumps its `version`. At 50 lessons, a new one replaces the lesson with the fewest sources. It works in a worktree on `learning-loop/<agent>-<date>` and refuses a dirty tree. **An agent never changes its own skills or memory without human approval.** The PR body lists the proposals, the dropped ones with why, and the patterns. **A PR with a worked example flags that it comes from a customer's repo**, for the reviewer to check it quotes nothing private. Examples never leave this repo.
+5. **Open a PR** on this repo with the surviving proposals. It changes only `memory/agents/<agent>/lessons.md`, `skills/` and `examples/`, and `memory/servers/<server>/`, in one commit. A lesson change bumps the lessons `version` and gives each new lesson that version as `addedIn`. A promotion removes the lesson and writes the learner's skill file. A server entry adds `memory/servers/<server>/<slug>.md`, adds its line to `INDEX.md` and bumps the index's version, creating the index for a server with none. A new example replaces the analyser's old one and bumps its `version`. At 50 lessons, a new one replaces the lesson with the fewest sources. It works in a worktree on `learning-loop/<agent>-<date>` and refuses a dirty tree. **An agent never changes its own skills or memory without human approval.** The PR body lists the proposals, the dropped ones with why, and the patterns. **A PR with a worked example flags that it comes from a customer's repo**, for the reviewer to check it quotes nothing private. Examples never leave this repo.
 6. **Measure**: compare the merge rate and review rounds of work items that loaded the current lessons version with the version before it. When the current one is worse, propose a rollback: removing the lessons the current version added.
 
 ### Work history
@@ -452,7 +453,7 @@ fixtures/
 10. Phase 3, as epic `epic/code-factory-phase-3`: run on real repos and learn more than lessons — a run through the process tool lister matches one through `fixtureToolLister`, every run reports its cost, and one learning loop PR can hold each proposal kind, each checked on fixture work items. Tickets 18 and 19 come first: PIPELINE phase 0 needs them.
     1. Run outside tests — tickets: [process tool lister](../../tickets/archive/code-factory/ticket-18-process-tool-lister.md), [fixture check](../../tickets/archive/code-factory/ticket-19-fixture-check.md).
     2. Report each run's model cost — [ticket](../../tickets/archive/code-factory/ticket-20-run-cost.md).
-    3. Grow the learning loop's proposals — tickets: [worked examples](../../tickets/archive/code-factory/ticket-21-worked-examples.md), [analyser skill edits](../../tickets/archive/code-factory/ticket-22-skill-edit-proposals.md), [server memory entries](../../tickets/code-factory/ticket-23-server-memory-proposals.md).
+    3. Grow the learning loop's proposals — tickets: [worked examples](../../tickets/archive/code-factory/ticket-21-worked-examples.md), [analyser skill edits](../../tickets/archive/code-factory/ticket-22-skill-edit-proposals.md), [server memory entries](../../tickets/archive/code-factory/ticket-23-server-memory-proposals.md).
     4. Check phase 3 end to end — [ticket](../../tickets/code-factory/ticket-24-phase-3-acceptance.md).
 
 ## Open questions

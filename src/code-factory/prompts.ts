@@ -1,6 +1,6 @@
 import { ChatPromptTemplate } from '@langchain/core/prompts';
 import { DATA_RULES } from '../shared/index.js';
-import type { MemoryAgent, MemoryStore, MemoryVersions } from './memory-store.js';
+import { type MemoryAgent, MemoryAgentSchema, type MemoryStore, type MemoryVersions } from './memory-store.js';
 import type { RoutedAnalyserName } from './routing.js';
 
 export type AgentPromptSpec = {
@@ -67,6 +67,23 @@ export const LEARNER_PROPOSE = agentPrompt({
     agent: 'the agent the lessons are for',
     patterns: "recurring problems the rules found in the agent's traces, as JSON, each with the ids of the traces it comes from",
     lessons: "the agent's current lessons, as JSON",
+  },
+});
+
+export const LEARNER_SERVER_ENTRY = agentPrompt({
+  step: 'server-entry',
+  version: 1,
+  task: [
+    "Word each pattern as one server memory entry: a fact about this MCP server's repo, such as its layout or a convention its maintainers ask for, so agents follow it without being asked.",
+    `Give each a title, a one-line description, its text in one to three sentences, and agents: the agents it applies to, from ${MemoryAgentSchema.options.join(', ')}.`,
+    "Skip a pattern a current entry already covers. Cite in sources the ids of the traces each entry comes from, only from that pattern's sources.",
+    'Return entries, which may be empty.',
+  ].join(' '),
+  data: {
+    agent: 'the agent whose traces the patterns come from',
+    server: 'the MCP server the patterns were all seen on',
+    patterns: "recurring review comments the rules found on this server's work items, as JSON, each with the ids of the traces it comes from",
+    entries: "the server's current INDEX.md, one line per entry, or none",
   },
 });
 

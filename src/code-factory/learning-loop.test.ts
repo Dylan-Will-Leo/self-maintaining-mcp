@@ -355,6 +355,88 @@ describe.each(Object.entries(TRACE_SOURCES))('runLearningLoop with traces from %
     });
   });
 
+  describe('server memory entries', () => {
+    const TEST_FOLDER_COMMENT = 'Put tool tests in test/tools/.';
+    const ENTRY_FILE = 'servers/orders/tool-tests-folder.md';
+    const INDEX_FILE = 'servers/orders/INDEX.md';
+
+    const askedOn = (runId: string, server: string) =>
+      tracesOf({ run: runId, lessons: 2, server, reviews: [{ verdict: 'changes-requested', comments: [TEST_FOLDER_COMMENT] }, { verdict: 'approved', comments: ['Fixed.'] }], outcome: 'merged' });
+    const onOrders = ['run-a', 'run-b', 'run-c'].flatMap((runId) => askedOn(runId, 'orders'));
+    const entryModel = async () => createFakeModel({ 'learner-server-entry': await loadAgentLlmFixture('learner-server-entry') });
+
+    it('runLearningLoop_commentRecurringOnThreeWorkItemsOfOneServer_proposesOneServerEntry', async () => {
+      const repo = await aMemoryRepo(lessonsFile(2, []));
+      const model = await entryModel();
+
+      const result = await runLearningLoop('tool-design', depsFor(repo, { traces: await tracesFrom(onOrders), model }));
+
+      expect(result.patterns).toEqual([{ kind: 'recurring-comment', comment: TEST_FOLDER_COMMENT, server: 'orders', sources: recurringReviewIds }]);
+      expect(result.kept).toEqual([
+        { kind: 'add-server-entry', server: 'orders', title: 'Tool tests folder', description: 'where the orders repo keeps tool tests', text: expect.stringContaining('test/tools/'), agents: ['tool-design'], sources: recurringReviewIds },
+      ]);
+      expect(model.callsFor('learner-propose')).toEqual([]);
+      expect((await git(repo, 'diff', '--name-only', 'main', BRANCH)).split('\n')).toEqual([`memory/${INDEX_FILE}`, `memory/${ENTRY_FILE}`]);
+      const [, human] = model.callsFor('learner-server-entry')[0]?.messages ?? [];
+      expect(human?.text).toMatch(/<data name="entries">[\s\S]*Review conventions/);
+    });
+
+    it('runLearningLoop_sameCommentAcrossTwoServers_proposesALessonInstead', async () => {
+      const repo = await aMemoryRepo(lessonsFile(2, []));
+      const model = createFakeModel({ 'learner-propose': { lessons: [{ text: 'Put tool tests in test/tools/.', sources: recurringReviewIds }] } });
+      const traces = [...askedOn('run-a', 'orders'), ...askedOn('run-b', 'orders'), ...askedOn('run-c', 'billing')];
+
+      const result = await runLearningLoop('tool-design', depsFor(repo, { traces: await tracesFrom(traces), model }));
+
+      expect(result.patterns).toEqual([{ kind: 'recurring-comment', comment: TEST_FOLDER_COMMENT, sources: recurringReviewIds }]);
+      expect(result.kept).toEqual([{ kind: 'add-lesson', text: 'Put tool tests in test/tools/.', sources: recurringReviewIds }]);
+      expect(model.callsFor('learner-server-entry')).toEqual([]);
+    });
+
+    it('runLearningLoop_proposedServerEntry_loadsThroughTheMemoryStoreOnlyForTheMarkedAgents', async () => {
+      const repo = await aMemoryRepo(lessonsFile(2, []));
+
+      await runLearningLoop('tool-design', depsFor(repo, { traces: await tracesFrom(onOrders), model: await entryModel() }));
+
+      await git(repo, 'checkout', '--quiet', BRANCH);
+      const store = createFileMemoryStore(join(repo, 'memory'));
+      const [toolDesign, reviewer] = await Promise.all([store.load('tool-design', 'orders'), store.load('reviewer', 'orders')]);
+      expect(toolDesign.server).toEqual([expect.any(String), expect.stringContaining('test/tools/')]);
+      expect(reviewer.server.some((entry) => entry.includes('test/tools/'))).toBe(false);
+      expect(toolDesign.versions.server).toBe(3);
+    });
+
+    it('runLearningLoop_serverWithNoMemoryFolder_createsItsIndex', async () => {
+      const repo = await aMemoryRepo(lessonsFile(2, []));
+      const traces = ['run-a', 'run-b', 'run-c'].flatMap((runId) => askedOn(runId, 'billing'));
+
+      await runLearningLoop('tool-design', depsFor(repo, { traces: await tracesFrom(traces), model: await entryModel() }));
+
+      await git(repo, 'checkout', '--quiet', BRANCH);
+      const memory = await createFileMemoryStore(join(repo, 'memory')).load('tool-design', 'billing');
+      expect(memory.server).toEqual([expect.stringContaining('test/tools/')]);
+      expect(memory.versions.server).toBe(1);
+    });
+
+    it.each([
+      ['an agent that has no memory', 'orders', { agents: ['tool-design', 'orchestrator'] }, 'it names agents that have no memory: orchestrator'],
+      ['fewer work items than a pattern needs', 'orders', { sources: recurringReviewIds.slice(0, 2) }, 'it cites 2 work items on orders, not 3'],
+      ['a trace no pattern holds', 'orders', { sources: [...recurringReviewIds, '0000000000000000'] }, 'it cites traces no pattern holds: 0000000000000000'],
+      ['a server name with a path separator', 'orders/../billing', {}, 'server name "orders/../billing" is not one folder name'],
+    ] as const)('runLearningLoop_serverEntryWith %s_dropsIt', async (_, server, overrides, reason) => {
+      const repo = await aMemoryRepo(lessonsFile(2, []));
+      const [entry] = ((await loadAgentLlmFixture('learner-server-entry')) as { entries: Record<string, unknown>[] }).entries;
+      const model = createFakeModel({ 'learner-server-entry': { entries: [{ ...entry, ...overrides }] } });
+      const traces = ['run-a', 'run-b', 'run-c'].flatMap((runId) => askedOn(runId, server));
+
+      const result = await runLearningLoop('tool-design', depsFor(repo, { traces: await tracesFrom(traces), model }));
+
+      expect(result.kept).toEqual([]);
+      expect(result.dropped).toEqual([{ proposal: expect.objectContaining({ kind: 'add-server-entry' }), reason }]);
+      expect(result.pullRequest).toBeUndefined();
+    });
+  });
+
   describe('worked examples', () => {
     const merged = (runId: string, commit: string, ts?: string) => tracesOf({ run: runId, lessons: 2, outcome: 'merged', commit, ...(ts === undefined ? {} : { ts }) });
 
