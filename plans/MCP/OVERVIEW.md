@@ -46,7 +46,8 @@ agent ──► usage middleware ──► MCP server
   - **`config/adapt.yaml` and every server override belong to whoever runs the adapt agent**, never to the audited server: overrides are kept outside the server's repo. The code factory and any model never write either file. The improvement loop may only propose an override as a PR for a person to review.
   - A server's override is an `adapt.yaml`. `parseAdaptSettings(defaults, override)` deep-merges it onto the defaults and validates the result. Only an entry point reads the files.
   - **An override can only make a security analyser stricter**, since the adapt agent audits the server. In the security sections (`SECURITY_SETTINGS`) it may lower the thresholds marked `only lowers`, raise urgencies and confidences, and add to `transport-exposure` `allInterfaces` and `secret-exposure` `secretNames` and `keyShapes`. Any other change is rejected, including `enabled: false` and a key the strictness table doesn't list.
-  - An override can't touch the regex lists (`prompt-injection` `rules`, `input-injection` `sinks`) or the `model` and `report` sections. Only `config/adapt.yaml` can add a pattern, which keeps unreviewed regexes, and the backtracking they can cause, out of the run.
+  - An override can't touch the regex lists (`prompt-injection` `rules`, `input-injection` `sinks`), any section's `provenance`, or the `model` and `report` sections. Only `config/adapt.yaml` can add a pattern, which keeps unreviewed regexes, and the backtracking they can cause, out of the run.
+  - **Every analyser section records its provenance**: `provenance: { basis: string[]; reviewed: 'YYYY-MM-DD' }`. `basis` names the sources of its rules and values, such as `MCP spec 2025-11-25, authorization`, `RFC 9700`, `OWASP LLM Top 10 2025, LLM01`, `measured on fixtures` or `model judgement`. `reviewed` is the date a person last checked them against that source. `listStaleRules(settings, clock, maxAgeDays)` returns the sections reviewed more than `maxAgeDays` ago, oldest first, and `npm run rules:stale` prints those older than 180 days. It never fails CI.
   - An optimisation analyser's values can all be overridden, and a list replaces the default. `enabled: false` switches it off, and the report lists it in `skipped`.
   - Values are bounded: labels are short plain text, since they are quoted in evidence that PIPELINE's model reads, and the quote, dead letter and model limits have maximums.
   - **Every overridden value is listed in the report**, as `overrides` and under `## Settings overrides`. PIPELINE treats a report with an override of a security analyser as needing human review.
@@ -56,7 +57,7 @@ agent ──► usage middleware ──► MCP server
 
 ## Analysers
 
-Each analyser is one subagent of the orchestrator. Method: `Rules`, `LLM`, or both. Names in backticks such as `share` are keys in the analyser's section of `config/adapt.yaml`.
+Each analyser is one subagent of the orchestrator. Method: `Rules`, `LLM`, or both. Names in backticks such as `share` are keys in the analyser's section of `config/adapt.yaml`, which also records each analyser's basis in its `provenance`.
 
 ### Optimisation
 
@@ -397,7 +398,7 @@ Phase 0 unblocks everything and runs first, as epic `epic/adapt-fixtures`. Withi
     2. `tool-shadowing`: built from an optional `neighbours.yaml` in the server folder. Done — [ticket](../../tickets/archive/mcp/ticket-44-tool-shadowing-analyser.md).
     3. Per-run cost reporting: a `cost` block on `AdaptReport`. Done — [ticket](../../tickets/archive/mcp/ticket-45-cost-reporting.md).
     4. Dead letter replay: a PIPELINE `replay` command. Done — [ticket](../../tickets/archive/mcp/ticket-46-dead-letter-replay.md).
-    5. Rule provenance: a `provenance` block in each `config/adapt.yaml` section — [ticket](../../tickets/mcp/ticket-47-rule-provenance.md).
+    5. Rule provenance: a `provenance` block in each `config/adapt.yaml` section. Done — [ticket](../../tickets/archive/mcp/ticket-47-rule-provenance.md).
     6. Improvement loop: `MCP` owns it, PIPELINE schedules it; finding feedback and dead letters in, proposed overrides as a PR out. Plan first — [ticket](../../tickets/mcp/ticket-48-improvement-loop-plan.md).
     7. Rule review: plan first — [ticket](../../tickets/mcp/ticket-49-rule-review-plan.md). Then provenance, then the deterministic MCP spec watch — [ticket](../../tickets/mcp/ticket-50-mcp-spec-watch.md), then the model step that drafts proposals, ticketed from the plan.
     - Acceptance is ticketed once the improvement loop and rule review build tickets exist: `healthy` stays at zero findings, and every item above is built or dropped.

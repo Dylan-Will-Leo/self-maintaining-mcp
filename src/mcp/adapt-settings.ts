@@ -1,7 +1,7 @@
 import { isDeepStrictEqual } from 'node:util';
 import { parse } from 'yaml';
 import { z } from 'zod';
-import { canonicalJson, errorReason, type Urgency, UrgencySchema } from '../shared/index.js';
+import { canonicalJson, type Clock, errorReason, type Urgency, UrgencySchema } from '../shared/index.js';
 import { InvalidAdaptInput, parseAdaptInput } from './invalid-adapt-input.js';
 
 const rate = z.number().min(0).max(1);
@@ -40,7 +40,12 @@ const InjectionRuleSchema = z
 
 const uniqueIds = (rules: readonly { readonly id: string }[]) => new Set(rules.map((rule) => rule.id)).size === rules.length;
 
-const section = <S extends z.ZodRawShape>(shape: S) => z.strictObject({ enabled: z.boolean().default(true), ...shape }).readonly();
+// Where an analyser's rules and values come from, and when a person last checked them against that source.
+const ProvenanceSchema = z
+  .strictObject({ basis: z.array(z.string().min(1).max(100)).min(1).readonly(), reviewed: z.iso.date() })
+  .readonly();
+
+const section = <S extends z.ZodRawShape>(shape: S) => z.strictObject({ enabled: z.boolean().default(true), ...shape, provenance: ProvenanceSchema }).readonly();
 
 export const AdaptSettingsSchema = z
   .strictObject({
@@ -164,6 +169,7 @@ export type AdaptSettings = z.infer<typeof AdaptSettingsSchema> & { readonly ove
 export type AnalyserSettings<N extends keyof AdaptSettings['analysers']> = AdaptSettings['analysers'][N];
 export type PatternRule = z.infer<typeof PatternRuleSchema>;
 export type InjectionRule = z.infer<typeof InjectionRuleSchema>;
+export type Provenance = z.infer<typeof ProvenanceSchema>;
 
 type AnalyserSection = keyof AdaptSettings['analysers'];
 
@@ -224,7 +230,11 @@ const STRICTER: ReadonlyMap<string, Direction> = new Map(
 );
 
 const GROW_ONLY_LISTS = ['allInterfaces', 'secretNames', 'keyShapes'] as const;
-const DEFAULTS_ONLY_LISTS = ['rules', 'sinks'] as const;
+const DEFAULTS_ONLY_KEYS: ReadonlyMap<string, string> = new Map([
+  ['rules', 'patterns can only be added in config/adapt.yaml'],
+  ['sinks', 'patterns can only be added in config/adapt.yaml'],
+  ['provenance', 'can only be set in config/adapt.yaml'],
+]);
 const DEFAULTS_ONLY_SECTIONS = ['model', 'report'] as const;
 
 const DEFAULTS_SOURCE = 'adapt.yaml defaults';
@@ -268,10 +278,8 @@ function rejectDefaultsOnly(override: unknown): void {
   const analysers = override['analysers'];
   if (!isRecord(analysers)) return;
   for (const [name, overrideSection] of Object.entries(analysers)) {
-    for (const key of DEFAULTS_ONLY_LISTS) {
-      if (isRecord(overrideSection) && key in overrideSection) {
-        throw invalidOverride(`analysers["${name}"].${key}`, 'patterns can only be added in config/adapt.yaml');
-      }
+    for (const [key, detail] of DEFAULTS_ONLY_KEYS) {
+      if (isRecord(overrideSection) && key in overrideSection) throw invalidOverride(`analysers["${name}"].${key}`, detail);
     }
   }
 }
@@ -324,3 +332,16 @@ const isGrowOnly = (path: readonly string[]): boolean =>
 const isList = (value: unknown): value is readonly unknown[] => Array.isArray(value);
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
+
+export type StaleRule = { readonly analyser: string; readonly reviewed: string; readonly ageDays: number };
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** The analyser sections last reviewed more than `maxAgeDays` ago, oldest first. */
+export function listStaleRules(settings: { readonly analysers: Readonly<Record<string, { readonly provenance: Provenance }>> }, clock: Clock, maxAgeDays: number): StaleRule[] {
+  const now = clock().getTime();
+  return Object.entries(settings.analysers)
+    .map(([analyser, { provenance }]) => ({ analyser, reviewed: provenance.reviewed, ageDays: Math.floor((now - Date.parse(provenance.reviewed)) / DAY_MS) }))
+    .filter(({ ageDays }) => ageDays > maxAgeDays)
+    .sort((a, b) => b.ageDays - a.ageDays);
+}

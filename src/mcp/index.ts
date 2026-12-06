@@ -26,10 +26,13 @@ export {
   AdaptSettingsSchema,
   type AnalyserSettings,
   type InjectionRule,
+  listStaleRules,
   parseAdaptSettings,
   type PatternRule,
+  type Provenance,
   SECURITY_SETTINGS,
   type SettingsOverride,
+  type StaleRule,
   SettingsOverrideSchema,
 } from './adapt-settings.js';
 export { analyserPrompt, type AnalyserPrompt, type AnalyserPromptMode, type AnalyserPromptSpec } from './prompts/shared.js';
