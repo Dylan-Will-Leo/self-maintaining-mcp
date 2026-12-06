@@ -57,7 +57,7 @@ export const REVIEWER_REVIEW = agentPrompt({
 
 export const LEARNER_PROPOSE = agentPrompt({
   step: 'propose',
-  version: 1,
+  version: 2,
   task: [
     'Word each pattern as one lesson for the agent: one or two sentences that say what to do, so the problem stops recurring.',
     "Skip a pattern a current lesson already covers. Cite in sources the ids of the traces each lesson comes from, only from that pattern's sources.",
@@ -70,10 +70,25 @@ export const LEARNER_PROPOSE = agentPrompt({
   },
 });
 
+export const LEARNER_PROMOTE = agentPrompt({
+  step: 'promote',
+  version: 1,
+  task: [
+    "Move the lesson into the analyser skill, so the agent follows it only for that analyser: add it as a rule under the heading it belongs to, in the skill's own style, merged with any rule it repeats.",
+    'Return skill: the whole new skill file. Keep its frontmatter as it is but add 1 to version, and keep every heading.',
+  ].join(' '),
+  data: {
+    agent: 'the agent the skill is for',
+    analyser: 'the analyser the skill covers',
+    lesson: 'the lesson to move, which the agent has loaded for every analyser until now',
+    skill: 'the analyser skill file as it is now, frontmatter included',
+  },
+});
+
 // The learner has no memory of its own: its instructions are its role, the task and the data rules.
 export const learnerInstructions = (prompt: AgentPrompt): string =>
   [
-    "You are the code factory's learner. You turn patterns in one agent's traces into short lessons a person reviews before the agent loads them.",
+    "You are the code factory's learner. You turn patterns in one agent's traces into changes to its memory, which a person reviews before the agent loads them.",
     `Task: ${prompt.task}`,
     `Data blocks:\n${bullets(Object.entries(prompt.data).map(([key, line]) => `${key}: ${line}`))}`,
     DATA_RULES,

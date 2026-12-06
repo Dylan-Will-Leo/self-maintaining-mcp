@@ -1,6 +1,6 @@
 # Learning loop proposes analyser skill edits
 
-Branch: `feature/code-factory-phase-3--skill-edits`, from `epic/code-factory-phase-3`. Phase 3, ticket 22. Depends on [fixture check](../archive/code-factory/ticket-19-fixture-check.md).
+Branch: `feature/code-factory-phase-3--skill-edits`, from `epic/code-factory-phase-3`. Phase 3, ticket 22. Depends on [fixture check](ticket-19-fixture-check.md).
 
 ## What is the problem we are trying to solve?
 
@@ -28,8 +28,8 @@ The learning loop proposes promoting a lesson to an analyser skill when every so
 
 ## Definition of done
 
-- [ ] Tests written first (TDD): a lesson with 5 sources on one analyser across 3 versions is proposed for promotion; one spread across two analysers is not
-- [ ] Learner output that drops a skill heading or changes other frontmatter is dropped with its reason
-- [ ] A promotion that fails the fixture check is dropped
-- [ ] Typecheck, lint and the relevant tests pass
-- [ ] Code factory `### Learning loop` updated
+- [x] Tests written first (TDD): a lesson with 5 sources on one analyser across 3 versions is proposed for promotion; one spread across two analysers is not
+- [x] Learner output that drops a skill heading or changes other frontmatter is dropped with its reason
+- [x] A promotion that fails the fixture check is dropped
+- [x] Typecheck, lint and the relevant tests pass
+- [x] Code factory `### Learning loop` updated
