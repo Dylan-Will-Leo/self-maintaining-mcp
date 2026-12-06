@@ -245,6 +245,116 @@ describe.each(Object.entries(TRACE_SOURCES))('runLearningLoop with traces from %
     expect(human?.text).toMatch(new RegExp(`<data name="patterns">[\\s\\S]*${RECURRING_COMMENT}`));
   });
 
+  describe('promoting a lesson to an analyser skill', () => {
+    const SKILL_FILE = 'agents/tool-design/skills/tool-schema.md';
+    const SKILL = [
+      '---',
+      'name: tool-schema',
+      'version: 1',
+      'description: How to fix tool-schema findings.',
+      '---',
+      '',
+      '# tool-schema',
+      '',
+      '## Describing a parameter',
+      '',
+      '- Say what the value is and its format.',
+      '',
+      '## Typing a parameter',
+      '',
+      '- Type the parameter by what the handler accepts.',
+      '',
+    ].join('\n');
+    const PROMOTED_TEXT = 'Name every value a parameter takes, such as the statuses list_orders.status accepts.';
+    const RUNS = ['run-1', 'run-2', 'run-3', 'run-4', 'run-5'];
+
+    // A work item at lessons version 2 on the analyser, asked once for the change the lesson now covers, then merged.
+    const askedOnce = (runId: string, analyser = 'tool-schema') =>
+      tracesOf({ run: runId, lessons: 2, analyser, reviews: [{ verdict: 'changes-requested', comments: [RECURRING_COMMENT] }, { verdict: 'approved', comments: ['Fixed.'] }], outcome: 'merged' });
+    const promotable = (sources: readonly string[], addedIn = 2): Lesson => ({ id: 'values', text: PROMOTED_TEXT, sources: [...sources], addedIn });
+    const firstReviews = (runs: readonly string[]) => runs.map((runId) => traceId(runId, 'review', '0'));
+
+    const aMemoryRepoWithSkill = async (lessons: string, skill = SKILL) => {
+      const repo = await createMemoryRepoFixture({ [LESSONS_FILE]: lessons, [SKILL_FILE]: skill });
+      const remote = await mkdtemp(join(tmpdir(), 'remote-'));
+      await git(remote, 'init', '--quiet', '--bare');
+      await git(repo.path, 'remote', 'add', 'origin', remote);
+      cleanups.push(repo.cleanup, () => rm(remote, { recursive: true, force: true }));
+      return repo.path;
+    };
+
+    it('runLearningLoop_lessonWithFiveSourcesOnOneAnalyserAcrossThreeVersions_proposesPromotingItInOneCommit', async () => {
+      const sources = firstReviews(RUNS);
+      const repo = await aMemoryRepoWithSkill(lessonsFile(5, [aLesson('kept', 1), promotable(sources)]));
+      const promoted = await loadAgentLlmFixture('learner-promote');
+      const model = createFakeModel({ 'learner-promote': promoted });
+
+      const result = await runLearningLoop('tool-design', depsFor(repo, { traces: await tracesFrom(RUNS.flatMap((runId) => askedOnce(runId))), model }));
+
+      const { skill } = promoted as { skill: string };
+      expect(result.kept).toEqual([{ kind: 'promote-lesson', lesson: 'values', text: PROMOTED_TEXT, analyser: 'tool-schema', skill, sources }]);
+      expect(await git(repo, 'show', `${BRANCH}:memory/${SKILL_FILE}`)).toBe(skill.trimEnd());
+      expect(await branchLessons(repo)).toEqual(expect.objectContaining({ version: 6, lessons: [aLesson('kept', 1)] }));
+      expect((await git(repo, 'diff', '--name-only', 'main', BRANCH)).split('\n')).toEqual([`memory/${LESSONS_FILE}`, `memory/${SKILL_FILE}`]);
+      expect(await git(repo, 'rev-list', '--count', `main..${BRANCH}`)).toBe('1');
+      const [, human] = model.callsFor('learner-promote')[0]?.messages ?? [];
+      expect(human?.text).toMatch(/<data name="skill">[\s\S]*## Typing a parameter/);
+    });
+
+    it.each([
+      ['its sources spread across two analysers', [...RUNS.slice(0, 3).flatMap((r) => askedOnce(r)), ...RUNS.slice(3).flatMap((r) => askedOnce(r, 'tool-naming'))], firstReviews(RUNS), 2],
+      ['only 4 sources', RUNS.slice(0, 4).flatMap((r) => askedOnce(r)), firstReviews(RUNS.slice(0, 4)), 2],
+      ['only 2 versions old', RUNS.flatMap((r) => askedOnce(r)), firstReviews(RUNS), 3],
+      ['a source no trace holds', RUNS.slice(0, 4).flatMap((r) => askedOnce(r)), [...firstReviews(RUNS.slice(0, 4)), traceId('gone', 'review')], 2],
+    ] as const)('runLearningLoop_lessonWith %s_proposesNoPromotion', async (_, traces, sources, addedIn) => {
+      const repo = await aMemoryRepoWithSkill(lessonsFile(5, [promotable(sources, addedIn)]));
+
+      const result = await runLearningLoop('tool-design', depsFor(repo, { traces: await tracesFrom(traces) }));
+
+      expect(result.kept).toEqual([]);
+    });
+
+    it('runLearningLoop_analyserWithNoSkillFile_proposesNoPromotion', async () => {
+      const repo = await aMemoryRepo(lessonsFile(5, [promotable(firstReviews(RUNS))]));
+
+      const result = await runLearningLoop('tool-design', depsFor(repo, { traces: await tracesFrom(RUNS.flatMap((runId) => askedOnce(runId))) }));
+
+      expect(result.kept).toEqual([]);
+    });
+
+    const promotedSkill = async () => ((await loadAgentLlmFixture('learner-promote')) as { skill: string }).skill;
+
+    it.each([
+      ['drops a heading', (skill: string) => skill.replace('## Typing a parameter\n', ''), 'the new skill drops the heading "## Typing a parameter"'],
+      ['changes the description', (skill: string) => skill.replace('description: How to fix tool-schema findings.', 'description: Something else.'), 'the new skill changes its frontmatter: description'],
+      ['adds a frontmatter field', (skill: string) => skill.replace('version: 2\n', 'version: 2\nagents: [reviewer]\n'), expect.stringContaining('the new skill is invalid')],
+      ['does not bump the version', (skill: string) => skill.replace('version: 2', 'version: 1'), 'the new skill changes its frontmatter: version'],
+    ])('runLearningLoop_learnerSkillThat %s_dropsThePromotionWithItsReason', async (_, edit, reason) => {
+      const repo = await aMemoryRepoWithSkill(lessonsFile(5, [promotable(firstReviews(RUNS))]));
+      const model = createFakeModel({ 'learner-promote': { skill: edit(await promotedSkill()) } });
+
+      const result = await runLearningLoop('tool-design', depsFor(repo, { traces: await tracesFrom(RUNS.flatMap((runId) => askedOnce(runId))), model }));
+
+      expect(result.kept).toEqual([]);
+      expect(result.dropped).toEqual([{ proposal: expect.objectContaining({ kind: 'promote-lesson', lesson: 'values' }), reason }]);
+      expect(result.pullRequest).toBeUndefined();
+    });
+
+    it('runLearningLoop_promotionThatFailsAFixture_dropsIt', async () => {
+      const repo = await aMemoryRepoWithSkill(lessonsFile(5, [promotable(firstReviews(RUNS))]));
+      const model = createFakeModel({ 'learner-promote': await loadAgentLlmFixture('learner-promote') });
+      const check: FixtureCheck = async (memory) => {
+        const { analyserSkill = '', lessons } = await memory.load('tool-design', 'orders', 'tool-schema');
+        return [{ fixture: 'loose-schema', passed: !(analyserSkill.includes('Name every value') && lessons.length === 0), reviewRounds: 1 }];
+      };
+
+      const result = await runLearningLoop('tool-design', depsFor(repo, { traces: await tracesFrom(RUNS.flatMap((runId) => askedOnce(runId))), model, check }));
+
+      expect(result.kept).toEqual([]);
+      expect(result.dropped).toEqual([{ proposal: expect.objectContaining({ kind: 'promote-lesson' }), reason: 'fixture loose-schema fails with it' }]);
+    });
+  });
+
   describe('worked examples', () => {
     const merged = (runId: string, commit: string, ts?: string) => tracesOf({ run: runId, lessons: 2, outcome: 'merged', commit, ...(ts === undefined ? {} : { ts }) });
 

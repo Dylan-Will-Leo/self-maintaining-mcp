@@ -1,8 +1,8 @@
 import { execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { isDeepStrictEqual, promisify } from 'node:util';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
@@ -191,6 +191,7 @@ export const AGENT_LLM_FIXTURES = [
   'api-coverage-change-list-orders-currency',
   'reviewer-review-list-orders-currency',
   'learner-propose',
+  'learner-promote',
   'learner-propose-two-lessons',
   'learner-propose-rejected-commits',
 ] as const;
@@ -420,7 +421,10 @@ export async function createMemoryRepoFixture(files: Readonly<Record<string, str
   const cleanup = () => rm(path, { recursive: true, force: true });
   try {
     await cp(fixturePath('memory'), join(path, 'memory'), { recursive: true });
-    for (const [file, text] of Object.entries(files)) await writeFile(join(path, 'memory', file), text, 'utf8');
+    for (const [file, text] of Object.entries(files)) {
+      await mkdir(dirname(join(path, 'memory', file)), { recursive: true });
+      await writeFile(join(path, 'memory', file), text, 'utf8');
+    }
     await commitFixtureRepo(path, runFile);
     return { path, cleanup };
   } catch (error) {

@@ -9,10 +9,12 @@ import type { GitClient } from './git-client.js';
 import type { GitHubClient } from './github-client.js';
 import {
   type ExampleFile,
+  InvalidMemoryFile,
   type Lesson,
   type LessonsFile,
   MAX_LESSONS,
   type MemoryAgent,
+  type MemoryFile,
   type MemoryStore,
   parseExampleFile,
   parseLessonsFile,
@@ -20,7 +22,7 @@ import {
   renderExampleFile,
   renderLessonsFile,
 } from './memory-store.js';
-import { LEARNER_PROPOSE, learnerInstructions } from './prompts.js';
+import { LEARNER_PROMOTE, LEARNER_PROPOSE, learnerInstructions } from './prompts.js';
 import { isRoutedAnalyserName, SPECIALIST_NAMES } from './routing.js';
 import type { Trace } from './trace.js';
 import { DirtyWorkingTree, openWorkspace } from './workspace.js';
@@ -30,9 +32,11 @@ export type LearningLoopOptions = {
   readonly maxAverageReviewRounds: number;  // an analyser whose work items average more is a pattern
   readonly minRejectedRuns: number;  // a lesson loaded only in at least this many runs whose commits were rejected is proposed for removal
   readonly minRejectedWorkItems: number;  // an analyser with this many rejected work items is a pattern
+  readonly promoteMinSources: number;  // a lesson citing this many traces, all on one analyser, is proposed for that analyser's skill
+  readonly promoteMinVersions: number;  // once it has survived this many lessons versions
 };
 
-export const DEFAULT_LEARNING_OPTIONS: LearningLoopOptions = { minWorkItems: 3, maxAverageReviewRounds: 2, minRejectedRuns: 2, minRejectedWorkItems: 2 };
+export const DEFAULT_LEARNING_OPTIONS: LearningLoopOptions = { minWorkItems: 3, maxAverageReviewRounds: 2, minRejectedRuns: 2, minRejectedWorkItems: 2, promoteMinSources: 5, promoteMinVersions: 3 };
 
 // A diff longer than this gives no worked example, so an example stays small in the specialist's context.
 export const MAX_EXAMPLE_DIFF_LINES = 200;
@@ -70,7 +74,9 @@ export type Proposal =
   | { readonly kind: 'remove-lesson'; readonly lesson: string; readonly reason: string; readonly sources: readonly string[] }
   | { readonly kind: 'rollback'; readonly from: number; readonly to: number; readonly lessons: readonly string[]; readonly reason: string; readonly sources: readonly string[] }
   // title: the commit's subject. body: the example file's body, redacted.
-  | { readonly kind: 'add-example'; readonly analyser: string; readonly workItem: string; readonly title: string; readonly body: string; readonly sources: readonly string[] };
+  | { readonly kind: 'add-example'; readonly analyser: string; readonly workItem: string; readonly title: string; readonly body: string; readonly sources: readonly string[] }
+  // Moves a lesson into the analyser skill, skills/<analyser>.md. skill: the whole new skill file, as the learner wrote it.
+  | { readonly kind: 'promote-lesson'; readonly lesson: string; readonly text: string; readonly analyser: string; readonly skill: string; readonly sources: readonly string[] };
 
 export type DroppedProposal = { readonly proposal: Proposal; readonly reason: string };
 
@@ -85,6 +91,8 @@ export type LearningLoopResult = {
 const ProposalsSchema = z.strictObject({
   lessons: z.array(z.strictObject({ text: z.string().min(1).max(500), sources: z.array(z.string().regex(/^[0-9a-f]{16}$/)).min(1) })),
 });
+
+const PromotionSchema = z.strictObject({ skill: z.string().min(1).max(50_000) });
 
 // One work item the agent took part in, from its traces across steps.
 type WorkItemView = {
@@ -114,14 +122,17 @@ export async function runLearningLoop(agent: MemoryAgent, deps: LearningLoopDeps
   const rollback = measure(workItems, lessonsFile);
   const rolledBack = new Set(rollback?.kind === 'rollback' ? rollback.lessons : []);
   const removals = rejectedLessons(workItems, lessonsFile.lessons, options).filter((p) => p.kind === 'remove-lesson' && !rolledBack.has(p.lesson));
+  const leaving = new Set([...rolledBack, ...removals.flatMap((p) => (p.kind === 'remove-lesson' ? [p.lesson] : []))]);
   const proposed = await propose(agent, patterns, lessonsFile.lessons, deps.model);
   const examples = await proposeExamples(agent, workItems, deps);
-  const candidates = [...(rollback === undefined ? [] : [rollback]), ...removals, ...proposed.candidates, ...examples];
-  if (candidates.length === 0) return { agent, patterns, kept: [], dropped: proposed.dropped };
+  const promotions = await proposePromotions(agent, workItems, { ...lessonsFile, lessons: lessonsFile.lessons.filter((lesson) => !leaving.has(lesson.id)) }, options, deps);
+  const candidates = [...(rollback === undefined ? [] : [rollback]), ...removals, ...proposed.candidates, ...examples, ...promotions.candidates];
+  const notProposed = [...proposed.dropped, ...promotions.dropped];
+  if (candidates.length === 0) return { agent, patterns, kept: [], dropped: notProposed };
 
   const version = lessonsFile.version + 1;
   const { kept, dropped } = await checkProposals(candidates, { agent, lessons: lessonsFile.lessons, version, deps });
-  const result = { agent, patterns, kept, dropped: [...proposed.dropped, ...dropped] };
+  const result = { agent, patterns, kept, dropped: [...notProposed, ...dropped] };
   if (kept.length === 0) return result;
 
   const lessonsChanged = kept.some((proposal) => proposal.kind !== 'add-example');
@@ -259,14 +270,19 @@ const isSpecialist = (agent: MemoryAgent): boolean => (SPECIALIST_NAMES as reado
 
 const examplePath = (agent: MemoryAgent, analyser: string): string => join('memory', 'agents', agent, 'examples', `${analyser}.md`);
 
-async function readExample(repo: string, agent: MemoryAgent, analyser: string): Promise<ExampleFile | undefined> {
-  const path = examplePath(agent, analyser);
+async function readIfFound(path: string): Promise<string | undefined> {
   try {
-    return parseExampleFile(path, await readFile(join(repo, path), 'utf8'));
+    return await readFile(path, 'utf8');
   } catch (error) {
     if (error instanceof Error && 'code' in error && error.code === 'ENOENT') return undefined;
     throw error;
   }
+}
+
+async function readExample(repo: string, agent: MemoryAgent, analyser: string): Promise<ExampleFile | undefined> {
+  const path = examplePath(agent, analyser);
+  const text = await readIfFound(join(repo, path));
+  return text === undefined ? undefined : parseExampleFile(path, text);
 }
 
 // The newest clean merge for each analyser the agent fixed. A diff over the cap gives no example, and neither does the work
@@ -301,6 +317,70 @@ function fenced(language: string, text: string): string {
 const exampleBody = (analyser: string, message: string, diff: string): string =>
   [`A change people merged with no review comments, for \`${analyser}\` findings.`, '', '## Commit message', '', fenced('text', message), '', '## Diff', '', fenced('diff', diff), ''].join('\n');
 
+const analyserSkillPath = (agent: MemoryAgent, analyser: string): string => join('memory', 'agents', agent, 'skills', `${analyser}.md`);
+
+// A lesson that has held for several versions, and whose sources are all work items on one analyser, belongs in that
+// analyser's skill, which only that analyser loads and which isn't capped. One promotion per analyser per run, the lesson
+// with the most sources first, since each rewrites the same file.
+async function proposePromotions(agent: MemoryAgent, workItems: readonly WorkItemView[], file: LessonsFile, options: LearningLoopOptions, deps: LearningLoopDeps): Promise<{ candidates: Proposal[]; dropped: DroppedProposal[] }> {
+  const analysersOf = new Map<string, readonly string[]>();
+  for (const workItem of workItems) for (const trace of [...workItem.reviews, ...(workItem.outcome === undefined ? [] : [workItem.outcome])]) analysersOf.set(trace.id, workItem.analysers);
+
+  const candidates: Proposal[] = [];
+  const dropped: DroppedProposal[] = [];
+  const promoted = new Set<string>();
+  const eligible = file.lessons.filter((lesson) => lesson.sources.length >= options.promoteMinSources && file.version - lesson.addedIn >= options.promoteMinVersions);
+  for (const lesson of eligible.toSorted((a, b) => b.sources.length - a.sources.length)) {
+    const analysers = lesson.sources.map((source) => analysersOf.get(source));
+    if (analysers.some((a) => a === undefined)) continue;
+    const [analyser, ...others] = new Set(analysers.flatMap((a) => a ?? []));
+    if (analyser === undefined || others.length > 0 || !isRoutedAnalyserName(analyser) || promoted.has(analyser)) continue;
+    const path = analyserSkillPath(agent, analyser);
+    const current = await readIfFound(join(deps.repo, path));
+    if (current === undefined) continue;
+    promoted.add(analyser);
+
+    const { skill, problem } = await promote(agent, analyser, lesson, current, deps.model);
+    const proposal: Proposal = { kind: 'promote-lesson', lesson: lesson.id, text: lesson.text, analyser, skill, sources: lesson.sources };
+    const reason = problem ?? skillChangeProblem(path, parseMemoryFile(path, current), skill);
+    if (reason === undefined) candidates.push(proposal);
+    else dropped.push({ proposal, reason });
+  }
+  return { candidates, dropped };
+}
+
+async function promote(agent: MemoryAgent, analyser: string, lesson: Lesson, skill: string, model: BaseChatModel): Promise<{ skill: string; problem?: string }> {
+  const messages = await LEARNER_PROMOTE.template.formatMessages({
+    instructions: learnerInstructions(LEARNER_PROMOTE),
+    agent: asData(agent),
+    analyser: asData(analyser),
+    lesson: asData(lesson.text),
+    skill: asData(skill),
+  });
+  const { raw } = await model.withStructuredOutput(PromotionSchema, { name: 'learner-promote', method: 'functionCalling', includeRaw: true }).invoke(messages);
+  const parsed = PromotionSchema.safeParse(AIMessage.isInstance(raw) ? raw.tool_calls?.[0]?.args : undefined);
+  return parsed.success ? { skill: parsed.data.skill } : { skill: '', problem: `the learner's output is invalid: ${z.prettifyError(parsed.error)}` };
+}
+
+const headingsOf = (body: string): string[] => body.split(/\r?\n/).filter((line) => /^#{1,6}\s/.test(line)).map((line) => line.trim());
+
+// The learner may add to the skill, never take away: same name and description, the version bumped by one, every heading kept.
+function skillChangeProblem(path: string, before: MemoryFile & { body: string }, text: string): string | undefined {
+  let after;
+  try {
+    after = parseMemoryFile(path, text);
+  } catch (error) {
+    if (error instanceof InvalidMemoryFile) return `the new skill is invalid: ${error.message}`;
+    throw error;
+  }
+  const changed = [...(after.name === before.name ? [] : ['name']), ...(after.description === before.description ? [] : ['description']), ...(after.version === before.version + 1 ? [] : ['version'])];
+  if (changed.length > 0) return `the new skill changes its frontmatter: ${changed.join(', ')}`;
+  const kept = new Set(headingsOf(after.body));
+  const lost = headingsOf(before.body).filter((heading) => !kept.has(heading));
+  if (lost.length > 0) return `the new skill drops the ${lost.length === 1 ? 'heading' : 'headings'} ${lost.map((heading) => `"${heading}"`).join(', ')}`;
+  return undefined;
+}
+
 type CheckRequest = { readonly agent: MemoryAgent; readonly lessons: readonly Lesson[]; readonly version: number; readonly deps: LearningLoopDeps };
 
 // Each proposal is checked alone against the memory agents load now. One that fails a fixture, or needs more review rounds, is dropped.
@@ -322,20 +402,26 @@ async function checkProposals(proposals: readonly Proposal[], { agent, lessons, 
   return { kept, dropped };
 }
 
-// The memory as the agent would load it with the proposal merged. An example replaces the analyser's current one.
+// The memory as the agent would load it with the proposal merged. An example replaces the analyser's current one, and a
+// promotion removes the lesson and replaces the analyser skill together.
 const withProposal = (store: MemoryStore, agent: MemoryAgent, proposal: Proposal, { lessons, version }: { readonly lessons: readonly Lesson[]; readonly version: number }): MemoryStore => ({
   load: async (loading, server, analyser) => {
     const memory = await store.load(loading, server, analyser);
     if (loading !== agent) return memory;
-    if (proposal.kind !== 'add-example') return { ...memory, lessons: applyProposals(lessons, [proposal], version), versions: { ...memory.versions, lessons: version } };
-    if (analyser !== proposal.analyser) return memory;
-    return { ...memory, example: proposal.body, versions: { ...memory.versions, example: (memory.versions.example ?? 0) + 1 } };
+    if (proposal.kind === 'add-example') {
+      if (analyser !== proposal.analyser) return memory;
+      return { ...memory, example: proposal.body, versions: { ...memory.versions, example: (memory.versions.example ?? 0) + 1 } };
+    }
+    const withLessons = { ...memory, lessons: applyProposals(lessons, [proposal], version), versions: { ...memory.versions, lessons: version } };
+    if (proposal.kind !== 'promote-lesson' || analyser !== proposal.analyser) return withLessons;
+    const skill = parseMemoryFile(analyserSkillPath(agent, proposal.analyser), proposal.skill);
+    return { ...withLessons, analyserSkill: skill.body, versions: { ...withLessons.versions, analyserSkill: skill.version } };
   },
 });
 
 // Removes what a removal or rollback names, then adds new lessons. At the cap, a new lesson replaces the one with the fewest sources.
 function applyProposals(lessons: readonly Lesson[], proposals: readonly Proposal[], version: number): Lesson[] {
-  const removed = new Set(proposals.flatMap((p) => (p.kind === 'remove-lesson' ? [p.lesson] : p.kind === 'rollback' ? p.lessons : [])));
+  const removed = new Set(proposals.flatMap((p) => (p.kind === 'remove-lesson' || p.kind === 'promote-lesson' ? [p.lesson] : p.kind === 'rollback' ? p.lessons : [])));
   const result = lessons.filter((lesson) => !removed.has(lesson.id));
   for (const proposal of proposals) {
     if (proposal.kind !== 'add-lesson') continue;
@@ -363,6 +449,12 @@ async function openMemoryPullRequest({ agent, lessons, result }: MemoryPullReque
     if (lessons !== undefined) {
       await writeFile(join(worktree, lessons.path), renderLessonsFile(lessons.file), 'utf8');
       changes.push(`lessons version ${lessons.file.version}`);
+    }
+    for (const proposal of result.kept) {
+      if (proposal.kind !== 'promote-lesson') continue;
+      const path = analyserSkillPath(agent, proposal.analyser);
+      await writeFile(join(worktree, path), proposal.skill.endsWith('\n') ? proposal.skill : `${proposal.skill}\n`, 'utf8');
+      changes.push(`${proposal.analyser} skill version ${parseMemoryFile(path, proposal.skill).version}`);
     }
     for (const proposal of result.kept) {
       if (proposal.kind !== 'add-example') continue;
@@ -393,6 +485,8 @@ function proposalLine(proposal: Proposal): string {
       return `- Remove lesson \`${proposal.lesson}\`: ${proposal.reason}. ${cited(proposal.sources)}`;
     case 'rollback':
       return `- Roll lessons back from version ${proposal.from} to ${proposal.to}, removing ${proposal.lessons.map((id) => `\`${id}\``).join(', ')}: ${proposal.reason}. ${cited(proposal.sources)}`;
+    case 'promote-lesson':
+      return `- Promote lesson \`${proposal.lesson}\` into the \`${proposal.analyser}\` skill: ${proposal.text} ${cited(proposal.sources)}`;
     case 'add-example':
       return `- Add worked example for \`${proposal.analyser}\` from work item \`${proposal.workItem}\`: ${proposal.title}. ${cited(proposal.sources)}`;
   }
