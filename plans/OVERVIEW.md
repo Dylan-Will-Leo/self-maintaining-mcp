@@ -41,7 +41,7 @@ See [`.claude/MAP.md`](../.claude/MAP.md) for where each part lives in the repo.
 
 ## Roadmap
 
-The next four epics. Each runs as in `## Git` in `.claude/CLAUDE.md`. PIPELINE phase 0 comes first, since it makes the rest runnable; code factory tickets 18 and 19 land with it.
+The next five epics. Each runs as in `## Git` in `.claude/CLAUDE.md`. PIPELINE phase 0 comes first, since it makes the rest runnable; code factory tickets 18 and 19 land with it.
 
 | Epic | Delivers | Tickets |
 |---|---|---|
@@ -49,6 +49,7 @@ The next four epics. Each runs as in `## Git` in `.claude/CLAUDE.md`. PIPELINE p
 | `epic/code-factory-phase-3` | Runs on real repos, cost per run, worked examples, skill edits and server memory from the learning loop | [`tickets/code-factory/`](../tickets/code-factory/) 18 to 24 |
 | `epic/api-phase-2` | `config/spec.yaml`, model steps, observation signals, `spec-drift`, `deprecation-headers`, `undocumented-operations`, `changelog-review` | [`tickets/api/`](../tickets/api/) 27 to 35 |
 | `epic/adapt-phase-5` | Session auth, `tool-shadowing`, cost, dead letter replay, rule provenance, improvement loop and rule review plans, MCP spec watch | [`tickets/mcp/`](../tickets/mcp/) 43 to 50 |
+| `epic/open-source` | What the repo needs before it goes public: checks without secrets, the tester seeing the new spec, public-repo CI, an installable package, an OpenRouter rehearsal. See [`OPEN-SOURCE.md`](OPEN-SOURCE.md) | [`tickets/open-source/`](../tickets/open-source/) 01 to 05 |
 
 ## Glossary
 

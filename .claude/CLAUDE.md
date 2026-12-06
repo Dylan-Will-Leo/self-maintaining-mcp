@@ -13,8 +13,10 @@ A team of AI agents that maintains, improves and optimises MCP servers and integ
 
 ```
 plans/OVERVIEW.md          # goal, areas, architecture, roadmap, glossary
+plans/OPEN-SOURCE.md       # what must be done before the repo goes public
 plans/<AREA>/OVERVIEW.md   # API, MCP, CODE-FACTORY, PIPELINE: scope, types, contracts, steps
 tickets/<area>/ticket-<slug>.md          # open tickets
+tickets/open-source/ticket-<slug>.md     # the open source phase, its own epic across areas
 tickets/archive/<area>/ticket-<slug>.md  # done tickets: the log of past work
 config/adapt.yaml          # adapt settings: every tunable analyser, model and report value
 fixtures/                  # dummy MCP servers, API specs, logs, recorded LLM responses
