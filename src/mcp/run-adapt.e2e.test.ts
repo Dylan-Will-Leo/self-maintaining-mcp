@@ -224,6 +224,7 @@ describe('runAdapt end to end', () => {
       { analyser: 'secret-exposure', reason: 'does not apply' },
       { analyser: 'input-injection', reason: 'does not apply' },
       { analyser: 'mcp-oauth', reason: 'does not apply' },
+      { analyser: 'tool-shadowing', reason: 'does not apply' },
     ]);
     expect(renderReport(report)).not.toContain('## Dead letters');
   });
@@ -237,6 +238,7 @@ describe('runAdapt end to end', () => {
       { analyser: 'api-keys', reason: 'does not apply' },
       { analyser: 'secret-exposure', reason: 'does not apply' },
       { analyser: 'input-injection', reason: 'does not apply' },
+      { analyser: 'tool-shadowing', reason: 'does not apply' },
     ]);
   });
 
@@ -348,6 +350,7 @@ describe('runAdapt end to end', () => {
       - \`secret-exposure\`: does not apply
       - \`input-injection\`: does not apply
       - \`mcp-oauth\`: does not apply
+      - \`tool-shadowing\`: does not apply
 
       ## Dead letters
       - \`chaining-patterns\` · model · \`b66cf017a43dd8da\`: model findings are missing. Reason: invalid output: target delete_order → get_order → list_orders is not one of the allowed targets

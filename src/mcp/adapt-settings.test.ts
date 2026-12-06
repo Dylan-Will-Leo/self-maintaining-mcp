@@ -111,7 +111,7 @@ describe('parseAdaptSettings', () => {
 
   it.each([
     ['an unknown key', 'analysers:\n  overused-tools:\n    minCals: 10\n', 'Unrecognized key: "minCals"\n  → at analysers["overused-tools"]'],
-    ['an unknown analyser', 'analysers:\n  tool-shadowing:\n    enabled: false\n', 'Unrecognized key: "tool-shadowing"\n  → at analysers'],
+    ['an unknown analyser', 'analysers:\n  tool-vibes:\n    enabled: false\n', 'Unrecognized key: "tool-vibes"\n  → at analysers'],
     ['a rate over 1', 'analysers:\n  overused-tools:\n    share: 1.5\n', 'at analysers["overused-tools"].share'],
     ['a count that is not positive', 'analysers:\n  tool-performance:\n    minCalls: 0\n', 'at analysers["tool-performance"].minCalls'],
     ['an unknown urgency', 'analysers:\n  api-keys:\n    keysInQueryUrgency: urgent\n', 'at analysers["api-keys"].keysInQueryUrgency'],

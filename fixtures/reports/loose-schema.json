@@ -81,6 +81,10 @@
     {
       "analyser": "mcp-oauth",
       "reason": "does not apply"
+    },
+    {
+      "analyser": "tool-shadowing",
+      "reason": "does not apply"
     }
   ],
   "deadLetters": [],

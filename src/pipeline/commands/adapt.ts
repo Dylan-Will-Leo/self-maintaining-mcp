@@ -76,6 +76,7 @@ async function loadContext(folder: ServerFolder, window: Window, deps: AdaptDeps
     events: eventsInWindow(events, window),
     source,
     ...(toolSnapshot === undefined ? {} : { toolSnapshot }),
+    ...(folder.neighbours === undefined ? {} : { neighbours: folder.neighbours }),
   };
 }
 

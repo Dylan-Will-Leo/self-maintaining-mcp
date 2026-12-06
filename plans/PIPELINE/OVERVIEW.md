@@ -47,6 +47,7 @@ servers/<server>/
   pipeline.yaml        # Pipeline config: repo, tools command, source globs, log paths, budget
   adapt.yaml           # optional adapt settings override
   api.yaml             # optional source config, enables collect and spec
+  neighbours.yaml      # optional neighbours file, enables tool-shadowing
   usage.jsonl          # usage log, written by the company's withUsage sink
   observations.jsonl   # observation log
   dead-letters.jsonl
@@ -86,6 +87,7 @@ type ServerFolder = {
   pipeline: PipelineConfig;
   settings: AdaptSettings;      // config/adapt.yaml merged with adapt.yaml
   sourceConfig?: ApiSourceConfig;
+  neighbours?: Neighbours;      // from neighbours.yaml
   repo: {                       // read from pipeline.repo
     config: ServerConfig;
     permissions: PermissionFile;
