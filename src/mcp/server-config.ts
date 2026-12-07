@@ -36,6 +36,8 @@ export const ServerConfigSchema = z
       .strictObject({
         host: z.string().min(1),
         allowedOrigins: z.array(z.string().min(1)).readonly(),
+        // per-request: every request is authenticated. session-id: the session is trusted after initialize, which the MCP spec forbids.
+        sessionAuth: z.enum(['per-request', 'session-id']),
       })
       .readonly()
       .optional(),

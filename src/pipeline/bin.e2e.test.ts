@@ -11,7 +11,7 @@ const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const BIN = join(ROOT, 'dist', 'bin.js');
 const LOOSE_SCHEMA_REPORT = join(ROOT, 'fixtures', 'reports', 'loose-schema.json');
 const WINDOW = ['--since', '2026-09-01T00:00:00Z', '--until', '2026-09-30T23:59:59Z'];
-const COMMANDS = ['collect-spec', 'collect', 'adapt', 'spec', 'factory', 'pr-outcome', 'learn'];
+const COMMANDS = ['collect-spec', 'collect', 'adapt', 'replay', 'spec', 'factory', 'pr-outcome', 'learn'];
 const TIMEOUT_MS = 60_000;
 
 // Only PATH, plus SystemRoot on Windows, which Node child processes need to start.

@@ -9,7 +9,7 @@ import { createJsonlObservationSink } from './api/index.js';
 import { createFixtureCheck, createGitHubClient, createProcessToolLister } from './code-factory/index.js';
 import { createJsonlDeadLetterSink, createModel } from './mcp/index.js';
 import { createEmbeddings, type SecretRules } from './shared/index.js';
-import { adapt, collect, collectSpec, type CommandDeps, factory, globFiles, learn, prOutcome, runCli, spec } from './pipeline/index.js';
+import { adapt, collect, collectSpec, type CommandDeps, factory, globFiles, learn, prOutcome, replay, runCli, spec } from './pipeline/index.js';
 
 const MEMORY_DIR = fileURLToPath(new URL('../memory', import.meta.url));
 
@@ -37,20 +37,14 @@ const agentDeps = {
   createGitHubClient,
 };
 
+const adaptDeps = { ...deps, env: process.env, glob: globFiles, realpath, createToolLister, createModel, createDeadLetterSink: createJsonlDeadLetterSink };
+
 process.exitCode = await runCli(process.argv.slice(2), {
   commands: {
     'collect-spec': (args) => collectSpec(args, { ...deps, createSink: createJsonlObservationSink }),
     collect: (args) => collect(args, { ...deps, fetch, env: process.env, createSink: createJsonlObservationSink }),
-    adapt: (args) =>
-      adapt(args, {
-        ...deps,
-        env: process.env,
-        glob: globFiles,
-        realpath,
-        createToolLister,
-        createModel,
-        createDeadLetterSink: createJsonlDeadLetterSink,
-      }),
+    adapt: (args) => adapt(args, adaptDeps),
+    replay: (args) => replay(args, adaptDeps),
     spec: (args) => spec(args, { ...deps, createToolLister }),
     factory: (args) => factory(args, { ...deps, ...agentDeps, memoryDir: MEMORY_DIR, createToolLister }),
     'pr-outcome': (args) => prOutcome(args, { ...deps, ...agentDeps }),

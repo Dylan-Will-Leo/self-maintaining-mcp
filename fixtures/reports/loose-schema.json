@@ -81,8 +81,29 @@
     {
       "analyser": "mcp-oauth",
       "reason": "does not apply"
+    },
+    {
+      "analyser": "tool-shadowing",
+      "reason": "does not apply"
     }
   ],
   "deadLetters": [],
-  "overrides": []
+  "overrides": [],
+  "cost": {
+    "totalUsd": 0,
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "calls": 8,
+    "byAnalyser": {
+      "overused-tools": 0,
+      "tool-confusion": 0,
+      "tool-naming": 0,
+      "tool-overlap": 0,
+      "chaining-patterns": 0,
+      "missing-tools": 0,
+      "prompt-injection": 0,
+      "usage-anomaly": 0
+    },
+    "unpriced": true
+  }
 }

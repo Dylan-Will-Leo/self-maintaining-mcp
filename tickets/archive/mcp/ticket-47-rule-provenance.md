@@ -24,8 +24,8 @@ Decision: provenance lives in each `config/adapt.yaml` analyser section, beside 
 
 ## Definition of done
 
-- [ ] Tests written first (TDD): a section without provenance fails validation; an override touching it is rejected
-- [ ] `listStaleRules` with a fixed clock returns exactly the sections older than the limit
-- [ ] Every section in `config/adapt.yaml` has a basis and a review date
-- [ ] Typecheck, lint and the relevant tests pass
-- [ ] MCP plan phase 5 list and adapt settings design updated
+- [x] Tests written first (TDD): a section without provenance fails validation; an override touching it is rejected
+- [x] `listStaleRules` with a fixed clock returns exactly the sections older than the limit
+- [x] Every section in `config/adapt.yaml` has a basis and a review date
+- [x] Typecheck, lint and the relevant tests pass
+- [x] MCP plan phase 5 list and adapt settings design updated

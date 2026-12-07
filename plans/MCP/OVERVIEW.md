@@ -11,9 +11,8 @@ The MCP area runs and maintains the MCP servers we host. A usage middleware auth
 
 ## Scope
 
-- In: usage middleware, adapt agent (orchestrator and analysers), adapt report, fixtures for all of them.
+- In: usage middleware, adapt agent (orchestrator and analysers), adapt report, fixtures for all of them. `tool-shadowing` checks names against the neighbours file, a list a person keeps, not against live servers.
 - Out: changing code or config — the adapt agent only flags issues and suggests changes. Writing the change belongs to [`CODE-FACTORY`](../CODE-FACTORY/OVERVIEW.md), which consumes the adapt report.
-- Out until phase 5: `tool-shadowing` (tool names colliding with other servers a client uses) — needs a list of those servers, [ticket 44](../../tickets/mcp/ticket-44-tool-shadowing-analyser.md).
 - Out: upstream API spec changes — belongs to `API`.
 - Out: blocking attacks at request time — the adapt agent runs asynchronously over logs. The middleware only enforces permissions.
 
@@ -47,7 +46,9 @@ agent ──► usage middleware ──► MCP server
   - **`config/adapt.yaml` and every server override belong to whoever runs the adapt agent**, never to the audited server: overrides are kept outside the server's repo. The code factory and any model never write either file. The improvement loop may only propose an override as a PR for a person to review.
   - A server's override is an `adapt.yaml`. `parseAdaptSettings(defaults, override)` deep-merges it onto the defaults and validates the result. Only an entry point reads the files.
   - **An override can only make a security analyser stricter**, since the adapt agent audits the server. In the security sections (`SECURITY_SETTINGS`) it may lower the thresholds marked `only lowers`, raise urgencies and confidences, and add to `transport-exposure` `allInterfaces` and `secret-exposure` `secretNames` and `keyShapes`. Any other change is rejected, including `enabled: false` and a key the strictness table doesn't list.
-  - An override can't touch the regex lists (`prompt-injection` `rules`, `input-injection` `sinks`) or the `model` and `report` sections. Only `config/adapt.yaml` can add a pattern, which keeps unreviewed regexes, and the backtracking they can cause, out of the run.
+  - An override can't touch the regex lists (`prompt-injection` `rules`, `input-injection` `sinks`), any section's `provenance`, or the `model` and `report` sections. Only `config/adapt.yaml` can add a pattern, which keeps unreviewed regexes, and the backtracking they can cause, out of the run.
+  - **Every analyser section records its provenance**: `provenance: { basis: string[]; reviewed: 'YYYY-MM-DD' }`. `basis` names the sources of its rules and values, such as `MCP spec 2025-11-25, authorization`, `RFC 9700`, `OWASP LLM Top 10 2025, LLM01`, `measured on fixtures` or `model judgement`. `reviewed` is the date a person last checked them against that source. `listStaleRules(settings, clock, maxAgeDays)` returns the sections reviewed more than `maxAgeDays` ago, oldest first, and `npm run rules:stale` prints those older than 180 days. It never fails CI.
+  - `checkMcpSpecVersions(settings, { fetch, timeoutMs })` in `src/mcp/spec-watch.ts` reads the published MCP spec versions (the dated `schema/` folders of the public spec repo, `MCP_SPEC_VERSIONS_URL`, fetched without credentials) and returns `{ newest; cited; stale }`: the newest version, the newest any `MCP spec <date>` basis cites, and the analysers whose newest citation is older. A failed fetch or unexpected response returns `{ error }`, never throws. No model. `npm run rules:watch` prints it as JSON.
   - An optimisation analyser's values can all be overridden, and a list replaces the default. `enabled: false` switches it off, and the report lists it in `skipped`.
   - Values are bounded: labels are short plain text, since they are quoted in evidence that PIPELINE's model reads, and the quote, dead letter and model limits have maximums.
   - **Every overridden value is listed in the report**, as `overrides` and under `## Settings overrides`. PIPELINE treats a report with an override of a security analyser as needing human review.
@@ -57,7 +58,7 @@ agent ──► usage middleware ──► MCP server
 
 ## Analysers
 
-Each analyser is one subagent of the orchestrator. Method: `Rules`, `LLM`, or both. Names in backticks such as `share` are keys in the analyser's section of `config/adapt.yaml`.
+Each analyser is one subagent of the orchestrator. Method: `Rules`, `LLM`, or both. Names in backticks such as `share` are keys in the analyser's section of `config/adapt.yaml`, which also records each analyser's basis in its `provenance`.
 
 ### Optimisation
 
@@ -68,6 +69,7 @@ Each analyser is one subagent of the orchestrator. Method: `Rules`, `LLM`, or bo
 | `tool-naming` | Vague, inconsistent or misleading names and descriptions. The model gets every tool's name, description and input schema, and suggests a clearer name or description. No rules | LLM | 3 |
 | `tool-schema` | Parameters without descriptions or types, read tools (named with a prefix in `readVerbs`, such as `get_`) without `readOnlyHint`. Free-text fields that should be enums need argument values, which `UsageEvent` doesn't store. Missing `required` is a judgement left to `tool-naming` | Rules | 2 |
 | `tool-overlap` | Near-duplicate tools an agent can't tell apart. The model gets every tool's name, description, input schema and annotations, targets the tool to drop and suggests merging it into the one to keep. No rules | LLM | 3 |
+| `tool-shadowing` | Applies only with a neighbours file. Our tools whose names, lower-cased with `_` and `-` removed, equal a neighbour's tool (`equalUrgency`, medium) or are within `maxDistance` edits of one when both are at least `minLength` long (`nearUrgency`, low). Suggests a server-name prefix | Rules | 5 |
 | `tool-confusion` | Agents getting a tool wrong: a `tool_error` followed in the same session by a retry with changed arguments, or by a different tool. Timeouts, protocol errors and unknown tools belong to other analysers. Rules in phase 2. Phase 3 model step: gets the called tools' definitions and each one's `tool_error` count, confused and retried sessions and replacement tools, and says which parameter or description misleads agents | Rules + LLM | 2 |
 | `tool-performance` | High p95 latency, timeouts, error rate by tool | Rules | 1 |
 | `context-footprint` | One tool's definition over `maxToolBytes`, the tool list over `maxToolListBytes`, or a tool's p95 output over `maxOutputBytes`, as canonical JSON. Suggests trimming descriptions or paginating | Rules | 2 |
@@ -86,7 +88,7 @@ Each analyser is one subagent of the orchestrator. Method: `Rules`, `LLM`, or bo
 | `mcp-oauth` | Applies only when `auth.kind` is `oauth`. Gaps against the MCP authorization spec, one finding per `auth.oauth` field: no audience check and token passthrough (`critical`), PKCE not `S256` and redirect URIs with `*`, not a URL or `http` on a non-loopback host (`high`), access tokens valid over `maxAccessTokenTtlSeconds` and no protected resource metadata (`medium`) | Rules | 4 |
 | `rug-pull` | Tool names, descriptions or schemas changed since the tool snapshot | Rules | 1 |
 | `prompt-injection` | Instructions hidden in tool and parameter descriptions or tool outputs: hidden Unicode, `<IMPORTANT>`-style tag blocks, "ignore previous", secret paths, "do not tell" the user. Each rule in `rules` has a stable `id`. Descriptions: evidence quotes at most `report.quotedSpanChars` characters. Outputs: `withUsage` scans them with the same `rules` and records matched ids as `outputFlags`, so evidence is one `logs` line per rule id with a count and the first and last `ts`, never output text. Both land in one finding per tool. The model gets every description, with hidden characters shown as `U+XXXX`, and flags injections the rules miss. It never sees outputs | Rules + LLM | 3 |
-| `transport-exposure` | Applies only to `http` servers. Bound to an address in `allInterfaces` (`0.0.0.0` or `::`), no `Origin` allow-list or `*` in it (DNS rebinding). Session ID used as authentication is phase 5 | Rules | 2 |
+| `transport-exposure` | Applies only to `http` servers. Bound to an address in `allInterfaces` (`0.0.0.0` or `::`), no `Origin` allow-list or `*` in it (DNS rebinding). `http.sessionAuth: session-id`, a session trusted after `initialize`, at `sessionAuthUrgency` (critical) | Rules | 2, session auth 5 |
 | `secret-exposure` | Secrets hard-coded in source: a literal of `minSecretLength` or more characters named like one of `secretNames`, or shaped like a known key in `keyShapes`. Evidence never repeats the secret. Config holds no secrets, and logs store only `argsHash`, `outputBytes` and `outputFlags` | Rules | 2 |
 | `usage-anomaly` | Per-user spikes, scraping patterns, calls from a user to tools they've never used before. Rule: an hour with at least `spikeFactor` times the user's median calls per hour and at least `minSpikeCalls` calls, one evidence line per spike hour. The model gets each user's hourly counts and per-tool calls with first call, and flags scraping and new tools | Rules + LLM | 3 |
 | `input-injection` | Tool arguments passed in source to a shell, SQL, file path or URL without validation (command injection, path traversal, SSRF). Rule: inside a `registerTool` handler, a template literal interpolates a handler argument and is shaped like a shell command (command word, `\|`, `&&` or `;`), SQL (`SELECT`, `INSERT`, `UPDATE`, `DELETE`), a URL (`http(s)://`) or a file path (`/` or an extension next to the argument), and the argument's zod schema has no `.regex`, `.enum` or `.max` and isn't `z.enum`, a number or a boolean. The model gets each handler's numbered source and follows arguments through other functions and variables | Rules + LLM | 3 |
@@ -129,7 +131,7 @@ type PermissionFile = { grants: Grant[] };
 type ServerConfig = {
   name: string;
   transport: 'stdio' | 'http';
-  http?: { host: string; allowedOrigins: string[] };
+  http?: { host: string; allowedOrigins: string[]; sessionAuth: 'per-request' | 'session-id' };  // sessionAuth: how requests after initialize are authenticated
   auth: { kind: 'api-key'; keysInQuery: boolean; maxKeyAgeDays?: number } | { kind: 'oauth'; oauth: OAuthConfig }; // oauth needs transport http
   rateLimit?: { perUserPerMinute: number };
 };
@@ -171,7 +173,10 @@ type AdaptContext = {
   permissions: PermissionFile;
   events: UsageEvent[];
   source?: SourceFile[];      // set only for security analysers
+  neighbours?: Neighbours;    // the server folder's neighbours file
 };
+
+type Neighbours = { servers: { name: string; tools: string[] }[] };
 
 type ToolStats = {
   calls: number;              // every event for the tool, including denied
@@ -220,6 +225,14 @@ type AdaptReport = {
   skipped: { analyser: AnalyserName; reason: string }[];  // analysers not meant to run: appliesTo returned false
   deadLetters: { analyser: AnalyserName; method: FindingMethod; id: string; reason: string }[];  // every failure, sorted by analyser, rules before model
   overrides: SettingsOverride[];  // every value a server's adapt.yaml changed
+  cost?: AdaptCost;               // optional only so reports written before it parse
+};
+
+type AdaptCost = RunCost & {     // RunCost: { totalUsd; inputTokens; outputTokens }, from src/shared/run-cost.ts
+  calls: number;                 // model calls, repairs and failed steps included
+  byAnalyser: Partial<Record<AnalyserName, number>>;  // US$, only analysers that called the model
+  usageMissing?: number;         // calls the provider reported no usage for, counted at zero
+  unpriced?: true;               // the analyser model has no price, so only the tokens are known
 };
 
 type DeadLetter = {
@@ -273,10 +286,20 @@ Runs the enabled analysers over one adapt context and returns the merged adapt r
 
 | | |
 |---|---|
-| Input | `(ctx: AdaptContext, deps: { settings: AdaptSettings; analysers: Analyser[]; clock: Clock; model: BaseChatModel; deadLetters: DeadLetterSink })` |
-| Output | `Promise<AdaptReport>` |
+| Input | `(ctx: AdaptContext, deps: { settings: AdaptSettings; analysers: Analyser[]; clock: Clock; model: BaseChatModel; price?: ModelPrice; deadLetters: DeadLetterSink })`. `price` is `ADAPT_MODEL_PRICES` for `config.models.analyser`; without it the cost is `unpriced` |
+| Output | `Promise<AdaptReport>`, with `cost` summed from every call's usage metadata. The Markdown report adds `Model cost: US$<total>, <n> calls` after the summary when the run called a model |
 | Errors | `InvalidAdaptInput` — `window.from` isn't before `window.to`. An analyser that doesn't apply lands in `skipped` with the reason `does not apply`, and one with `enabled: false` with `disabled in adapt.yaml`, without running. Rules or `appliesTo` that throw, or return an invalid finding, become a `rules` dead letter. A model step whose output is still invalid after one repair call, or whose call throws, becomes a `model` dead letter, and the analyser's rule findings stay. None of these fail the run. A `DeadLetterSink` that throws fails the run |
 | Side effects | One LLM call per analyser with a `modelStep`, plus at most one repair call — model built by `createModel(config, 'analyser', settings.model)` from `config.models.analyser`, via OpenRouter. Writes one dead letter per failed rules or model step to `deadLetters` (`createJsonlDeadLetterSink(path)` or `createMemoryDeadLetterSink()`) |
+
+### `runAnalyserStep`
+Reruns one method of one analyser over an adapt context, as the PIPELINE `replay` command does for a dead letter. Shares `runAdapt`'s analyser runner, settings and prompts, so a replay uses today's prompt versions.
+
+| | |
+|---|---|
+| Input | `(ctx: AdaptContext, analyser: Analyser, method: FindingMethod, deps: Omit<RunAdaptDeps, 'analysers'>)` |
+| Output | `Promise<{ findings: Finding[]; deadLetter?: ReportDeadLetter; cost: AdaptCost }>`. `findings` holds only that method's: a `model` step still runs the rules for their findings as input, but drops them |
+| Errors | `InvalidAdaptInput` — `window.from` isn't before `window.to`, the analyser doesn't apply to the context, or `method` is `model` and the analyser has no model step. A step that fails again returns `deadLetter` |
+| Side effects | For `model`, one LLM call plus at most one repair call. Writes the new dead letter, if any, to `deadLetters` |
 
 ### `Analyser`
 The interface every analyser implements. Adding an analyser means adding one file under `src/mcp/analysers/`, its section in `config/adapt.yaml` and its fixtures.
@@ -372,11 +395,11 @@ Phase 0 unblocks everything and runs first, as epic `epic/adapt-fixtures`. Withi
 10. Build `mcp-oauth`, as epic `epic/adapt-phase-4` — `config/oauth-healthy` yields zero findings, and `api-keys` and `mcp-oauth` each run only on their own kind of auth. Tickets: [OAuth server config](../../tickets/archive/mcp/ticket-37-oauth-server-config.md), [`mcp-oauth`](../../tickets/archive/mcp/ticket-38-mcp-oauth-analyser.md), [acceptance](../../tickets/archive/mcp/ticket-39-phase-4-acceptance.md).
 11. Close the phase 2 and 3 gaps that need more on `UsageEvent`, on the same epic — no finding on any existing log fixture changes. Tickets: [tool output injection flags](../../tickets/archive/mcp/ticket-40-tool-output-injection-flags.md), [shared API keys](../../tickets/archive/mcp/ticket-41-shared-api-keys.md).
 12. Phase 5, as epic `epic/adapt-phase-5`: the seven items deferred from phase 4. **The MCP area isn't finished until all seven are built or dropped.** Each ticket states its decision; a person confirms it before the ticket starts.
-    1. Session ID used as authentication: a `server.yaml` field, `http.sessionAuth`, checked by `transport-exposure` — [ticket](../../tickets/mcp/ticket-43-session-id-auth.md).
-    2. `tool-shadowing`: built from an optional `neighbours.yaml` in the server folder — [ticket](../../tickets/mcp/ticket-44-tool-shadowing-analyser.md).
-    3. Per-run cost reporting: a `cost` block on `AdaptReport` — [ticket](../../tickets/mcp/ticket-45-cost-reporting.md).
-    4. Dead letter replay: a PIPELINE `replay` command — [ticket](../../tickets/mcp/ticket-46-dead-letter-replay.md).
-    5. Rule provenance: a `provenance` block in each `config/adapt.yaml` section — [ticket](../../tickets/mcp/ticket-47-rule-provenance.md).
-    6. Improvement loop: `MCP` owns it, PIPELINE schedules it; finding feedback and dead letters in, proposed overrides as a PR out. Plan first — [ticket](../../tickets/mcp/ticket-48-improvement-loop-plan.md).
-    7. Rule review: plan first — [ticket](../../tickets/mcp/ticket-49-rule-review-plan.md). Then provenance, then the deterministic MCP spec watch — [ticket](../../tickets/mcp/ticket-50-mcp-spec-watch.md), then the model step that drafts proposals, ticketed from the plan.
+    1. Session ID used as authentication: a `server.yaml` field, `http.sessionAuth`, checked by `transport-exposure`. Done — [ticket](../../tickets/archive/mcp/ticket-43-session-id-auth.md).
+    2. `tool-shadowing`: built from an optional `neighbours.yaml` in the server folder. Done — [ticket](../../tickets/archive/mcp/ticket-44-tool-shadowing-analyser.md).
+    3. Per-run cost reporting: a `cost` block on `AdaptReport`. Done — [ticket](../../tickets/archive/mcp/ticket-45-cost-reporting.md).
+    4. Dead letter replay: a PIPELINE `replay` command. Done — [ticket](../../tickets/archive/mcp/ticket-46-dead-letter-replay.md).
+    5. Rule provenance: a `provenance` block in each `config/adapt.yaml` section. Done — [ticket](../../tickets/archive/mcp/ticket-47-rule-provenance.md).
+    6. Improvement loop: `MCP` owns it, PIPELINE schedules it; finding feedback and dead letters in, proposed overrides as a PR out. Planned in [IMPROVEMENT-LOOP.md](IMPROVEMENT-LOOP.md), awaiting a person's review ([ticket](../../tickets/mcp/ticket-48-improvement-loop-plan.md)). Build tickets: [finding feedback](../../tickets/mcp/ticket-51-finding-feedback.md), [ignored findings](../../tickets/mcp/ticket-52-ignored-findings.md), [`runImprovementLoop`](../../tickets/mcp/ticket-53-run-improvement-loop.md), [`improve` command](../../tickets/mcp/ticket-54-improve-command.md).
+    7. Rule review: planned in [RULE-REVIEW.md](RULE-REVIEW.md), awaiting a person's review ([ticket](../../tickets/mcp/ticket-49-rule-review-plan.md)). Provenance and the deterministic MCP spec watch are done — [ticket](../../tickets/archive/mcp/ticket-50-mcp-spec-watch.md). Build tickets: [`collectRuleSources`](../../tickets/mcp/ticket-55-rule-sources-collector.md), [`runRuleReview`](../../tickets/mcp/ticket-56-run-rule-review.md), [code factory route](../../tickets/mcp/ticket-57-code-factory-rule-review-report.md), [`rules` command](../../tickets/mcp/ticket-58-rules-command.md).
     - Acceptance is ticketed once the improvement loop and rule review build tickets exist: `healthy` stays at zero findings, and every item above is built or dropped.

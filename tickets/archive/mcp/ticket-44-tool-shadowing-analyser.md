@@ -29,9 +29,9 @@ Decision: build it, from a maintained list. The server folder holds an optional 
 
 ## Definition of done
 
-- [ ] Tests written first (TDD)
-- [ ] `config/neighbours` with `mcp/healthy` yields one `medium` finding on `get_order` and one `low` on `list_orders`
-- [ ] No `neighbours.yaml`: skipped with `does not apply`; `healthy` stays at zero findings
-- [ ] `ROUTES` maps `tool-shadowing` to `tool-design`
-- [ ] Typecheck, lint and the relevant tests pass
-- [ ] MCP plan scope, analysers table and phase 5 list updated; glossary updated
+- [x] Tests written first (TDD)
+- [x] `config/neighbours` with `mcp/healthy` yields one `medium` finding on `get_order` and one `low` on `list_orders`
+- [x] No `neighbours.yaml`: skipped with `does not apply`; `healthy` stays at zero findings
+- [x] `ROUTES` maps `tool-shadowing` to `tool-design`
+- [x] Typecheck, lint and the relevant tests pass
+- [x] MCP plan scope, analysers table and phase 5 list updated; glossary updated

@@ -1,0 +1,98 @@
+[
+  {
+    "name": "2024-11-05",
+    "path": "schema/2024-11-05",
+    "sha": "15f773f46c8e6fe210f9ea56dc21781b95f67216",
+    "size": 0,
+    "url": "https://api.github.com/repos/modelcontextprotocol/modelcontextprotocol/contents/schema/2024-11-05?ref=main",
+    "html_url": "https://github.com/modelcontextprotocol/modelcontextprotocol/tree/main/schema/2024-11-05",
+    "git_url": "https://api.github.com/repos/modelcontextprotocol/modelcontextprotocol/git/trees/15f773f46c8e6fe210f9ea56dc21781b95f67216",
+    "download_url": null,
+    "type": "dir",
+    "_links": {
+      "self": "https://api.github.com/repos/modelcontextprotocol/modelcontextprotocol/contents/schema/2024-11-05?ref=main",
+      "git": "https://api.github.com/repos/modelcontextprotocol/modelcontextprotocol/git/trees/15f773f46c8e6fe210f9ea56dc21781b95f67216",
+      "html": "https://github.com/modelcontextprotocol/modelcontextprotocol/tree/main/schema/2024-11-05"
+    }
+  },
+  {
+    "name": "2025-03-26",
+    "path": "schema/2025-03-26",
+    "sha": "a82ccceed3e3c22275a6af945fb622b834daecec",
+    "size": 0,
+    "url": "https://api.github.com/repos/modelcontextprotocol/modelcontextprotocol/contents/schema/2025-03-26?ref=main",
+    "html_url": "https://github.com/modelcontextprotocol/modelcontextprotocol/tree/main/schema/2025-03-26",
+    "git_url": "https://api.github.com/repos/modelcontextprotocol/modelcontextprotocol/git/trees/a82ccceed3e3c22275a6af945fb622b834daecec",
+    "download_url": null,
+    "type": "dir",
+    "_links": {
+      "self": "https://api.github.com/repos/modelcontextprotocol/modelcontextprotocol/contents/schema/2025-03-26?ref=main",
+      "git": "https://api.github.com/repos/modelcontextprotocol/modelcontextprotocol/git/trees/a82ccceed3e3c22275a6af945fb622b834daecec",
+      "html": "https://github.com/modelcontextprotocol/modelcontextprotocol/tree/main/schema/2025-03-26"
+    }
+  },
+  {
+    "name": "2025-06-18",
+    "path": "schema/2025-06-18",
+    "sha": "ae405e1d20a1f6887f1c165e834034b47d8ac6d5",
+    "size": 0,
+    "url": "https://api.github.com/repos/modelcontextprotocol/modelcontextprotocol/contents/schema/2025-06-18?ref=main",
+    "html_url": "https://github.com/modelcontextprotocol/modelcontextprotocol/tree/main/schema/2025-06-18",
+    "git_url": "https://api.github.com/repos/modelcontextprotocol/modelcontextprotocol/git/trees/ae405e1d20a1f6887f1c165e834034b47d8ac6d5",
+    "download_url": null,
+    "type": "dir",
+    "_links": {
+      "self": "https://api.github.com/repos/modelcontextprotocol/modelcontextprotocol/contents/schema/2025-06-18?ref=main",
+      "git": "https://api.github.com/repos/modelcontextprotocol/modelcontextprotocol/git/trees/ae405e1d20a1f6887f1c165e834034b47d8ac6d5",
+      "html": "https://github.com/modelcontextprotocol/modelcontextprotocol/tree/main/schema/2025-06-18"
+    }
+  },
+  {
+    "name": "2025-11-25",
+    "path": "schema/2025-11-25",
+    "sha": "4c2eafd77c3fec2ed45654201499c5f7aa081ae7",
+    "size": 0,
+    "url": "https://api.github.com/repos/modelcontextprotocol/modelcontextprotocol/contents/schema/2025-11-25?ref=main",
+    "html_url": "https://github.com/modelcontextprotocol/modelcontextprotocol/tree/main/schema/2025-11-25",
+    "git_url": "https://api.github.com/repos/modelcontextprotocol/modelcontextprotocol/git/trees/4c2eafd77c3fec2ed45654201499c5f7aa081ae7",
+    "download_url": null,
+    "type": "dir",
+    "_links": {
+      "self": "https://api.github.com/repos/modelcontextprotocol/modelcontextprotocol/contents/schema/2025-11-25?ref=main",
+      "git": "https://api.github.com/repos/modelcontextprotocol/modelcontextprotocol/git/trees/4c2eafd77c3fec2ed45654201499c5f7aa081ae7",
+      "html": "https://github.com/modelcontextprotocol/modelcontextprotocol/tree/main/schema/2025-11-25"
+    }
+  },
+  {
+    "name": "2026-07-28",
+    "path": "schema/2026-07-28",
+    "sha": "e8d9e8ec5cb6f5f5d08b0d9ffaa6fa6b02555e32",
+    "size": 0,
+    "url": "https://api.github.com/repos/modelcontextprotocol/modelcontextprotocol/contents/schema/2026-07-28?ref=main",
+    "html_url": "https://github.com/modelcontextprotocol/modelcontextprotocol/tree/main/schema/2026-07-28",
+    "git_url": "https://api.github.com/repos/modelcontextprotocol/modelcontextprotocol/git/trees/e8d9e8ec5cb6f5f5d08b0d9ffaa6fa6b02555e32",
+    "download_url": null,
+    "type": "dir",
+    "_links": {
+      "self": "https://api.github.com/repos/modelcontextprotocol/modelcontextprotocol/contents/schema/2026-07-28?ref=main",
+      "git": "https://api.github.com/repos/modelcontextprotocol/modelcontextprotocol/git/trees/e8d9e8ec5cb6f5f5d08b0d9ffaa6fa6b02555e32",
+      "html": "https://github.com/modelcontextprotocol/modelcontextprotocol/tree/main/schema/2026-07-28"
+    }
+  },
+  {
+    "name": "draft",
+    "path": "schema/draft",
+    "sha": "fbe8f906842fd439507712514cd1c395630fc48c",
+    "size": 0,
+    "url": "https://api.github.com/repos/modelcontextprotocol/modelcontextprotocol/contents/schema/draft?ref=main",
+    "html_url": "https://github.com/modelcontextprotocol/modelcontextprotocol/tree/main/schema/draft",
+    "git_url": "https://api.github.com/repos/modelcontextprotocol/modelcontextprotocol/git/trees/fbe8f906842fd439507712514cd1c395630fc48c",
+    "download_url": null,
+    "type": "dir",
+    "_links": {
+      "self": "https://api.github.com/repos/modelcontextprotocol/modelcontextprotocol/contents/schema/draft?ref=main",
+      "git": "https://api.github.com/repos/modelcontextprotocol/modelcontextprotocol/git/trees/fbe8f906842fd439507712514cd1c395630fc48c",
+      "html": "https://github.com/modelcontextprotocol/modelcontextprotocol/tree/main/schema/draft"
+    }
+  }
+]

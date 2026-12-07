@@ -50,6 +50,25 @@ describe('transport-exposure', () => {
     ]);
   });
 
+  it('analyse_sessionIdAsAuthentication_flagsOnlySessionAuthAsCritical', async () => {
+    const target = { kind: 'config', name: 'http.sessionAuth' } as const;
+
+    expect(await analyse(await contextWithConfig('session-auth'))).toEqual([
+      {
+        id: findingId('transport-exposure', target),
+        analyser: 'transport-exposure',
+        category: 'security',
+        urgency: 'critical',
+        confidence: 1,
+        target,
+        title: 'HTTP server trusts the session ID as authentication',
+        evidence: [{ source: 'config', ref: 'server.yaml http.sessionAuth', detail: 'sessionAuth: session-id, so anyone who learns a session ID can use the session' }],
+        suggestion: 'Authenticate every request with the API key or OAuth token, and treat the session ID as an identifier only.',
+        related: [],
+      },
+    ]);
+  });
+
   it('analyse_healthyConfig_returnsNoFindings', async () => {
     expect(await analyse(await contextWithConfig('healthy'))).toEqual([]);
   });
@@ -59,7 +78,7 @@ describe('transport-exposure', () => {
     ['wildcardOrigin', '127.0.0.1', ['https://agent.example.test', '*'], ['no Origin check']],
     ['localhost', 'localhost', ['https://agent.example.test'], []],
   ])('analyse_%s_flagsOnlyItsSetting', async (_, host, allowedOrigins, details) => {
-    const findings = await analyse(await withHttp({ host, allowedOrigins }));
+    const findings = await analyse(await withHttp({ host, allowedOrigins, sessionAuth: 'per-request' }));
 
     expect(findings.flatMap((f) => f.evidence.map((e) => e.detail))).toEqual(details);
   });

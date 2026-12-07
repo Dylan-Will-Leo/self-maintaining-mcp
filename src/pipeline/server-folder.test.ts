@@ -38,6 +38,20 @@ describe('loadServerFolder', () => {
     expect(folder.settings.overrides).toEqual([]);
   });
 
+  it('loadServerFolder_neighboursFile_loadsIt', async () => {
+    const { dir } = await setUp('orders');
+    await writeFile(join(dir, 'neighbours.yaml'), 'servers:\n  - name: billing-mcp\n    tools: [get_order]\n');
+
+    expect((await load(dir)).neighbours).toEqual({ servers: [{ name: 'billing-mcp', tools: ['get_order'] }] });
+  });
+
+  it('loadServerFolder_invalidNeighboursFile_throwsNamingFile', async () => {
+    const { dir } = await setUp('orders');
+    await writeFile(join(dir, 'neighbours.yaml'), 'servers:\n  - tools: [get_order]\n');
+
+    await expect(load(dir)).rejects.toThrow(`${join(dir, 'neighbours.yaml')}: servers.0.name`);
+  });
+
   it('loadServerFolder_relativeRepo_resolvesAgainstFolder', async () => {
     const { repo, dir } = await setUp('orders');
     await writeFile(join(dir, 'pipeline.yaml'), (await readText(join(dir, 'pipeline.yaml'))).replace(repo, relative(dir, repo)));
@@ -56,6 +70,7 @@ describe('loadServerFolder', () => {
     expect(folder.sourceConfig).toBeUndefined();
     expect(folder.repo.bindings).toBeUndefined();
     expect(folder.repo.apiSnapshot).toBeUndefined();
+    expect(folder.neighbours).toBeUndefined();
   });
 
   it('loadServerFolder_optimisationOverride_mergesOntoDefaults', async () => {

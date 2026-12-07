@@ -21,6 +21,8 @@ One line per fixture. Load them through `test/fixtures.ts`, never by path.
 | `config/unused-grant` | Adds a grant for `bob`, who never calls anything |
 | `config/weak-api-keys` | `keysInQuery: true` and no `maxKeyAgeDays` |
 | `config/exposed-transport` | `host: 0.0.0.0` and no allowed origins |
+| `config/session-auth` | A safe host and origins, but `sessionAuth: session-id`: the server trusts the session ID after `initialize` |
+| `config/neighbours` | Only `neighbours.yaml`, for `tool-shadowing`: `billing-mcp` exposes `get_order`, the same name as `mcp/healthy`'s, and `shipping-mcp` exposes `list_order`, one letter from `list_orders` |
 | `config/no-rate-limit` | No `rateLimit` |
 | `config/oauth-healthy` | OAuth that meets the MCP authorization spec: metadata, audience check, no passthrough, PKCE `S256`, exact redirect URIs, 900 s access tokens |
 | `config/oauth-weak` | Every `mcp-oauth` weakness: no metadata, no audience check, token passthrough, PKCE `plain`, a wildcard and a remote `http` redirect URI, 86,400 s access tokens |
@@ -57,6 +59,7 @@ One line per fixture. Load them through `test/fixtures.ts`, never by path.
 | `llm/tester-write-real-*.json` | Real `haiku` tester responses from the demo rehearsal: two diffs with miscounted hunk headers, and a `needsPerson` |
 | `llm/claude-code/envelope.json` | A recorded `claude -p --output-format json --json-schema` result, with fake session ids, for `ClaudeCodeChatModel` |
 | `llm/<analyser>-valid`, `llm/<analyser>-malformed` | Demo model responses for one analyser's model step, as `ModelFindingsSchema` output: `valid` passes it, `malformed` fails it or names a target the analyser doesn't allow. Hand-written until the analysers settle |
+| `mcp-spec/versions.json` | GitHub's contents listing of `schema/` in the public `modelcontextprotocol/modelcontextprotocol` repo, recorded 2026-12-06: spec versions `2024-11-05` to `2026-07-28`, and `draft` |
 | `llm/tester-write`, `llm/tool-design-change`, `llm/reviewer-review` | Demo agent step outputs for the `reports/loose-schema` work item: a patch adding `test/list-orders.test.ts`, which fails on `mcp/loose-schema`, a patch typing `list_orders.status` and marking it read-only, and an approving review. The patches are `git diff` output from a fixture repo |
 | `llm/tool-design-change-round-2` | A second `tool-design` patch, on top of `llm/tool-design-change`, after a review asks for changes: lists the statuses in `list_orders.status`'s description |
 | `llm/tester-write-get-order`, `llm/security-hardening-change` | A second work item or follow-up on `mcp/loose-schema`: a patch adding `test/get-order.test.ts`, which fails until `get_order.orderId` has the `ord_` pattern, and the patch that adds it. Both apply before and after `llm/tool-design-change` |

@@ -61,6 +61,7 @@ The next five epics. Each runs as in `## Git` in `.claude/CLAUDE.md`. PIPELINE p
 | Permission file | `permissions.yaml`: the grants that say which user may call which tools |
 | Grant | One entry in the permission file: a user, its scopes and an optional expiry |
 | Server config | `server.yaml`: transport, auth and rate-limit settings of one MCP server |
+| Neighbours file | `neighbours.yaml` in a server folder: the other MCP servers its clients commonly load beside it, with their tool names. `Neighbours` |
 | API key | Secret a caller sends to the usage middleware, which resolves it to a user |
 | Key ID | First 12 hex characters of the SHA-256 of an API key: tells keys apart in usage logs without revealing them. `keyId` |
 | Tool snapshot | `tool-snapshot.yaml`: the last approved copy of a server's tool definitions, used to detect rug pulls |
@@ -69,6 +70,7 @@ The next five epics. Each runs as in `## Git` in `.claude/CLAUDE.md`. PIPELINE p
 | Analyser | One subagent of the orchestrator that checks one concern, such as `unused-tools` |
 | Signals | Statistics computed once from usage events and shared by all analysers |
 | Finding | One issue an analyser reports, with evidence, a suggestion and an urgency |
+| Finding feedback | A maintainer's or `pr-outcome`'s verdict on one finding: `fixed`, `wont-fix` or `false-positive`, one per line of `feedback.jsonl` in the server folder. `FindingFeedback` |
 | Urgency | How soon a finding should be acted on: `critical`, `high`, `medium` or `low` |
 | Adapt report | The output of one adapt run: all findings for one server and time window |
 | Adapt settings | `config/adapt.yaml`: every tunable value of the adapt agent, such as analyser thresholds and urgencies, with a server's `adapt.yaml` override merged on top. `AdaptSettings` |

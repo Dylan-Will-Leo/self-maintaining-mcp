@@ -34,6 +34,8 @@ import {
   type AnalyserName,
   createMemoryDeadLetterSink,
   defaultAnalysers,
+  type Neighbours,
+  NeighboursSchema,
   parseAdaptInput,
   parseAdaptSettings,
   parseUsageLog,
@@ -72,6 +74,8 @@ export async function loadConfigFixture(name: string): Promise<ConfigFixture> {
   ]);
   return { config, permissions, toolSnapshot };
 }
+
+export const loadNeighboursFixture = (name: string): Promise<Neighbours> => loadYaml(NeighboursSchema, `config/${name}/neighbours.yaml`);
 
 export const readAdaptSettingsDefaults = (): Promise<string> => readFile(ADAPT_SETTINGS_PATH, 'utf8');
 
@@ -118,6 +122,8 @@ export type LlmFixtureKind = 'valid' | 'malformed';
 export async function loadLlmFixture(analyser: AnalyserName, kind: LlmFixtureKind): Promise<unknown> {
   return JSON.parse(await readFile(fixturePath(`llm/${analyser}-${kind}.json`), 'utf8'));
 }
+
+export const readMcpSpecVersionsFixture = (): Promise<string> => readFile(fixturePath('mcp-spec/versions.json'), 'utf8');
 
 export const AGENT_LLM_FIXTURES = [
   'tester-write-real-hunk-count-short',

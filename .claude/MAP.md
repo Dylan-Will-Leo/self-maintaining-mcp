@@ -12,6 +12,8 @@ Where each part of self-maintaining-mcp lives. For what the parts do and how the
 | `test/` | Cross-area test helpers and fakes: `fixtures.ts`, `fake-model.ts`, `fake-github.ts`, `fake-api.ts`, `fake-embeddings.ts`, `trace-fixtures.ts`, `demo-setup.ts` (the demo repo and server folder) with `demo.e2e.test.ts`, and `area-boundaries.test.ts` |
 | `scripts/` | `demo-setup.ts`, the `npm run demo:setup` entry point |
 | `plans/PIPELINE/DEMO.md` | The demo script and its rehearsal results |
+| `plans/MCP/IMPROVEMENT-LOOP.md` | The improvement loop: finding feedback in, override PRs out |
+| `plans/MCP/RULE-REVIEW.md` | Rule review: allow-listed sources in, stricter security rules out through the code factory |
 | `fixtures/` | Dummy MCP servers, configs, API specs, usage and gateway logs, reports, LLM responses, repos and memory. See `fixtures/README.md` |
 | `config/adapt.yaml` | Every tunable adapt agent value. *Planned:* `config/spec.yaml` for the spec agent |
 | `memory/agents/<agent>/` | Code factory agent skills and lessons, loaded at runtime. Not `.claude/skills/` |

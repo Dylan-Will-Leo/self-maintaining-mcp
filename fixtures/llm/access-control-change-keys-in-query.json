@@ -1,3 +1,3 @@
 {
-  "patch": "diff --git a/server.yaml b/server.yaml\nindex fcb4a27..d970663 100644\n--- a/server.yaml\n+++ b/server.yaml\n@@ -6,6 +6,6 @@ http:\n     - https://agent.example.test\n auth:\n   kind: api-key\n-  keysInQuery: true\n+  keysInQuery: false\n rateLimit:\n   perUserPerMinute: 60\n"
+  "patch": "diff --git a/server.yaml b/server.yaml\nindex fcb4a27..d970663 100644\n--- a/server.yaml\n+++ b/server.yaml\n@@ -7,6 +7,6 @@ http:\n   sessionAuth: per-request\n auth:\n   kind: api-key\n-  keysInQuery: true\n+  keysInQuery: false\n rateLimit:\n   perUserPerMinute: 60\n"
 }

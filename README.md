@@ -56,6 +56,9 @@ ORDERS_SANDBOX_PROBE_KEY=... ORDERS_PROBE_KEY=... node dist/bin.js collect --ser
 node dist/bin.js spec --server $SERVER
 node dist/bin.js adapt --server $SERVER --rules-only
 
+# Rerun one failed analyser step from dead-letters.jsonl and merge its findings into <date>-adapt-replayed.json.
+node dist/bin.js replay --server $SERVER --dead-letter <id>
+
 # Turn the reports into commits on a local branch. --dry-run never pushes or opens a PR.
 ADAPT_MODEL_PROVIDER=claude-code node dist/bin.js factory --server $SERVER --report $SERVER/reports/<date>-adapt.json --dry-run
 ```
@@ -69,7 +72,7 @@ Models come from the environment:
 | `ADAPT_MODEL_PROVIDER` | `openrouter` (default) or `claude-code`, which runs a local `claude -p` per call on your Claude plan, with no key |
 | `OPENROUTER_API_KEY` | every model call, with `openrouter` |
 | `ADAPT_MODEL_ANALYSER`, `ADAPT_MODEL_CODER`, `ADAPT_MODEL_TESTER`, `ADAPT_MODEL_REVIEWER`, `ADAPT_MODEL_LEARNER` | the model for each role. With `claude-code` they default to `sonnet` |
-| `ADAPT_MODEL_PRICES` | US$ per million tokens per model, as JSON, for the run's cost budget |
+| `ADAPT_MODEL_PRICES` | US$ per million tokens per model, as JSON, for the code factory's cost budget and the adapt report's cost |
 | `ADAPT_MODEL_EMBEDDING` | the code factory's work history, `openrouter` only |
 | `GITHUB_TOKEN` | `factory` without `--dry-run`, `pr-outcome` and `learn` |
 

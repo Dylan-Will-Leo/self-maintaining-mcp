@@ -5,8 +5,11 @@
 # - change any value of an optimisation analyser, or switch it off with enabled: false
 # - only make a security analyser stricter: lower the thresholds marked "only lowers",
 #   raise its urgencies and confidences, and add to the lists marked "only grows"
-# It may not touch the patterns marked "defaults only", or the model and report sections.
+# It may not touch the patterns marked "defaults only", any section's provenance, or the model and report sections.
 # Every overridden value is listed in the report under "Settings overrides".
+#
+# provenance: where each analyser's rules and values come from, and the date a person last checked them against
+# that source. npm run rules:stale lists the sections not reviewed in 180 days.
 
 analysers:
   unused-tools:
@@ -15,18 +18,51 @@ analysers:
     urgency: low
     confidence: 0.9
     shortWindowConfidence: 0.6
+    provenance:
+      basis:
+        - measured on fixtures
+      reviewed: 2026-10-27
   overused-tools:
     minCalls: 50
     share: 0.75
     repeatRate: 0.2
     urgency: medium
     confidence: 0.8
-  tool-naming: {}
+    provenance:
+      basis:
+        - measured on fixtures
+      reviewed: 2026-10-27
+  tool-naming:
+    provenance:
+      basis:
+        - MCP spec 2025-11-25, server tools
+        - model judgement
+      reviewed: 2026-10-26
   tool-schema:
     readVerbs: [get_, list_, search_, find_, fetch_]
     urgency: low
     confidence: 0.9
-  tool-overlap: {}
+    provenance:
+      basis:
+        - MCP spec 2025-11-25, server tools, tool annotations
+        - measured on fixtures
+      reviewed: 2026-10-27
+  tool-overlap:
+    provenance:
+      basis:
+        - model judgement
+      reviewed: 2026-10-26
+  tool-shadowing:
+    maxDistance: 1      # edits between two normalised names that still count as near
+    minLength: 6        # shorter names are left alone: too many near misses
+    equalUrgency: medium
+    nearUrgency: low
+    confidence: 0.9
+    provenance:
+      basis:
+        - Invariant Labs, MCP tool poisoning and shadowing, 2025
+        - measured on fixtures
+      reviewed: 2026-12-06
   tool-confusion:
     minSessions: 5
     confusedRate: 0.1
@@ -34,6 +70,10 @@ analysers:
     urgency: medium
     highToolErrorUrgency: high
     confidence: 0.8
+    provenance:
+      basis:
+        - measured on fixtures
+      reviewed: 2026-10-27
   tool-performance:
     minCalls: 20
     p95Ms: 2000
@@ -42,6 +82,10 @@ analysers:
     urgency: medium
     highFailureUrgency: high
     confidence: 0.9
+    provenance:
+      basis:
+        - measured on fixtures
+      reviewed: 2026-10-27
   context-footprint:
     maxToolBytes: 2000
     maxToolListBytes: 8000
@@ -49,30 +93,60 @@ analysers:
     minCalls: 20
     urgency: medium
     confidence: 0.9
+    provenance:
+      basis:
+        - measured on fixtures
+      reviewed: 2026-10-27
   chaining-patterns:
     chainRate: 0.4
     minSessions: 10
     minModelSessions: 2          # chains sent to the model step
     urgency: medium
     confidence: 0.8
-  missing-tools: {}
+    provenance:
+      basis:
+        - measured on fixtures
+      reviewed: 2026-10-27
+  missing-tools:
+    provenance:
+      basis:
+        - model judgement
+      reviewed: 2026-10-26
   expired-permissions:
     urgency: medium
     confidence: 1
+    provenance:
+      basis:
+        - OWASP LLM Top 10 2025, LLM06
+      reviewed: 2026-10-27
   dangerous-permissions:
     wildcardUrgency: high
     onlyReadsUrgency: medium
     confidence: 1
+    provenance:
+      basis:
+        - OWASP LLM Top 10 2025, LLM06
+      reviewed: 2026-10-27
   unused-permissions:
     minWindowDays: 7             # only lowers
     unusedUrgency: medium
     unusedConfidence: 0.9
     missingToolUrgency: low
     missingToolConfidence: 1
+    provenance:
+      basis:
+        - OWASP LLM Top 10 2025, LLM06
+        - measured on fixtures
+      reviewed: 2026-10-27
   middleware-audit:
     noGrantUrgency: critical
     noRateLimitUrgency: high
     confidence: 1
+    provenance:
+      basis:
+        - MCP spec 2025-11-25, security best practices
+        - OWASP LLM Top 10 2025, LLM10
+      reviewed: 2026-10-27
   api-keys:
     maxKeyAgeDays: 365           # only lowers
     keysInQueryUrgency: high
@@ -80,6 +154,11 @@ analysers:
     minClients: 2                # only lowers
     sharedKeyUrgency: medium
     confidence: 1
+    provenance:
+      basis:
+        - OWASP API Security Top 10 2023, API2
+        - measured on fixtures
+      reviewed: 2026-11-12
   mcp-oauth:
     maxAccessTokenTtlSeconds: 3600 # only lowers
     audienceUrgency: critical
@@ -89,10 +168,22 @@ analysers:
     tokenTtlUrgency: medium
     metadataUrgency: medium
     confidence: 1
+    provenance:
+      basis:
+        - MCP spec 2025-11-25, authorization
+        - RFC 9700
+        - RFC 8707
+        - RFC 9728
+      reviewed: 2026-11-12
   rug-pull:
     newToolUrgency: high
     changedToolUrgency: critical
     confidence: 1
+    provenance:
+      basis:
+        - Invariant Labs, MCP tool poisoning and shadowing, 2025
+        - OWASP LLM Top 10 2025, LLM03
+      reviewed: 2026-10-27
   prompt-injection:
     rules:                       # defaults only. withUsage records matched ids as outputFlags
       - id: hidden-unicode
@@ -105,10 +196,21 @@ analysers:
       - { id: do-not-tell, label: hides from the user, pattern: "\\b(?:do not|don't|dont) (?:tell|mention)\\b", flags: i }
     urgency: critical
     confidence: 0.9
+    provenance:
+      basis:
+        - OWASP LLM Top 10 2025, LLM01
+        - Invariant Labs, MCP tool poisoning and shadowing, 2025
+      reviewed: 2026-11-12
   transport-exposure:
     allInterfaces: ['0.0.0.0', '::']   # only grows
     urgency: high
+    sessionAuthUrgency: critical   # only rises
     confidence: 1
+    provenance:
+      basis:
+        - MCP spec 2025-11-25, transports, streamable HTTP security warning
+        - MCP spec 2025-11-25, security best practices, session hijacking
+      reviewed: 2026-12-06
   secret-exposure:
     minSecretLength: 16          # only lowers
     secretNames: [key, secret, token, password]   # only grows
@@ -119,11 +221,21 @@ analysers:
       - { prefix: AKIA, label: an AKIA key }
     urgency: critical
     confidence: 0.9
+    provenance:
+      basis:
+        - OWASP LLM Top 10 2025, LLM02
+        - measured on fixtures
+      reviewed: 2026-10-27
   usage-anomaly:
     spikeFactor: 10              # only lowers
     minSpikeCalls: 50            # only lowers
     urgency: high
     confidence: 0.9
+    provenance:
+      basis:
+        - OWASP LLM Top 10 2025, LLM10
+        - measured on fixtures
+      reviewed: 2026-10-27
   input-injection:
     sinks:                       # defaults only. The file path sink depends on the argument, so it stays in code
       - label: shell command
@@ -132,6 +244,11 @@ analysers:
       - { label: URL, pattern: 'https?:\/\/' }
     urgency: critical
     confidence: 0.8
+    provenance:
+      basis:
+        - OWASP LLM Top 10 2025, LLM05
+        - OWASP Top 10 2021, A03
+      reviewed: 2026-10-27
 
 model:
   timeoutMs: 30000

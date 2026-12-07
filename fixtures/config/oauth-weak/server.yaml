@@ -4,6 +4,7 @@ http:
   host: 127.0.0.1
   allowedOrigins:
     - https://agent.example.test
+  sessionAuth: per-request
 auth:
   kind: oauth
   oauth:

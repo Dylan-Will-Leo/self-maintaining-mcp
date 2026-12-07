@@ -4,8 +4,8 @@ import type { ChatResult } from '@langchain/core/outputs';
 
 export type FakeModelCall = { readonly name: string; readonly messages: readonly BaseMessage[] };
 
-// Token usage the fake reports on every call, as a provider would in usage metadata.
-export type FakeUsage = { readonly inputTokens: number; readonly outputTokens: number };
+// Token usage the fake reports on every call, as a provider would in usage metadata. 'none' reports no usage metadata at all.
+export type FakeUsage = { readonly inputTokens: number; readonly outputTokens: number } | 'none';
 
 const NO_TOKENS: FakeUsage = { inputTokens: 0, outputTokens: 0 };
 
@@ -62,7 +62,7 @@ export class FakeModel extends BaseChatModel {
       tool_calls: [{ name, args: toolArgs(response), id: `call-${this.calls.length}`, type: 'tool_call' }],
     });
     // @langchain/core 1.3 types usage_metadata as undefined on a default AIMessageChunk, so it is set untyped.
-    Object.assign(message, { usage_metadata: { input_tokens: this.usage.inputTokens, output_tokens: this.usage.outputTokens, total_tokens: this.usage.inputTokens + this.usage.outputTokens } });
+    if (this.usage !== 'none') Object.assign(message, { usage_metadata: { input_tokens: this.usage.inputTokens, output_tokens: this.usage.outputTokens, total_tokens: this.usage.inputTokens + this.usage.outputTokens } });
     return Promise.resolve({ generations: [{ text: '', message }] });
   }
 
