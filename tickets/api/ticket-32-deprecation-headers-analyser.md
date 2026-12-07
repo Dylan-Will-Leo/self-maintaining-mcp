@@ -1,6 +1,6 @@
 # `deprecation-headers` analyser
 
-Branch: `feature/api-phase-2--deprecation-headers`, from `epic/api-phase-2`. Phase 2, ticket 32. Depends on [observation signals](ticket-30-observation-signals.md).
+Branch: `feature/api-phase-2--deprecation-headers`, from `epic/api-phase-2`. Phase 2, ticket 32. Depends on [observation signals](../archive/api/ticket-30-observation-signals.md).
 
 ## What is the problem we are trying to solve?
 

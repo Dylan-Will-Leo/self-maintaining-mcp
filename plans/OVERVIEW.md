@@ -79,6 +79,7 @@ The next four epics. Each runs as in `## Git` in `.claude/CLAUDE.md`. PIPELINE p
 | Tool binding | One entry in `api-bindings.yaml`: an MCP tool and the operations it calls |
 | Spec agent | The agent that compares the newest observations of an API with the spec snapshot and reports findings. An orchestrator plus analysers. `runSpecAgent` in code |
 | Spec delta | The differences between two API specs, computed once and shared by all spec agent analysers |
+| Observation signals | The newest probe and traffic observations compared with the newest API spec, computed once and shared by all spec agent analysers. `ObservationSignals` |
 | Spec report | The output of one spec agent run: all findings for one MCP server |
 | Dead letter | A failed rules or model step of one analyser, kept with its reason, and for a model step its attempts and redacted output, so it can be inspected and rerun. In the code factory, a failed work item, with the agent and step that failed. `DeadLetter`, written to a `DeadLetterSink` |
 | Code factory | The team of agents that turns adapt reports and spec reports into one reviewed PR on an MCP server's repo: specialists, tester and reviewer, run by the orchestrator. `runCodeFactory` in code |

@@ -30,7 +30,7 @@ Where each part of self-maintaining-mcp lives. For what the parts do and how the
 | `src/mcp/analysers/` | MCP | One file per adapt analyser; `index.ts` builds them by phase |
 | `src/mcp/prompts/` | MCP | One versioned prompt per model step, snapshots in `__snapshots__/` |
 | `src/api/prompts/` | API | One versioned prompt per spec model step, snapshots in `__snapshots__/` |
-| `src/api/` | API | `run-collectors.ts`, `load-spec.ts`, `spec-delta.ts`, `run-spec-agent.ts`, `render-spec-report.ts`, `tool-bindings.ts` |
+| `src/api/` | API | `run-collectors.ts`, `load-spec.ts`, `spec-delta.ts`, `observation-signals.ts`, `run-spec-agent.ts`, `render-spec-report.ts`, `tool-bindings.ts` |
 | `src/api/collectors/` | API | `spec-source`, `sandbox-probe`, `production-probe`, `gateway-logs` |
 | `src/api/analysers/` | API | One file per spec analyser; `index.ts` builds the phase 1 set |
 | `src/api/cli/` | API | `collect` and `collect-spec`. *Planned:* move to `src/pipeline/commands/` |

@@ -49,7 +49,10 @@ The API area watches the APIs our MCP servers wrap. The company hiring us owns t
 - Collectors run on a schedule or, for the spec collector, from the company's CI on every API change. Each collector is enabled per server in `api.yaml` and fails alone: one broken collector never stops the others.
 - `before` is the spec snapshot: `api-snapshot.yaml` next to `server.yaml`, the last spec the MCP server was updated against. `after` is the newest spec observation.
 - The orchestrator loads and validates all inputs into one `SpecContext`, then computes the shared `SpecDelta` (spec against spec) and `ObservationSignals` (probes and traffic against the newest spec). Analysers read both and never re-diff the specs or re-scan the observation log. They play the role `Signals` plays in `MCP`.
-- If the spec delta is empty and no observation disagrees with the newest spec, the orchestrator returns an empty spec report without running any analyser.
+- If the spec delta is empty and no observation signal disagrees with the newest spec, the orchestrator returns an empty spec report without running any analyser. A signal disagrees when a probe shows a status the spec doesn't list, a shape change, or `Deprecation` or `Sunset` headers on an operation the spec doesn't mark deprecated, or when traffic matches no operation.
+- **Observation signals** keep only the newest probe per operation and collector. A `304` or status `0` keeps the previous probe's status and shape; a `304` still gives the new headers. A probe of an operation the newest spec lacks gives no signal: the spec delta covers it. Traffic is summed over the last `signals.trafficWindowHours` before the run.
+- Probe shapes are compared with the documented response schema, by status (exact, then range such as `4XX`, then `default`) and JSON media type, using the spec delta's `FieldChange` locations. A missing field counts only when the schema requires it; an undocumented field is `added` unless `additionalProperties` allows it. `oneOf` and `anyOf` with no `type` of their own aren't checked.
+- **`ResponseShape` has no unions.** Array items whose types conflict keep the first item's shape, so `shape` gets no change for them. Revisit if `spec-drift` misses real drift.
 - **Operations are matched by `operationId` first**, then the rest by operation key (method and path), so an operation renamed in place is matched, not removed and added. Path parameter names are ignored: `GET /orders/{id}` matches `GET /orders/{orderId}`.
 - **Direction decides what breaks.** Narrowing what the API accepts (a new required parameter, a removed request enum value) or what it returns (a removed response field) is breaking. Widening is not.
 - **Response enums are the exception.** An added response enum value is breaking: MCP servers mirror enums in their own schemas (`ORDER_STATUSES` in `mcp/healthy`), so a value they don't know fails validation. A removed response enum value is not breaking, but the server's enum and tool descriptions should drop it.
@@ -251,11 +254,33 @@ type SpecReport = {
 type SpecSettings = {         // config/spec.yaml, parsed by parseSpecSettings
   analysers: Record<ApiAnalyserName, { enabled: boolean; confidence: number } & Record<string, number>>; // each section's own thresholds
   model: AdaptSettings['model'];
+  signals: { trafficWindowHours: number }; // default 168
   report: { deadLetterOutputChars: number; redaction: SecretRules }; // redaction: the secret-exposure rules applied to dead letter output
 };
+
+type ProbeSignal = {
+  operation: string;          // operationId, else operation key, as probed
+  collector: 'sandbox-probe' | 'production-probe';
+  lastSeen: string;           // the newest answered probe
+  status: number;             // a 304 keeps the previous status
+  documentedStatus: boolean;  // the newest spec lists the status
+  shape: FieldChange[];       // against the documented response schema; empty when it matches
+  deprecation?: string;       // headers of the newest answered probe
+  sunset?: string;
+};
+type TrafficSignal = {
+  method: HttpMethod;
+  path: string;
+  operation?: string;         // matched against the newest spec; unset when none matches
+  count: number;
+  statuses: Record<string, number>;
+  firstSeen: string;          // hours, within signals.trafficWindowHours
+  lastSeen: string;
+};
+type ObservationSignals = { probes: ProbeSignal[]; traffic: TrafficSignal[] }; // probes sorted by operation and collector, traffic by path and method
 ```
 
-`ObservationSignals` is defined with the first phase 2 analyser.
+`computeObservationSignals(ctx, { now, trafficWindowHours })` builds them, and `signalsDisagree(signals, spec)` says whether any disagrees with the spec.
 
 Example finding, as rendered in the Markdown report:
 
@@ -361,7 +386,7 @@ type SpecAnalyser = {
   name: ApiAnalyserName;
   category: 'compatibility' | 'coverage';
   appliesTo(ctx: SpecContext): boolean;
-  analyse(ctx: SpecContext, delta: SpecDelta, deps: AnalyserDeps): Promise<Finding[]>;
+  analyse(ctx: SpecContext, delta: SpecDelta, signals: ObservationSignals, deps: AnalyserDeps): Promise<Finding[]>;
   modelStep?: SpecModelStep;  // hybrid analysers only. runSpecAgent runs it, never the analyser
 };
 type SpecModelStep = {
@@ -379,7 +404,7 @@ Model findings target an operation, carry `method: 'model'` and `settings.model.
 | | |
 |---|---|
 | Input | YAML text of `config/spec.yaml`. An entry point reads the file |
-| Output | `SpecSettings`: `analysers`, one section per analyser with `enabled` (default `true`), `confidence` and its thresholds; `model`, with the same limits as `AdaptSettings` `model`; `report.deadLetterOutputChars` and `report.redaction`, the same keys as `secret-exposure` in `adapt.yaml` |
+| Output | `SpecSettings`: `analysers`, one section per analyser with `enabled` (default `true`), `confidence` and its thresholds; `signals.trafficWindowHours` (default 168); `model`, with the same limits as `AdaptSettings` `model`; `report.deadLetterOutputChars` and `report.redaction`, the same keys as `secret-exposure` in `adapt.yaml` |
 | Errors | `InvalidApiInput` — invalid YAML, or a missing, unknown or out-of-bounds key, named by its path |
 | Side effects | None |
 
@@ -449,7 +474,7 @@ Phase 0 builds the collectors, as epic `epic/api-phase-0`. Phase 1 builds the sp
 7. Phase 2, as epic `epic/api-phase-2`: add `ObservationSignals`, the observation analysers, `changelog-review` and the model steps, reusing the shared model step — `api/v1` with `gateway/healthy` yields zero findings, and a failed model step is dead-lettered and its rule findings stay:
    1. Move every tunable value to `config/spec.yaml` — [ticket](../../tickets/archive/api/ticket-27-spec-settings.md).
    2. Add the model step and confirm renames with it — [ticket](../../tickets/archive/api/ticket-28-spec-model-step.md). Then the coverage model steps — [ticket](../../tickets/archive/api/ticket-29-coverage-model-steps.md).
-   3. Build `ObservationSignals` — [ticket](../../tickets/api/ticket-30-observation-signals.md).
+   3. Build `ObservationSignals` — [ticket](../../tickets/archive/api/ticket-30-observation-signals.md).
    4. Build the phase 2 analysers — tickets: [`spec-drift`](../../tickets/api/ticket-31-spec-drift-analyser.md), [`deprecation-headers`](../../tickets/api/ticket-32-deprecation-headers-analyser.md), [`undocumented-operations`](../../tickets/api/ticket-33-undocumented-operations-analyser.md), [`changelog-review`](../../tickets/api/ticket-34-changelog-review-analyser.md).
    5. Check phase 2 end to end — [ticket](../../tickets/api/ticket-35-phase-2-acceptance.md). Done: `phase2SpecAnalysers` runs all twelve analysers, and the analysers tables match what was built.
 
@@ -457,7 +482,6 @@ Phase 0 builds the collectors, as epic `epic/api-phase-0`. Phase 1 builds the sp
 
 - Should `breaking-responses` report a response field that's no longer required? Tools reading it may get nothing, but the plan only counts removals and type changes. — decide with the first company spec that does it.
 - `templates/github/collect-spec.yml` runs `npx self-maintaining-mcp`, which needs the package published. Publish to npm, or ship a GitHub Action? — see [PIPELINE open questions](../PIPELINE/OVERVIEW.md#open-questions).
-- Should `ResponseShape` model unions? Array items whose types conflict, such as a string and an object, keep the first item's shape. — proposed no, in [ticket 30](../../tickets/api/ticket-30-observation-signals.md).
 - Objects used as maps, whose keys are ids or customer data, put those keys in the shape. Should `shapeOf` collapse id-like keys, as `gateway-logs` does for paths? — decide before the first company's sandbox probe.
 - How do observations from the company's CI and gateway reach us: a file in their artifact store, a push to an endpoint we host, or a shared bucket? Phase 0 writes to a local file. — decide with the first company.
 - Which gateways do we support first? `GatewayFieldMap` covers any JSONL log; Kong, AWS API Gateway and nginx JSON formats get presets once a company uses them. — decide with the first company.

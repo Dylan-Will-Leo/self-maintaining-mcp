@@ -1,6 +1,6 @@
 # `undocumented-operations` analyser
 
-Branch: `feature/api-phase-2--undocumented-operations`, from `epic/api-phase-2`. Phase 2, ticket 33. Depends on [observation signals](ticket-30-observation-signals.md) and [spec model step](../archive/api/ticket-28-spec-model-step.md).
+Branch: `feature/api-phase-2--undocumented-operations`, from `epic/api-phase-2`. Phase 2, ticket 33. Depends on [observation signals](../archive/api/ticket-30-observation-signals.md) and [spec model step](../archive/api/ticket-28-spec-model-step.md).
 
 ## What is the problem we are trying to solve?
 

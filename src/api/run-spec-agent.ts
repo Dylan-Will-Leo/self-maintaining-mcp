@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { type Clock, createDeadLetter, type DeadLetterSink, errorReason, mergeFindings, type ModelStepFailure } from '../shared/index.js';
 import { type Finding, type RuleFinding, RuleFindingSchema } from './finding.js';
 import { runSpecModelStep } from './model-step.js';
+import { computeObservationSignals, type ObservationSignals, signalsDisagree } from './observation-signals.js';
 import type { AnalyserDeps, SpecAnalyser } from './spec-analyser.js';
 import type { SpecContext } from './spec-context.js';
 import { computeSpecDelta, type SpecDelta } from './spec-delta.js';
@@ -32,16 +33,18 @@ const isEmpty = (delta: SpecDelta): boolean =>
 export async function runSpecAgent(ctx: SpecContext, deps: RunSpecAgentDeps): Promise<SpecReport> {
   const bindings = checkBindings(ctx.bindings, ctx.before, ctx.tools);
   const delta = computeSpecDelta(ctx.before, ctx.after, bindings);
-  const generatedAt = deps.clock().toISOString();
+  const now = deps.clock();
+  const signals = computeObservationSignals(ctx, { now, trafficWindowHours: deps.settings.signals.trafficWindowHours });
+  const generatedAt = now.toISOString();
   const analyserDeps: AnalyserDeps = { clock: deps.clock };
   const sections = new Map<string, { readonly enabled: boolean }>(Object.entries(deps.settings.analysers));
 
-  const outcomes = isEmpty(delta)
+  const outcomes = isEmpty(delta) && !signalsDisagree(signals, ctx.after)
     ? []
     : await Promise.all(
         deps.analysers.map(async (analyser) => ({
           analyser,
-          outcome: sections.get(analyser.name)?.enabled === false ? { findings: [], skipped: 'disabled in spec.yaml' } : await runAnalyser(analyser, ctx, delta, analyserDeps, deps),
+          outcome: sections.get(analyser.name)?.enabled === false ? { findings: [], skipped: 'disabled in spec.yaml' } : await runAnalyser(analyser, ctx, delta, signals, analyserDeps, deps),
         })),
       );
 
@@ -63,8 +66,8 @@ export async function runSpecAgent(ctx: SpecContext, deps: RunSpecAgentDeps): Pr
   };
 }
 
-async function runAnalyser(analyser: SpecAnalyser, ctx: SpecContext, delta: SpecDelta, analyserDeps: AnalyserDeps, deps: RunSpecAgentDeps): Promise<Outcome> {
-  const rules = await runRules(analyser, ctx, delta, analyserDeps);
+async function runAnalyser(analyser: SpecAnalyser, ctx: SpecContext, delta: SpecDelta, signals: ObservationSignals, analyserDeps: AnalyserDeps, deps: RunSpecAgentDeps): Promise<Outcome> {
+  const rules = await runRules(analyser, ctx, delta, signals, analyserDeps);
   if ('skipped' in rules) return { findings: [], skipped: rules.skipped };
   const ruleFindings = rules.findings.map((f): Finding => ({ ...f, method: 'rules' }));
   if (analyser.modelStep === undefined) return { findings: ruleFindings };
@@ -76,10 +79,10 @@ async function runAnalyser(analyser: SpecAnalyser, ctx: SpecContext, delta: Spec
     : { findings: [...ruleFindings, ...model.findings] };
 }
 
-async function runRules(analyser: SpecAnalyser, ctx: SpecContext, delta: SpecDelta, deps: AnalyserDeps): Promise<RulesOutcome> {
+async function runRules(analyser: SpecAnalyser, ctx: SpecContext, delta: SpecDelta, signals: ObservationSignals, deps: AnalyserDeps): Promise<RulesOutcome> {
   try {
     if (!analyser.appliesTo(ctx)) return { skipped: 'does not apply' };
-    return validate(analyser, await analyser.analyse(ctx, delta, deps));
+    return validate(analyser, await analyser.analyse(ctx, delta, signals, deps));
   } catch (error) {
     return { skipped: errorReason(error) };
   }

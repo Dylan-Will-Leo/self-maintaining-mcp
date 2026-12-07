@@ -1,10 +1,21 @@
 import type { BaseChatModel } from '@langchain/core/language_models/chat_models';
 import { describe, expect, it } from 'vitest';
 import healthyTools from '../../fixtures/mcp/healthy/expected-tools.json' with { type: 'json' };
+import { collectFixtureObservations, FIXTURE_COLLECTED_AT } from '../../test/fake-api.js';
 import { createFakeModel, inTurn, unusedModel } from '../../test/fake-model.js';
 import { loadApiFixture, loadBindingsFixture, loadSpecSettingsFixture } from '../../test/fixtures.js';
 import { createMemoryDeadLetterSink, DeadLetterSchema, findingId } from '../shared/index.js';
-import { type ApiSpec, InvalidBindings, loadSpec, type RuleFinding } from './index.js';
+import {
+  type ApiSpec,
+  InvalidBindings,
+  loadSpec,
+  type Observation,
+  type ObservationSignals,
+  phase1SpecAnalysers,
+  type ProbeObservation,
+  type ResponseShape,
+  type RuleFinding,
+} from './index.js';
 import { specAnalyserPrompt } from './prompts/shared.js';
 import { runSpecAgent } from './run-spec-agent.js';
 import type { SpecAnalyser, SpecModelStep } from './spec-analyser.js';
@@ -87,6 +98,34 @@ const runWithModel = async (model: BaseChatModel, analyser: SpecAnalyser = anAna
   const report = await runSpecAgent(await aContext('v2-removed-endpoint'), { settings, analysers: [analyser], clock, model, deadLetters });
   return { report, deadLetters: deadLetters.deadLetters };
 };
+
+const ORDER: ResponseShape = {
+  type: 'object',
+  properties: { customer: { type: 'string' }, orderId: { type: 'string' }, status: { type: 'string' }, totalCents: { type: 'integer' } },
+};
+
+const aProbe = (overrides: Partial<ProbeObservation> = {}): ProbeObservation => ({
+  kind: 'probe',
+  collector: 'sandbox-probe',
+  collectedAt: '2026-10-25T12:00:00.000Z',
+  operation: 'getOrder',
+  status: 200,
+  durationMs: 40,
+  headers: { contentType: 'application/json' },
+  shape: ORDER,
+  ...overrides,
+});
+
+const runOnObservations = async (observations: readonly Observation[], analysers: readonly SpecAnalyser[]) =>
+  runSpecAgent(await aContext('v1', { observations }), { settings, analysers, clock: () => FIXTURE_COLLECTED_AT, model: unusedModel(), deadLetters: createMemoryDeadLetterSink() });
+
+const signalsSpy = (seen: ObservationSignals[]): SpecAnalyser =>
+  anAnalyser({
+    analyse: (_ctx, _delta, signals) => {
+      seen.push(signals);
+      return Promise.resolve([]);
+    },
+  });
 
 const disabling = (name: keyof SpecSettings['analysers']): SpecSettings => ({
   ...settings,
@@ -197,7 +236,7 @@ describe('runSpecAgent', () => {
   it('runSpecAgent_analyserReceivesTheDeltaAndTheClock', async () => {
     let seen: { removed: readonly string[]; clock: Date } | undefined;
     const analyser = anAnalyser({
-      analyse: (_ctx, delta, deps) => {
+      analyse: (_ctx, delta, _signals, deps) => {
         seen = { removed: delta.removed.map((o) => o.key), clock: deps.clock() };
         return Promise.resolve([]);
       },
@@ -221,6 +260,30 @@ describe('runSpecAgent', () => {
     await runSpecAgent(ctx, { settings, analysers: [anAnalyser()], clock, model: unusedModel(), deadLetters: createMemoryDeadLetterSink() });
 
     expect(ctx.before).toEqual(before);
+  });
+
+  it('runSpecAgent_v1WithHealthyObservations_givesZeroFindings', async () => {
+    const report = await runOnObservations(await collectFixtureObservations('v1', { gateway: 'healthy' }), phase1SpecAnalysers(settings));
+
+    expect(report.findings).toEqual([]);
+    expect(report.skipped).toEqual([]);
+  });
+
+  it('runSpecAgent_unchangedSpecWithAgreeingSignals_runsNoAnalyser', async () => {
+    const seen: ObservationSignals[] = [];
+
+    await runOnObservations([aProbe()], [signalsSpy(seen)]);
+
+    expect(seen).toEqual([]);
+  });
+
+  it('runSpecAgent_unchangedSpecWithADisagreeingSignal_runsTheAnalysersWithTheSignals', async () => {
+    const seen: ObservationSignals[] = [];
+
+    await runOnObservations([aProbe({ status: 500, shape: undefined })], [signalsSpy(seen)]);
+
+    expect(seen).toHaveLength(1);
+    expect(seen[0]?.probes).toMatchObject([{ operation: 'getOrder', status: 500, documentedStatus: false }]);
   });
 });
 
