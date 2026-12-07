@@ -6,7 +6,7 @@ Where each part of self-maintaining-mcp lives. For what the parts do and how the
 
 | Path | Holds |
 |---|---|
-| `plans/` | `OVERVIEW.md` (goal, areas, architecture, roadmap, glossary) and one `<AREA>/OVERVIEW.md` per area |
+| `plans/` | `OVERVIEW.md` (goal, areas, architecture, roadmap, glossary) one `<AREA>/OVERVIEW.md` per area, and `OPEN-SOURCE.md` (the checklist before going public) |
 | `tickets/<area>/` | Open tickets. `tickets/archive/<area>/` holds done ones: the log of past work |
 | `src/` | Code, one folder per area, tests next to source as `<file>.test.ts` |
 | `test/` | Cross-area test helpers and fakes: `fixtures.ts`, `fake-model.ts`, `fake-github.ts`, `fake-api.ts`, `fake-embeddings.ts`, `trace-fixtures.ts`, `demo-setup.ts` (the demo repo and server folder) with `demo.e2e.test.ts`, and `area-boundaries.test.ts` |
