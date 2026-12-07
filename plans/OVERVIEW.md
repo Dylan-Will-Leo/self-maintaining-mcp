@@ -69,6 +69,7 @@ The next four epics. Each runs as in `## Git` in `.claude/CLAUDE.md`. PIPELINE p
 | Analyser | One subagent of the orchestrator that checks one concern, such as `unused-tools` |
 | Signals | Statistics computed once from usage events and shared by all analysers |
 | Finding | One issue an analyser reports, with evidence, a suggestion and an urgency |
+| Finding feedback | A maintainer's or `pr-outcome`'s verdict on one finding: `fixed`, `wont-fix` or `false-positive`, one per line of `feedback.jsonl` in the server folder. `FindingFeedback` |
 | Urgency | How soon a finding should be acted on: `critical`, `high`, `medium` or `low` |
 | Adapt report | The output of one adapt run: all findings for one server and time window |
 | Adapt settings | `config/adapt.yaml`: every tunable value of the adapt agent, such as analyser thresholds and urgencies, with a server's `adapt.yaml` override merged on top. `AdaptSettings` |
