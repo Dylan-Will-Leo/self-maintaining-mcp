@@ -26,6 +26,9 @@ analysers:
   new-fields:
     confidence: 1
 
+signals:                         # ObservationSignals: probes and traffic compared with the newest spec
+  trafficWindowHours: 168        # gateway traffic is summed over the hours before the run
+
 model:
   timeoutMs: 30000
   maxRetries: 2

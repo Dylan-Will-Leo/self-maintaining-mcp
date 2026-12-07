@@ -1,5 +1,6 @@
 import type { Clock } from '../shared/index.js';
 import type { ApiAnalyserName, RuleFinding } from './finding.js';
+import type { ObservationSignals } from './observation-signals.js';
 import type { SpecAnalyserPrompt } from './prompts/shared.js';
 import type { SpecContext } from './spec-context.js';
 import type { SpecDelta } from './spec-delta.js';
@@ -17,6 +18,6 @@ export type SpecAnalyser = {
   readonly name: ApiAnalyserName;
   readonly category: 'compatibility' | 'coverage';
   appliesTo(ctx: SpecContext): boolean;
-  analyse(ctx: SpecContext, delta: SpecDelta, deps: AnalyserDeps): Promise<readonly RuleFinding[]>;
+  analyse(ctx: SpecContext, delta: SpecDelta, signals: ObservationSignals, deps: AnalyserDeps): Promise<readonly RuleFinding[]>;
   readonly modelStep?: SpecModelStep | undefined;
 };

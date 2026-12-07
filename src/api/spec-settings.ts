@@ -22,6 +22,7 @@ export const SpecSettingsSchema = z
         'new-fields': section({}),
       })
       .readonly(),
+    signals: z.strictObject({ trafficWindowHours: z.int().positive().default(168) }).readonly().prefault({}),
     model: ModelSectionSchema,
     report: z.strictObject({ deadLetterOutputChars: DeadLetterOutputCharsSchema, redaction: z.strictObject(SECRET_RULES_SHAPE).readonly() }).readonly(),
   })

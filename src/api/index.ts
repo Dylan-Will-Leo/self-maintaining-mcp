@@ -24,6 +24,14 @@ export { type ApiSpec, findOperation, type Operation, operationKey } from './api
 export { InvalidBindings } from './invalid-bindings.js';
 export { checkBindings, type ToolBinding, type ToolBindings, ToolBindingsSchema } from './tool-bindings.js';
 export { computeSpecDelta, type FieldChange, type OperationDelta, type SpecDelta } from './spec-delta.js';
+export {
+  computeObservationSignals,
+  type ObservationSignals,
+  type ProbeSignal,
+  type SignalWindow,
+  signalsDisagree,
+  type TrafficSignal,
+} from './observation-signals.js';
 export { InvalidSpec } from './invalid-spec.js';
 export { loadSpec } from './load-spec.js';
 export { collectSpec, type CollectSpecDeps } from './cli/collect-spec.js';

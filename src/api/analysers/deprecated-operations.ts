@@ -19,7 +19,7 @@ export function createDeprecatedOperationsAnalyser(settings: Settings): SpecAnal
     name: NAME,
     category: 'compatibility',
     appliesTo: () => true,
-    analyse: (ctx, delta, deps) =>
+    analyse: (ctx, delta, _signals, deps) =>
       Promise.resolve(delta.matched.filter((d) => d.deprecated).map((d) => toFinding(d, sunsetOf(ctx, d), deps.clock(), settings))),
   };
 }

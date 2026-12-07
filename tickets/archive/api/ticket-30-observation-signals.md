@@ -42,9 +42,9 @@ The orchestrator computes `ObservationSignals` once, comparing the newest probe 
 
 ## Definition of done
 
-- [ ] Tests written first (TDD): `api/v1` with its recorded responses and `gateway/healthy.jsonl` gives signals that all agree with the spec, and zero findings
-- [ ] `api/v1-drifted` gives one probe signal with the missing `customer` field
-- [ ] `gateway/undocumented-path.jsonl` gives a traffic signal with no `operation`
-- [ ] An unchanged spec with a disagreeing signal runs the analysers
-- [ ] Typecheck, lint and the relevant tests pass
-- [ ] API plan `## Types`, design and open question on unions updated
+- [x] Tests written first (TDD): `api/v1` with its recorded responses and `gateway/healthy.jsonl` gives signals that all agree with the spec, and zero findings
+- [x] `api/v1-drifted` gives one probe signal with the missing `customer` field
+- [x] `gateway/undocumented-path.jsonl` gives a traffic signal with no `operation`
+- [x] An unchanged spec with a disagreeing signal runs the analysers
+- [x] Typecheck, lint and the relevant tests pass
+- [x] API plan `## Types`, design and open question on unions updated
