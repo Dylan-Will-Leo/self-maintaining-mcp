@@ -20,6 +20,7 @@ export type GitClient = {
   addWorktree(repo: string, branch: string): Promise<string>;  // returns the worktree path
   commit(worktree: string, message: string): Promise<string>;  // returns the commit sha
   diff(worktree: string): Promise<string>;  // every change since the last commit, new files included
+  show(repo: string, commit: string): Promise<{ readonly message: string; readonly diff: string }>;  // one commit's message and the diff it made
   listFiles(worktree: string): Promise<string[]>;  // tracked and untracked files, without ignored ones
   reset(worktree: string): Promise<void>;  // discards every change since the last commit
   push(worktree: string, branch: string): Promise<void>;
@@ -52,6 +53,14 @@ export function createGitClient(run: Run): GitClient {
     diff: async (worktree) => {
       await stage(worktree);
       return git(worktree, 'diff', '--cached');
+    },
+    show: async (repo, commit) => {
+      // The sha comes from a trace, so it must never be read as an option.
+      if (!/^[0-9a-f]{7,64}$/.test(commit)) throw new Error(`${JSON.stringify(commit)} is not a commit sha`);
+      return {
+        message: await git(repo, 'show', '--no-patch', '--format=%B', commit),
+        diff: await git(repo, 'show', '--format=', '--patch', '--no-color', '--no-ext-diff', commit),
+      };
     },
     listFiles: async (worktree) => {
       const output = await git(worktree, 'ls-files', '-z', '--cached', '--others', '--exclude-standard', '--', '.', WITHOUT_LINKED);

@@ -15,6 +15,7 @@ export {
 export {
   type AgentMemory,
   createFileMemoryStore,
+  type ExampleFile,
   InvalidMemoryFile,
   type Lesson,
   type LessonsFile,
@@ -22,7 +23,9 @@ export {
   type MemoryAgent,
   type MemoryStore,
   type MemoryVersions,
+  parseExampleFile,
   parseLessonsFile,
+  renderExampleFile,
   renderLessonsFile,
 } from './memory-store.js';
 export {
@@ -59,11 +62,13 @@ export { DetachedHead, DirtyWorkingTree, openWorkspace, runBranch, type Workspac
 export {
   DEFAULT_LEARNING_OPTIONS,
   type DroppedProposal,
+  type ExampleDeps,
   type FixtureCheck,
   type FixtureResult,
   type LearningLoopDeps,
   type LearningLoopOptions,
   type LearningLoopResult,
+  MAX_EXAMPLE_DIFF_LINES,
   type Pattern,
   type Proposal,
   runLearningLoop,

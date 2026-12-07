@@ -243,7 +243,7 @@ describe('runCodeFactory', () => {
       expect(github.pullRequests).toEqual([expect.objectContaining({ repo: GITHUB_REPO, base: 'main', branch: BRANCH })]);
       expect(result.pullRequest).toBe(github.pullRequests[0]?.url);
       expect(commits).toEqual([await git(repo.remote, 'rev-parse', BRANCH)]);
-      expect(await git(repo.remote, 'log', '-1', '--format=%B', BRANCH)).toContain(TOOL_SCHEMA_FINDING);
+      expect(await git(repo.remote, 'log', '-1', '--format=%B', BRANCH)).toContain(`- list_orders has 2 schema problems (${TOOL_SCHEMA_FINDING})`);
     });
 
     it('runCodeFactory_looseSchemaReport_commitsAWorkItemThatPassesEveryCheck', async () => {
@@ -305,6 +305,7 @@ describe('runCodeFactory', () => {
       const commit = await git(repo.remote, 'rev-parse', BRANCH);
 
       expect(traces.traces.map((trace) => TraceSchema.parse(trace))).toEqual(traces.traces);
+      expect(new Set(traces.traces.map((trace) => trace.server))).toEqual(new Set([result.server]));
       expect(traces.traces.map(({ run: runId, workItem: id, agent, step, versions, result: stepResult, commit: sha }) => ({ runId, id, agent, step, versions, stepResult, sha }))).toEqual([
         { runId: result.id, id: undefined, agent: 'orchestrator', step: 'intake', versions: {}, stepResult: 'passed', sha: undefined },
         { runId: result.id, id: workItem, agent: 'tester', step: 'write', versions: memoryVersions(tester, 3), stepResult: 'passed', sha: undefined },

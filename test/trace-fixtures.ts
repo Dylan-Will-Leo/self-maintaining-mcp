@@ -13,18 +13,23 @@ export type WorkItemTraces = {
   readonly reviews?: readonly Review[];
   readonly outcome?: 'merged' | 'closed' | 'changes-requested';
   readonly peopleSaid?: readonly string[];
+  readonly commit?: string;  // the sha the outcome trace names
+  readonly ts?: string;
+  readonly analyser?: string;  // the analyser the work item fixed
+  readonly server?: string;  // on every trace but the outcome, as runCodeFactory writes them
 };
 
 // One tool-design work item: its change step, each review, and the PR outcome once the PR closed.
-export function tracesOf({ run: runId, lessons, reviews = [{ verdict: 'approved', comments: ['Looks right.'] }], outcome, peopleSaid = [] }: WorkItemTraces): Trace[] {
+export function tracesOf({ run: runId, lessons, reviews = [{ verdict: 'approved', comments: ['Looks right.'] }], outcome, peopleSaid = [], commit = traceId(runId, 'commit'), ts = '2026-11-01T00:00:00.000Z', analyser = 'tool-schema', server }: WorkItemTraces): Trace[] {
   const workItem = traceId(runId, 'work-item');
-  const base = { run: runId, workItem, ts: '2026-11-01T00:00:00.000Z', toolCalls: [] };
+  const base = { run: runId, workItem, ts, toolCalls: [] };
+  const onServer = server === undefined ? {} : { server };
   return [
-    { ...base, id: traceId(runId, 'change'), agent: 'tool-design', step: 'change', versions: { skill: 1, lessons, analyserSkills: { 'tool-schema': 1 }, prompt: 2 }, diffSummary: 'src/server.ts +3 -1', result: 'passed' },
-    ...reviews.map((review, i) => ({ ...base, id: traceId(runId, 'review', String(i)), agent: 'reviewer', step: 'review', versions: { skill: 1, lessons: 1, prompt: 2 }, result: review.verdict, comments: review.comments })),
+    { ...base, ...onServer, id: traceId(runId, 'change'), agent: 'tool-design', step: 'change', versions: { skill: 1, lessons, analyserSkills: { [analyser]: 1 }, prompt: 2 }, diffSummary: 'src/server.ts +3 -1', result: 'passed' },
+    ...reviews.map((review, i) => ({ ...base, ...onServer, id: traceId(runId, 'review', String(i)), agent: 'reviewer', step: 'review', versions: { skill: 1, lessons: 1, prompt: 2 }, result: review.verdict, comments: review.comments })),
     ...(outcome === undefined
       ? []
-      : [{ ...base, id: traceId(runId, 'outcome'), agent: 'orchestrator', step: 'outcome', commit: traceId(runId, 'commit'), versions: {}, toolCalls: [], outcome: { pr: outcome, comments: peopleSaid.map((body) => ({ path: 'src/server.ts', body })) } }]),
+      : [{ ...base, id: traceId(runId, 'outcome'), agent: 'orchestrator', step: 'outcome', commit, versions: {}, toolCalls: [], outcome: { pr: outcome, comments: peopleSaid.map((body) => ({ path: 'src/server.ts', body })) } }]),
   ].map((trace) => TraceSchema.parse(trace));
 }
 
@@ -37,3 +42,23 @@ export const recurringComment = ['run-a', 'run-b', 'run-c'].flatMap((runId) =>
 );
 
 export const recurringReviewIds = ['run-a', 'run-b', 'run-c'].map((runId) => traceId(runId, 'review', '0'));
+
+// tool-design's tool-schema analyser skill, which fixtures/llm/learner-promote rewrites.
+export const TOOL_SCHEMA_SKILL = [
+  '---',
+  'name: tool-schema',
+  'version: 1',
+  'description: How to fix tool-schema findings.',
+  '---',
+  '',
+  '# tool-schema',
+  '',
+  '## Describing a parameter',
+  '',
+  '- Say what the value is and its format.',
+  '',
+  '## Typing a parameter',
+  '',
+  '- Type the parameter by what the handler accepts.',
+  '',
+].join('\n');

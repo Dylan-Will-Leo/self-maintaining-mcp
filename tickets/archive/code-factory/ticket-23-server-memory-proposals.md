@@ -1,6 +1,6 @@
 # Learning loop proposes server memory entries
 
-Branch: `feature/code-factory-phase-3--server-memory-proposals`, from `epic/code-factory-phase-3`. Phase 3, ticket 23. Depends on [fixture check](../archive/code-factory/ticket-19-fixture-check.md).
+Branch: `feature/code-factory-phase-3--server-memory-proposals`, from `epic/code-factory-phase-3`. Phase 3, ticket 23. Depends on [fixture check](ticket-19-fixture-check.md).
 
 ## What is the problem we are trying to solve?
 
@@ -24,8 +24,8 @@ The learning loop splits its patterns by server. A recurring comment seen only o
 
 ## Definition of done
 
-- [ ] Tests written first (TDD): a comment recurring on 3 work items of one server proposes one entry; the same comment across two servers proposes a lesson instead
-- [ ] The proposed files pass `createFileMemoryStore` and load only for the marked agents
-- [ ] An unknown agent name or a server name with a path separator is dropped
-- [ ] Typecheck, lint and the relevant tests pass
-- [ ] Code factory `### Learning loop` updated
+- [x] Tests written first (TDD): a comment recurring on 3 work items of one server proposes one entry; the same comment across two servers proposes a lesson instead
+- [x] The proposed files pass `createFileMemoryStore` and load only for the marked agents
+- [x] An unknown agent name or a server name with a path separator is dropped
+- [x] Typecheck, lint and the relevant tests pass
+- [x] Code factory `### Learning loop` updated

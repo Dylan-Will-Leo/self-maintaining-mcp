@@ -23,6 +23,6 @@ Two end-to-end tests and the plan brought up to date.
 
 ## Definition of done
 
-- [ ] Both end-to-end tests pass with the fake model and fake GitHub
-- [ ] Typecheck, lint, build and the relevant tests pass
-- [ ] Code factory plan step 10 ticked: memory, learning loop and types match what was built
+- [x] Both end-to-end tests pass with the fake model and fake GitHub
+- [x] Typecheck, lint, build and the relevant tests pass
+- [x] Code factory plan step 10 ticked: memory, learning loop and types match what was built

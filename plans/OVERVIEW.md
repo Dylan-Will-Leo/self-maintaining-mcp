@@ -46,7 +46,7 @@ The next five epics. Each runs as in `## Git` in `.claude/CLAUDE.md`. PIPELINE p
 | Epic | Delivers | Tickets |
 |---|---|---|
 | `epic/pipeline-phase-0` | The CLI: `adapt`, `spec`, `factory`, `pr-outcome`, `learn` over a server folder, and a demo rehearsed with real models | [`tickets/pipeline/`](../tickets/pipeline/) 01 to 08 |
-| `epic/code-factory-phase-3` | Runs on real repos, cost per run, worked examples, skill edits and server memory from the learning loop | [`tickets/code-factory/`](../tickets/code-factory/) 18 to 24 |
+| `epic/code-factory-phase-3` | Runs on real repos, cost per run, worked examples, skill edits and server memory from the learning loop | [`tickets/archive/code-factory/`](../tickets/archive/code-factory/) 18 to 24 |
 | `epic/api-phase-2` | `config/spec.yaml`, model steps, observation signals, `spec-drift`, `deprecation-headers`, `undocumented-operations`, `changelog-review` | [`tickets/api/`](../tickets/api/) 27 to 35 |
 | `epic/adapt-phase-5` | Session auth, `tool-shadowing`, cost, dead letter replay, rule provenance, improvement loop and rule review plans, MCP spec watch | [`tickets/mcp/`](../tickets/mcp/) 43 to 50 |
 | `epic/open-source` | What the repo needs before it goes public: checks without secrets, the tester seeing the new spec, public-repo CI, an installable package, an OpenRouter rehearsal. See [`OPEN-SOURCE.md`](OPEN-SOURCE.md) | [`tickets/open-source/`](../tickets/open-source/) 01 to 05 |
@@ -90,6 +90,7 @@ The next five epics. Each runs as in `## Git` in `.claude/CLAUDE.md`. PIPELINE p
 | Server memory | What the code factory knows about one MCP server's repo, in `memory/servers/<server>/`, listed in its `INDEX.md` |
 | Trace | One recorded agent step in a code factory run: versions, tool calls, results and, later, the PR outcome. `Trace` |
 | Work history | The database of a code factory's traces and past work items, searched by similarity so a specialist sees how similar findings went before. `WorkHistory` |
+| Worked example | A change people merged with no comments, kept in `memory/agents/<specialist>/examples/<analyser>.md` and loaded with that analyser's work items. `ExampleFile` |
 | Learning loop | The job that turns one agent's traces into proposed lesson changes, checks them on fixture work items and opens them as a PR. `runLearningLoop` |
 | Collector | A part of the API area that reads the API or its surroundings and writes observations: `spec-source`, `sandbox-probe`, `production-probe`, `gateway-logs` |
 | Observation | One thing a collector saw: a spec, a probe response or an hour of gateway traffic. `Observation` |

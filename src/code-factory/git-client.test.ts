@@ -72,6 +72,24 @@ describe('createGitClient', () => {
     });
   });
 
+  it('show_commitFromAnotherBranch_returnsItsMessageAndOnlyItsDiff', async () => {
+    const repo = await aRepo();
+    const worktree = await aWorktree(repo);
+    await writeFile(join(worktree, 'notes.txt'), 'first\n');
+    await client.commit(worktree, 'Add notes');
+    await writeFile(join(worktree, 'notes.txt'), 'second\n');
+    const sha = await client.commit(worktree, 'Edit notes\n\nFindings: none');
+
+    const shown = await client.show(repo, sha);
+
+    expect(shown.message).toBe('Edit notes\n\nFindings: none');
+    expect(shown.diff).toMatch(/^diff --git a\/notes\.txt b\/notes\.txt\n[\s\S]*-first\n\+second$/);
+  });
+
+  it('show_unknownCommit_throws', async () => {
+    await expect(client.show(await aRepo(), '0123456789abcdef0123456789abcdef01234567')).rejects.toThrow();
+  });
+
   it('push_committedBranch_updatesRemote', async () => {
     const repo = await aRepo();
     const remote = await mkdtemp(join(tmpdir(), 'remote-'));
