@@ -13,7 +13,7 @@ Tunes each server's adapt settings from what its maintainers said about past fin
 - In: finding feedback, `runImprovementLoop` in `src/mcp/`, override proposals for optimisation analysers, the PIPELINE `feedback` and `improve` commands.
 - Out: applying an override without a PR — overrides belong to whoever runs the adapt agent.
 - Out: per-server prompt changes — prompts are shared, so a prompt problem becomes a ticket against `src/mcp/prompts/`.
-- Out: new or stricter security rules — rule review does that ([ticket 49](../../tickets/mcp/ticket-49-rule-review-plan.md)).
+- Out: new or stricter security rules — [rule review](RULE-REVIEW.md) does that.
 - Out: the code factory's agent memory — the [learning loop](../CODE-FACTORY/OVERVIEW.md) does that.
 
 ## Design

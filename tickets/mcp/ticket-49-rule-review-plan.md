@@ -29,5 +29,5 @@ Write `plans/MCP/RULE-REVIEW.md` from the phase 5 sketch, deciding each point:
 ## Definition of done
 
 - [ ] `plans/MCP/RULE-REVIEW.md` written and reviewed by a person
-- [ ] Build tickets for the model step written and linked from its `## Steps`
-- [ ] MCP phase 5 list updated
+- [x] Build tickets for the model step written and linked from its `## Steps`
+- [x] MCP phase 5 list updated
