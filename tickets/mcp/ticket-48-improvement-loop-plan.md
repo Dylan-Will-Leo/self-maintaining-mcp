@@ -31,5 +31,5 @@ Write `plans/MCP/IMPROVEMENT-LOOP.md` with the decisions below as the starting p
 ## Definition of done
 
 - [ ] `plans/MCP/IMPROVEMENT-LOOP.md` written and reviewed by a person
-- [ ] Build tickets written under `tickets/mcp/` and linked from its `## Steps`
-- [ ] MCP phase 5 list and glossary updated
+- [x] Build tickets written under `tickets/mcp/` and linked from its `## Steps`
+- [x] MCP phase 5 list and glossary updated
