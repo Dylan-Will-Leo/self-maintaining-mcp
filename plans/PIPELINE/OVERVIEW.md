@@ -38,7 +38,7 @@ The PIPELINE area wires the other three areas into software someone can run. It 
 - **Tools come from the server itself.** `tools.command` in `pipeline.yaml` starts the server over stdio in the repo or worktree, and the CLI calls `tools/list` through the MCP SDK client. The same `ToolLister` serves `adapt` and the code factory's rerun.
 - **Reports are files.** `adapt` and `spec` write JSON and Markdown to `reports/`. `factory` reads report files, so any report can be inspected, edited out of a run, or replayed.
 - Commands never print logs to stdout. Stdout carries the command's JSON summary only, so a schedule can parse it.
-- Every command reads `config/adapt.yaml` from the working directory unless `--settings` names another file.
+- Every command reads the package's own `config/adapt.yaml`, resolved from the package root and not the working directory, unless `--settings` names another file. The packed package holds `dist`, `config`, `memory`, `templates`, `README.md`, `SECURITY.md` and `LICENSE` once added; `src/pipeline/pack.e2e.test.ts` runs it from outside the repo.
 
 ### Server folder
 

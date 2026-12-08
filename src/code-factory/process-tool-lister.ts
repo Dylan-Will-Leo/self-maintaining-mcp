@@ -1,18 +1,14 @@
 import type { Stream } from 'node:stream';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
-import { DEFAULT_INHERITED_ENV_VARS, StdioClientTransport, type StdioServerParameters } from '@modelcontextprotocol/sdk/client/stdio.js';
+import { StdioClientTransport, type StdioServerParameters } from '@modelcontextprotocol/sdk/client/stdio.js';
 import type { Transport } from '@modelcontextprotocol/sdk/shared/transport.js';
 import type { Tool } from '@modelcontextprotocol/sdk/types.js';
 import { errorReason, redactSecrets, type SecretRules } from '../shared/index.js';
+import { CHILD_ENV } from './child-env.js';
 import type { ToolLister } from './rerun.js';
 
 export const DEFAULT_TOOL_LIST_TIMEOUT_MS = 30_000;
 const STDERR_TAIL_CHARS = 2_000;
-
-// The SDK adds its own safe defaults (PATH, HOME, ...) to the env we pass. Model keys and GITHUB_TOKEN never reach
-// the child, since the worktree holds agent-written code.
-const CHILD_ENV = { NODE_ENV: 'test' } as const;
-export const ALLOWED_CHILD_ENV: readonly string[] = [...DEFAULT_INHERITED_ENV_VARS, ...Object.keys(CHILD_ENV)];
 
 export type ServerProcess = Transport & { readonly stderr?: Stream | null };
 export type SpawnTransport = (params: StdioServerParameters) => ServerProcess;

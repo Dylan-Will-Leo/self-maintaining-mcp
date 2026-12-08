@@ -10,7 +10,7 @@ import type { MemoryAgent, MemoryStore } from './memory-store.js';
 import { type AgentPrompt, loadInstructions, REVIEWER_REVIEW, SPECIALIST_CHANGE, TESTER_WRITE } from './prompts.js';
 import { API_SNAPSHOT_FILE, isTestPath } from './repo-config.js';
 import { type RerunDeps, type RerunResult, rerunAnalysers } from './rerun.js';
-import { isRoutedAnalyserName, SPECIALIST_NAMES } from './routing.js';
+import { isApiSpecialist, isRoutedAnalyserName, SPECIALIST_NAMES } from './routing.js';
 import type { WorkspaceTools } from './tools.js';
 import { hashArgs, summarizeDiff, type ToolCall, type Trace, type Tracer } from './trace.js';
 import type { WorkHistory } from './work-history.js';
@@ -99,6 +99,7 @@ type StepRecord = { readonly toolCalls: ToolCall[]; versions: Trace['versions'];
 export async function runWorkItem({ run, server, worktree, workItem }: WorkItemRequest, deps: WorkItemDeps): Promise<WorkItemResult> {
   const analysers = [...new Set(workItem.findings.flatMap((f) => (isRoutedAnalyserName(f.analyser) ? [f.analyser] : [])))];
   const findings = asData(JSON.stringify(workItem.handoff === undefined ? workItem.findings : { handoff: workItem.handoff, findings: workItem.findings }, null, 2));
+  const newSpec = isApiSpecialist(workItem.specialist) && deps.rerun.api !== undefined ? asData(deps.rerun.api.spec.trim()) : 'none';
 
   const toolsFor = ({ toolCalls }: StepRecord) => {
     const record = async (tool: string, args: object, call: () => Promise<string>): Promise<string> => {
@@ -179,7 +180,7 @@ export async function runWorkItem({ run, server, worktree, workItem }: WorkItemR
     };
 
   const testerWrite = step('tester', 'write', async (_, record) => {
-    const { patch, needsPerson } = await ask(record, 'tester', TESTER_WRITE, TestSchema, { findings, files: await files(record) });
+    const { patch, needsPerson } = await ask(record, 'tester', TESTER_WRITE, TestSchema, { findings, files: await files(record), new_spec: newSpec });
     if (patch === undefined) return { needsPerson };
     const notTests = patchPaths(patch).filter((path) => !isTestPath(path));
     if (notTests.length > 0) throw new StepFailed(`the tester may change only test files, not ${notTests.join(', ')}`);
@@ -205,6 +206,7 @@ export async function runWorkItem({ run, server, worktree, workItem }: WorkItemR
     const change = await ask(record, workItem.specialist, SPECIALIST_CHANGE, ChangeSchema, {
       findings,
       files: await files(record),
+      new_spec: newSpec,
       test_output: state.testOutput,
       review_comments: asData(reviewComments),
       similar_work: asData(await similarWork()),

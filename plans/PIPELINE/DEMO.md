@@ -71,7 +71,7 @@ node dist/bin.js factory --server $SERVER --report $SERVER/reports/<date>-spec.j
 git -C ~/demo/repos/orders-mcp log -p main..code-factory/orders-<date>
 ```
 
-One work item per fix. For each, a tester writes a failing test, a specialist changes the code until it passes, and a reviewer approves or asks for changes. A work item that passes is committed on a `code-factory/` branch; `--dry-run` never pushes or opens a PR. A fix that isn't safe to automate, or that no test can show, is left for a person, with the reason. Expect a commit fixing `list_orders`' schema, a commit moving the API snapshot to 2.0.0, and 3 work items left for a person. Exits `1` when any work item was dead-lettered. The run's details are in `$SERVER/runs/<id>.json`.
+One work item per fix. For each, a tester writes a failing test, a specialist changes the code until it passes, and a reviewer approves or asks for changes. A work item that passes is committed on a `code-factory/` branch; `--dry-run` never pushes or opens a PR. A fix that isn't safe to automate, or that no test can show, is left for a person, with the reason. Expect a commit fixing `list_orders`' schema, a commit making `create_refund` send `reason`, a commit moving the API snapshot to 2.0.0, and 2 work items left for a person. Exits `1` when any work item was dead-lettered. The run's details are in `$SERVER/runs/<id>.json`.
 
 ### 5. Optional: a real draft PR
 
@@ -106,4 +106,4 @@ The first rehearsal, before the fixes, committed 1 work item of 4 and dead-lette
 - The model miscounted the line totals in a diff's hunk headers, so `git apply` cut a test file short or refused the patch. Patches now apply with `--recount`, which ignores those totals.
 - The tester had no way to say no test could show a finding, so it wrote its reason where the patch goes. It can now return `needsPerson`, as the specialist does.
 
-Open question for the next rehearsal: the API snapshot moves to the new spec after the work items run, so the tester working on the `create_refund` finding still sees the old snapshot.
+On 2026-12-08, after the tester and specialist got the new spec, the `create_refund` work item alone (`factory` with only the spec report, `haiku` through `claude-code`) committed: 5 calls, one of them a review round that asked for `reason` to be passed through, 46,214 input and 12,118 output tokens, $0.011 at list price, 72 s.

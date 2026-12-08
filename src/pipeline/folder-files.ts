@@ -1,10 +1,12 @@
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { errorReason, type Urgency, UrgencySchema } from '../shared/index.js';
 import type { CommandDeps } from './command.js';
 import { InvalidServerFolder } from './invalid-server-folder.js';
 import { serverFolderPaths } from './server-folder.js';
 
-export const DEFAULT_SETTINGS_PATH = 'config/adapt.yaml';
+// From the package root, so the CLI finds its defaults from any working directory: ../../ from src/pipeline/ and dist/pipeline/.
+export const DEFAULT_SETTINGS_PATH = fileURLToPath(new URL('../../config/adapt.yaml', import.meta.url));
 
 export const isMissing = (error: unknown): boolean => error instanceof Error && 'code' in error && error.code === 'ENOENT';
 

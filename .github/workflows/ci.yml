@@ -35,13 +35,48 @@ jobs:
       - run: npm run build
       - run: npm test
 
-  ci:
-    if: always()
-    needs: build
+  secrets:
     runs-on: ubuntu-latest
     steps:
-      - if: needs.build.result != 'success'
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Install gitleaks
+        env:
+          GITLEAKS_VERSION: 8.30.1
+          GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
         run: |
-          echo "build result: ${{ needs.build.result }}"
+          cd "$RUNNER_TEMP"
+          curl -sSfL -o gitleaks.tar.gz "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  gitleaks.tar.gz" | sha256sum --check --strict
+          tar -xzf gitleaks.tar.gz gitleaks
+
+      - name: Scan the new commits
+        env:
+          COMMITS: ${{ github.event_name == 'pull_request' && format('{0}..{1}', github.event.pull_request.base.sha, github.event.pull_request.head.sha) || format('{0}..{1}', github.event.before, github.sha) }}
+        run: '"$RUNNER_TEMP/gitleaks" git --config .gitleaks.toml --redact --no-banner --log-opts="$COMMITS" .'
+
+  licences:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+      - run: npm run licences
+
+  ci:
+    if: always()
+    needs: [build, secrets, licences]
+    runs-on: ubuntu-latest
+    steps:
+      - if: needs.build.result != 'success' || needs.secrets.result != 'success' || needs.licences.result != 'success'
+        run: |
+          echo "build: ${{ needs.build.result }}, secrets: ${{ needs.secrets.result }}, licences: ${{ needs.licences.result }}"
           exit 1
-      - run: echo "All builds passed"
+      - run: echo "All checks passed"

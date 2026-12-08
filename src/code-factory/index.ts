@@ -28,8 +28,8 @@ export {
   renderExampleFile,
   renderLessonsFile,
 } from './memory-store.js';
+export { ALLOWED_CHILD_ENV } from './child-env.js';
 export {
-  ALLOWED_CHILD_ENV,
   createProcessToolLister,
   DEFAULT_TOOL_LIST_TIMEOUT_MS,
   type ProcessToolListerOptions,
