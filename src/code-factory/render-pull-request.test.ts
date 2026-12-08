@@ -33,6 +33,7 @@ const aRun = (overrides: Partial<CodeFactoryRun> = {}): CodeFactoryRun => ({
     },
   ],
   needsPerson: intake.needsPerson,
+  skipped: [],
   deadLetters: [],
   cost: { totalUsd: 0, inputTokens: 0, outputTokens: 0, byAgent: {}, byWorkItem: {} },
   ...overrides,
@@ -93,6 +94,19 @@ describe('renderPullRequest', () => {
     expect(body).toContain(`- \`${workItem.id}\`, \`tool-design\` on tool \`list_orders\`: reviewer failed at review. src/server.ts:50 keeps the old check.`);
     expect(body).toContain('- `letter0000000000` tool-naming (model): invalid output. Its findings may be missing');
     expect(body).not.toContain('## Left for a person');
+  });
+
+  it('renderPullRequest_skippedFindings_listsEachWithItsPullRequest', () => {
+    const pullRequest = 'https://github.example/acme/orders-mcp/pull/1';
+    const body = render(aRun({ skipped: [{ finding: toolSchemaFinding, reason: 'rejected', pullRequest }, { finding: { ...toolSchemaFinding, id: 'finding-b' }, reason: 'in-flight', pullRequest }] }));
+
+    expect(body).toContain(
+      `## Skipped\n\n- \`3ab4863a3b93ac58\` tool-schema: list_orders has 2 schema problems, on tool \`list_orders\`. A person closed ${pullRequest} without merging it\n- \`finding-b\` tool-schema: list_orders has 2 schema problems, on tool \`list_orders\`. Already in open ${pullRequest}\n`,
+    );
+  });
+
+  it('renderPullRequest_noSkippedFindings_hasNoSkippedSection', () => {
+    expect(render(aRun())).not.toContain('## Skipped');
   });
 
   it('renderPullRequest_needsPersonWorkItem_listsItsFindingsWithTheReason', () => {

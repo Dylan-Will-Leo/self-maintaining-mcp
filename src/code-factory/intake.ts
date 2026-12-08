@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { type SpecReport, SpecReportSchema } from '../api/index.js';
 import { type AdaptReport, AdaptReportSchema, type ReportDeadLetter as AdaptReportDeadLetter } from '../mcp/index.js';
 import { type Finding, type Urgency, UrgencySchema } from '../shared/index.js';
+import type { FindingSkip } from './findings-in-flight.js';
 import { type RoutedAnalyserName, ROUTES, type SpecialistName } from './routing.js';
 
 export class InvalidReport extends Error {
@@ -32,20 +33,31 @@ export type WorkItem = {
   readonly handoff?: { readonly from: string; readonly reason: string };  // set on a follow-up: the work item that handed off, and why
 };
 
+export type SkippedFinding = FindingSkip & { readonly finding: Finding };
+
 export type Intake = {
   readonly workItems: readonly WorkItem[];
   readonly needsPerson: readonly Finding[];
+  readonly skipped: readonly SkippedFinding[];  // already in an open PR, or in one a person closed
   readonly deadLetters: readonly ReportDeadLetter[];
 };
 
-export function buildWorkItems(reports: readonly unknown[]): Intake {
+export type IntakeOptions = { readonly skip?: ReadonlyMap<string, FindingSkip> };
+
+export function buildWorkItems(reports: readonly unknown[], { skip = new Map() }: IntakeOptions = {}): Intake {
   const parsed = reports.map(parseReport);
   const findings = parsed.flatMap((report): readonly RoutedFinding[] => report.findings).toSorted(byUrgencyThenId);
   // Findings are sorted by urgency, so a group's first finding has its highest urgency.
   const groups = new Map<string, Omit<WorkItem, 'id'> & { findings: Finding[] }>();
   const needsPerson: Finding[] = [];
+  const skipped: SkippedFinding[] = [];
 
   for (const finding of findings) {
+    const skipping = skip.get(finding.id);
+    if (skipping !== undefined) {
+      skipped.push({ finding, ...skipping });
+      continue;
+    }
     const route = ROUTES[finding.analyser];
     if (route === 'needs-person') {
       needsPerson.push(finding);
@@ -58,7 +70,7 @@ export function buildWorkItems(reports: readonly unknown[]): Intake {
   }
 
   const workItems = [...groups.values()].map((group) => ({ id: workItemId(group.findings), ...group })).toSorted(byUrgencyThenId);
-  return { workItems, needsPerson, deadLetters: parsed.flatMap((report): readonly ReportDeadLetter[] => report.deadLetters) };
+  return { workItems, needsPerson, skipped, deadLetters: parsed.flatMap((report): readonly ReportDeadLetter[] => report.deadLetters) };
 }
 
 export const isSpecReport = (report: CodeFactoryReport): report is SpecReport => 'spec' in report;
