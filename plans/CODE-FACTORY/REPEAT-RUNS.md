@@ -50,14 +50,7 @@ Code factory phase 4. Phase 3 made one run work on a real repo. Phase 4 makes th
 ## Contracts
 
 ### `reviseRun`
-Turns the review comments on a run's PR into revision commits and replies.
-
-| | |
-|---|---|
-| Input | `(run: CodeFactoryRun, deps: RunCodeFactoryDeps)` |
-| Output | `Promise<Revision>` |
-| Errors | `DirtyWorkingTree`, `GitHubAuthFailed`, `GitHubNotFound`. A PR that isn't open throws `InvalidReport` naming its state |
-| Side effects | A worktree on the run's branch, commits, a push to that branch, one reply per comment, traces. LLM calls as in a run, from `config.models` |
+Built: see the [CODE-FACTORY contract](OVERVIEW.md#reviserun), with `Revision`.
 
 ### `scoreAgents`
 Scores each agent and skill version from traces.
@@ -70,14 +63,6 @@ Scores each agent and skill version from traces.
 | Side effects | None |
 
 ```ts
-type Revision = {
-  run: string;                                  // the run revised
-  outcomes: (WorkItemOutcome & { comment: number })[];
-  replies: { comment: number; kind: 'committed' | 'for-a-person' | 'dead-lettered'; body: string }[];
-  skipped: { comment: number; reason: 'answered' | 'not-a-maintainer' }[];
-  cost: CodeFactoryCost;
-};
-
 type AgentScore = {
   agent: AgentName;
   skillVersion: number;
@@ -105,7 +90,7 @@ Epic `epic/code-factory-phase-4`, from `main`.
 
 1. `learn` proposes worked examples — done, [ticket 26](../../tickets/archive/code-factory/ticket-26-learn-worked-examples.md).
 2. Skip findings in flight and rejected — done, [ticket 27](../../tickets/archive/code-factory/ticket-27-findings-in-flight.md).
-3. `reviseRun` — [ticket 28](../../tickets/code-factory/ticket-28-revise-run.md).
+3. `reviseRun` — done, [ticket 28](../../tickets/archive/code-factory/ticket-28-revise-run.md).
 4. The `revise` command — [ticket 29](../../tickets/code-factory/ticket-29-revise-command.md).
 5. The agent scorecard — [ticket 30](../../tickets/code-factory/ticket-30-agent-scorecard.md).
 6. Check phase 4 end to end — [ticket 31](../../tickets/code-factory/ticket-31-phase-4-acceptance.md).

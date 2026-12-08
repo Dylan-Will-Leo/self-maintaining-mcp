@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { FindingMethodSchema, FindingSchema, TargetSchema, UrgencySchema } from '../shared/index.js';
+import { FindingMethodSchema, FindingSchema, TargetSchema, TimestampSchema, UrgencySchema } from '../shared/index.js';
 import { MemoryAgentSchema } from './memory-store.js';
 import { SPECIALIST_NAMES } from './routing.js';
 import { CHECK_COMMANDS, HandoffSchema } from './work-item-graph.js';
@@ -49,6 +49,7 @@ export const CodeFactoryRunSchema = z
     needsPerson: z.array(FindingSchema).readonly(),
     skipped: z.array(SkippedFindingSchema).readonly().default([]),  // runs written before phase 4 have none
     deadLetters: z.array(z.strictObject({ analyser: id, method: FindingMethodSchema, id, reason: id }).readonly()).readonly(),
+    window: z.strictObject({ from: TimestampSchema, to: TimestampSchema }).readonly().optional(),
     apiSnapshot: z.strictObject({ from: id, to: id, moved: z.boolean(), open: z.array(id).readonly(), commit: id.optional() }).readonly().optional(),
     cost: z
       .strictObject({
