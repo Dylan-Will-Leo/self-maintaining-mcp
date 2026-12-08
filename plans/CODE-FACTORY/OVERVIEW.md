@@ -536,7 +536,7 @@ fixtures/
     2. Report each run's model cost — [ticket](../../tickets/archive/code-factory/ticket-20-run-cost.md).
     3. Grow the learning loop's proposals — tickets: [worked examples](../../tickets/archive/code-factory/ticket-21-worked-examples.md), [analyser skill edits](../../tickets/archive/code-factory/ticket-22-skill-edit-proposals.md), [server memory entries](../../tickets/archive/code-factory/ticket-23-server-memory-proposals.md).
     4. Check phase 3 end to end — [ticket](../../tickets/archive/code-factory/ticket-24-phase-3-acceptance.md).
-11. Phase 4, as epic `epic/code-factory-phase-4`: repeat runs. A second run doesn't repeat an open PR, review comments get follow-up commits, and an agent scorecard measures the goal. Planned in [REPEAT-RUNS.md](REPEAT-RUNS.md), tickets 26 to 31.
+11. Phase 4, as epic `epic/code-factory-phase-4`: repeat runs. A second run doesn't repeat an open PR, review comments get follow-up commits, and an agent scorecard measures the goal. Planned in [REPEAT-RUNS.md](REPEAT-RUNS.md), tickets 26 to 31. Done.
 
 ## Open questions
 

@@ -6,7 +6,7 @@ Code factory phase 4. Phase 3 made one run work on a real repo. Phase 4 makes th
 
 - A second `factory` run while the first run's PR is open opens no PR that repeats it.
 - A reviewer's change request on a code factory PR gets a follow-up commit, or a reply saying why not, from one `revise` run.
-- One table shows, for each agent and skill version, how often its work items commit, merge and need review rounds. It measures the [plan's goal](OVERVIEW.md#goal) that each specialist gets better over time.
+- One table shows, for each agent, skill version and lessons version, how often its work items commit, merge and need review rounds. It measures the [plan's goal](OVERVIEW.md#goal) that each specialist gets better over time.
 - `learn` run from the CLI proposes every proposal kind, worked examples included.
 
 ## Scope
@@ -72,7 +72,7 @@ Epic `epic/code-factory-phase-4`, from `main`.
 3. `reviseRun` — done, [ticket 28](../../tickets/archive/code-factory/ticket-28-revise-run.md).
 4. The `revise` command — done, [ticket 29](../../tickets/archive/code-factory/ticket-29-revise-command.md).
 5. The agent scorecard — done, [ticket 30](../../tickets/archive/code-factory/ticket-30-agent-scorecard.md).
-6. Check phase 4 end to end — [ticket 31](../../tickets/code-factory/ticket-31-phase-4-acceptance.md).
+6. Check phase 4 end to end — done, [ticket 31](../../tickets/archive/code-factory/ticket-31-phase-4-acceptance.md). `src/code-factory/phase-4.e2e.test.ts` checks the first three goals in one sequence: a run, a second run that skips the finding as `in-flight`, a revision and a repeat that answers nothing, then a merge whose scorecard counts the work item and its revision. A second case closes the PR unmerged and the next run skips the finding as `rejected`. The fourth goal, worked examples from `learn`, has no step there: it reads a memory repo, not a server's runs, and `learn_cleanMergedWorkItem_proposesItsWorkedExample` in `src/pipeline/commands/learn.test.ts` covers it.
 
 ## Open questions
 
