@@ -1,0 +1,37 @@
+# CLI UI
+
+A terminal interface people enjoy using and can show in a screenshot: readable summaries, live progress while the agents work, and an interactive shell like Claude Code's, which opens with our own banner. Today every command prints one line of JSON and nothing else.
+
+## Goal
+
+- A person running a command in a terminal sees what it found, or what the agents are doing, without opening a report.
+- `self-maintaining-mcp` with no command, in a terminal, opens an interactive shell: a banner, then a prompt that runs the commands, with history and tab completion.
+- Scripts and CI see no change: stdout stays one JSON line per command, and nothing new is printed when stderr isn't a terminal.
+- A recorded demo GIF for the README, re-recordable from a script in the repo.
+
+## Scope
+
+- In: terminal summaries for `spec`, `adapt`, `replay`, `collect`; live progress for `factory`; the interactive shell; its banner; the demo recording.
+- Out: a web UI — the reports and draft PRs already are the shareable output.
+- Out: changing the JSON on stdout or the exit codes — other tools and CI depend on them.
+
+## Design
+
+- **Human output goes to stderr, and only in a terminal.** Each command keeps its JSON line on stdout. When `deps.isTty` is true, it also writes a summary to stderr. `bin.ts` sets `isTty` from `process.stderr.isTTY`; tests pass it in.
+- **Colour** comes from `picocolors`, off when `NO_COLOR` is set or stderr isn't a terminal.
+- **Renderers are pure:** `renderAdaptSummary(report, options) → string` and the like, in `src/pipeline/ui/`, so tests compare strings, with colour off.
+- **`factory` progress comes from its traces.** The command wraps the run's `TraceSink`: each trace is written as today and also updates the progress view. The code factory doesn't change.
+- **The shell runs the same commands in-process**, through `runCli`, so a command behaves the same typed in the shell or in a script.
+
+## Steps
+
+1. Terminal summaries for `spec`, `adapt`, `replay` and `collect` — [ticket 10](../../tickets/pipeline/ticket-10-terminal-summaries.md).
+2. Live `factory` progress — [ticket 11](../../tickets/pipeline/ticket-11-factory-progress.md).
+3. The interactive shell — [ticket 12](../../tickets/pipeline/ticket-12-interactive-shell.md).
+4. The shell's banner — [ticket 13](../../tickets/pipeline/ticket-13-startup-banner.md).
+5. A recorded demo for the README — [ticket 14](../../tickets/pipeline/ticket-14-demo-recording.md).
+
+## Open questions
+
+- Ink (React for the terminal, which Claude Code uses) or `node:readline` for the shell? Ink makes live layouts and input easy, but adds React. Steps 1 and 2 don't need it. Decide in ticket 12.
+- What the banner shows: a wordmark, a mascot, or both. Decide in ticket 13, with a mock-up.
