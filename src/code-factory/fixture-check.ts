@@ -38,6 +38,8 @@ export type FixtureCheckDeps = {
 const NO_PULL_REQUESTS: GitHubClient = {
   openPullRequest: () => Promise.resolve('fixture-check: no pull request opened'),
   getPullRequest: () => Promise.reject(new Error('the fixture check opens no pull requests')),
+  listReviewComments: () => Promise.reject(new Error('the fixture check opens no pull requests')),
+  replyToReviewComment: () => Promise.reject(new Error('the fixture check opens no pull requests')),
 };
 
 // Lists a fixture repo's tools by serving its src/server.ts through fixtures/mcp/stdio.ts, with the tsx its linked node_modules holds.

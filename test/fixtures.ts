@@ -126,6 +126,10 @@ export async function loadLlmFixture(analyser: AnalyserName, kind: LlmFixtureKin
 export const readMcpSpecVersionsFixture = (): Promise<string> => readFile(fixturePath('mcp-spec/versions.json'), 'utf8');
 
 export const AGENT_LLM_FIXTURES = [
+  'tester-write-revise-status-description',
+  'tool-design-change-revise-status-description',
+  'reviewer-review-revise-status-description',
+  'reviewer-review-revise-question',
   'tester-write-real-hunk-count-short',
   'tester-write-real-hunk-count-long',
   'tester-write-real-needs-person',

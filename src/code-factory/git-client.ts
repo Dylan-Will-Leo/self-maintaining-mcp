@@ -33,7 +33,19 @@ export type GitClient = {
   removeWorktree(repo: string, worktree: string): Promise<void>;  // discards its uncommitted changes, keeps its branch
   deleteBranch(repo: string, branch: string): Promise<void>;
   hasBranch(repo: string, branch: string): Promise<boolean>;
+  openBranchWorktree(repo: string, branch: string): Promise<string>;  // a worktree on a pushed branch, at the remote's head; returns its path
 };
+
+export class BranchDiverged extends Error {
+  override readonly name = 'BranchDiverged';
+
+  constructor(readonly branch: string) {
+    super(`the local ${branch} differs from origin/${branch}. Push or reset it so both hold the same commits`);
+  }
+}
+
+// The branch comes from a run file, so it must never be read as an option.
+const BRANCH_NAME = /^(?!-)[A-Za-z0-9._/-]+$/;
 
 export function createGitClient(run: Run): GitClient {
   const git = async (cwd: string, ...args: string[]): Promise<string> => (await run('git', args, { cwd })).stdout.trim();
@@ -105,5 +117,17 @@ export function createGitClient(run: Run): GitClient {
       await git(repo, 'branch', '--quiet', '-D', branch);
     },
     hasBranch: async (repo, branch) => (await git(repo, 'branch', '--list', branch)) !== '',
+    openBranchWorktree: async (repo, branch) => {
+      if (!BRANCH_NAME.test(branch)) throw new Error(`${JSON.stringify(branch)} is not a branch name`);
+      const remoteRef = `refs/remotes/origin/${branch}`;
+      await git(repo, 'fetch', '--quiet', 'origin', `+refs/heads/${branch}:${remoteRef}`);
+      const remote = await git(repo, 'rev-parse', remoteRef);
+      const hasLocal = (await git(repo, 'branch', '--list', branch)) !== '';
+      if (hasLocal && (await git(repo, 'rev-parse', `refs/heads/${branch}`)) !== remote) throw new BranchDiverged(branch);
+      const worktree = await realpath(await mkdtemp(join(tmpdir(), 'code-factory-')));
+      if (hasLocal) await git(repo, 'worktree', 'add', '--quiet', worktree, branch);
+      else await git(repo, 'worktree', 'add', '--quiet', '-b', branch, worktree, remoteRef);
+      return worktree;
+    },
   };
 }

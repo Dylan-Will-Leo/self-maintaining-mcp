@@ -306,6 +306,7 @@ type CodeFactoryRun = {
   needsPerson: Finding[];     // findings routed to "needs a person"
   skipped: SkippedFinding[];  // findings already in flight or rejected
   deadLetters: ReportDeadLetter[];  // the reports' own
+  window?: { from: string; to: string };  // the adapt report's, for a revision's rerun. None with only spec reports
   apiSnapshot?: ApiSnapshotMove;  // only in a run with a spec report
   cost: CodeFactoryCost;      // zero in a run with no work items
   pullRequest?: string;       // URL. None when nothing was committed
@@ -317,6 +318,7 @@ type Trace = {
   id: string;                 // 16 hex characters, unique in the run
   run: string;
   workItem?: string;
+  revisionOf?: number;        // the review comment a revision answers. Its trace ids never repeat the run's
   server?: string;            // the MCP server the run worked on. None on an outcome trace
   agent: AgentName;
   step: string;
@@ -351,13 +353,17 @@ type GitClient = {          // createGitClient(run): run is an injected execFile
   removeWorktree(repo: string, worktree: string): Promise<void>;
   deleteBranch(repo: string, branch: string): Promise<void>;
   hasBranch(repo: string, branch: string): Promise<boolean>;
+  openBranchWorktree(repo: string, branch: string): Promise<string>;  // fetches origin's branch and checks it out in a new worktree. Throws BranchDiverged when the local branch holds other commits
   listFiles(worktree: string): Promise<string[]>;  // tracked and untracked, without ignored files
 };
 type GitHubClient = {
   openPullRequest(pr: { repo: string; base: string; branch: string; title: string; body: string }): Promise<string>;  // a draft PR from branch into base. Returns the URL
   getPullRequest(url: string): Promise<{ state: 'open' | 'merged' | 'closed'; comments: ReviewComment[] }>;  // every page of review comments
-};  // no merge, approve or delete
+  listReviewComments(url: string): Promise<ThreadedReviewComment[]>;  // every page, replies included
+  replyToReviewComment(url: string, comment: number, body: string): Promise<number>;  // returns the reply's id
+};  // no merge, approve, resolve or delete
 type ReviewComment = { body: string; commitId: string; path: string };
+type ThreadedReviewComment = ReviewComment & { id: number; author: string; authorAssociation: string; inReplyTo?: number };  // authorAssociation as GitHub gives it: OWNER, MEMBER, COLLABORATOR, CONTRIBUTOR, NONE
 type MemoryStore = { load(agent: MemoryAgent, server: string, analyser?: AnalyserName): Promise<AgentMemory> };
 type TraceSink = { write(trace: Trace): Promise<void> };
 type ToolLister = { listTools(worktree: string): Promise<Tool[]> };  // the MCP SDK's Tool. createProcessToolLister on real repos, fixtureToolLister in tests
@@ -428,8 +434,28 @@ Proposes memory changes for one agent from its traces, one `Proposal` kind per r
 |---|---|
 | Input | `(agent: MemoryAgent, deps: { traces: Trace[]; model: BaseChatModel; memory: MemoryStore; check: FixtureCheck; repo: string; githubRepo: string; git: GitClient; github: GitHubClient; clock: Clock; options?: Partial<LearningLoopOptions>; examples?: { serverRepos: ReadonlyMap<string, string>; rules: SecretRules } })`. `traces` from `parseTraceLog`. `examples.serverRepos` maps each server name to the local checkout of that MCP server. A work item whose server has no checkout, or whose commit the checkout lacks, has its example dropped with the reason. `check` reruns the agent on the fixture work items with the memory it's given, returning `{ fixture, passed, reviewRounds }[]` |
 | Output | `Promise<LearningLoopResult>`: the patterns, the kept and dropped proposals, and the PR URL when a proposal was kept |
-| Errors | `DirtyWorkingTree` — the repo has uncommitted changes. `DetachedHead` — it isn't on a branch. An invalid learner output for lessons or server entries throws. One for a promotion is dropped with its reason. Any `GitHubClient` error, and a `GitClient.show` error when `examples.serverRepo` lacks a commit the traces name |
-| Side effects | LLM call — model from `config.models.learner`, via OpenRouter, only when there are patterns or a lesson to promote. Reads commits from `examples.serverRepo`. Creates a worktree and a `learning-loop/<agent>-<date>` branch, pushes it and opens one draft PR when a proposal is kept |
+| Errors | `DirtyWorkingTree` — the repo has uncommitted changes. `DetachedHead` — it isn't on a branch. An invalid learner output for lessons or server entries throws. One for a promotion is dropped with its reason. Any `GitHubClient` error |
+| Side effects | LLM call — model from `config.models.learner`, via OpenRouter, only when there are patterns or a lesson to promote. Reads commits from `examples.serverRepos`. Creates a worktree and a `learning-loop/<agent>-<date>` branch, pushes it and opens one draft PR when a proposal is kept |
+
+### `reviseRun`
+Turns the review comments on a run's PR into revision commits and replies. Design in [REPEAT-RUNS.md](REPEAT-RUNS.md#revising-a-run).
+
+| | |
+|---|---|
+| Input | `({ run: RevisedRun; repo: string }, deps: RunCodeFactoryDeps)`. `RevisedRun` is the part of a `CodeFactoryRun` it reads: `id`, `server`, `branch`, `workItems`, `outcomes`, `pullRequest` and `window` |
+| Output | `Promise<Revision>`. Only comments that start a thread count. One by an author who isn't `OWNER`, `MEMBER` or `COLLABORATOR` is skipped as `not-a-maintainer`, and one with a reply holding `<!-- code-factory:reply:<id> -->` as `answered` |
+| Errors | `InvalidReport` — the run has no PR, or its PR isn't open, naming the state. `DirtyWorkingTree`, `BranchDiverged`. Any `GitHubClient` error. A revision that fails is dead-lettered and never fails the revise |
+| Side effects | A worktree on the run's branch, removed at the end. One commit per revision that passes, pushed to the run's branch before any reply. One reply per answered comment, never quoting it. Traces with `revisionOf`. LLM calls as in a run, from `config.models`, within the run budget |
+
+```ts
+type Revision = {
+  run: string;                                  // the run revised
+  outcomes: (WorkItemOutcome & { comment: number })[];  // not-attempted, once the budget is spent, gets no reply, so the next revise retries it
+  replies: { comment: number; kind: 'committed' | 'for-a-person' | 'dead-lettered'; body: string }[];
+  skipped: { comment: number; reason: 'answered' | 'not-a-maintainer' }[];
+  cost: CodeFactoryCost;
+};
+```
 
 ### `recordPullRequestOutcome`
 Adds a run's PR outcome to its traces once the PR is merged or closed.
@@ -489,5 +515,4 @@ fixtures/
 ## Open questions
 
 - Should findings be filtered by urgency or confidence before intake? Every finding is kept for now. — PIPELINE phase 1.
-- Should the code factory answer review comments on its own PR with follow-up commits? — planned in [REPEAT-RUNS.md](REPEAT-RUNS.md), for comments by people who can merge. Confirm in review of that plan.
 - When does `WorkHistory` move to Postgres? — when several clients share one store.

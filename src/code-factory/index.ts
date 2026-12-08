@@ -1,5 +1,5 @@
 export { BudgetSpent, type CodeFactoryCost, DEFAULT_RUN_BUDGET, type RunBudget } from './budget.js';
-export { createGitClient, type GitClient, type Run, type RunOptions } from './git-client.js';
+export { BranchDiverged, createGitClient, type GitClient, type Run, type RunOptions } from './git-client.js';
 export {
   createGitHubClient,
   GitHubAuthFailed,
@@ -11,6 +11,7 @@ export {
   type PullRequestRequest,
   type PullRequestStatus,
   type ReviewComment,
+  type ThreadedReviewComment,
 } from './github-client.js';
 export {
   type AgentMemory,
@@ -47,6 +48,7 @@ export { type ApiSnapshotMove, type CodeFactoryRun, runCodeFactory, type RunCode
 export { type CheckResult, type Handoff, HandoffSchema, type StepFailure } from './work-item-graph.js';
 export { buildWorkItems, type CodeFactoryReport, type Intake, type IntakeOptions, InvalidReport, isSpecReport, parseReport, type SkippedFinding, type WorkItem } from './intake.js';
 export { CodeFactoryRunSchema } from './code-factory-run.js';
+export { replyMarker, type RevisedRun, type ReviseRunInput, reviseRun, type Revision, type RevisionOutcome, type RevisionReply } from './revise-run.js';
 export { type EarlierRun, type FindingSkip, findingsToSkip, type SkipReason } from './findings-in-flight.js';
 export { type AgentName, type Route, type RoutedAnalyserName, ROUTES, SPECIALIST_NAMES, type SpecialistName } from './routing.js';
 export {
@@ -60,7 +62,7 @@ export {
   type TraceSink,
 } from './trace.js';
 export { createWorkspaceTools, ToolRejected, type WorkspaceTools } from './tools.js';
-export { DetachedHead, DirtyWorkingTree, openWorkspace, runBranch, type Workspace } from './workspace.js';
+export { DetachedHead, DirtyWorkingTree, openRunWorkspace, openWorkspace, runBranch, type Workspace } from './workspace.js';
 export {
   DEFAULT_LEARNING_OPTIONS,
   type DroppedProposal,
