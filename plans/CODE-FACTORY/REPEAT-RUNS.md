@@ -103,7 +103,7 @@ type AgentScore = {
 
 Epic `epic/code-factory-phase-4`, from `main`.
 
-1. `learn` proposes worked examples — [ticket 26](../../tickets/code-factory/ticket-26-learn-worked-examples.md).
+1. `learn` proposes worked examples — done, [ticket 26](../../tickets/archive/code-factory/ticket-26-learn-worked-examples.md).
 2. Skip findings in flight and rejected — [ticket 27](../../tickets/code-factory/ticket-27-findings-in-flight.md).
 3. `reviseRun` — [ticket 28](../../tickets/code-factory/ticket-28-revise-run.md).
 4. The `revise` command — [ticket 29](../../tickets/code-factory/ticket-29-revise-command.md).

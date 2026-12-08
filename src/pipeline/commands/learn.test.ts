@@ -9,7 +9,7 @@ import { createFakeEmbeddings } from '../../../test/fake-embeddings.js';
 import { createFakeGitHub, type FakeGitHub } from '../../../test/fake-github.js';
 import { createFakeModel, unusedModel } from '../../../test/fake-model.js';
 import { createMemoryRepoFixture, createRepoFixture, createServerFolderFixture, loadAgentLlmFixture, type RepoFixture } from '../../../test/fixtures.js';
-import { lessonsFile, recurringComment, recurringReviewIds } from '../../../test/trace-fixtures.js';
+import { lessonsFile, recurringComment, recurringReviewIds, traceId, tracesOf } from '../../../test/trace-fixtures.js';
 import type { FixtureCheck, Trace } from '../../code-factory/index.js';
 import { learn, type LearnDeps } from './learn.js';
 
@@ -47,7 +47,7 @@ describe('learn', () => {
   };
 
   async function aMemoryRepo(): Promise<string> {
-    const repo = track(await createMemoryRepoFixture({ 'agents/tool-design/lessons.md': lessonsFile(2, []) }));
+    const repo = track(await createMemoryRepoFixture({ 'agents/tool-design/lessons.md': lessonsFile(2, []), 'agents/reviewer/lessons.md': lessonsFile(2, []) }));
     const remote = await mkdtemp(join(tmpdir(), 'remote-'));
     cleanups.push(() => rm(remote, { recursive: true, force: true }));
     await git(remote, 'init', '--quiet', '--bare');
@@ -58,6 +58,19 @@ describe('learn', () => {
   async function aServerWithTraces(traces: readonly Trace[]): Promise<string> {
     const repo = track(await createRepoFixture({ mcp: 'healthy', config: 'healthy' }));
     const dir = track(await createServerFolderFixture('orders', repo));
+    await writeFile(join(dir, 'traces.jsonl'), traces.map((trace) => `${JSON.stringify(trace)}\n`).join(''));
+    return dir;
+  }
+
+  // A server folder whose checkout holds one commit people merged with no comments, and the traces of the work item behind it.
+  async function aServerWithACleanMerge(): Promise<string> {
+    const repo = track(await createRepoFixture({ mcp: 'healthy', config: 'healthy' }));
+    await writeFile(join(repo, 'notes.md'), 'Describe the status values.\n');
+    await git(repo, 'add', '--all');
+    await git(repo, 'commit', '--quiet', '--message', 'fix(list_orders): tool-schema');
+    const commit = await git(repo, 'rev-parse', 'HEAD');
+    const dir = track(await createServerFolderFixture('orders', repo));
+    const traces = tracesOf({ run: 'run-m', lessons: 2, outcome: 'merged', commit, server: 'orders' });
     await writeFile(join(dir, 'traces.jsonl'), traces.map((trace) => `${JSON.stringify(trace)}\n`).join(''));
     return dir;
   }
@@ -120,6 +133,36 @@ describe('learn', () => {
 
     expect(exitCode).toBe(0);
     expect(github.pullRequests).toHaveLength(1);
+  });
+
+  it('learn_cleanMergedWorkItem_proposesItsWorkedExample', async () => {
+    const repo = await aMemoryRepo();
+    const server = await aServerWithACleanMerge();
+    const github = createFakeGitHub();
+
+    const exitCode = await learn(args(repo, server), deps(createFakeModel(), github));
+
+    expect(stderr).toEqual([]);
+    expect(exitCode).toBe(0);
+    expect(JSON.parse(stdout.join('\n'))).toEqual(
+      expect.objectContaining({
+        kept: [expect.objectContaining({ kind: 'add-example', analyser: 'tool-schema', workItem: traceId('run-m', 'work-item'), body: expect.stringContaining('+Describe the status values.') })],
+        dropped: [],
+        pullRequest: github.pullRequests[0]?.url,
+      }),
+    );
+  });
+
+  it('learn_reviewer_proposesNoWorkedExample', async () => {
+    const repo = await aMemoryRepo();
+    const server = await aServerWithACleanMerge();
+    const github = createFakeGitHub();
+
+    const exitCode = await learn(['--agent', 'reviewer', '--repo', repo, '--github-repo', GITHUB_REPO, '--server', server], deps(createFakeModel(), github));
+
+    expect(exitCode).toBe(0);
+    expect(JSON.parse(stdout.join('\n'))).toEqual(expect.objectContaining({ kept: [], dropped: [] }));
+    expect(github.pullRequests).toEqual([]);
   });
 
   it('learn_noPatterns_makesNoModelCallAndOpensNoPullRequest', async () => {

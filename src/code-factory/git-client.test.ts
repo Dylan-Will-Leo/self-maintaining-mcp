@@ -82,12 +82,19 @@ describe('createGitClient', () => {
 
     const shown = await client.show(repo, sha);
 
-    expect(shown.message).toBe('Edit notes\n\nFindings: none');
-    expect(shown.diff).toMatch(/^diff --git a\/notes\.txt b\/notes\.txt\n[\s\S]*-first\n\+second$/);
+    expect(shown?.message).toBe('Edit notes\n\nFindings: none');
+    expect(shown?.diff).toMatch(/^diff --git a\/notes\.txt b\/notes\.txt\n[\s\S]*-first\n\+second$/);
   });
 
-  it('show_unknownCommit_throws', async () => {
-    await expect(client.show(await aRepo(), '0123456789abcdef0123456789abcdef01234567')).rejects.toThrow();
+  it('show_unknownCommit_returnsUndefined', async () => {
+    expect(await client.show(await aRepo(), '0123456789abcdef0123456789abcdef01234567')).toBeUndefined();
+  });
+
+  it('show_notARepo_throws', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'not-a-repo-'));
+    cleanups.push(() => rm(dir, { recursive: true, force: true }));
+
+    await expect(client.show(dir, '0123456789abcdef0123456789abcdef01234567')).rejects.toThrow();
   });
 
   it('push_committedBranch_updatesRemote', async () => {

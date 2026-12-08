@@ -26,7 +26,7 @@ export type GitClient = {
   addWorktree(repo: string, branch: string): Promise<string>;  // returns the worktree path
   commit(worktree: string, message: string): Promise<string>;  // returns the commit sha
   diff(worktree: string): Promise<string>;  // every change since the last commit, new files included
-  show(repo: string, commit: string): Promise<{ readonly message: string; readonly diff: string }>;  // one commit's message and the diff it made
+  show(repo: string, commit: string): Promise<{ readonly message: string; readonly diff: string } | undefined>;  // one commit's message and the diff it made; undefined when the repo lacks it
   listFiles(worktree: string): Promise<string[]>;  // tracked and untracked files, without ignored ones
   reset(worktree: string): Promise<void>;  // discards every change since the last commit
   push(worktree: string, branch: string): Promise<void>;
@@ -41,6 +41,17 @@ export function createGitClient(run: Run): GitClient {
   const stage = async (worktree: string): Promise<void> => {
     await git(worktree, 'add', '--all');
     await git(worktree, 'rm', '--cached', '--quiet', '--ignore-unmatch', '--', LINKED_DEPENDENCIES);
+  };
+
+  // rev-parse --verify --quiet exits 1 for an unknown object and 128 for anything else, such as a folder that isn't a repo.
+  const hasCommit = async (repo: string, commit: string): Promise<boolean> => {
+    try {
+      await git(repo, 'rev-parse', '--verify', '--quiet', `${commit}^{commit}`);
+      return true;
+    } catch (error) {
+      if (error instanceof Error && 'code' in error && error.code === 1) return false;
+      throw error;
+    }
   };
 
   return {
@@ -63,6 +74,7 @@ export function createGitClient(run: Run): GitClient {
     show: async (repo, commit) => {
       // The sha comes from a trace, so it must never be read as an option.
       if (!/^[0-9a-f]{7,64}$/.test(commit)) throw new Error(`${JSON.stringify(commit)} is not a commit sha`);
+      if (!(await hasCommit(repo, commit))) return undefined;
       return {
         message: await git(repo, 'show', '--no-patch', '--format=%B', commit),
         diff: await git(repo, 'show', '--format=', '--patch', '--no-color', '--no-ext-diff', commit),
