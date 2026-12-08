@@ -7,7 +7,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import expectedTools from '../../fixtures/mcp/healthy/expected-tools.json' with { type: 'json' };
 import { fixtureServerCommand, loadAdaptSettingsFixture } from '../../test/fixtures.js';
-import { ALLOWED_CHILD_ENV, createProcessToolLister, type SpawnTransport, ToolListFailed } from './process-tool-lister.js';
+import { ALLOWED_CHILD_ENV } from './child-env.js';
+import { createProcessToolLister, type SpawnTransport, ToolListFailed } from './process-tool-lister.js';
 
 const REPO_ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const SPAWN_TIMEOUT = 20_000;

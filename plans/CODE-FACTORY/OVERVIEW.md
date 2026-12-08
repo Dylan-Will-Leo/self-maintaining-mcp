@@ -58,6 +58,7 @@ The code factory turns adapt reports and spec reports into one reviewed pull req
   - `read_file` and `search`: only paths inside the worktree, after resolving `..` and symlinks, and never `.git/`.
   - `apply_patch`: a unified diff, applied atomically with `git apply --recount`, since models miscount hunk line totals. Rejected when `git apply --numstat` lists a path outside the worktree or in `.git/`, when it changes over 400 lines, or when it creates a symlink or binary file.
   - `run_command`: only `npm test`, `npm run lint` and `npm run typecheck`, with a 5-minute timeout. Returns the exit code, or that it timed out, and the last 200 lines of output.
+    - A check's environment is `ALLOWED_CHILD_ENV`, from `src/code-factory/child-env.ts`, the same allowlist the process tool lister uses: the SDK's defaults (`PATH`, `HOME` and the user and shell names) and `NODE_ENV=test`. Model keys and `GITHUB_TOKEN` never reach code the model wrote.
   - No other shell or network access. The orchestrator alone calls GitHub, through an injected `GitHubClient`.
 - `createGitHubClient({ token, fetch, sleep })` in `src/code-factory/github-client.ts` can only open a draft PR and read a PR's state and review comments. **It has no merge, approve or delete method.**
   - Each request times out after 10 seconds. A 5xx, a `429` or a secondary rate limit (`403` with `retry-after`) is retried up to 4 attempts, waiting `retry-after` or backing off from 1 second. A wait over 60 seconds isn't retried.
