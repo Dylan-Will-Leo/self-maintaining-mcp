@@ -23,6 +23,15 @@ export function cutToWidth(text: string, used: number, width: number): string {
   return room <= 1 ? '…' : `${text.slice(0, room - 1)}…`;
 }
 
+export type Header = { readonly command: string; readonly parts: readonly string[]; readonly note?: string };
+
+export function renderHeader({ command, parts, note }: Header, palette: Palette): string {
+  const separator = palette.dim(' · ');
+  return [palette.bold(palette.cyan(command)), ...parts.map((part) => palette.bold(part)), ...(note === undefined ? [] : [palette.yellow(note)])].join(separator);
+}
+
+export const renderReportPath = (path: string, palette: Palette): string => `${palette.cyan('→')} ${palette.dim(path)}`;
+
 export const plural = (count: number, word: string): string => `${count} ${word}${count === 1 ? '' : 's'}`;
 
 // What a command needs to print a summary for a person.

@@ -9,6 +9,9 @@ import { renderSpecSummary } from './spec-summary.js';
 import { colourEnabled, terminalColumns } from './terminal.js';
 
 const PLAIN = { colour: false, width: 100 };
+const RED = '\u001b[31m';
+const GREEN = '\u001b[32m';
+const CYAN = '\u001b[36m';
 const REPORT_PATH = '/demo/orders/reports/2026-09-30-adapt.md';
 
 const reportWithDeadLetter = (report: AdaptReport): AdaptReport => ({
@@ -52,7 +55,7 @@ describe('renderAdaptSummary', () => {
     expect(text).toMatchInlineSnapshot(`
       "adapt · orders · 2026-09-01 → 2026-09-30 · rules only
 
-        no findings   (5 analysers skipped)
+        ✓ no findings   (5 analysers skipped)
         → /demo/orders/reports/2026-09-30-adapt.md"
     `);
   });
@@ -95,14 +98,25 @@ describe('renderAdaptSummary', () => {
     expect(lines[3]).toBe('  ● low       tool-schema  list_orders has 2 sche…');
   });
 
-  it('renderAdaptSummary_colourOn_coloursUrgency', async () => {
-    const report = await loadReportFixture('loose-schema');
+  it.each(['loose-schema', 'healthy'] as const)('renderAdaptSummary_colourOn_%s_addsOnlyColourToThePlainText', async (fixture) => {
+    const report = await loadReportFixture(fixture);
     const context = { command: 'adapt', rulesOnly: true, reportPath: REPORT_PATH } as const;
 
     const coloured = renderAdaptSummary(report, context, { colour: true, width: 100 });
 
-    expect(coloured).toContain('\u001b[');
     expect(stripVTControlCharacters(coloured)).toBe(renderAdaptSummary(report, context, PLAIN));
+  });
+
+  it('renderAdaptSummary_colourOn_coloursHeaderUrgencyArrowAndCleanResult', async () => {
+    const context = { command: 'adapt', rulesOnly: true, reportPath: REPORT_PATH } as const;
+
+    const withFindings = renderAdaptSummary(await loadReportFixture('loose-schema'), context, { colour: true, width: 100 });
+    const clean = renderAdaptSummary(await loadReportFixture('healthy'), context, { colour: true, width: 100 });
+
+    expect(withFindings).toContain(`${CYAN}adapt`);
+    expect(withFindings).toContain(`${RED}● critical`);
+    expect(withFindings).toContain(`${CYAN}→`);
+    expect(clean).toContain(`${GREEN}✓ no findings`);
   });
 });
 
@@ -137,6 +151,13 @@ describe('renderCollectSummary', () => {
 
         4 observations · 1 skipped · 1 failed"
     `);
+  });
+
+  it('renderCollectSummary_colourOn_addsOnlyColourToThePlainText', () => {
+    const coloured = renderCollectSummary(aCollectSummary(), { server: 'orders' }, { colour: true, width: 100 });
+
+    expect(coloured).toContain(`${CYAN}collect`);
+    expect(stripVTControlCharacters(coloured)).toBe(renderCollectSummary(aCollectSummary(), { server: 'orders' }, PLAIN));
   });
 
   it('renderCollectSummary_nothingCollected_saysSo', () => {

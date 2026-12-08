@@ -1,5 +1,5 @@
 import type { Urgency } from '../../shared/index.js';
-import { cutToWidth, type Palette, paletteFor, plural, type TerminalOptions } from './terminal.js';
+import { cutToWidth, type Header, type Palette, paletteFor, plural, renderHeader, renderReportPath, type TerminalOptions } from './terminal.js';
 
 export const MAX_FINDINGS_SHOWN = 10;
 
@@ -12,7 +12,7 @@ type SummaryDeadLetter = { readonly analyser: string; readonly method: string; r
 
 // What the adapt and spec summaries share: findings by urgency, dead letters, totals and the report path.
 export type FindingsSummary = {
-  readonly header: string;
+  readonly header: Header;
   readonly findings: readonly SummaryFinding[];
   readonly deadLetters: readonly SummaryDeadLetter[];
   readonly skipped: number;
@@ -35,7 +35,7 @@ function findingLines(findings: readonly SummaryFinding[], options: TerminalOpti
     return `${INDENT}${colour(`● ${urgency.padEnd(URGENCY_WIDTH)}`)}  ${palette.dim(analyser.padEnd(analyserWidth))}  ${cutToWidth(title, prefix.length, options.width)}`;
   });
   const hidden = findings.length - shown.length;
-  return hidden > 0 ? [...lines, `${INDENT}…and ${hidden} more`] : lines;
+  return hidden > 0 ? [...lines, `${INDENT}${palette.dim(`…and ${hidden} more`)}`] : lines;
 }
 
 function deadLetterLines(deadLetters: readonly SummaryDeadLetter[], options: TerminalOptions, palette: Palette): string[] {
@@ -51,21 +51,21 @@ function totalsLine(summary: FindingsSummary, palette: Palette): string {
     const count = summary.findings.filter((finding) => finding.urgency === urgency).length;
     return count === 0 ? [] : [urgencyColour(palette, urgency)(`${count} ${urgency}`)];
   });
-  const total = summary.findings.length === 0 ? 'no findings' : plural(summary.findings.length, 'finding');
+  const total = summary.findings.length === 0 ? palette.green('✓ no findings') : palette.bold(plural(summary.findings.length, 'finding'));
   const deadLetters = summary.deadLetters.length === 0 ? [] : [palette.red(plural(summary.deadLetters.length, 'dead letter'))];
-  const cost = summary.cost === undefined ? [] : [summary.cost];
+  const cost = summary.cost === undefined ? [] : [palette.magenta(summary.cost)];
   const skipped = summary.skipped === 0 ? '' : palette.dim(`   (${plural(summary.skipped, 'analyser')} skipped)`);
-  return `${INDENT}${[total, ...counts, ...deadLetters, ...cost].join(' · ')}${skipped}`;
+  return `${INDENT}${[total, ...counts, ...deadLetters, ...cost].join(palette.dim(' · '))}${skipped}`;
 }
 
 export function renderFindingsSummary(summary: FindingsSummary, options: TerminalOptions): string {
   const palette = paletteFor(options);
   const body = [...findingLines(summary.findings, options, palette), ...deadLetterLines(summary.deadLetters, options, palette)];
   return [
-    palette.bold(summary.header),
+    renderHeader(summary.header, palette),
     '',
     ...(body.length === 0 ? [] : [...body, '']),
     totalsLine(summary, palette),
-    `${INDENT}${palette.dim(`→ ${summary.reportPath}`)}`,
+    `${INDENT}${renderReportPath(summary.reportPath, palette)}`,
   ].join('\n');
 }

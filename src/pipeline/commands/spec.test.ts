@@ -159,6 +159,6 @@ describe('spec', () => {
 
     expect(exitCode).toBe(0);
     expect(stdout).toHaveLength(1);
-    expect(stderr).toEqual([`spec · orders · Orders API 1.0.0 → 1.0.0\n\n  no findings\n  → ${join(dir, 'reports', '2026-10-01-spec.md')}`]);
+    expect(stderr).toEqual([`spec · orders · Orders API 1.0.0 → 1.0.0\n\n  ✓ no findings\n  → ${join(dir, 'reports', '2026-10-01-spec.md')}`]);
   });
 });

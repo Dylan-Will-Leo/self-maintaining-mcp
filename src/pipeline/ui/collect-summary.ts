@@ -1,5 +1,5 @@
 import { COLLECTOR_NAMES, type RunCollectorsSummary } from '../../api/index.js';
-import { cutToWidth, paletteFor, plural, type TerminalOptions } from './terminal.js';
+import { cutToWidth, paletteFor, plural, renderHeader, type TerminalOptions } from './terminal.js';
 
 const INDENT = '  ';
 
@@ -21,13 +21,13 @@ export function renderCollectSummary(summary: RunCollectorsSummary, context: { r
   const collectorWidth = Math.max(0, ...lines.map((row) => row.collector.length));
   const body = lines.map(({ mark, collector, text }) => {
     const used = INDENT.length + 2 + collectorWidth + 2;
-    return `${INDENT}${mark} ${collector.padEnd(collectorWidth)}  ${cutToWidth(text, used, options.width)}`;
+    return `${INDENT}${mark} ${palette.dim(collector.padEnd(collectorWidth))}  ${cutToWidth(text, used, options.width)}`;
   });
   const observations = Object.values(summary.collected).reduce((sum, count) => sum + count, 0);
   const totals = [
-    plural(observations, 'observation'),
-    ...(summary.skipped.length === 0 ? [] : [`${summary.skipped.length} skipped`]),
+    observations === 0 ? plural(observations, 'observation') : palette.green(plural(observations, 'observation')),
+    ...(summary.skipped.length === 0 ? [] : [palette.yellow(`${summary.skipped.length} skipped`)]),
     ...(summary.failed.length === 0 ? [] : [palette.red(`${summary.failed.length} failed`)]),
-  ].join(' · ');
-  return [palette.bold(`collect · ${context.server}`), '', ...(body.length === 0 ? [] : [...body, '']), `${INDENT}${totals}`].join('\n');
+  ].join(palette.dim(' · '));
+  return [renderHeader({ command: 'collect', parts: [context.server] }, palette), '', ...(body.length === 0 ? [] : [...body, '']), `${INDENT}${totals}`].join('\n');
 }

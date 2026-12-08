@@ -12,7 +12,7 @@ const formatCost = (cost: AdaptCost): string => (cost.unpriced === true ? 'unpri
 
 export function renderAdaptSummary(report: AdaptReport, context: AdaptSummaryContext, options: TerminalOptions): string {
   const window = `${report.window.from.slice(0, 10)} → ${report.window.to.slice(0, 10)}`;
-  const header = [context.command, report.server, window, ...(context.rulesOnly ? ['rules only'] : [])].join(' · ');
+  const header = { command: context.command, parts: [report.server, window], ...(context.rulesOnly ? { note: 'rules only' } : {}) };
   const cost = context.rulesOnly || report.cost === undefined ? undefined : formatCost(report.cost);
   return renderFindingsSummary(
     { header, findings: report.findings, deadLetters: report.deadLetters, skipped: report.skipped.length, reportPath: context.reportPath, ...(cost === undefined ? {} : { cost }) },
