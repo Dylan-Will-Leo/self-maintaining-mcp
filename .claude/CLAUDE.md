@@ -72,8 +72,10 @@ Use the project skill for the task instead of improvising. Each skill holds the 
 | Build the demo | `npm run demo:setup -- --out <dir>`, then [`plans/PIPELINE/DEMO.md`](../plans/PIPELINE/DEMO.md) |
 | List analyser rules not reviewed in 180 days | `npm run rules:stale` |
 | Check for a newer MCP spec than the analysers cite (network) | `npm run rules:watch` |
+| Check production dependency licences against the allowlist | `npm run licences` |
+| Scan for committed secrets ([gitleaks](https://github.com/gitleaks/gitleaks) 8.30.1) | `gitleaks git --config .gitleaks.toml --redact` |
 
-CI (`.github/workflows/ci.yml`) runs these on Ubuntu, Windows and macOS for PRs into `main` and pushes to `main`. PRs into an epic don't run CI. The repo has no branch protection, so a red `ci` job doesn't block a merge: check it before merging.
+CI (`.github/workflows/ci.yml`) runs lint, typecheck, build and tests on Ubuntu, Windows and macOS for PRs into `main` and pushes to `main`. On Ubuntu it also scans the new commits for secrets and checks licences. `ci` fails when any job fails. PRs into an epic don't run CI. The repo has no branch protection, so a red `ci` job doesn't block a merge: check it before merging.
 
 ## Rules that must not slip
 
