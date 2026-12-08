@@ -1,6 +1,6 @@
 import { parse } from 'yaml';
 import { z } from 'zod';
-import { DeadLetterOutputCharsSchema, errorReason, ModelSectionSchema, RateSchema, SECRET_RULES_SHAPE } from '../shared/index.js';
+import { DeadLetterOutputCharsSchema, errorReason, ModelSectionSchema, RateSchema, SECRET_RULES_SHAPE, UrgencySchema } from '../shared/index.js';
 import { InvalidApiInput, parseApiInput } from './invalid-api-input.js';
 
 const SOURCE = 'spec.yaml';
@@ -18,6 +18,7 @@ export const SpecSettingsSchema = z
         'auth-changes': section({ serverConfidence: RateSchema }),
         'deprecated-operations': section({ sunsetWithinDays: z.int().positive() }),
         'renamed-operations': section({ candidateConfidence: RateSchema }),
+        'spec-drift': section({ boundUrgency: UrgencySchema, unboundUrgency: UrgencySchema, extraFieldUrgency: UrgencySchema }),
         'new-operations': section({}),
         'new-fields': section({}),
       })

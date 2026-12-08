@@ -3,7 +3,7 @@
 #
 # No server override: API findings are compatibility findings, and loosening one per server
 # hides a breaking change. Phase 1 urgencies stay in code, since the API plan's urgency table
-# fixes each one.
+# fixes each one. Phase 2 analysers read theirs from here.
 
 analysers:
   removed-operations:
@@ -21,6 +21,11 @@ analysers:
   renamed-operations:
     confidence: 1                # an operationId rename or a move matched by operationId
     candidateConfidence: 0.6     # a removed operation paired with an added one by method and path shape
+  spec-drift:
+    boundUrgency: high           # a documented field missing, a changed type or an undocumented status on a bound operation
+    unboundUrgency: medium       # the same on an operation no tool calls
+    extraFieldUrgency: low       # only fields the schema doesn't list: they break nothing
+    confidence: 1
   new-operations:
     confidence: 1
   new-fields:
