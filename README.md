@@ -42,7 +42,7 @@ Every command works on a **server folder**: one MCP server's settings and logs. 
 | `usage.jsonl` | the tool calls the usage middleware recorded, for `adapt` |
 | `observations.jsonl` | what `collect` and `collect-spec` saw of the API, for `spec` |
 
-The repo it names holds the server's code, its `server.yaml` and an `api-snapshot.yaml`. Run the commands from this repo's root, so `config/adapt.yaml` is found:
+The repo it names holds the server's code, its `server.yaml` and an `api-snapshot.yaml`. From a clone:
 
 ```sh
 npm ci && npm run build
@@ -61,6 +61,14 @@ node dist/bin.js replay --server $SERVER --dead-letter <id>
 
 # Turn the reports into commits on a local branch. --dry-run never pushes or opens a PR.
 ADAPT_MODEL_PROVIDER=claude-code node dist/bin.js factory --server $SERVER --report $SERVER/reports/<date>-adapt.json --dry-run
+```
+
+Or install a packed package and run it from any folder. The package isn't on npm yet:
+
+```sh
+npm ci && npm run build && npm pack          # in a clone: writes self-maintaining-mcp-<version>.tgz
+npm install --global ./self-maintaining-mcp-<version>.tgz
+self-maintaining-mcp adapt --server $SERVER --rules-only
 ```
 
 Each command except `collect-spec` prints one JSON summary on stdout. All of them log to stderr and exits `0` when done, `1` when something failed and `2` on wrong usage.

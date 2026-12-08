@@ -2,6 +2,22 @@
   "name": "self-maintaining-mcp",
   "version": "0.0.0",
   "private": true,
+  "description": "A team of AI agents that maintain, improve and optimise MCP servers and integrate API changes.",
+  "license": "UNLICENSED",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Dylan-Will-Leo/self-maintaining-mcp.git"
+  },
+  "files": [
+    "dist",
+    "!dist/**/*.map",
+    "config",
+    "memory",
+    "templates",
+    "LICENSE",
+    "README.md",
+    "SECURITY.md"
+  ],
   "type": "module",
   "bin": {
     "self-maintaining-mcp": "dist/bin.js"
