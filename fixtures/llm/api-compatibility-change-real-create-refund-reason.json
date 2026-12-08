@@ -1,0 +1,3 @@
+{
+  "patch": "--- a/src/server.ts\n+++ b/src/server.ts\n@@ -74,7 +74,9 @@\n       inputSchema: {\n         orderId: z.string().min(1).describe('Order id, for example ord_1001'),\n         amountCents: z.int().positive().describe('Amount to refund in cents'),\n+        // Required by Orders API v2. Agents that call create_refund without reason now get a validation error.\n+        reason: z.string().min(1).describe('Why the order is refunded. Required.'),\n       },\n     },\n     ({ orderId, amountCents }) => {\n"
+}
