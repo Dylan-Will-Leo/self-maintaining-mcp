@@ -10,7 +10,7 @@ Its own tickets, in [`tickets/open-source/`](../tickets/open-source/), worked in
 |---|---|
 | [01 Run checks without secrets](../tickets/open-source/ticket-01-checks-without-secrets.md) | Model-written checks can read `OPENROUTER_API_KEY` and `GITHUB_TOKEN` today |
 | [02 The tester sees the new spec](../tickets/archive/open-source/ticket-02-tester-sees-the-new-spec.md) | The main use case, an API change fixed by the code factory, never commits |
-| [03 CI checks for a public repo](../tickets/open-source/ticket-03-public-repo-ci.md) | Secret scan and dependency licence check, before outside contributors arrive |
+| [03 CI checks for a public repo](../tickets/archive/open-source/ticket-03-public-repo-ci.md) | Secret scan and dependency licence check, before outside contributors arrive |
 | [04 An installable package](../tickets/open-source/ticket-04-installable-package.md) | The CLI only runs from a clone |
 | [05 Rehearse the demo through OpenRouter](../tickets/open-source/ticket-05-openrouter-rehearsal.md) | The default provider has never run the demo. Needs a key |
 
