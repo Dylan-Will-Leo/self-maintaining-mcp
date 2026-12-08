@@ -48,6 +48,7 @@ export { type ApiSnapshotMove, type CodeFactoryRun, runCodeFactory, type RunCode
 export { type CheckResult, type Handoff, HandoffSchema, type StepFailure } from './work-item-graph.js';
 export { buildWorkItems, type CodeFactoryReport, type Intake, type IntakeOptions, InvalidReport, isSpecReport, parseReport, type SkippedFinding, type WorkItem } from './intake.js';
 export { CodeFactoryRunSchema } from './code-factory-run.js';
+export { type AgentScore, renderScorecard, scoreAgents, type ScoreWindow } from './scorecard.js';
 export { replyMarker, type RevisedRun, type ReviseRunInput, reviseRun, type Revision, type RevisionOutcome, type RevisionReply } from './revise-run.js';
 export { type EarlierRun, type FindingSkip, findingsToSkip, type SkipReason } from './findings-in-flight.js';
 export { type AgentName, isApiSpecialist, type Route, type RoutedAnalyserName, ROUTES, SPECIALIST_NAMES, type SpecialistName } from './routing.js';

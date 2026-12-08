@@ -203,7 +203,7 @@ memory/
    - The check's `maxCostUsd`, US$2 by default, is split evenly between the cases it runs. A case that runs out of budget fails, so a proposal that costs more is dropped rather than kept unchecked.
    - Tools come from `fixtureRepoToolLister`, which serves the fixture repo's `src/server.ts` through `fixtures/mcp/stdio.ts` with the process tool lister.
 5. **Open a PR** on this repo with the surviving proposals. It changes only `memory/agents/<agent>/lessons.md`, `skills/` and `examples/`, and `memory/servers/<server>/`, in one commit. A lesson change bumps the lessons `version` and gives each new lesson that version as `addedIn`. A promotion removes the lesson and writes the learner's skill file. A server entry adds `memory/servers/<server>/<slug>.md`, adds its line to `INDEX.md` and bumps the index's version, creating the index for a server with none. A new example replaces the analyser's old one and bumps its `version`. At 50 lessons, a new one replaces the lesson with the fewest sources. It works in a worktree on `learning-loop/<agent>-<date>` and refuses a dirty tree. **An agent never changes its own skills or memory without human approval.** The PR body lists the proposals, the dropped ones with why, and the patterns. **A PR with a worked example flags that it comes from a customer's repo**, for the reviewer to check it quotes nothing private. Examples never leave this repo.
-6. **Measure**: compare the merge rate and review rounds of work items that loaded the current lessons version with the version before it. When the current one is worse, propose a rollback: removing the lessons the current version added.
+6. **Measure**: score the agent with `scoreAgents`, then compare the merge rate (merged of closed) and mean review rounds at the current lessons version with the version before it, over every skill version. When the current one is worse, propose a rollback: removing the lessons the current version added. The PR body shows those scorecard rows under "Scorecard".
 
 ### Work history
 
@@ -433,7 +433,7 @@ Proposes memory changes for one agent from its traces, one `Proposal` kind per r
 | | |
 |---|---|
 | Input | `(agent: MemoryAgent, deps: { traces: Trace[]; model: BaseChatModel; memory: MemoryStore; check: FixtureCheck; repo: string; githubRepo: string; git: GitClient; github: GitHubClient; clock: Clock; options?: Partial<LearningLoopOptions>; examples?: { serverRepos: ReadonlyMap<string, string>; rules: SecretRules } })`. `traces` from `parseTraceLog`. `examples.serverRepos` maps each server name to the local checkout of that MCP server. A work item whose server has no checkout, or whose commit the checkout lacks, has its example dropped with the reason. `check` reruns the agent on the fixture work items with the memory it's given, returning `{ fixture, passed, reviewRounds }[]` |
-| Output | `Promise<LearningLoopResult>`: the patterns, the kept and dropped proposals, and the PR URL when a proposal was kept |
+| Output | `Promise<LearningLoopResult>`: the agent's scorecard rows at the current lessons version and the one before, the patterns, the kept and dropped proposals, and the PR URL when a proposal was kept |
 | Errors | `DirtyWorkingTree` — the repo has uncommitted changes. `DetachedHead` — it isn't on a branch. An invalid learner output for lessons or server entries throws. One for a promotion is dropped with its reason. Any `GitHubClient` error |
 | Side effects | LLM call — model from `config.models.learner`, via OpenRouter, only when there are patterns or a lesson to promote. Reads commits from `examples.serverRepos`. Creates a worktree and a `learning-loop/<agent>-<date>` branch, pushes it and opens one draft PR when a proposal is kept |
 
@@ -454,6 +454,32 @@ type Revision = {
   replies: { comment: number; kind: 'committed' | 'for-a-person' | 'dead-lettered'; body: string }[];
   skipped: { comment: number; reason: 'answered' | 'not-a-maintainer' }[];
   cost: CodeFactoryCost;
+};
+```
+
+### `scoreAgents`
+Scores each memory agent from traces, one row per agent, skill version and lessons version. Design in [REPEAT-RUNS.md](REPEAT-RUNS.md#agent-scorecard).
+
+| | |
+|---|---|
+| Input | `(traces: Trace[], window?: { from?: string; to?: string })`. A work item counts when its first trace that isn't an outcome falls in the window. Its later outcome trace still counts |
+| Output | `AgentScore[]`, sorted by agent, then versions. No rows when no work item is in the window. `renderScorecard(scores)` renders them as a Markdown table |
+| Errors | None |
+| Side effects | None |
+
+```ts
+type AgentScore = {
+  agent: MemoryAgent;
+  skillVersion: number;
+  lessonsVersion: number;
+  workItems: number;          // a revision counts as its own work item
+  committed: number;          // a commit or outcome trace
+  needsPerson: number;
+  deadLettered: number;       // a failed step and no commit
+  closed: number;             // of committed, those whose PR has closed
+  merged: number;             // of closed
+  meanReviewRounds: number;   // over committed, 0 when none
+  costPerCommittedUsd?: number;  // the agent's step costs over all its work items, per committed one. Unset when none committed
 };
 ```
 

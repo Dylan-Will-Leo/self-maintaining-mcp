@@ -95,7 +95,7 @@ The next five epics. Each runs as in `## Git` in `.claude/CLAUDE.md`. PIPELINE p
 | Worked example | A change people merged with no comments, kept in `memory/agents/<specialist>/examples/<analyser>.md` and loaded with that analyser's work items. `ExampleFile` |
 | Learning loop | The job that turns one agent's traces into proposed lesson changes, checks them on fixture work items and opens them as a PR. `runLearningLoop` |
 | Revision | A follow-up commit the code factory makes on its own open PR, from a review comment by someone who can merge. `reviseRun`, the `revise` command |
-| Agent scorecard | One row per code factory agent and skill version: work items, committed, merged, review rounds and cost per committed work item, from traces. `scoreAgents` |
+| Agent scorecard | One row per code factory agent, skill version and lessons version: work items, committed, merged, review rounds and cost per committed work item, from traces. `scoreAgents` |
 | Collector | A part of the API area that reads the API or its surroundings and writes observations: `spec-source`, `sandbox-probe`, `production-probe`, `gateway-logs` |
 | Observation | One thing a collector saw: a spec, a probe response or an hour of gateway traffic. `Observation` |
 | Observation log | JSONL file of observations, read by the spec agent |
