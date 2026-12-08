@@ -16,7 +16,8 @@ The PIPELINE area wires the other three areas into software someone can run. It 
 - Phase 1: one `run` command that chains the areas, filtering findings before the code factory, scheduling and packaging. See `## Steps`.
 - Out: analysers, collectors, specialists and their logic — they belong to `API`, `MCP` and `CODE-FACTORY`. PIPELINE only calls their public entry points.
 - Out: hosting MCP servers — the company hosts them, with `withUsage` in front.
-- Out: a web UI or service — the CLI is the only interface until a company needs more.
+- In, planned: a localhost web UI over the server folders, run by the `ui` command through the same commands as the CLI. See the [web UI plan](WEB-UI.md).
+- Out: a hosted web UI or service — the web UI is local, for one person, like the CLI.
 
 ## Design
 

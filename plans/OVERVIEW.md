@@ -102,3 +102,6 @@ The next five epics. Each runs as in `## Git` in `.claude/CLAUDE.md`. PIPELINE p
 | Server folder | `servers/<server>/`: everything we keep about one MCP server outside its repo: pipeline config, adapt settings override, source config, logs, reports and runs. `ServerFolder`, read by `loadServerFolder` |
 | Pipeline config | `pipeline.yaml` in a server folder: the server's repo checkout, GitHub repo, tools command, source globs and run budget. `PipelineConfig` |
 | CLI | `self-maintaining-mcp`, the one command line entry point to every area, built in `src/bin.ts` from commands in `src/pipeline/commands/` |
+| Command registry | Every CLI command, built once with its dependencies and a description of its flags, so the CLI, the web UI and the shell run the same commands. `createCommands` |
+| Web UI | `self-maintaining-mcp ui`: a page on localhost that shows server folders, reports and runs, and runs CLI commands from the command registry. See [`WEB-UI.md`](PIPELINE/WEB-UI.md) |
+| Job | One command run started from the web UI, with its command line, output and exit code. Kept in memory; the files it writes are the record. `Job` |
