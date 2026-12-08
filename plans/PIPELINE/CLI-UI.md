@@ -6,18 +6,18 @@ A terminal interface people enjoy using and can show in a screenshot: readable s
 
 - A person running a command in a terminal sees what it found, or what the agents are doing, without opening a report.
 - `self-maintaining-mcp` with no command, in a terminal, opens an interactive shell: a banner, then a prompt that runs the commands, with history and tab completion.
-- Scripts and CI see no change: stdout stays one JSON line per command, and nothing new is printed when stderr isn't a terminal.
+- Scripts and CI see no change: when stdout isn't a terminal, or with `--json`, it stays one JSON line per command.
 - A recorded demo GIF for the README, re-recordable from a script in the repo.
 
 ## Scope
 
-- In: terminal summaries for `spec`, `adapt`, `replay`, `collect`; live progress for `factory`; the interactive shell; its banner; the demo recording.
+- In: terminal summaries for `spec`, `adapt`, `replay`, `collect`; live progress for `factory`; output modes; the interactive shell; its banner; the demo recording.
 - Out: a web UI — the reports and draft PRs already are the shareable output.
-- Out: changing the JSON on stdout or the exit codes — other tools and CI depend on them.
+- Out: changing the JSON line or the exit codes — other tools and CI depend on them.
 
 ## Design
 
-- **Human output goes to stderr, and only in a terminal.** Each command keeps its JSON line on stdout. When `deps.isTty` is true, it also writes a summary to stderr. `bin.ts` sets `isTty` from `process.stderr.isTTY`; tests pass it in.
+- **One output per stream.** When stdout is a terminal, a command prints its summary there instead of the JSON line, unless `--json` is passed. When stdout is a pipe or a file, it prints the JSON line, and the summary goes to stderr if stderr is a terminal. `bin.ts` sets `isTty` and `stdoutIsTty` from `process.stderr` and `process.stdout`; tests pass them in. See [ticket 15](../../tickets/pipeline/ticket-15-output-modes.md).
 - **Colour** comes from `picocolors`, off when `NO_COLOR` is set or stderr isn't a terminal.
 - **Renderers are pure:** `renderAdaptSummary(report, options) → string` and the like, in `src/pipeline/ui/`, so tests compare strings, with colour off.
 - **`factory` progress comes from its traces.** The command wraps the run's `TraceSink`: each trace is written as today and also updates the progress view. The code factory doesn't change.
@@ -30,6 +30,7 @@ A terminal interface people enjoy using and can show in a screenshot: readable s
 3. The interactive shell — [ticket 12](../../tickets/pipeline/ticket-12-interactive-shell.md).
 4. The shell's banner — [ticket 13](../../tickets/pipeline/ticket-13-startup-banner.md).
 5. A recorded demo for the README — [ticket 14](../../tickets/pipeline/ticket-14-demo-recording.md).
+6. Output modes: the summary in a terminal, JSON for scripts and with `--json` — [ticket 15](../../tickets/pipeline/ticket-15-output-modes.md).
 
 ## Open questions
 
