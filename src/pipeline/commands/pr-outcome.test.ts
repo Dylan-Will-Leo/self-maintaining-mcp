@@ -6,6 +6,7 @@ import { createFakeGitHub, type FakeGitHub } from '../../../test/fake-github.js'
 import { createRepoFixture, createServerFolderFixture, type RepoFixture } from '../../../test/fixtures.js';
 import { parseTraceLog } from '../../code-factory/index.js';
 import { prOutcome, type PrOutcomeDeps } from './pr-outcome.js';
+import { NO_TERMINAL } from '../../../test/terminal.js';
 
 const ENV = { OPENROUTER_API_KEY: 'fake-openrouter-key', ADAPT_MODEL_ANALYSER: 'fake/analyser', GITHUB_TOKEN: 'fake-github-token' };
 
@@ -51,6 +52,7 @@ describe('prOutcome', () => {
     stdout = [];
     stderr = [];
     return {
+      ...NO_TERMINAL,
       clock: () => new Date('2026-10-08T12:00:00.000Z'),
       env,
       readFile: (path) => readFile(path, 'utf8'),

@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createFakeApi, FAKE_PROBE_KEY } from '../../../test/fake-api.js';
 import { createJsonlObservationSink, parseObservationLog, type RunCollectorsSummary } from '../../api/index.js';
 import { collect, type CollectDeps } from './collect.js';
+import { A_TERMINAL, NO_TERMINAL } from '../../../test/terminal.js';
 
 const FIXTURES_DIR = fileURLToPath(new URL('../../../fixtures/', import.meta.url));
 const CONFIG = `${FIXTURES_DIR}api/v1/api.yaml`;
@@ -19,7 +20,8 @@ describe('collect', () => {
   let stdout: string[];
   let stderr: string[];
 
-  const deps = async (env: Readonly<Record<string, string | undefined>> = ENV): Promise<CollectDeps> => ({
+  const deps = async (env: Readonly<Record<string, string | undefined>> = ENV, terminal = NO_TERMINAL): Promise<CollectDeps> => ({
+    ...terminal,
     clock: () => new Date('2026-10-26T00:00:00.000Z'),
     fetch: (await createFakeApi('v1')).fetch,
     env,
@@ -52,6 +54,14 @@ describe('collect', () => {
     expect(stderr).toEqual([]);
     expect(summary()).toMatchObject({ failed: [], collected: { 'spec-source': 1, 'sandbox-probe': 4, 'production-probe': 2 } });
     expect(new Set((await readLog()).map((o) => o.collector))).toEqual(new Set(['spec-source', 'sandbox-probe', 'production-probe', 'gateway-logs']));
+  });
+
+  it('collect_inATerminal_printsTheSummaryToStderrAndTheSameJsonToStdout', async () => {
+    await collect(['--server', dir, '--gateway-log', GATEWAY_LOG], await deps(ENV, A_TERMINAL));
+
+    expect(summary()).toMatchObject({ failed: [], collected: { 'spec-source': 1, 'sandbox-probe': 4, 'production-probe': 2 } });
+    expect(stderr).toHaveLength(1);
+    expect(stderr[0]).toMatch(/^collect · collect-\w+\n\n {2}✓ spec-source /);
   });
 
   it('collect_runTwice_appendsToTheSameLog', async () => {

@@ -1,6 +1,6 @@
 # Live `factory` progress
 
-Branch: `feature/cli-ui--factory-progress`, from `epic/cli-ui`. Step 2 of the [CLI UI plan](../../plans/PIPELINE/CLI-UI.md). Depends on [terminal summaries](ticket-10-terminal-summaries.md).
+Branch: `feature/cli-ui--factory-progress`, from `epic/cli-ui`. Step 2 of the [CLI UI plan](../../plans/PIPELINE/CLI-UI.md). Depends on [terminal summaries](../archive/pipeline/ticket-10-terminal-summaries.md).
 
 ## What is the problem we are trying to solve?
 
@@ -28,7 +28,7 @@ A work item left for a person, or that failed, shows the reason on the next line
 ## Technical approach
 
 - The `factory` command wraps the run's `TraceSink`: each trace is written as today and passed to a progress model, `applyTrace(state, trace) → state`, in `src/pipeline/ui/`. The code factory doesn't change.
-- `renderFactoryProgress(state, options) → string`, redrawn in place with ANSI cursor moves when `isTty` is true. Without a terminal, nothing is printed, as in [ticket 10](ticket-10-terminal-summaries.md).
+- `renderFactoryProgress(state, options) → string`, redrawn in place with ANSI cursor moves when `isTty` is true. Without a terminal, nothing is printed, as in [ticket 10](../archive/pipeline/ticket-10-terminal-summaries.md).
 - The end summary comes from the run's result: commits, work items for a person, cost, duration, branch and PR.
 - Redraws are throttled to at most 10 a second.
 

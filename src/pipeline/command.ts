@@ -4,9 +4,10 @@ import { DetachedHead, DirtyWorkingTree, GitHubAuthFailed, GitHubNotFound, Inval
 import { InvalidAdaptInput } from '../mcp/index.js';
 import { type Clock, InvalidAgentConfig } from '../shared/index.js';
 import { InvalidServerFolder } from './invalid-server-folder.js';
+import type { TerminalDeps } from './ui/terminal.js';
 
 // What every command gets from src/bin.ts. Each command adds what it needs, such as fetch or env.
-export type CommandDeps = {
+export type CommandDeps = TerminalDeps & {
   readonly clock: Clock;
   readonly readFile: (path: string) => Promise<string>;
   readonly writeFile: (path: string, text: string) => Promise<void>;  // creates missing parent folders

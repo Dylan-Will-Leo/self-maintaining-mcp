@@ -1,3 +1,4 @@
+import { basename, resolve } from 'node:path';
 import { parse } from 'yaml';
 import {
   type ApiSourceConfig,
@@ -14,17 +15,18 @@ import { type Clock, errorReason } from '../../shared/index.js';
 import { defineCommand, EXIT } from '../command.js';
 import { InvalidServerFolder } from '../invalid-server-folder.js';
 import { serverFolderPaths } from '../server-folder.js';
+import { renderCollectSummary } from '../ui/collect-summary.js';
+import { printSummary, type TerminalDeps } from '../ui/terminal.js';
 
 const USAGE = 'Usage: self-maintaining-mcp collect --server <dir> [--gateway-log <access.jsonl>]';
 
-export type CollectDeps = {
+export type CollectDeps = TerminalDeps & {
   readonly clock: Clock;
   readonly fetch: typeof fetch;
   readonly env: Readonly<Record<string, string | undefined>>;
   readonly readFile: (path: string) => Promise<string>;
   readonly createSink: (path: string) => ObservationSink;
   readonly stdout: (line: string) => void;
-  readonly stderr: (line: string) => void;
 };
 
 const isMissingFile = (error: unknown) => error instanceof Error && 'code' in error && error.code === 'ENOENT';
@@ -84,6 +86,7 @@ export const collect = defineCommand({
       sink: deps.createSink(paths.observationLog),
     });
     deps.stdout(JSON.stringify(summary, null, 2));
+    printSummary(deps, (options) => renderCollectSummary(summary, { server: basename(resolve(server)) }, options));
     return summary.failed.length === 0 ? EXIT.ok : EXIT.failed;
   },
 });

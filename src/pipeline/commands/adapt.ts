@@ -17,6 +17,8 @@ import { countByUrgency, DEFAULT_SETTINGS_PATH, readRequired, writeReportFiles }
 import { noModel } from '../no-model.js';
 import { loadServerFolder, type ServerFolder, serverFolderPaths } from '../server-folder.js';
 import { readSourceFiles, type SourceFileDeps } from '../source-files.js';
+import { renderAdaptSummary } from '../ui/adapt-summary.js';
+import { printSummary } from '../ui/terminal.js';
 import { eventsInWindow, readUsageLog } from '../usage-log.js';
 
 const USAGE = 'Usage: self-maintaining-mcp adapt --server <dir> [--since <iso>] [--until <iso>] [--rules-only] [--settings <adapt.yaml>]';
@@ -49,7 +51,9 @@ export const adapt = defineCommand({
     const ctx = await loadAdaptContext(folder, window, deps);
     const deadLetters = deps.createDeadLetterSink(serverFolderPaths(server).deadLetters);
     const report = await runAdapt(ctx, { settings: folder.settings, analysers: analysersFor(folder.settings, rulesOnly), clock: deps.clock, model, ...(price === undefined ? {} : { price }), deadLetters });
-    deps.stdout(JSON.stringify(await writeReport(server, report, deps)));
+    const written = await writeReport(server, report, deps);
+    deps.stdout(JSON.stringify(written));
+    printSummary(deps, (options) => renderAdaptSummary(report, { command: 'adapt', rulesOnly, reportPath: written.reports.markdown }, options));
     return report.deadLetters.length > 0 ? EXIT.failed : EXIT.ok;
   },
 });
