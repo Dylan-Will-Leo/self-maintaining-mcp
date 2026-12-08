@@ -32,8 +32,8 @@ Checks run with a short allowlist of environment variables, the same way the pro
 
 ## Definition of done
 
-- [ ] Tests written first (TDD) and passing: a check never sees `OPENROUTER_API_KEY`, `GITHUB_TOKEN` or any other variable outside the allowlist
-- [ ] A test showing a check still passes with the allowlist, on the fixture repo
+- [x] Tests written first (TDD) and passing: a check never sees `OPENROUTER_API_KEY`, `GITHUB_TOKEN` or any other variable outside the allowlist
+- [x] A test showing a check still passes with the allowlist, on the fixture repo
 - [ ] Passes on Windows in CI
-- [ ] Typecheck, lint and the relevant tests pass
-- [ ] `plans/CODE-FACTORY/OVERVIEW.md` says what a check's environment holds
+- [x] Typecheck, lint and the relevant tests pass
+- [x] `plans/CODE-FACTORY/OVERVIEW.md` says what a check's environment holds

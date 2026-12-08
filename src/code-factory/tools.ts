@@ -4,6 +4,7 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { tool } from '@langchain/core/tools';
 import { z } from 'zod';
 import { errorReason } from '../shared/index.js';
+import { childEnvironment } from './child-env.js';
 import type { Run } from './git-client.js';
 
 const MAX_PATCH_LINES = 400;
@@ -94,7 +95,7 @@ export async function createWorkspaceTools(worktree: string, run: Run) {
 
   const runCommandTool = tool(
     async ({ command }) => {
-      const options = { cwd: root, timeout: COMMAND_TIMEOUT_MS, maxBuffer: MAX_BUFFER, shell: process.platform === 'win32' };
+      const options = { cwd: root, timeout: COMMAND_TIMEOUT_MS, maxBuffer: MAX_BUFFER, shell: process.platform === 'win32', env: childEnvironment() };
       try {
         const { stdout, stderr } = await run('npm', NPM_ARGS[command], options);
         return `exit code 0\n${lastLines(stdout + stderr)}`;
