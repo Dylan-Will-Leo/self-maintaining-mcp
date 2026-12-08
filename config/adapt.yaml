@@ -40,13 +40,15 @@ analysers:
       reviewed: 2026-10-26
   tool-schema:
     readVerbs: [get_, list_, search_, find_, fetch_]
+    maxRefDepth: 8  # $refs followed from one parameter before it counts as a loop
     urgency: low
     confidence: 0.9
     provenance:
       basis:
-        - MCP spec 2025-11-25, server tools, tool annotations
+        - MCP spec 2026-07-28, server tools, Tool (inputSchema, annotations)
+        - MCP spec 2026-07-28, basic, JSON Schema usage ($ref resolution)
         - measured on fixtures
-      reviewed: 2026-10-27
+      reviewed: 2026-12-08
   tool-overlap:
     provenance:
       basis:
