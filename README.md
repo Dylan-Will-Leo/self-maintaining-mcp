@@ -1,11 +1,10 @@
 # Self-Maintaining-MCP
 
 [![CI](https://github.com/Dylan-Will-Leo/self-maintaining-mcp/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Dylan-Will-Leo/self-maintaining-mcp/actions/workflows/ci.yml)
-[![Version](https://img.shields.io/github/package-json/v/Dylan-Will-Leo/self-maintaining-mcp)](package.json)
+[![Version 0.1.0](https://img.shields.io/badge/version-0.1.0-blue)](package.json)
 [![Status: phase 0](https://img.shields.io/badge/status-phase%200-orange)](plans/OVERVIEW.md#roadmap)
 [![Node ≥ 24](https://img.shields.io/badge/node-%E2%89%A5%2024-339933?logo=nodedotjs&logoColor=white)](https://nodejs.org)
 [![MCP](https://img.shields.io/badge/MCP-servers-6E56CF)](https://modelcontextprotocol.io)
-[![Security policy](https://img.shields.io/badge/security-policy-blue)](SECURITY.md)
 
 **Self-maintaining agent interfaces for APIs.**
 
