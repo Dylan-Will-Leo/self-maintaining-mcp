@@ -1,0 +1,3 @@
+{
+  "patch": "--- a/src/server.ts\n+++ b/src/server.ts\n@@ -82,10 +82,10 @@\n-    ({ orderId, amountCents }) => {\n+    ({ orderId, amountCents, reason }) => {\n       hooks.beforeCall?.('create_refund');\n       const order = find(orderId);\n       if (!order) return orderNotFound(orderId);\n       if (amountCents > order.totalCents) {\n         return toolError(`Refund of ${amountCents} cents exceeds the order total of ${order.totalCents} cents.`);\n       }\n       order.status = 'refunded';\n-      return ok({ refund: { orderId, amountCents } });\n+      return ok({ refund: { orderId, amountCents, reason } });\n     },\n"
+}

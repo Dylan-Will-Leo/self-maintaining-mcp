@@ -219,13 +219,15 @@ describe('runCodeFactory', () => {
     let github: FakeGitHub;
     let traces: MemoryTraceSink;
     let result: CodeFactoryRun;
+    let model: FakeModel;
     let checkout: string;
 
     beforeAll(async () => {
       repo = await aRepoWithRemote('loose-schema');
       github = createFakeGitHub();
       traces = createMemoryTraceSink();
-      result = await runCodeFactory({ reports: [looseSchema], repo: repo.path, githubRepo: GITHUB_REPO }, depsWith(await agentModel(), github, { traces }));
+      model = await agentModel();
+      result = await runCodeFactory({ reports: [looseSchema], repo: repo.path, githubRepo: GITHUB_REPO }, depsWith(model, github, { traces }));
       checkout = await mkdtemp(join(tmpdir(), 'checkout-'));
       await rm(checkout, { recursive: true });
       await git(repo.path, 'worktree', 'add', '--quiet', checkout, BRANCH);
@@ -308,12 +310,19 @@ describe('runCodeFactory', () => {
       expect(new Set(traces.traces.map((trace) => trace.server))).toEqual(new Set([result.server]));
       expect(traces.traces.map(({ run: runId, workItem: id, agent, step, versions, result: stepResult, commit: sha }) => ({ runId, id, agent, step, versions, stepResult, sha }))).toEqual([
         { runId: result.id, id: undefined, agent: 'orchestrator', step: 'intake', versions: {}, stepResult: 'passed', sha: undefined },
-        { runId: result.id, id: workItem, agent: 'tester', step: 'write', versions: memoryVersions(tester, 3), stepResult: 'passed', sha: undefined },
-        { runId: result.id, id: workItem, agent: 'tool-design', step: 'change', versions: memoryVersions(specialist, 3), stepResult: 'passed', sha: undefined },
+        { runId: result.id, id: workItem, agent: 'tester', step: 'write', versions: memoryVersions(tester, 4), stepResult: 'passed', sha: undefined },
+        { runId: result.id, id: workItem, agent: 'tool-design', step: 'change', versions: memoryVersions(specialist, 4), stepResult: 'passed', sha: undefined },
         { runId: result.id, id: workItem, agent: 'tester', step: 'verify', versions: {}, stepResult: 'passed', sha: undefined },
         { runId: result.id, id: workItem, agent: 'reviewer', step: 'review', versions: memoryVersions(reviewer, 2), stepResult: 'approved', sha: undefined },
         { runId: result.id, id: workItem, agent: 'orchestrator', step: 'commit', versions: {}, stepResult: 'passed', sha: commit },
         { runId: result.id, id: undefined, agent: 'orchestrator', step: 'pull-request', versions: {}, stepResult: 'passed', sha: undefined },
+      ]);
+    });
+
+    it('runCodeFactory_looseSchemaReport_testerAndSpecialistGetNoApiSpec', () => {
+      expect([promptOf(model, 'tester-write', 0), promptOf(model, 'tool-design-change', 0)]).toEqual([
+        expect.stringMatching(/<data name="new_spec">\s*none\s*<\/data>/),
+        expect.stringMatching(/<data name="new_spec">\s*none\s*<\/data>/),
       ]);
     });
 
@@ -1075,9 +1084,9 @@ describe('runCodeFactory', () => {
       report: 'v2-required-field',
       label: 'requiredField',
       responses: {
-        'tester-write': ['tester-write-create-refund-reason'],
-        'api-compatibility-change': ['api-compatibility-change-create-refund-reason'],
-        'reviewer-review': ['reviewer-review-create-refund-reason'],
+        'tester-write': ['tester-write-real-create-refund-reason'],
+        'api-compatibility-change': ['api-compatibility-change-real-create-refund-reason', 'api-compatibility-change-real-create-refund-reason-pass-through'],
+        'reviewer-review': ['reviewer-review-real-create-refund-reason-changes', 'reviewer-review-real-create-refund-reason-approve'],
       },
       fixed: [REQUIRED_FIELD_FINDING],
       forPerson: [],
@@ -1130,13 +1139,14 @@ describe('runCodeFactory', () => {
     let github: FakeGitHub;
     let result: CodeFactoryRun;
     let newSpec: string;
+    let model: FakeModel;
 
     beforeAll(async () => {
       repo = await aRepoWithRemote('healthy', 'healthy', 'v1');
       github = createFakeGitHub();
       newSpec = await loadApiFixture(name);
       const turns = await Promise.all(Object.entries(responses).map(async ([step, turn]) => [step, inTurn(...(await Promise.all(turn.map(responseOf))))] as const));
-      const model = createFakeModel(Object.fromEntries(turns));
+      model = createFakeModel(Object.fromEntries(turns));
       result = await runCodeFactory({ reports: [await loadSpecReportFixture(name)], repo: repo.path, githubRepo: GITHUB_REPO }, depsWith(model, github, { api: { spec: newSpec } }));
     }, TIMEOUT_MS);
 
@@ -1151,6 +1161,13 @@ describe('runCodeFactory', () => {
       expect(committed.flatMap((outcome) => findingsOf(outcome.workItem))).toEqual(fixed);
       expect(committed.map(({ checks, rerun }) => ({ passed: checks.every((check) => check.passed), remaining: rerun.remaining }))).toEqual(fixed.map(() => ({ passed: true, remaining: [] })));
       expect(result.outcomes.filter((outcome) => outcome.status === 'needs-person').flatMap((outcome) => findingsOf(outcome.workItem))).toEqual(forPerson);
+    });
+
+    it(`runCodeFactory_${label}Report_testerAndSpecialistSeeTheNewSpec`, () => {
+      const specialist = Object.keys(responses).find((step) => step.endsWith('-change')) ?? '';
+      const newSpecBlock = `<data name="new_spec">\n${newSpec.trim()}\n</data>`;
+
+      expect([promptOf(model, 'tester-write', 0), promptOf(model, specialist, 0)]).toEqual([expect.stringContaining(newSpecBlock), expect.stringContaining(newSpecBlock)]);
     });
 
     it(`runCodeFactory_${label}Report_movesApiSnapshotToTheNewSpecInItsOwnCommit`, async () => {

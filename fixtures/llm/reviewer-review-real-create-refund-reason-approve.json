@@ -1,0 +1,6 @@
+{
+  "verdict": "approve",
+  "comments": [
+    "Approved: create_refund now requires a non-empty `reason` input, passed through to the output, with a test asserting it is listed as required. Note for the PR: the code comment cites \"Orders API v2\" but api-snapshot.yaml is v1.0.0, and tool-snapshot.yaml still shows the old create_refund schema, so both should be reconciled with the spec change."
+  ]
+}
