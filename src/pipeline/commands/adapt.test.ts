@@ -8,6 +8,7 @@ import { type AdaptReport, AdaptReportSchema, createJsonlDeadLetterSink, createM
 import { globFiles } from '../source-files.js';
 import { eventsInWindow } from '../usage-log.js';
 import { adapt, type AdaptDeps } from './adapt.js';
+import { A_TERMINAL, NO_TERMINAL } from '../../../test/terminal.js';
 
 const CLOCK = new Date('2026-10-01T00:00:00.000Z');
 const WINDOW = ['--since', '2026-09-01T00:00:00Z', '--until', '2026-09-30T23:59:59Z'];
@@ -38,11 +39,12 @@ describe('adapt', () => {
     return server.path;
   }
 
-  function deps({ env = MODEL_ENV, model = createFakeModel() }: { env?: Record<string, string>; model?: BaseChatModel } = {}): AdaptDeps {
+  function deps({ env = MODEL_ENV, model = createFakeModel(), terminal = NO_TERMINAL }: { env?: Record<string, string>; model?: BaseChatModel; terminal?: typeof NO_TERMINAL } = {}): AdaptDeps {
     stdout = [];
     stderr = [];
     modelCalls = 0;
     return {
+      ...terminal,
       clock: () => CLOCK,
       env,
       readFile: (path) => readFile(path, 'utf8'),
@@ -104,6 +106,30 @@ describe('adapt', () => {
     expect((await readReport(summary().reports.json)).findings).toEqual(findings);
     const count = (urgency: string) => findings.filter((finding) => finding.urgency === urgency).length;
     expect(summary().findings).toEqual({ critical: count('critical'), high: count('high'), medium: count('medium'), low: count('low') });
+  });
+
+  it('adapt_inATerminal_printsTheSummaryToStderrAndTheSameJsonToStdout', async () => {
+    const dir = await setUp('loose-schema', 'loose-schema');
+    await adapt(['--server', dir, ...WINDOW, '--rules-only'], deps({ env: {} }));
+    const plainStdout = stdout;
+
+    const exitCode = await adapt(['--server', dir, ...WINDOW, '--rules-only'], deps({ env: {}, terminal: A_TERMINAL }));
+
+    expect(exitCode).toBe(0);
+    expect(stdout).toEqual(plainStdout);
+    expect(stderr).toHaveLength(1);
+    expect(stderr[0]).toMatch(/^adapt · orders · 2026-09-01 → 2026-09-30 · rules only\n/);
+    expect(stderr[0]).toContain('● critical  rug-pull');
+    expect(stderr[0]).toContain(`→ ${join(dir, 'reports', '2026-09-30-adapt.md')}`);
+  });
+
+  it('adapt_notATerminal_printsNothingToStderr', async () => {
+    const dir = await setUp('loose-schema', 'loose-schema');
+
+    await adapt(['--server', dir, ...WINDOW, '--rules-only'], deps({ env: {}, terminal: NO_TERMINAL }));
+
+    expect(stderr).toEqual([]);
+    expect(stdout).toHaveLength(1);
   });
 
   it('adapt_failingModelStep_writesDeadLettersKeepsRuleFindingsAndExits1', async () => {

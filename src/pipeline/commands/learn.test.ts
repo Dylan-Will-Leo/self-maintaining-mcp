@@ -12,6 +12,7 @@ import { createMemoryRepoFixture, createRepoFixture, createServerFolderFixture, 
 import { lessonsFile, recurringComment, recurringReviewIds } from '../../../test/trace-fixtures.js';
 import type { FixtureCheck, Trace } from '../../code-factory/index.js';
 import { learn, type LearnDeps } from './learn.js';
+import { NO_TERMINAL } from '../../../test/terminal.js';
 
 const run = promisify(execFile);
 const git = async (cwd: string, ...args: string[]): Promise<string> => (await run('git', args, { cwd })).stdout.trim();
@@ -67,6 +68,7 @@ describe('learn', () => {
     stderr = [];
     checks = [];
     return {
+      ...NO_TERMINAL,
       clock: () => new Date('2026-11-13T09:00:00.000Z'),
       env,
       readFile: (path) => readFile(path, 'utf8'),

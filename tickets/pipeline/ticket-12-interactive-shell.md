@@ -1,6 +1,6 @@
 # An interactive shell
 
-Branch: `feature/cli-ui--interactive-shell`, from `epic/cli-ui`. Step 3 of the [CLI UI plan](../../plans/PIPELINE/CLI-UI.md). Depends on [terminal summaries](ticket-10-terminal-summaries.md) and [factory progress](ticket-11-factory-progress.md).
+Branch: `feature/cli-ui--interactive-shell`, from `epic/cli-ui`. Step 3 of the [CLI UI plan](../../plans/PIPELINE/CLI-UI.md). Depends on [terminal summaries](../archive/pipeline/ticket-10-terminal-summaries.md) and [factory progress](ticket-11-factory-progress.md).
 
 ## What is the problem we are trying to solve?
 

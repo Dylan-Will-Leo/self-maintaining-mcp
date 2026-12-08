@@ -9,11 +9,28 @@ import { createJsonlObservationSink } from './api/index.js';
 import { createFixtureCheck, createGitHubClient, createProcessToolLister } from './code-factory/index.js';
 import { createJsonlDeadLetterSink, createModel } from './mcp/index.js';
 import { createEmbeddings, type SecretRules } from './shared/index.js';
-import { adapt, collect, collectSpec, type CommandDeps, factory, globFiles, learn, prOutcome, replay, runCli, spec } from './pipeline/index.js';
+import {
+  adapt,
+  collect,
+  collectSpec,
+  colourEnabled,
+  type CommandDeps,
+  factory,
+  globFiles,
+  learn,
+  prOutcome,
+  replay,
+  runCli,
+  spec,
+  terminalColumns,
+} from './pipeline/index.js';
 
 const MEMORY_DIR = fileURLToPath(new URL('../memory', import.meta.url));
 
 const createToolLister = (command: readonly string[], rules: SecretRules) => createProcessToolLister({ command, rules });
+
+// process.stderr's types say isTTY is always a boolean, but it is undefined when stderr is a pipe or a file.
+const stderrIsTty = (process.stderr.isTTY as boolean | undefined) === true;
 
 const deps: CommandDeps = {
   clock: () => new Date(),
@@ -24,6 +41,9 @@ const deps: CommandDeps = {
   },
   stdout: (line) => process.stdout.write(`${line}\n`),
   stderr: (line) => process.stderr.write(`${line}\n`),
+  isTty: stderrIsTty,
+  columns: terminalColumns(stderrIsTty, process.stderr.columns),
+  colour: colourEnabled(stderrIsTty, process.env),
 };
 
 // What the code factory commands share: the environment, processes, network, and the model and GitHub factories.

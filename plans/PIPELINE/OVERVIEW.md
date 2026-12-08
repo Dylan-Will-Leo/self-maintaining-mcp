@@ -137,6 +137,7 @@ Reads and validates one server folder and the config files in its repo.
 
 - Model keys, prices and `GITHUB_TOKEN` come from the environment through `loadAgentConfig`. A command that needs none of them, such as `adapt --rules-only`, never reads them.
 - `ADAPT_MODEL_PROVIDER` picks who answers model calls: `openrouter` (default, needs `OPENROUTER_API_KEY`) or `claude-code`, which needs no key and runs one headless `claude -p` per call on the user's Claude plan. Each call costs about 4,000 input tokens of CLI overhead before its prompt.
+- In a terminal, `collect`, `spec`, `adapt` and `replay` also write a summary to stderr: findings by urgency, totals, dead letters and the report path. Colour is off with `NO_COLOR`. When stderr isn't a terminal they print nothing more, so stdout's JSON is all a script sees. Renderers are in `src/pipeline/ui/`. See the [CLI UI plan](CLI-UI.md).
 - Exit codes: `0` success, `1` the run failed or a collector, analyser or work item failed, `2` usage. The JSON summary names what failed.
 - Each command is built with `defineCommand({ usage, options, required, run })` in `src/pipeline/command.ts`. It returns `2` with usage on a missing, empty or unknown flag, and `1` with the message when `run` throws `InvalidServerFolder`, `InvalidSpec`, `InvalidBindings`, `InvalidReport`, `InvalidAdaptInput`, `InvalidAgentConfig`, `ToolListFailed`, `DirtyWorkingTree`, `DetachedHead`, `GitHubAuthFailed`, `GitHubNotFound`, `InvalidTraceLog` or `InvalidMemoryFile`. Any other error keeps its stack.
 

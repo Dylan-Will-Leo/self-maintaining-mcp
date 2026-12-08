@@ -7,6 +7,7 @@ import { createFakeApi, FAKE_PROBE_KEY, type FakeApi } from '../../../test/fake-
 import { loadGatewayLogFixture, loadSourceConfigFixture } from '../../../test/fixtures.js';
 import { createJsonlObservationSink, parseObservationLog, type RunCollectorsSummary } from '../../api/index.js';
 import { collect } from './collect.js';
+import { NO_TERMINAL } from '../../../test/terminal.js';
 
 const FIXTURES_DIR = fileURLToPath(new URL('../../../fixtures/', import.meta.url));
 const CONFIG = `${FIXTURES_DIR}api/v1/api.yaml`;
@@ -40,6 +41,7 @@ describe('collect end to end', () => {
 
   const run = (env: Readonly<Record<string, string | undefined>> = ENV) =>
     collect(['--server', dir, '--gateway-log', GATEWAY_LOG], {
+      ...NO_TERMINAL,
       clock: () => new Date('2026-10-26T00:00:00.000Z'),
       fetch: api.fetch,
       env,

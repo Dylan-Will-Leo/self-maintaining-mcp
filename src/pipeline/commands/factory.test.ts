@@ -11,6 +11,7 @@ import { createFakeModel, type FakeModel, unusedModel } from '../../../test/fake
 import { createRepoFixture, createServerFolderFixture, fixtureToolLister, loadAgentLlmFixture, reportFixturePath } from '../../../test/fixtures.js';
 import type { CodeFactoryRun } from '../../code-factory/index.js';
 import { factory, type FactoryDeps } from './factory.js';
+import { NO_TERMINAL } from '../../../test/terminal.js';
 
 const run = promisify(execFile);
 const git = async (cwd: string, ...args: string[]): Promise<string> => (await run('git', args, { cwd })).stdout.trim();
@@ -61,6 +62,7 @@ type Recorded = { readonly stdout: string[]; readonly stderr: string[]; readonly
 function depsFor(env: Readonly<Record<string, string>>, model: BaseChatModel, github: FakeGitHub): { deps: FactoryDeps; recorded: Recorded } {
   const recorded: Recorded = { stdout: [], stderr: [], tokens: [] };
   const deps: FactoryDeps = {
+    ...NO_TERMINAL,
     clock: () => new Date('2026-10-01T09:30:00.000Z'),
     env,
     readFile: (path) => readFile(path, 'utf8'),

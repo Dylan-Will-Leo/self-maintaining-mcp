@@ -12,3 +12,4 @@ export { prOutcome, type PrOutcomeDeps } from './commands/pr-outcome.js';
 export { learn, type LearnDeps } from './commands/learn.js';
 export { globFiles } from './source-files.js';
 export { type CommandDeps, type CommandSpec, type CommandValues, type DefinedCommand, defineCommand, EXIT } from './command.js';
+export { colourEnabled, type TerminalDeps, terminalColumns } from './ui/terminal.js';

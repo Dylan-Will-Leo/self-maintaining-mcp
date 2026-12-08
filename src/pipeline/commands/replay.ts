@@ -17,6 +17,8 @@ import { countByUrgency, DEFAULT_SETTINGS_PATH, isMissing, readRequired, writeRe
 import { InvalidServerFolder } from '../invalid-server-folder.js';
 import { noModel } from '../no-model.js';
 import { loadServerFolder, serverFolderPaths } from '../server-folder.js';
+import { renderAdaptSummary } from '../ui/adapt-summary.js';
+import { printSummary } from '../ui/terminal.js';
 import { type AdaptDeps, analyserPrice, loadAdaptContext } from './adapt.js';
 
 const USAGE = 'Usage: self-maintaining-mcp replay --server <dir> --dead-letter <id> [--settings <adapt.yaml>]';
@@ -51,6 +53,7 @@ export const replay = defineCommand({
     };
     const reports = await writeReportFiles(server, replayedName(deadLetter), report, renderReport(report), deps);
     deps.stdout(JSON.stringify({ reports, findings: countByUrgency(report.findings), deadLetters: report.deadLetters }));
+    printSummary(deps, (options) => renderAdaptSummary(report, { command: 'replay', rulesOnly: deadLetter.method === 'rules', reportPath: reports.markdown }, options));
     return result.deadLetter === undefined ? EXIT.ok : EXIT.failed;
   },
 });

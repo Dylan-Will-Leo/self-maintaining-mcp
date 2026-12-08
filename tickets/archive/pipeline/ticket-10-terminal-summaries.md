@@ -28,14 +28,14 @@ adapt · orders · 2026-11-10 → 2026-12-08 · rules only
 ## Technical approach
 
 - `src/pipeline/ui/`: pure renderers, `renderSpecSummary`, `renderAdaptSummary` and `renderCollectSummary`, from the parsed report to a string, with `{ colour: boolean, width: number }`. `replay` uses the adapt one.
-- `picocolors` as a direct dependency (MIT): urgency colours, dim paths. Off when `NO_COLOR` is set.
-- `CommandDeps` gains `isTty: boolean` and `columns: number`. `bin.ts` sets them from `process.stderr`. Each command writes the summary through `deps.stderr` only when `isTty` is true.
+- `picocolors` as a direct dependency (ISC): urgency colours, dim paths. Off when `NO_COLOR` is set.
+- `CommandDeps` gains `isTty: boolean`, `columns: number` and `colour: boolean`. `bin.ts` sets them from `process.stderr`. Each command writes the summary through `deps.stderr` only when `isTty` is true.
 - Long titles are cut to the terminal width. More than 10 findings show the first 10 by urgency and `…and n more`.
 
 ## Definition of done
 
-- [ ] Tests written first (TDD) and passing: each renderer against the report fixtures in `fixtures/reports/`, colour off, as inline snapshots
-- [ ] A test showing that with `isTty` false, stderr gets nothing new and stdout is unchanged
-- [ ] A test showing `NO_COLOR` turns colour off
-- [ ] Typecheck, lint, build and the relevant tests pass
-- [ ] `plans/PIPELINE/OVERVIEW.md` `### CLI` says what a command prints in a terminal
+- [x] Tests written first (TDD) and passing: each renderer against the report fixtures in `fixtures/reports/`, colour off, as inline snapshots
+- [x] A test showing that with `isTty` false, stderr gets nothing new and stdout is unchanged
+- [x] A test showing `NO_COLOR` turns colour off
+- [x] Typecheck, lint, build and the relevant tests pass
+- [x] `plans/PIPELINE/OVERVIEW.md` `### CLI` says what a command prints in a terminal

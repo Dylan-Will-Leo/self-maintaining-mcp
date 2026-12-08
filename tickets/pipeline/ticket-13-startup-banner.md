@@ -24,7 +24,7 @@ The design is still open: an ASCII wordmark of "self-maintaining mcp", a small m
 
 - `renderBanner(context, options) → string` in `src/pipeline/ui/`, pure, from the version, the model config and the server folder. Narrow terminals get a one-line version.
 - The art lives in one file, so it can change without touching the logic.
-- Colour as in [ticket 10](ticket-10-terminal-summaries.md), off with `NO_COLOR`.
+- Colour as in [ticket 10](../archive/pipeline/ticket-10-terminal-summaries.md), off with `NO_COLOR`.
 
 ## Definition of done
 
