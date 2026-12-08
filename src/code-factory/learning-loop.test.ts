@@ -181,6 +181,22 @@ describe.each(Object.entries(TRACE_SOURCES))('runLearningLoop with traces from %
     expect((await branchLessons(repo)).lessons).toEqual([aLesson('older', 1)]);
   });
 
+  it('runLearningLoop_pullRequest_showsTheAgentsScorecardAtBothVersions', async () => {
+    const repo = await aMemoryRepo(lessonsFile(2, [aLesson('older', 1), aLesson('newer', 2)]));
+    const github = createFakeGitHub();
+    const traces = [
+      ...['run-1', 'run-2'].flatMap((runId) => tracesOf({ run: runId, lessons: 1, outcome: 'merged' })),
+      ...['run-3', 'run-4'].flatMap((runId) => tracesOf({ run: runId, lessons: 2, outcome: 'closed' })),
+    ];
+
+    await runLearningLoop('tool-design', depsFor(repo, { traces: await tracesFrom(traces), github, model: createFakeModel({ 'learner-propose': { lessons: [] } }) }));
+
+    const body = github.pullRequests[0]?.body ?? '';
+    expect(body).toContain('## Scorecard');
+    expect(body).toContain('| `tool-design` | 1 | 1 | 2 | 2 | 2 of 2 |');
+    expect(body).toContain('| `tool-design` | 1 | 2 | 2 | 2 | 0 of 2 |');
+  });
+
   it('runLearningLoop_commitsRejectedOnOneAnalyser_asksTheLearnerForALessonFromThem', async () => {
     const repo = await aMemoryRepo(lessonsFile(2, []));
     const traces = [
@@ -222,7 +238,7 @@ describe.each(Object.entries(TRACE_SOURCES))('runLearningLoop with traces from %
 
     const result = await runLearningLoop('tool-design', depsFor(repo, { traces: await tracesFrom(traces), github }));
 
-    expect(result).toEqual({ agent: 'tool-design', patterns: [], kept: [], dropped: [] });
+    expect(result).toEqual({ agent: 'tool-design', scores: [expect.objectContaining({ agent: 'tool-design', lessonsVersion: 2, committed: 1, merged: 1 })], patterns: [], kept: [], dropped: [] });
     expect(github.pullRequests).toEqual([]);
     expect(await git(repo, 'branch', '--list', BRANCH)).toBe('');
   });

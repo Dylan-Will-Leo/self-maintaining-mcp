@@ -112,6 +112,7 @@ Then run the commands:
 | `factory --server <dir> --report <file>... [--dry-run]` | Fixes the reports' findings as commits, and opens a draft PR | yes | unless `--dry-run` |
 | `revise --server <dir> --run <runs/id.json>` | Answers maintainers' review comments on a factory PR with follow-up commits and replies | yes | yes |
 | `pr-outcome --server <dir> --run <runs/id.json>` | Records whether a factory PR was merged, so the agents can learn from it | no | yes |
+| `scorecard --server <dir>... [--since <iso>]` | Shows, for each agent and memory version, how often its work commits and merges, review rounds and cost | no | no |
 | `learn --agent <name> --repo <path> --github-repo <owner/name>` | Proposes changes to an agent's memory from past runs, as a draft PR | yes | yes |
 
 Run a command with no options to see all of them. Each command except `collect-spec` prints one JSON summary on stdout and logs to stderr. They exit `0` when done, `1` when something failed and `2` on wrong usage. [`plans/PIPELINE/OVERVIEW.md`](plans/PIPELINE/OVERVIEW.md#cli) has the details.

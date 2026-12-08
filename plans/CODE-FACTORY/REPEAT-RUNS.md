@@ -39,7 +39,7 @@ Code factory phase 4. Phase 3 made one run work on a real repo. Phase 4 makes th
 
 ### Agent scorecard
 
-- `scoreAgents(traces, window)` in `src/code-factory/scorecard.ts` is pure: traces in, one row per agent and skill version out. A row holds work items, committed, needs a person, dead-lettered, mean review rounds, merged of committed, and cost per committed work item.
+- `scoreAgents(traces, window)` in `src/code-factory/scorecard.ts` is pure: traces in, one row per agent, skill version and lessons version out. A row holds work items, committed, needs a person, dead-lettered, mean review rounds, merged of committed, and cost per committed work item.
 - It uses the outcome traces `pr-outcome` already writes. Work items whose PR is still open count as committed, not merged.
 - The PIPELINE `scorecard` command prints it across server folders. The learning loop's PR description adds the agent's rows, for the current version and the one before, so a reviewer sees what the last change did.
 
@@ -53,28 +53,7 @@ Code factory phase 4. Phase 3 made one run work on a real repo. Phase 4 makes th
 Built: see the [CODE-FACTORY contract](OVERVIEW.md#reviserun), with `Revision`.
 
 ### `scoreAgents`
-Scores each agent and skill version from traces.
-
-| | |
-|---|---|
-| Input | `(traces: Trace[], window: { from: string; to: string })` |
-| Output | `AgentScore[]` |
-| Errors | None |
-| Side effects | None |
-
-```ts
-type AgentScore = {
-  agent: AgentName;
-  skillVersion: number;
-  workItems: number;
-  committed: number;
-  needsPerson: number;
-  deadLettered: number;
-  merged: number;                               // of committed, once their PR closed
-  meanReviewRounds: number;
-  costPerCommittedUsd?: number;                 // unset when no work item committed or any was unpriced
-};
-```
+Built: see the [CODE-FACTORY contract](OVERVIEW.md#scoreagents), with `AgentScore`. Rows are per agent, skill version and lessons version, since the learning loop's rollback compares lessons versions.
 
 ### Commands
 
@@ -92,7 +71,7 @@ Epic `epic/code-factory-phase-4`, from `main`.
 2. Skip findings in flight and rejected — done, [ticket 27](../../tickets/archive/code-factory/ticket-27-findings-in-flight.md).
 3. `reviseRun` — done, [ticket 28](../../tickets/archive/code-factory/ticket-28-revise-run.md).
 4. The `revise` command — done, [ticket 29](../../tickets/archive/code-factory/ticket-29-revise-command.md).
-5. The agent scorecard — [ticket 30](../../tickets/code-factory/ticket-30-agent-scorecard.md).
+5. The agent scorecard — done, [ticket 30](../../tickets/archive/code-factory/ticket-30-agent-scorecard.md).
 6. Check phase 4 end to end — [ticket 31](../../tickets/code-factory/ticket-31-phase-4-acceptance.md).
 
 ## Open questions
