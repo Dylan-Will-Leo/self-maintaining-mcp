@@ -420,7 +420,7 @@ describe.each(Object.entries(TRACE_SOURCES))('runLearningLoop with traces from %
   });
 
   describe('worked examples', () => {
-    const merged = (runId: string, commit: string, ts?: string) => tracesOf({ run: runId, lessons: 2, outcome: 'merged', commit, ...(ts === undefined ? {} : { ts }) });
+    const merged = (runId: string, commit: string, ts?: string) => tracesOf({ run: runId, lessons: 2, outcome: 'merged', commit, server: 'orders', ...(ts === undefined ? {} : { ts }) });
 
     it('runLearningLoop_commitMergedWithNoComments_proposesItAsTheExampleForItsAnalyserInItsOwnFile', async () => {
       const server = await aServerRepo();
@@ -428,7 +428,7 @@ describe.each(Object.entries(TRACE_SOURCES))('runLearningLoop with traces from %
       const repo = await aMemoryRepo(lessonsFile(2, []));
       const github = createFakeGitHub();
 
-      const result = await runLearningLoop('tool-design', depsFor(repo, { traces: await tracesFrom(merged('run-m', sha)), github, examples: { serverRepo: server.path, rules } }));
+      const result = await runLearningLoop('tool-design', depsFor(repo, { traces: await tracesFrom(merged('run-m', sha)), github, examples: { serverRepos: new Map([['orders', server.path]]), rules } }));
 
       const sources = [traceId('run-m', 'outcome')];
       expect(result.kept).toEqual([{ kind: 'add-example', analyser: 'tool-schema', workItem: traceId('run-m', 'work-item'), title: 'fix(list_orders): tool-schema', body: expect.stringContaining('+Describe the status values.'), sources }]);
@@ -448,8 +448,8 @@ describe.each(Object.entries(TRACE_SOURCES))('runLearningLoop with traces from %
       const commit = await server.commit('notes.md', 'Describe the status values.\n');
       const repo = await aMemoryRepo(lessonsFile(2, []));
 
-      const traces = tracesOf({ run: 'run-m', lessons: 2, outcome: 'merged', commit, ...overrides });
-      const result = await runLearningLoop('tool-design', depsFor(repo, { traces: await tracesFrom(traces), examples: { serverRepo: server.path, rules } }));
+      const traces = tracesOf({ run: 'run-m', lessons: 2, outcome: 'merged', commit, server: 'orders', ...overrides });
+      const result = await runLearningLoop('tool-design', depsFor(repo, { traces: await tracesFrom(traces), examples: { serverRepos: new Map([['orders', server.path]]), rules } }));
 
       expect(result.kept).toEqual([]);
       expect(result.pullRequest).toBeUndefined();
@@ -460,7 +460,7 @@ describe.each(Object.entries(TRACE_SOURCES))('runLearningLoop with traces from %
       const sha = await server.commit('notes.md', Array.from({ length: 200 }, (_, i) => `line ${i}\n`).join(''));
       const repo = await aMemoryRepo(lessonsFile(2, []));
 
-      const result = await runLearningLoop('tool-design', depsFor(repo, { traces: await tracesFrom(merged('run-m', sha)), examples: { serverRepo: server.path, rules } }));
+      const result = await runLearningLoop('tool-design', depsFor(repo, { traces: await tracesFrom(merged('run-m', sha)), examples: { serverRepos: new Map([['orders', server.path]]), rules } }));
 
       expect(result.kept).toEqual([]);
     });
@@ -470,7 +470,7 @@ describe.each(Object.entries(TRACE_SOURCES))('runLearningLoop with traces from %
       const sha = await server.commit('src/key.ts', `export const apiKey = '${FAKE_KEY}';\n`);
       const repo = await aMemoryRepo(lessonsFile(2, []));
 
-      await runLearningLoop('tool-design', depsFor(repo, { traces: await tracesFrom(merged('run-m', sha)), examples: { serverRepo: server.path, rules } }));
+      await runLearningLoop('tool-design', depsFor(repo, { traces: await tracesFrom(merged('run-m', sha)), examples: { serverRepos: new Map([['orders', server.path]]), rules } }));
 
       const { body } = await branchExample(repo);
       expect(body).toContain('+export const apiKey =');
@@ -485,7 +485,7 @@ describe.each(Object.entries(TRACE_SOURCES))('runLearningLoop with traces from %
       const repo = await aMemoryRepo(lessonsFile(2, []));
       const traces = [...merged('run-new', newer, '2026-11-02T00:00:00.000Z'), ...merged('run-old', older, '2026-11-01T00:00:00.000Z')];
 
-      const result = await runLearningLoop('tool-design', depsFor(repo, { traces: await tracesFrom(traces), examples: { serverRepo: server.path, rules } }));
+      const result = await runLearningLoop('tool-design', depsFor(repo, { traces: await tracesFrom(traces), examples: { serverRepos: new Map([['orders', server.path]]), rules } }));
 
       expect(result.kept).toEqual([expect.objectContaining({ kind: 'add-example', workItem: traceId('run-new', 'work-item') })]);
     });
@@ -497,7 +497,7 @@ describe.each(Object.entries(TRACE_SOURCES))('runLearningLoop with traces from %
       const repo = await createMemoryRepoFixture({ [LESSONS_FILE]: lessonsFile(2, []), [EXAMPLE_FILE]: current });
       cleanups.push(repo.cleanup);
 
-      const result = await runLearningLoop('tool-design', depsFor(repo.path, { traces: await tracesFrom(merged('run-m', sha)), examples: { serverRepo: server.path, rules } }));
+      const result = await runLearningLoop('tool-design', depsFor(repo.path, { traces: await tracesFrom(merged('run-m', sha)), examples: { serverRepos: new Map([['orders', server.path]]), rules } }));
 
       expect(result.kept).toEqual([]);
     });
@@ -511,17 +511,33 @@ describe.each(Object.entries(TRACE_SOURCES))('runLearningLoop with traces from %
         return [{ fixture: 'loose-schema', passed: !example.includes('Describe the status values'), reviewRounds: 1 }];
       };
 
-      const result = await runLearningLoop('tool-design', depsFor(repo, { traces: await tracesFrom(merged('run-m', sha)), check, examples: { serverRepo: server.path, rules } }));
+      const result = await runLearningLoop('tool-design', depsFor(repo, { traces: await tracesFrom(merged('run-m', sha)), check, examples: { serverRepos: new Map([['orders', server.path]]), rules } }));
 
       expect(result.kept).toEqual([]);
       expect(result.dropped).toEqual([{ proposal: expect.objectContaining({ kind: 'add-example' }), reason: 'fixture loose-schema fails with it' }]);
     });
 
-    it('runLearningLoop_commitTheServerCheckoutLacks_throws', async () => {
+    it('runLearningLoop_commitTheServerCheckoutLacks_dropsTheExampleWithTheReason', async () => {
       const server = await aServerRepo();
       const repo = await aMemoryRepo(lessonsFile(2, []));
+      const missing = '0123456789abcdef0123456789abcdef01234567';
 
-      await expect(runLearningLoop('tool-design', depsFor(repo, { traces: await tracesFrom(merged('run-m', '0123456789abcdef0123456789abcdef01234567')), examples: { serverRepo: server.path, rules } }))).rejects.toThrow();
+      const result = await runLearningLoop('tool-design', depsFor(repo, { traces: await tracesFrom(merged('run-m', missing)), examples: { serverRepos: new Map([['orders', server.path]]), rules } }));
+
+      expect(result.kept).toEqual([]);
+      expect(result.dropped).toEqual([{ proposal: expect.objectContaining({ kind: 'add-example', analyser: 'tool-schema', workItem: traceId('run-m', 'work-item') }), reason: `commit ${missing} is not in the checkout of orders` }]);
+      expect(result.pullRequest).toBeUndefined();
+    });
+
+    it('runLearningLoop_workItemOnAServerWithNoCheckout_dropsTheExampleWithTheReason', async () => {
+      const server = await aServerRepo();
+      const sha = await server.commit('notes.md', 'Describe the status values.\n');
+      const repo = await aMemoryRepo(lessonsFile(2, []));
+
+      const result = await runLearningLoop('tool-design', depsFor(repo, { traces: await tracesFrom(merged('run-m', sha)), examples: { serverRepos: new Map([['billing', server.path]]), rules } }));
+
+      expect(result.kept).toEqual([]);
+      expect(result.dropped).toEqual([{ proposal: expect.objectContaining({ kind: 'add-example' }), reason: 'no checkout of orders was given' }]);
     });
 
     it('runLearningLoop_noServerRepo_proposesNoExample', async () => {

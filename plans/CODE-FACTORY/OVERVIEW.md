@@ -338,7 +338,7 @@ type GitClient = {          // createGitClient(run): run is an injected execFile
   addWorktree(repo: string, branch: string): Promise<string>;  // returns the worktree path
   commit(worktree: string, message: string): Promise<string>;  // returns the commit sha
   diff(worktree: string): Promise<string>;  // every change since the last commit, new files included
-  show(repo: string, commit: string): Promise<{ message: string; diff: string }>;  // one commit's message and diff. Throws on a value that isn't a sha
+  show(repo: string, commit: string): Promise<{ message: string; diff: string } | undefined>;  // one commit's message and diff; undefined when the repo lacks the commit. Throws on a value that isn't a sha
   reset(worktree: string): Promise<void>;  // discards every change since the last commit
   push(worktree: string, branch: string): Promise<void>;
   removeWorktree(repo: string, worktree: string): Promise<void>;
@@ -409,7 +409,7 @@ Proposes memory changes for one agent from its traces, one `Proposal` kind per r
 
 | | |
 |---|---|
-| Input | `(agent: MemoryAgent, deps: { traces: Trace[]; model: BaseChatModel; memory: MemoryStore; check: FixtureCheck; repo: string; githubRepo: string; git: GitClient; github: GitHubClient; clock: Clock; options?: Partial<LearningLoopOptions>; examples?: { serverRepo: string; rules: SecretRules } })`. `traces` from `parseTraceLog`. `examples.serverRepo` is the local checkout of the MCP server the traces come from. `check` reruns the agent on the fixture work items with the memory it's given, returning `{ fixture, passed, reviewRounds }[]` |
+| Input | `(agent: MemoryAgent, deps: { traces: Trace[]; model: BaseChatModel; memory: MemoryStore; check: FixtureCheck; repo: string; githubRepo: string; git: GitClient; github: GitHubClient; clock: Clock; options?: Partial<LearningLoopOptions>; examples?: { serverRepos: ReadonlyMap<string, string>; rules: SecretRules } })`. `traces` from `parseTraceLog`. `examples.serverRepos` maps each server name to the local checkout of that MCP server. A work item whose server has no checkout, or whose commit the checkout lacks, has its example dropped with the reason. `check` reruns the agent on the fixture work items with the memory it's given, returning `{ fixture, passed, reviewRounds }[]` |
 | Output | `Promise<LearningLoopResult>`: the patterns, the kept and dropped proposals, and the PR URL when a proposal was kept |
 | Errors | `DirtyWorkingTree` — the repo has uncommitted changes. `DetachedHead` — it isn't on a branch. An invalid learner output for lessons or server entries throws. One for a promotion is dropped with its reason. Any `GitHubClient` error, and a `GitClient.show` error when `examples.serverRepo` lacks a commit the traces name |
 | Side effects | LLM call — model from `config.models.learner`, via OpenRouter, only when there are patterns or a lesson to promote. Reads commits from `examples.serverRepo`. Creates a worktree and a `learning-loop/<agent>-<date>` branch, pushes it and opens one draft PR when a proposal is kept |

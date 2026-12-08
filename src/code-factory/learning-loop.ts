@@ -63,8 +63,8 @@ export type LearningLoopDeps = {
   readonly examples?: ExampleDeps;  // without it, the loop proposes no worked examples
 };
 
-// serverRepo: the local checkout of the MCP server the traces come from, which holds their commits.
-export type ExampleDeps = { readonly serverRepo: string; readonly rules: SecretRules };
+// serverRepos: the local checkout of each MCP server the traces come from, by server name. Each holds that server's commits.
+export type ExampleDeps = { readonly serverRepos: ReadonlyMap<string, string>; readonly rules: SecretRules };
 
 export type Pattern =
   // server: set when every work item with the comment is on that one server, so it becomes a server entry, not a lesson.
@@ -147,8 +147,8 @@ export async function runLearningLoop(agent: MemoryAgent, deps: LearningLoopDeps
   const examples = await proposeExamples(agent, workItems, deps);
   const promotions = await proposePromotions(agent, workItems, { ...lessonsFile, lessons: lessonsFile.lessons.filter((lesson) => !leaving.has(lesson.id)) }, options, deps);
   const entries = await proposeServerEntries(agent, patterns, workItems, options, deps);
-  const candidates = [...(rollback === undefined ? [] : [rollback]), ...removals, ...proposed.candidates, ...examples, ...promotions.candidates];
-  const notProposed = [...proposed.dropped, ...promotions.dropped, ...entries.dropped];
+  const candidates = [...(rollback === undefined ? [] : [rollback]), ...removals, ...proposed.candidates, ...examples.candidates, ...promotions.candidates];
+  const notProposed = [...proposed.dropped, ...examples.dropped, ...promotions.dropped, ...entries.dropped];
   if (candidates.length === 0 && entries.candidates.length === 0) return { agent, patterns, kept: [], dropped: notProposed };
 
   const version = lessonsFile.version + 1;
@@ -318,26 +318,38 @@ async function readExample(repo: string, agent: MemoryAgent, analyser: string): 
 }
 
 // The newest clean merge for each analyser the agent fixed. A diff over the cap gives no example, and neither does the work
-// item the current example already comes from.
-async function proposeExamples(agent: MemoryAgent, workItems: readonly WorkItemView[], deps: LearningLoopDeps): Promise<Proposal[]> {
+// item the current example already comes from. A commit no checkout holds, as in a shallow clone, is dropped with the reason.
+async function proposeExamples(agent: MemoryAgent, workItems: readonly WorkItemView[], deps: LearningLoopDeps): Promise<{ candidates: Proposal[]; dropped: DroppedProposal[] }> {
   const { examples } = deps;
-  if (examples === undefined || !isSpecialist(agent)) return [];
+  if (examples === undefined || !isSpecialist(agent)) return { candidates: [], dropped: [] };
   const analysers = [...new Set(workItems.flatMap((w) => w.analysers))].filter(isRoutedAnalyserName).toSorted();
-  const proposals = await Promise.all(
-    analysers.map(async (analyser): Promise<Proposal[]> => {
+  const results = await Promise.all(
+    analysers.map(async (analyser): Promise<{ proposal: Proposal; reason?: string } | undefined> => {
       const [newest] = workItems.filter((w) => w.analysers.includes(analyser) && isCleanMerge(w)).toSorted((a, b) => (b.outcome?.ts ?? '').localeCompare(a.outcome?.ts ?? ''));
       const outcome = newest?.outcome;
-      if (newest === undefined || outcome?.commit === undefined) return [];
+      if (newest === undefined || outcome?.commit === undefined) return undefined;
       const sources = [outcome.id];
-      if ((await readExample(deps.repo, agent, analyser))?.sources.join() === sources.join()) return [];
-      const shown = await deps.git.show(examples.serverRepo, outcome.commit);
-      if (shown.diff.split('\n').length > MAX_EXAMPLE_DIFF_LINES) return [];
+      if ((await readExample(deps.repo, agent, analyser))?.sources.join() === sources.join()) return undefined;
+      const unshown: Proposal = { kind: 'add-example', analyser, workItem: newest.workItem, title: outcome.commit, body: '', sources };
+      const server = newest.server ?? 'an unnamed server';
+      const serverRepo = newest.server === undefined ? undefined : examples.serverRepos.get(newest.server);
+      if (serverRepo === undefined) return { proposal: unshown, reason: `no checkout of ${server} was given` };
+      const shown = await deps.git.show(serverRepo, outcome.commit);
+      if (shown === undefined) return { proposal: unshown, reason: `commit ${outcome.commit} is not in the checkout of ${server}` };
+      if (shown.diff.split('\n').length > MAX_EXAMPLE_DIFF_LINES) return undefined;
       const message = redactSecrets(shown.message, examples.rules);
       const title = message.split('\n')[0]?.trim() || 'A merged change';
-      return [{ kind: 'add-example', analyser, workItem: newest.workItem, title, body: exampleBody(analyser, message, redactSecrets(shown.diff, examples.rules)), sources }];
+      return { proposal: { kind: 'add-example', analyser, workItem: newest.workItem, title, body: exampleBody(analyser, message, redactSecrets(shown.diff, examples.rules)), sources } };
     }),
   );
-  return proposals.flat();
+  const candidates: Proposal[] = [];
+  const dropped: DroppedProposal[] = [];
+  for (const result of results) {
+    if (result === undefined) continue;
+    if (result.reason === undefined) candidates.push(result.proposal);
+    else dropped.push({ proposal: result.proposal, reason: result.reason });
+  }
+  return { candidates, dropped };
 }
 
 // A fence longer than any run of backticks in the text, so a diff that holds one can't close it.
