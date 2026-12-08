@@ -45,7 +45,9 @@ export { commitFixtureRepo, createRepoFixture, type RepoFixture, type RepoFixtur
 export { type AdaptRerunDeps, type ApiRerunDeps, type RerunResult, type ToolLister } from './rerun.js';
 export { type ApiSnapshotMove, type CodeFactoryRun, runCodeFactory, type RunCodeFactoryDeps, type RunCodeFactoryInput, type WorkItemOutcome } from './run-code-factory.js';
 export { type CheckResult, type Handoff, HandoffSchema, type StepFailure } from './work-item-graph.js';
-export { buildWorkItems, type CodeFactoryReport, type Intake, InvalidReport, isSpecReport, parseReport, type WorkItem } from './intake.js';
+export { buildWorkItems, type CodeFactoryReport, type Intake, type IntakeOptions, InvalidReport, isSpecReport, parseReport, type SkippedFinding, type WorkItem } from './intake.js';
+export { CodeFactoryRunSchema } from './code-factory-run.js';
+export { type EarlierRun, type FindingSkip, findingsToSkip, type SkipReason } from './findings-in-flight.js';
 export { type AgentName, type Route, type RoutedAnalyserName, ROUTES, SPECIALIST_NAMES, type SpecialistName } from './routing.js';
 export {
   createJsonlTraceSink,

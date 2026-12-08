@@ -8,7 +8,8 @@ import { canonicalJson, type Clock, createDeadLetter, type DeadLetterSink, error
 import { type CodeFactoryCost, createRunBudget, DEFAULT_RUN_BUDGET, type RunBudget } from './budget.js';
 import type { GitClient, Run } from './git-client.js';
 import type { GitHubClient } from './github-client.js';
-import { buildWorkItems, InvalidReport, isSpecReport, parseReport, type ReportDeadLetter, type WorkItem } from './intake.js';
+import type { FindingSkip } from './findings-in-flight.js';
+import { buildWorkItems, InvalidReport, isSpecReport, parseReport, type ReportDeadLetter, type SkippedFinding, type WorkItem } from './intake.js';
 import type { MemoryAgent, MemoryStore } from './memory-store.js';
 import { renderPullRequest } from './render-pull-request.js';
 import { readApiSnapshot, readToolSnapshot, writeApiSnapshot, writeToolSnapshot } from './repo-config.js';
@@ -50,13 +51,15 @@ export type CodeFactoryRun = {
   readonly workItems: readonly WorkItem[];  // follow-ups after the intake's
   readonly outcomes: readonly WorkItemOutcome[];
   readonly needsPerson: readonly Finding[];
+  readonly skipped: readonly SkippedFinding[];
   readonly deadLetters: readonly ReportDeadLetter[];  // the reports' own
   readonly apiSnapshot?: ApiSnapshotMove;  // only in a run with a spec report
   readonly cost: CodeFactoryCost;
   readonly pullRequest?: string;
 };
 
-export type RunCodeFactoryInput = { readonly reports: readonly unknown[]; readonly repo: string; readonly githubRepo: string };
+// skip: findings already in an open PR, or in one a person closed, by finding id. See findingsToSkip.
+export type RunCodeFactoryInput = { readonly reports: readonly unknown[]; readonly repo: string; readonly githubRepo: string; readonly skip?: ReadonlyMap<string, FindingSkip> };
 
 export type RunCodeFactoryDeps = {
   readonly models: Readonly<Record<MemoryAgent, BaseChatModel>>;
@@ -76,8 +79,8 @@ export type RunCodeFactoryDeps = {
   readonly history?: WorkHistory;  // past work items: each finished one is recorded, and specialists see the most similar
 };
 
-export async function runCodeFactory({ reports, repo, githubRepo }: RunCodeFactoryInput, deps: RunCodeFactoryDeps): Promise<CodeFactoryRun> {
-  const intake = buildWorkItems(reports);
+export async function runCodeFactory({ reports, repo, githubRepo, skip }: RunCodeFactoryInput, deps: RunCodeFactoryDeps): Promise<CodeFactoryRun> {
+  const intake = buildWorkItems(reports, skip === undefined ? {} : { skip });
   const { server, window, specReport } = reportHeaders(reports);
   if (specReport !== undefined && deps.api === undefined) throw new InvalidReport('reports', 'a spec report needs the new API spec: pass deps.api');
   const startedAt = deps.clock();
@@ -94,6 +97,7 @@ export async function runCodeFactory({ reports, repo, githubRepo }: RunCodeFacto
     workItems: intake.workItems,
     outcomes: [],
     needsPerson: intake.needsPerson,
+    skipped: intake.skipped,
     deadLetters: intake.deadLetters,
   };
   if (intake.workItems.length === 0) return { ...run, cost: spend.summary() };

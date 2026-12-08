@@ -262,8 +262,12 @@ type Handoff = { specialist: SpecialistName; target: Finding['target']; reason: 
 type Intake = {
   workItems: WorkItem[];      // sorted by urgency, then id
   needsPerson: Finding[];     // findings routed to needs-person
+  skipped: SkippedFinding[];  // findings in `skip`, in no work item
   deadLetters: ReportDeadLetter[];  // the reports' own: findings that may be missing
 };
+
+type FindingSkip = { reason: 'in-flight' | 'rejected'; pullRequest: string };  // in an open PR, or one closed unmerged
+type SkippedFinding = FindingSkip & { finding: Finding };
 
 type CheckResult = { command: 'npm test' | 'npm run lint' | 'npm run typecheck'; passed: boolean };
 type RerunResult = {
@@ -300,11 +304,14 @@ type CodeFactoryRun = {
   workItems: WorkItem[];      // follow-ups after the intake's
   outcomes: WorkItemOutcome[];
   needsPerson: Finding[];     // findings routed to "needs a person"
+  skipped: SkippedFinding[];  // findings already in flight or rejected
   deadLetters: ReportDeadLetter[];  // the reports' own
   apiSnapshot?: ApiSnapshotMove;  // only in a run with a spec report
   cost: CodeFactoryCost;      // zero in a run with no work items
   pullRequest?: string;       // URL. None when nothing was committed
 };
+// CodeFactoryRunSchema in src/code-factory/code-factory-run.ts parses a runs/<id>.json file. A run written before
+// `skipped` existed parses with none.
 
 type Trace = {
   id: string;                 // 16 hex characters, unique in the run
@@ -373,7 +380,7 @@ Turns one MCP server's reports into one PR.
 
 | | |
 |---|---|
-| Input | `({ reports: (AdaptReport \| SpecReport)[]; repo: string; githubRepo: string }, deps: { models: Record<MemoryAgent, BaseChatModel>; prices: Record<MemoryAgent, ModelPrice>; budget?: Partial<RunBudget>; run: Run; git: GitClient; github: GitHubClient; memory: MemoryStore; tools: ToolLister; adapt: AdaptRerunDeps; api?: ApiRerunDeps; clock: Clock; deadLetters: DeadLetterSink; traces: TraceSink; checkpointer?: BaseCheckpointSaver; history?: WorkHistory })`. `repo` is the local checkout, `githubRepo` is `owner/name`. `budget` defaults to `DEFAULT_RUN_BUDGET`, `checkpointer` to a `MemorySaver` |
+| Input | `({ reports: (AdaptReport \| SpecReport)[]; repo: string; githubRepo: string; skip?: Map<string, FindingSkip> }, deps: { models: Record<MemoryAgent, BaseChatModel>; prices: Record<MemoryAgent, ModelPrice>; budget?: Partial<RunBudget>; run: Run; git: GitClient; github: GitHubClient; memory: MemoryStore; tools: ToolLister; adapt: AdaptRerunDeps; api?: ApiRerunDeps; clock: Clock; deadLetters: DeadLetterSink; traces: TraceSink; checkpointer?: BaseCheckpointSaver; history?: WorkHistory })`. `repo` is the local checkout, `githubRepo` is `owner/name`. `budget` defaults to `DEFAULT_RUN_BUDGET`, `checkpointer` to a `MemorySaver`. `skip`, by finding id, from `findingsToSkip`; the PR description lists skipped findings under "Skipped" |
 | Output | `Promise<CodeFactoryRun>` |
 | Errors | `DirtyWorkingTree` — the repo has uncommitted changes. `DetachedHead` — the repo isn't on a branch. `GitHubAuthFailed`, `GitHubNotFound`, `GitHubRateLimited`, `GitHubRequestFailed` — opening the PR failed; the pushed branch is kept. `InvalidReport` — a report fails its schema, there is none, they name more than one server, there is more than one spec report, or a spec report comes without `deps.api`. A work item that fails is dead-lettered and never fails the run |
 | Side effects | Creates a git worktree and branch, removed again when nothing is committed. Commits `api-snapshot.yaml` when the spec report's findings are all handled. LLM calls — models from `config.models.<role>`, via OpenRouter, within `maxCostUsd`. Writes one `work-item` dead letter per failed work item to `deadLetters`, and one trace per step to `traces`. Pushes the branch and opens one PR through `github` when a work item is committed |
@@ -383,9 +390,19 @@ Validates reports and turns their findings into routed work items.
 
 | | |
 |---|---|
-| Input | `(reports: unknown[])` |
+| Input | `(reports: unknown[], options?: { skip?: Map<string, FindingSkip> })`. A finding whose id is in `skip` goes in `Intake.skipped`, not in a work item |
 | Output | `Intake` |
 | Errors | `InvalidReport` — a report fails `AdaptReportSchema`, or `SpecReportSchema` when it has `spec`. The message names the report, `reports[<index>]`, and the zod path |
+| Side effects | None |
+
+### `findingsToSkip`
+Finds the findings earlier runs already committed in an open PR, or in one a person closed without merging.
+
+| | |
+|---|---|
+| Input | `(runs: EarlierRun[], states: Map<string, 'open' \| 'merged' \| 'closed'>, { includeRejected: boolean })`. `EarlierRun` is the part of a `CodeFactoryRun` it reads: `pullRequest`, each work item's `id` and finding ids, and each outcome's `workItem` and `status`. `states` maps each PR URL to its state |
+| Output | `Map<string, FindingSkip>`, by finding id. Only findings of committed work items. A merged PR skips nothing. With `includeRejected`, a closed PR skips nothing. In flight wins over rejected |
+| Errors | None |
 | Side effects | None |
 
 ### Agent memory files

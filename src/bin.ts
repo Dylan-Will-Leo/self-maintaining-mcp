@@ -46,7 +46,7 @@ process.exitCode = await runCli(process.argv.slice(2), {
     adapt: (args) => adapt(args, adaptDeps),
     replay: (args) => replay(args, adaptDeps),
     spec: (args) => spec(args, { ...deps, createToolLister }),
-    factory: (args) => factory(args, { ...deps, ...agentDeps, memoryDir: MEMORY_DIR, createToolLister }),
+    factory: (args) => factory(args, { ...deps, ...agentDeps, glob: globFiles, memoryDir: MEMORY_DIR, createToolLister }),
     'pr-outcome': (args) => prOutcome(args, { ...deps, ...agentDeps }),
     learn: (args) => learn(args, { ...deps, ...agentDeps, createFixtureCheck }),
   },
