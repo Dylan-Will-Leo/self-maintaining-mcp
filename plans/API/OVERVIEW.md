@@ -99,7 +99,7 @@ Each analyser is one subagent of the orchestrator. Method: `Rules`, `LLM`, or bo
 | `auth-changes` | Security requirements or schemes changed on an operation, or `servers` URLs removed | Rules | 1 |
 | `deprecated-operations` | Operations newly marked `deprecated`, with any sunset date from `x-sunset` | Rules | 1 |
 | `renamed-operations` | A matched operation whose `operationId` changed, a matched operation that moved to a new method or path with its `operationId` kept, and a removed and an added operation that are the same operation renamed. Rules pair candidates by method and path shape in phase 1, the model step confirms and words the suggestion in phase 2 | Rules + LLM | 1 |
-| `spec-drift` | Probe responses whose status or shape the newest spec doesn't describe: missing fields, extra fields, changed types, undocumented statuses | Rules | 2 |
+| `spec-drift` | Probe responses whose status or shape the newest spec doesn't describe: missing fields, extra fields, changed types, undocumented statuses. One finding per operation from `ProbeSignal`s, every drifted field as `probe` evidence. A missing field, changed type or undocumented status is `boundUrgency` or `unboundUrgency`; only extra fields is `extraFieldUrgency`. An unreachable probe is never drift | Rules | 2 |
 | `deprecation-headers` | `Deprecation` or `Sunset` headers on probe responses for operations the spec doesn't mark deprecated | Rules | 2 |
 | `changelog-review` | Applies only when a changelog is given. Breaking behaviour the spec doesn't show: new rate limits, changed defaults, changed meaning of a field | LLM | 2 |
 
@@ -252,7 +252,7 @@ type SpecReport = {
 };
 
 type SpecSettings = {         // config/spec.yaml, parsed by parseSpecSettings
-  analysers: Record<ApiAnalyserName, { enabled: boolean; confidence: number } & Record<string, number>>; // each section's own thresholds
+  analysers: Record<ApiAnalyserName, { enabled: boolean; confidence: number } & Record<string, number | Urgency>>; // each section's own thresholds and phase 2 urgencies
   model: AdaptSettings['model'];
   signals: { trafficWindowHours: number }; // default 168
   report: { deadLetterOutputChars: number; redaction: SecretRules }; // redaction: the secret-exposure rules applied to dead letter output
@@ -410,7 +410,7 @@ Model findings target an operation, carry `method: 'model'` and `settings.model.
 
 - `phase1SpecAnalysers(settings)` builds each analyser from its section.
 - **No server override.** API findings are compatibility findings: loosening one per server hides a breaking change. Overrides wait for a company that needs one.
-- Phase 1 urgencies stay in code: the [urgency table](#urgency) fixes each one. A phase 2 rule whose urgency is a choice gets an `urgency` key.
+- Phase 1 urgencies stay in code: the [urgency table](#urgency) fixes each one. A phase 2 rule whose urgency is a choice gets an urgency key, such as `spec-drift`'s `boundUrgency`, `unboundUrgency` and `extraFieldUrgency`.
 
 ### `renderSpecReport`
 Renders a spec report as Markdown, in the same format as [`renderReport`](../MCP/OVERVIEW.md#renderreport): `# Spec report: <server>`, a summary line (`<title> <before> → <after> · generated <generatedAt> · <n> findings (<counts>)`), findings grouped by urgency or `No findings.`, then `## Skipped` and `## Dead letters` when there are any. Both renderers share `src/shared/render-findings.ts`.
@@ -475,7 +475,7 @@ Phase 0 builds the collectors, as epic `epic/api-phase-0`. Phase 1 builds the sp
    1. Move every tunable value to `config/spec.yaml` — [ticket](../../tickets/archive/api/ticket-27-spec-settings.md).
    2. Add the model step and confirm renames with it — [ticket](../../tickets/archive/api/ticket-28-spec-model-step.md). Then the coverage model steps — [ticket](../../tickets/archive/api/ticket-29-coverage-model-steps.md).
    3. Build `ObservationSignals` — [ticket](../../tickets/archive/api/ticket-30-observation-signals.md).
-   4. Build the phase 2 analysers — tickets: [`spec-drift`](../../tickets/api/ticket-31-spec-drift-analyser.md), [`deprecation-headers`](../../tickets/api/ticket-32-deprecation-headers-analyser.md), [`undocumented-operations`](../../tickets/api/ticket-33-undocumented-operations-analyser.md), [`changelog-review`](../../tickets/api/ticket-34-changelog-review-analyser.md).
+   4. Build the phase 2 analysers — tickets: [`spec-drift`](../../tickets/archive/api/ticket-31-spec-drift-analyser.md), [`deprecation-headers`](../../tickets/api/ticket-32-deprecation-headers-analyser.md), [`undocumented-operations`](../../tickets/api/ticket-33-undocumented-operations-analyser.md), [`changelog-review`](../../tickets/api/ticket-34-changelog-review-analyser.md).
    5. Check phase 2 end to end — [ticket](../../tickets/api/ticket-35-phase-2-acceptance.md). Done: `phase2SpecAnalysers` runs all twelve analysers, and the analysers tables match what was built.
 
 ## Open questions

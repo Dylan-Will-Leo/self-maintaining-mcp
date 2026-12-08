@@ -39,7 +39,7 @@ describe('parseSpecSettings', () => {
     expect(parseSpecSettings(withoutSignals).signals).toEqual({ trafficWindowHours: 168 });
   });
 
-  it('parseSpecSettings_everyPhase1Analyser_hasASection', () => {
+  it('parseSpecSettings_everyBuiltAnalyser_hasASection', () => {
     expect(Object.keys(parseSpecSettings(defaultsText).analysers).sort()).toEqual([
       'auth-changes',
       'breaking-requests',
@@ -49,6 +49,7 @@ describe('parseSpecSettings', () => {
       'new-operations',
       'removed-operations',
       'renamed-operations',
+      'spec-drift',
     ]);
   });
 
