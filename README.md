@@ -110,6 +110,7 @@ Then run the commands:
 | `adapt --server <dir> [--rules-only]` | Reports what to fix in the server, from the usage log, tools, config and permissions | unless `--rules-only` | no |
 | `replay --server <dir> --dead-letter <id>` | Reruns one failed analyser step and merges its findings into the report | if the step did | no |
 | `factory --server <dir> --report <file>... [--dry-run]` | Fixes the reports' findings as commits, and opens a draft PR | yes | unless `--dry-run` |
+| `revise --server <dir> --run <runs/id.json>` | Answers maintainers' review comments on a factory PR with follow-up commits and replies | yes | yes |
 | `pr-outcome --server <dir> --run <runs/id.json>` | Records whether a factory PR was merged, so the agents can learn from it | no | yes |
 | `learn --agent <name> --repo <path> --github-repo <owner/name>` | Proposes changes to an agent's memory from past runs, as a draft PR | yes | yes |
 
@@ -131,7 +132,7 @@ Models are set through environment variables. With no OpenRouter key, each model
 | `ADAPT_MODEL_ANALYSER`, `ADAPT_MODEL_CODER`, `ADAPT_MODEL_TESTER`, `ADAPT_MODEL_REVIEWER`, `ADAPT_MODEL_LEARNER` | the model for each role: an OpenRouter model id, or `haiku`, `sonnet` or `opus` with `claude-code`, where they default to `sonnet` |
 | `ADAPT_MODEL_PRICES` | US$ per million tokens per model, as JSON, so `--max-cost` can stop a run and reports show cost |
 | `ADAPT_MODEL_EMBEDDING` | the code factory's work history, with `openrouter` only |
-| `GITHUB_TOKEN` | opening PRs: `factory` without `--dry-run`, `pr-outcome` and `learn` |
+| `GITHUB_TOKEN` | opening PRs: `factory` without `--dry-run`, `revise`, `pr-outcome` and `learn` |
 
 You pay for every model call: with `claude-code`, each call counts against your Claude plan. `factory` stops at `--max-cost`. Model-written code runs on your machine during `factory`: read [`SECURITY.md`](SECURITY.md) for what is and isn't contained.
 

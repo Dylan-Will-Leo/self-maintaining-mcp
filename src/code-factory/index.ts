@@ -38,7 +38,7 @@ export {
   type SpawnTransport,
   ToolListFailed,
 } from './process-tool-lister.js';
-export { type PullRequestOutcomeDeps, type PullRequestRun, PullRequestRunSchema, recordPullRequestOutcome } from './pull-request-outcome.js';
+export { type PullRequestOutcomeDeps, PullRequestRevisionSchema, type PullRequestRun, PullRequestRunSchema, recordPullRequestOutcome } from './pull-request-outcome.js';
 export { FIXTURE_CASES } from './fixture-cases.js';
 export { createFixtureCheck, DEFAULT_FIXTURE_CHECK_COST_USD, type FixtureCase, type FixtureCheckDeps, fixtureRepoToolLister } from './fixture-check.js';
 export { renderPullRequest } from './render-pull-request.js';
@@ -50,7 +50,7 @@ export { buildWorkItems, type CodeFactoryReport, type Intake, type IntakeOptions
 export { CodeFactoryRunSchema } from './code-factory-run.js';
 export { replyMarker, type RevisedRun, type ReviseRunInput, reviseRun, type Revision, type RevisionOutcome, type RevisionReply } from './revise-run.js';
 export { type EarlierRun, type FindingSkip, findingsToSkip, type SkipReason } from './findings-in-flight.js';
-export { type AgentName, type Route, type RoutedAnalyserName, ROUTES, SPECIALIST_NAMES, type SpecialistName } from './routing.js';
+export { type AgentName, isApiSpecialist, type Route, type RoutedAnalyserName, ROUTES, SPECIALIST_NAMES, type SpecialistName } from './routing.js';
 export {
   createJsonlTraceSink,
   createMemoryTraceSink,

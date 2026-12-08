@@ -30,7 +30,7 @@ export type WorkItem = {
   readonly target: Finding['target'];
   readonly findings: readonly Finding[];
   readonly urgency: Urgency;
-  readonly handoff?: { readonly from: string; readonly reason: string };  // set on a follow-up: the work item that handed off, and why
+  readonly handoff?: { readonly from: string; readonly reason: string } | undefined;  // set on a follow-up: the work item that handed off, and why
 };
 
 export type SkippedFinding = FindingSkip & { readonly finding: Finding };

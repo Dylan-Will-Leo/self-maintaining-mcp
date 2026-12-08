@@ -31,7 +31,14 @@ export type CodeFactoryDepsInput = {
   readonly createGitHubClient: GitHubClientFactory;
 };
 
-export type CodeFactoryOptions = { readonly reports: readonly CodeFactoryReport[]; readonly dryRun: boolean; readonly maxCostUsd?: number };
+// window and needsSpec: for a revise, which has no reports. window defaults to the adapt report's, needsSpec to having a spec report.
+export type CodeFactoryOptions = {
+  readonly reports: readonly CodeFactoryReport[];
+  readonly dryRun: boolean;
+  readonly maxCostUsd?: number;
+  readonly window?: AdaptReport['window'];
+  readonly needsSpec?: boolean;
+};
 
 // A dry run never reads GITHUB_TOKEN; a real one needs it before anything starts.
 function agentConfig(env: CodeFactoryDepsInput['env'], dryRun: boolean): { readonly config: AgentConfig; readonly githubToken?: string } {
@@ -47,7 +54,7 @@ export async function createCodeFactoryDeps(folder: ServerFolder, options: CodeF
   const git = createGitClient(deps.run);
   const { models, prices } = agentModels(config, deps.createModel);
   const { traces, history } = openTraceStore(folder, config, deps);
-  const spec = options.reports.some(isSpecReport) ? newestSpecObservation(await readObservations(paths.observationLog, deps.readFile), paths.observationLog).spec : undefined;
+  const spec = (options.needsSpec ?? options.reports.some(isSpecReport)) ? newestSpecObservation(await readObservations(paths.observationLog, deps.readFile), paths.observationLog).spec : undefined;
   return {
     models,
     prices,
@@ -57,7 +64,7 @@ export async function createCodeFactoryDeps(folder: ServerFolder, options: CodeF
     github: githubToken === undefined ? dryRunGitHub() : deps.createGitHubClient({ token: githubToken, fetch: deps.fetch, sleep: deps.sleep }),
     memory: createFileMemoryStore(deps.memoryDir),
     tools: deps.createToolLister(folder.pipeline.tools.command, rules),
-    adapt: { settings: folder.settings, model: deps.createModel(config, 'analyser', folder.settings.model), events: await adaptEvents(folder, options.reports, deps) },
+    adapt: { settings: folder.settings, model: deps.createModel(config, 'analyser', folder.settings.model), events: await adaptEvents(folder, options, deps) },
     ...(spec === undefined ? {} : { api: { spec } }),
     clock: deps.clock,
     deadLetters: createJsonlDeadLetterSink(paths.deadLetters),
@@ -78,8 +85,8 @@ function runBudget(folder: ServerFolder, maxCostOverride: number | undefined): P
 }
 
 // The events the adapt report was built from, so a rerun sees the same usage. A run with only spec reports needs none.
-async function adaptEvents(folder: ServerFolder, reports: readonly CodeFactoryReport[], deps: CodeFactoryDepsInput): Promise<UsageEvent[]> {
-  const adaptReport = reports.find((report): report is AdaptReport => !isSpecReport(report));
-  if (adaptReport === undefined) return [];
-  return eventsInWindow(await readUsageLog(serverFolderPaths(folder.dir).usageLog, deps.readFile), adaptReport.window);
+async function adaptEvents(folder: ServerFolder, options: CodeFactoryOptions, deps: CodeFactoryDepsInput): Promise<UsageEvent[]> {
+  const window = options.window ?? options.reports.find((report): report is AdaptReport => !isSpecReport(report))?.window;
+  if (window === undefined) return [];
+  return eventsInWindow(await readUsageLog(serverFolderPaths(folder.dir).usageLog, deps.readFile), window);
 }

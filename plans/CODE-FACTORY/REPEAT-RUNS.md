@@ -91,7 +91,7 @@ Epic `epic/code-factory-phase-4`, from `main`.
 1. `learn` proposes worked examples — done, [ticket 26](../../tickets/archive/code-factory/ticket-26-learn-worked-examples.md).
 2. Skip findings in flight and rejected — done, [ticket 27](../../tickets/archive/code-factory/ticket-27-findings-in-flight.md).
 3. `reviseRun` — done, [ticket 28](../../tickets/archive/code-factory/ticket-28-revise-run.md).
-4. The `revise` command — [ticket 29](../../tickets/code-factory/ticket-29-revise-command.md).
+4. The `revise` command — done, [ticket 29](../../tickets/archive/code-factory/ticket-29-revise-command.md).
 5. The agent scorecard — [ticket 30](../../tickets/code-factory/ticket-30-agent-scorecard.md).
 6. Check phase 4 end to end — [ticket 31](../../tickets/code-factory/ticket-31-phase-4-acceptance.md).
 

@@ -22,7 +22,10 @@ export type Revision = {
 };
 
 // The run fields a revision reads. A run file parsed with CodeFactoryRunSchema has them all.
-export type RevisedRun = Pick<CodeFactoryRun, 'id' | 'server' | 'branch' | 'workItems' | 'outcomes' | 'pullRequest' | 'window'>;
+export type RevisedRun = Pick<CodeFactoryRun, 'id' | 'server' | 'branch' | 'workItems' | 'outcomes'> & {
+  readonly pullRequest?: string | undefined;
+  readonly window?: CodeFactoryRun['window'] | undefined;
+};
 
 export type ReviseRunInput = { readonly run: RevisedRun; readonly repo: string };
 
