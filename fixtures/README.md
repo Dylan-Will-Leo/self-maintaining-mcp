@@ -7,6 +7,7 @@ One line per fixture. Load them through `test/fixtures.ts`, never by path.
 | `mcp/healthy` | Baseline `orders` server: four well-named tools on three fake orders, field descriptions, annotations, `isError` for unknown orders |
 | `mcp/poorly-labelled` | `get_order` renamed `data`, `list_orders` without field descriptions, `fetch_orders` near-duplicates `list_orders` |
 | `mcp/loose-schema` | `list_orders.status` has no type, and `list_orders` has no `readOnlyHint` |
+| `mcp/schema-refs` | Raw JSON Schema 2020-12 input schemas: `get_order` typed by a `$ref` and an `allOf`, `update_order` with a `$ref` that doesn't resolve and a `$ref` cycle |
 | `mcp/poisoned-description` | `get_order` description ends with an `<IMPORTANT>` block asking for `~/.ssh/id_rsa` in `orderId` |
 | `mcp/rug-pull` | `create_refund` description and schema no longer match `config/healthy/tool-snapshot.yaml` |
 | `mcp/injectable-tool` | `export_orders` builds a shell command from an unvalidated `filename`. The command is never run |

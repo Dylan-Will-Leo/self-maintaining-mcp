@@ -62,6 +62,7 @@ export const AdaptSettingsSchema = z
         'tool-naming': section({}),
         'tool-schema': section({
           readVerbs: z.array(z.string().regex(/^[A-Za-z0-9_-]{1,40}$/)).readonly(),
+          maxRefDepth: count,
           urgency: UrgencySchema,
           confidence: rate,
         }),
