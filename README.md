@@ -32,7 +32,7 @@ A person merges every PR. See the [architecture](plans/OVERVIEW.md#architecture)
 
 ## Install
 
-You need Node 24 or later, npm and git. For the commands that call a model, you also need an [OpenRouter](https://openrouter.ai) key or [Claude Code](https://claude.com/claude-code): see [Models and keys](#models-and-keys).
+You need Node 24 or later, npm and git. For the commands that call a model, you also need an [OpenRouter](https://openrouter.ai) key: see [Models and keys](#models-and-keys).
 
 From a clone:
 
@@ -122,39 +122,27 @@ Not ready for outside users yet:
 
 ## Models and keys
 
-Models are set through environment variables. With no OpenRouter key, each model call can run a local `claude -p` on your Claude plan instead.
+Models go through OpenRouter and are set through environment variables.
 
 | Variable | For |
 |---|---|
-| `ADAPT_MODEL_PROVIDER` | `openrouter` (the default) or `claude-code` |
-| `OPENROUTER_API_KEY` | every model call, with `openrouter` |
-| `ADAPT_MODEL_ANALYSER`, `ADAPT_MODEL_CODER`, `ADAPT_MODEL_TESTER`, `ADAPT_MODEL_REVIEWER`, `ADAPT_MODEL_LEARNER` | the model for each role: an OpenRouter model id, or `haiku`, `sonnet` or `opus` with `claude-code`, where they default to `sonnet` |
+| `OPENROUTER_API_KEY` | every model call |
+| `ADAPT_MODEL_ANALYSER`, `ADAPT_MODEL_CODER`, `ADAPT_MODEL_TESTER`, `ADAPT_MODEL_REVIEWER`, `ADAPT_MODEL_LEARNER` | the model for each role, as an OpenRouter model id |
 | `ADAPT_MODEL_PRICES` | US$ per million tokens per model, as JSON, so `--max-cost` can stop a run and reports show cost |
-| `ADAPT_MODEL_EMBEDDING` | the code factory's work history, with `openrouter` only |
+| `ADAPT_MODEL_EMBEDDING` | the code factory's work history |
 | `GITHUB_TOKEN` | opening PRs: `factory` without `--dry-run`, `pr-outcome` and `learn` |
 
-You pay for every model call: with `claude-code`, each call counts against your Claude plan. `factory` stops at `--max-cost`. Model-written code runs on your machine during `factory`: read [`SECURITY.md`](SECURITY.md) for what is and isn't contained.
+You pay for every model call. `factory` stops at `--max-cost`.
+
+Model-written code runs on your machine during `factory`: read [`SECURITY.md`](SECURITY.md) for what is and isn't contained.
 
 ## Fork and contribute
 
-1. Fork the repo on GitHub, then clone your fork and install:
+Fork the repo, then run the checks from your clone. Tests use fixtures and fakes, so they need no keys:
 
-   ```sh
-   git clone https://github.com/<you>/self-maintaining-mcp.git
-   cd self-maintaining-mcp
-   npm ci
-   ```
+```sh
+npm ci
+npm run lint && npm run typecheck && npm run build && npm test
+```
 
-2. Check that everything passes. Tests use fixtures and fakes, never the network or a real model, so they need no keys:
-
-   ```sh
-   npm run lint && npm run typecheck && npm run build && npm test
-   ```
-
-   `npx vitest run src/mcp` runs one area's tests. A full run takes several minutes.
-
-3. Find your way around: [`plans/OVERVIEW.md`](plans/OVERVIEW.md) has the goal, architecture, roadmap and glossary, and [`.claude/MAP.md`](.claude/MAP.md) says where each part lives. Open work is in [`tickets/`](tickets/).
-
-4. Work one ticket per branch: write the failing test first, against [`fixtures/`](fixtures/README.md), then the code. Open a PR into `main`. CI runs lint, typecheck, build and tests on Ubuntu, Windows and macOS, plus a secret scan and a licence check. [`.claude/CLAUDE.md`](.claude/CLAUDE.md) has the full workflow and the rules that must not slip.
-
-Report a vulnerability privately, as [`SECURITY.md`](SECURITY.md) says, not in a public issue.
+[`CONTRIBUTING.md`](CONTRIBUTING.md) covers picking work, the test-first workflow, commits and PRs. Report a vulnerability privately, as [`SECURITY.md`](SECURITY.md) says, not in a public issue.

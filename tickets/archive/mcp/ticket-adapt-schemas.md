@@ -1,6 +1,6 @@
 # Adapt input schemas and fixture loaders
 
-Branch: `feature/adapt-fixtures--adapt-schemas`, from `epic/adapt-fixtures`. Phase 0, ticket 2 of 6. Depends on [project scaffold](../../mcp/ticket-project-scaffold.md).
+Branch: `feature/adapt-fixtures--adapt-schemas`, from `epic/adapt-fixtures`. Phase 0, ticket 2 of 6. Depends on [project scaffold](ticket-project-scaffold.md).
 
 ## What is the problem we are trying to solve?
 

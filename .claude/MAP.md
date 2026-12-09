@@ -20,6 +20,8 @@ Where each part of self-maintaining-mcp lives. For what the parts do and how the
 | `templates/github/` | Workflows a company copies into its repos: `collect-spec.yml` |
 | `.claude/` | `CLAUDE.md`, this map, and the project skills in `skills/` for developers' coding assistants |
 | `.github/workflows/ci.yml` | Lint, typecheck, build and tests on Ubuntu, Windows and macOS; a gitleaks scan of the new commits and the licence check |
+| `.github/pull_request_template.md`, `.github/ISSUE_TEMPLATE/` | The PR template, from the `pr` skill, and the bug report and feature request templates |
+| `CONTRIBUTING.md`, `SECURITY.md` | How an outside contributor works; the code factory's safeguards and how to report a vulnerability |
 | `.gitleaks.toml` | gitleaks' default rules, allowing the fake fixture values |
 
 ## `src/`
