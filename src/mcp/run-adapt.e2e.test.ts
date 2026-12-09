@@ -106,6 +106,15 @@ describe('runAdapt end to end', () => {
         ['mcp-oauth', 'rules', 'auth.oauth.accessTokenTtlSeconds'],
       ],
     ],
+    [
+      'configOAuthLegacyRegistration',
+      { ...healthy, config: 'oauth-legacy-registration' },
+      {},
+      [
+        ['mcp-oauth', 'rules', 'auth.oauth.issuerParameter'],
+        ['mcp-oauth', 'rules', 'auth.oauth.clientRegistration'],
+      ],
+    ],
     ['mcpRugPull', { ...healthy, mcp: 'rug-pull' }, {}, [['rug-pull', 'rules', 'create_refund']]],
     [
       'mcpLeakedSecret',
@@ -252,6 +261,7 @@ describe('runAdapt end to end', () => {
     ['no-rate-limit', 'mcp-oauth', 'api-keys'],
     ['oauth-healthy', 'api-keys', 'mcp-oauth'],
     ['oauth-weak', 'api-keys', 'mcp-oauth'],
+    ['oauth-legacy-registration', 'api-keys', 'mcp-oauth'],
   ] as const)('runAdapt_%sConfig_runsOnlyItsAuthAnalyser', async (config, skippedAnalyser, ranAnalyser) => {
     const { report } = await run({ ...healthy, config });
 
