@@ -28,15 +28,7 @@ export ADAPT_MODEL_PRICES='{"anthropic/claude-haiku-5.5":{"input":0.1,"output":0
 
 Each role takes an OpenRouter model id; the plan's choice is a sonnet coder and an opus reviewer. `ADAPT_MODEL_PRICES` lets `--max-cost` stop a run. This path has not been rehearsed with real calls yet.
 
-With no OpenRouter key, each model call can instead run a local `claude -p` on your Claude plan. The rehearsal below ran this way:
-
-```sh
-export ADAPT_MODEL_PROVIDER=claude-code
-export ADAPT_MODEL_ANALYSER=haiku ADAPT_MODEL_CODER=haiku ADAPT_MODEL_TESTER=haiku ADAPT_MODEL_REVIEWER=haiku
-export ADAPT_MODEL_PRICES='{"haiku":{"input":0.1,"output":0.5}}'
-```
-
-`ADAPT_MODEL_PRICES` is optional with `claude-code`, but without it every call costs `0` and `--max-cost` can't stop a run.
+The rehearsal below ran every role on `haiku` through the maintainers' local Claude Code provider, not OpenRouter.
 
 ## Script
 

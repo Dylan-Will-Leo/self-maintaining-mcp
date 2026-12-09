@@ -1,6 +1,6 @@
 # Rule provenance in `config/adapt.yaml`
 
-Branch: `feature/adapt-phase-5--rule-provenance`, from `epic/adapt-phase-5`. Phase 5, ticket 47. Rule review ([ticket 50](ticket-50-mcp-spec-watch.md) and the [rule review plan](ticket-49-rule-review-plan.md)) depends on it.
+Branch: `feature/adapt-phase-5--rule-provenance`, from `epic/adapt-phase-5`. Phase 5, ticket 47. Rule review ([ticket 50](ticket-50-mcp-spec-watch.md) and the [rule review plan](../../mcp/ticket-49-rule-review-plan.md)) depends on it.
 
 ## What is the problem we are trying to solve?
 

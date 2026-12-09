@@ -1,6 +1,6 @@
 # Share the grant rules between `withUsage` and the analysers
 
-Branch: `feature/adapt-phase-2--shared-grant-rules`, from `epic/adapt-phase-2`. Phase 2, ticket 11 of 21: lands before [`middleware-audit`](../../mcp/ticket-17-middleware-audit-analyser.md) and [`api-keys`](../../mcp/ticket-18-api-keys-analyser.md).
+Branch: `feature/adapt-phase-2--shared-grant-rules`, from `epic/adapt-phase-2`. Phase 2, ticket 11 of 21: lands before [`middleware-audit`](ticket-17-middleware-audit-analyser.md) and [`api-keys`](ticket-18-api-keys-analyser.md).
 
 ## What is the problem we are trying to solve?
 

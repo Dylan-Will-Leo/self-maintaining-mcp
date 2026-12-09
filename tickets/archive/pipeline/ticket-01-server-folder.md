@@ -13,12 +13,12 @@ Every area entry point takes a validated context, but nothing builds one from di
 
 ## What is the proposed solution?
 
-One server folder per MCP server, outside its repo, with a `pipeline.yaml` that points at the repo checkout. One loader reads and validates the folder and the config files in the repo, and names the file and field when anything is wrong. Layout and types: [PIPELINE server folder](../../plans/PIPELINE/OVERVIEW.md#server-folder).
+One server folder per MCP server, outside its repo, with a `pipeline.yaml` that points at the repo checkout. One loader reads and validates the folder and the config files in the repo, and names the file and field when anything is wrong. Layout and types: [PIPELINE server folder](../../../plans/PIPELINE/OVERVIEW.md#server-folder).
 
 ## Technical approach
 
 - New area folder `src/pipeline/` with `index.ts`. PIPELINE may import every area's `index.ts`; no area imports PIPELINE. Add the rule to `test/area-boundaries.test.ts`.
-- `src/pipeline/pipeline-config.ts`: `PipelineConfigSchema`, strict, as in [PIPELINE types](../../plans/PIPELINE/OVERVIEW.md#types). `budget` reuses the `RunBudget` keys, each optional and positive. `tools.command` has at least one entry.
+- `src/pipeline/pipeline-config.ts`: `PipelineConfigSchema`, strict, as in [PIPELINE types](../../../plans/PIPELINE/OVERVIEW.md#types). `budget` reuses the `RunBudget` keys, each optional and positive. `tools.command` has at least one entry.
 - `src/pipeline/server-folder.ts`: `loadServerFolder(dir, { readFile, defaults })`:
   1. Read `pipeline.yaml`, resolve `repo` against the folder.
   2. Read `server.yaml` and `permissions.yaml` from the repo, and `tool-snapshot.yaml`, `api-bindings.yaml` and `api-snapshot.yaml` when present.
@@ -26,7 +26,7 @@ One server folder per MCP server, outside its repo, with a `pipeline.yaml` that 
   4. Read `api.yaml` when present, with `ApiSourceConfigSchema`.
   5. Check `pipeline.server` equals `server.yaml` `name`.
 - `InvalidServerFolder` names the file and the zod path. It wraps `InvalidAdaptInput` and `InvalidApiInput` rather than replacing their messages.
-- Fixtures, per the [PIPELINE fixtures](../../plans/PIPELINE/OVERVIEW.md#fixtures): `fixtures/servers/orders/`, `fixtures/servers/loose-schema/` and `fixtures/servers/invalid/`. `repo` is filled in by a helper, `createServerFolderFixture(name, repo)` in `test/fixtures.ts`, which copies the folder to a temp dir and points it at a `createRepoFixture` repo.
+- Fixtures, per the [PIPELINE fixtures](../../../plans/PIPELINE/OVERVIEW.md#fixtures): `fixtures/servers/orders/`, `fixtures/servers/loose-schema/` and `fixtures/servers/invalid/`. `repo` is filled in by a helper, `createServerFolderFixture(name, repo)` in `test/fixtures.ts`, which copies the folder to a temp dir and points it at a `createRepoFixture` repo.
 
 ## Definition of done
 
