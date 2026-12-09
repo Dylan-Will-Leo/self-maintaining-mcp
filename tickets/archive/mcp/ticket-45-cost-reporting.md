@@ -1,6 +1,6 @@
 # Report each adapt run's model cost
 
-Branch: `feature/adapt-phase-5--cost-reporting`, from `epic/adapt-phase-5`. Phase 5, ticket 45. Shares `RunCost` and `callCostUsd` in `src/shared/run-cost.ts` with the code factory's [run cost ticket](../archive/code-factory/ticket-20-run-cost.md).
+Branch: `feature/adapt-phase-5--cost-reporting`, from `epic/adapt-phase-5`. Phase 5, ticket 45. Shares `RunCost` and `callCostUsd` in `src/shared/run-cost.ts` with the code factory's [run cost ticket](../code-factory/ticket-20-run-cost.md).
 
 ## What is the problem we are trying to solve?
 
