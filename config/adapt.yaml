@@ -35,9 +35,9 @@ analysers:
   tool-naming:
     provenance:
       basis:
-        - MCP spec 2025-11-25, server tools
+        - MCP spec 2026-07-28, server tools, tool names
         - model judgement
-      reviewed: 2026-10-26
+      reviewed: 2026-12-09
   tool-schema:
     readVerbs: [get_, list_, search_, find_, fetch_]
     maxRefDepth: 8  # $refs followed from one parameter before it counts as a loop
@@ -146,9 +146,10 @@ analysers:
     confidence: 1
     provenance:
       basis:
-        - MCP spec 2025-11-25, security best practices
+        - MCP spec 2026-07-28, server tools, security considerations
+        - MCP spec 2026-07-28, security best practices, state handle hijacking
         - OWASP LLM Top 10 2025, LLM10
-      reviewed: 2026-10-27
+      reviewed: 2026-12-09
   api-keys:
     maxKeyAgeDays: 365           # only lowers
     keysInQueryUrgency: high
@@ -213,9 +214,10 @@ analysers:
     confidence: 1
     provenance:
       basis:
-        - MCP spec 2025-11-25, transports, streamable HTTP security warning
+        - MCP spec 2026-07-28, streamable HTTP, security and endpoint
+        - MCP spec 2026-07-28, security best practices, state handle hijacking
         - MCP spec 2025-11-25, security best practices, session hijacking
-      reviewed: 2026-12-06
+      reviewed: 2026-12-09
   secret-exposure:
     minSecretLength: 16          # only lowers
     secretNames: [key, secret, token, password]   # only grows
