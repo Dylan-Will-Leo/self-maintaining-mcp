@@ -9,7 +9,7 @@
 
 A team of AI agents that maintain, improve and optimise MCP servers and integrate API changes. It watches how agents use your MCP server and what changes in the API behind it, reports what to fix, and writes the fixes as a draft PR for a person to review.
 
-> **Status: early (phase 0).** Every command works and is tested on fixtures and a demo server, rehearsed with real models. It isn't on npm yet: install it from a clone. The licence is still being decided. On Windows, the code factory's checks run about twice as slowly ([#154](https://github.com/Dylan-Will-Leo/self-maintaining-mcp/issues/154)).
+> **Status: early (phase 0).** Every command works and is tested on fixtures and a demo server, rehearsed with real models. It isn't on npm yet: install it from a clone. Licensed under [Apache 2.0](LICENSE). On Windows, the code factory's checks run about twice as slowly ([#154](https://github.com/Dylan-Will-Leo/self-maintaining-mcp/issues/154)).
 
 ## Why
 
