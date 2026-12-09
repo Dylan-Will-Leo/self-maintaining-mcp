@@ -13,10 +13,10 @@ const withoutVersionsAfter = (version: string): string =>
 const citing = (...bases: string[][]) => ({ analysers: Object.fromEntries(bases.map((basis, i) => [`analyser-${i}`, { provenance: { basis, reviewed: '2026-10-27' } }])) });
 
 describe('checkMcpSpecVersions', () => {
-  it('checkMcpSpecVersions_newerVersionPublished_listsTheAnalysersCitingAnOlderOne', async () => {
+  it('checkMcpSpecVersions_configCitingTheNewest_listsNone', async () => {
     const result = await checkMcpSpecVersions(settings, { fetch: serving(recorded), timeoutMs: 1000 });
 
-    expect(result).toEqual({ newest: '2026-07-28', cited: '2026-07-28', stale: ['middleware-audit', 'tool-naming', 'transport-exposure'] });
+    expect(result).toEqual({ newest: '2026-07-28', cited: '2026-07-28', stale: [] });
   });
 
   it('checkMcpSpecVersions_citedVersionIsTheNewest_listsNone', async () => {

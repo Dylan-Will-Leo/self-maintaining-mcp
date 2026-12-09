@@ -62,7 +62,7 @@ describe('transport-exposure', () => {
         confidence: 1,
         target,
         title: 'HTTP server trusts the session ID as authentication',
-        evidence: [{ source: 'config', ref: 'server.yaml http.sessionAuth', detail: 'sessionAuth: session-id, so anyone who learns a session ID can use the session' }],
+        evidence: [{ source: 'config', ref: 'server.yaml http.sessionAuth', detail: 'sessionAuth: session-id, so anyone who learns a session ID can use the session. This applies to servers on MCP spec 2025-11-25 or earlier: 2026-07-28 has no protocol sessions' }],
         suggestion: 'Authenticate every request with the API key or OAuth token, and treat the session ID as an identifier only.',
         related: [],
       },
