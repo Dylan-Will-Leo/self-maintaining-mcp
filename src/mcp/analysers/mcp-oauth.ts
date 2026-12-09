@@ -3,7 +3,7 @@ import type { AnalyserSettings } from '../adapt-settings.js';
 import type { Analyser } from '../analyser.js';
 import type { RuleFinding } from '../finding.js';
 
-type OAuthField = 'audienceCheck' | 'tokenPassthrough' | 'pkce' | 'redirectUris' | 'accessTokenTtlSeconds' | 'protectedResourceMetadata';
+type OAuthField = 'audienceCheck' | 'tokenPassthrough' | 'pkce' | 'redirectUris' | 'accessTokenTtlSeconds' | 'protectedResourceMetadata' | 'issuerParameter' | 'clientRegistration';
 
 type Gap = {
   readonly field: OAuthField;
@@ -24,6 +24,8 @@ export function createMcpOAuthAnalyser({
   redirectUriUrgency,
   tokenTtlUrgency,
   metadataUrgency,
+  issuerUrgency,
+  registrationUrgency,
   confidence,
 }: AnalyserSettings<'mcp-oauth'>): Analyser {
   return {
@@ -91,6 +93,24 @@ export function createMcpOAuthAnalyser({
           title: 'No protected resource metadata is served',
           details: ['no /.well-known/oauth-protected-resource'],
           suggestion: `Serve protected resource metadata listing ${oauth.authorizationServers.join(', ')}, and point to it from WWW-Authenticate on 401.`,
+        });
+      }
+      if (oauth.issuerParameter === false) {
+        gaps.push({
+          field: 'issuerParameter',
+          urgency: issuerUrgency,
+          title: "Authorization responses don't include iss",
+          details: ['no iss parameter in authorization responses'],
+          suggestion: 'Include iss in every authorization response, error responses too, and set authorization_response_iss_parameter_supported: true in the authorization server metadata (RFC 9207).',
+        });
+      }
+      if (oauth.clientRegistration === 'dynamic') {
+        gaps.push({
+          field: 'clientRegistration',
+          urgency: registrationUrgency,
+          title: 'Clients register with deprecated Dynamic Client Registration',
+          details: ['clients register dynamically'],
+          suggestion: 'Accept Client ID Metadata Documents and advertise client_id_metadata_document_supported. Keep Dynamic Client Registration only for clients that need it.',
         });
       }
       return Promise.resolve(gaps.map((gap) => toFinding(gap, confidence)));
