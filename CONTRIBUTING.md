@@ -2,7 +2,7 @@
 
 Thanks for helping. This guide covers what an outside contributor needs. The maintainers' full workflow, including epics, is in [`.claude/CLAUDE.md`](.claude/CLAUDE.md).
 
-The licence isn't chosen yet ([`plans/OPEN-SOURCE.md`](plans/OPEN-SOURCE.md#checklist)). Until `LICENSE` is added, open an issue before starting a large change.
+The project is licensed under [Apache 2.0](LICENSE). By opening a PR, you agree your contribution is licensed the same way, as section 5 of the licence says. For a large change, open an issue first.
 
 ## Set up
 
