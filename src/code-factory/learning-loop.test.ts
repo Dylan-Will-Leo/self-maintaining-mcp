@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import type { BaseChatModel } from '@langchain/core/language_models/chat_models';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createFakeEmbeddings } from '../../test/fake-embeddings.js';
 import { createFakeGitHub, type FakeGitHub } from '../../test/fake-github.js';
 import { createFakeModel, routeByPrompt, unusedModel } from '../../test/fake-model.js';
@@ -24,6 +24,10 @@ const run = promisify(execFile);
 const git = async (cwd: string, ...args: string[]): Promise<string> => (await run('git', args, { cwd })).stdout.trim();
 
 const clock = () => new Date('2026-11-13T09:00:00.000Z');
+// Each test makes git repos and pushes to a bare remote, which can take over Vitest's 5 s default on Windows runners.
+const TIMEOUT_MS = 30_000;
+const REMOVE = { recursive: true, force: true, maxRetries: 5 } as const;
+vi.setConfig({ testTimeout: TIMEOUT_MS });
 const BRANCH = 'learning-loop/tool-design-2026-11-13';
 const GITHUB_REPO = 'fake-org/self-maintaining-mcp';
 const LESSONS_FILE = 'agents/tool-design/lessons.md';
@@ -71,7 +75,7 @@ describe.each(Object.entries(TRACE_SOURCES))('runLearningLoop with traces from %
     const remote = await mkdtemp(join(tmpdir(), 'remote-'));
     await git(remote, 'init', '--quiet', '--bare');
     await git(repo.path, 'remote', 'add', 'origin', remote);
-    cleanups.push(repo.cleanup, () => rm(remote, { recursive: true, force: true }));
+    cleanups.push(repo.cleanup, () => rm(remote, REMOVE));
     return repo.path;
   };
 
@@ -277,7 +281,7 @@ describe.each(Object.entries(TRACE_SOURCES))('runLearningLoop with traces from %
       const remote = await mkdtemp(join(tmpdir(), 'remote-'));
       await git(remote, 'init', '--quiet', '--bare');
       await git(repo.path, 'remote', 'add', 'origin', remote);
-      cleanups.push(repo.cleanup, () => rm(remote, { recursive: true, force: true }));
+      cleanups.push(repo.cleanup, () => rm(remote, REMOVE));
       return repo.path;
     };
 
