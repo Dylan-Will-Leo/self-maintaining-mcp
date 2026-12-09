@@ -16,7 +16,7 @@ describe('checkMcpSpecVersions', () => {
   it('checkMcpSpecVersions_newerVersionPublished_listsTheAnalysersCitingAnOlderOne', async () => {
     const result = await checkMcpSpecVersions(settings, { fetch: serving(recorded), timeoutMs: 1000 });
 
-    expect(result).toEqual({ newest: '2026-07-28', cited: '2026-07-28', stale: ['mcp-oauth', 'middleware-audit', 'tool-naming', 'transport-exposure'] });
+    expect(result).toEqual({ newest: '2026-07-28', cited: '2026-07-28', stale: ['middleware-audit', 'tool-naming', 'transport-exposure'] });
   });
 
   it('checkMcpSpecVersions_citedVersionIsTheNewest_listsNone', async () => {

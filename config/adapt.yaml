@@ -169,14 +169,17 @@ analysers:
     redirectUriUrgency: high
     tokenTtlUrgency: medium
     metadataUrgency: medium
+    issuerUrgency: medium        # issuerParameter: false
+    registrationUrgency: low     # clientRegistration: dynamic
     confidence: 1
     provenance:
       basis:
-        - MCP spec 2025-11-25, authorization
+        - MCP spec 2026-07-28, authorization
         - RFC 9700
         - RFC 8707
         - RFC 9728
-      reviewed: 2026-11-12
+        - RFC 9207
+      reviewed: 2026-12-09
   rug-pull:
     newToolUrgency: high
     changedToolUrgency: critical
