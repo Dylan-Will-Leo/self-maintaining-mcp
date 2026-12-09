@@ -1,6 +1,6 @@
 # `runSpecAgent`
 
-Branch: `feature/api-phase-1--run-spec-agent`, from `epic/api-phase-1`. Phase 1, ticket 15 of 24. Depends on [shared findings](ticket-10-shared-findings-for-api.md) and [spec delta: schema changes](../archive/api/ticket-14-spec-delta-schemas.md).
+Branch: `feature/api-phase-1--run-spec-agent`, from `epic/api-phase-1`. Phase 1, ticket 15 of 24. Depends on [shared findings](ticket-10-shared-findings-for-api.md) and [spec delta: schema changes](ticket-14-spec-delta-schemas.md).
 
 ## What is the problem we are trying to solve?
 

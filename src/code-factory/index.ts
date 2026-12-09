@@ -42,7 +42,7 @@ export { type PullRequestOutcomeDeps, PullRequestRevisionSchema, type PullReques
 export { FIXTURE_CASES } from './fixture-cases.js';
 export { createFixtureCheck, DEFAULT_FIXTURE_CHECK_COST_USD, type FixtureCase, type FixtureCheckDeps, fixtureRepoToolLister } from './fixture-check.js';
 export { renderPullRequest } from './render-pull-request.js';
-export { commitFixtureRepo, createRepoFixture, type RepoFixture, type RepoFixtureDeps, type RepoFixtureInput } from './repo-fixture.js';
+export { commitFixtureRepo, createRepoFixture, removeFixtureDir, type RepoFixture, type RepoFixtureDeps, type RepoFixtureInput } from './repo-fixture.js';
 export { type AdaptRerunDeps, type ApiRerunDeps, type RerunResult, type ToolLister } from './rerun.js';
 export { type ApiSnapshotMove, type CodeFactoryRun, runCodeFactory, type RunCodeFactoryDeps, type RunCodeFactoryInput, type WorkItemOutcome } from './run-code-factory.js';
 export { type CheckResult, type Handoff, HandoffSchema, type StepFailure } from './work-item-graph.js';

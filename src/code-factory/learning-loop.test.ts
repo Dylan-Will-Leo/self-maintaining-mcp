@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
@@ -15,6 +15,7 @@ import { createFixtureCheck } from './fixture-check.js';
 import { createGitClient } from './git-client.js';
 import { type FixtureCheck, type LearningLoopDeps, runLearningLoop } from './learning-loop.js';
 import { createFileMemoryStore, type Lesson, type MemoryAgent, parseExampleFile, parseLessonsFile, renderExampleFile } from './memory-store.js';
+import { removeFixtureDir } from './repo-fixture.js';
 import { type Trace } from './trace.js';
 import { createSqliteWorkHistory } from './work-history.js';
 import { DirtyWorkingTree } from './workspace.js';
@@ -75,7 +76,7 @@ describe.each(Object.entries(TRACE_SOURCES))('runLearningLoop with traces from %
     const remote = await mkdtemp(join(tmpdir(), 'remote-'));
     await git(remote, 'init', '--quiet', '--bare');
     await git(repo.path, 'remote', 'add', 'origin', remote);
-    cleanups.push(repo.cleanup, () => rm(remote, REMOVE));
+    cleanups.push(repo.cleanup, () => removeFixtureDir(remote));
     return repo.path;
   };
 
@@ -281,7 +282,7 @@ describe.each(Object.entries(TRACE_SOURCES))('runLearningLoop with traces from %
       const remote = await mkdtemp(join(tmpdir(), 'remote-'));
       await git(remote, 'init', '--quiet', '--bare');
       await git(repo.path, 'remote', 'add', 'origin', remote);
-      cleanups.push(repo.cleanup, () => rm(remote, REMOVE));
+      cleanups.push(repo.cleanup, () => removeFixtureDir(remote));
       return repo.path;
     };
 
