@@ -9,7 +9,7 @@ import { createJsonlObservationSink } from './api/index.js';
 import { createFixtureCheck, createGitHubClient, createProcessToolLister } from './code-factory/index.js';
 import { createJsonlDeadLetterSink, createModel } from './mcp/index.js';
 import { createEmbeddings, type SecretRules } from './shared/index.js';
-import { adapt, collect, collectSpec, type CommandDeps, factory, globFiles, learn, prOutcome, replay, runCli, spec } from './pipeline/index.js';
+import { adapt, collect, collectSpec, type CommandDeps, factory, globFiles, learn, prOutcome, replay, revise, runCli, scorecard, spec } from './pipeline/index.js';
 
 const MEMORY_DIR = fileURLToPath(new URL('../memory', import.meta.url));
 
@@ -46,8 +46,10 @@ process.exitCode = await runCli(process.argv.slice(2), {
     adapt: (args) => adapt(args, adaptDeps),
     replay: (args) => replay(args, adaptDeps),
     spec: (args) => spec(args, { ...deps, createToolLister }),
-    factory: (args) => factory(args, { ...deps, ...agentDeps, memoryDir: MEMORY_DIR, createToolLister }),
-    'pr-outcome': (args) => prOutcome(args, { ...deps, ...agentDeps }),
+    factory: (args) => factory(args, { ...deps, ...agentDeps, glob: globFiles, memoryDir: MEMORY_DIR, createToolLister }),
+    revise: (args) => revise(args, { ...deps, ...agentDeps, glob: globFiles, memoryDir: MEMORY_DIR, createToolLister }),
+    scorecard: (args) => scorecard(args, { ...deps, ...agentDeps }),
+    'pr-outcome': (args) => prOutcome(args, { ...deps, ...agentDeps, glob: globFiles }),
     learn: (args) => learn(args, { ...deps, ...agentDeps, createFixtureCheck }),
   },
   stderr: deps.stderr,

@@ -6,9 +6,11 @@ import {
   type FixtureCase,
   type FixtureCheck,
   type FixtureCheckDeps,
+  type ExampleDeps,
   type MemoryAgent,
   type Run,
   runLearningLoop,
+  SPECIALIST_NAMES,
   type Trace,
 } from '../../code-factory/index.js';
 import { parseAdaptSettings } from '../../mcp/index.js';
@@ -16,7 +18,7 @@ import { type AgentConfig, loadAgentConfig } from '../../shared/index.js';
 import { agentModels, type EmbeddingsFactory, type GitHubClientFactory, isMemoryAgent, MEMORY_AGENTS, type ModelFactory, openTraceStore, requireGitHubToken } from '../builders.js';
 import { type CommandDeps, defineCommand, EXIT } from '../command.js';
 import { DEFAULT_SETTINGS_PATH, readRequired } from '../folder-files.js';
-import { loadServerFolder } from '../server-folder.js';
+import { loadServerFolder, type ServerFolder } from '../server-folder.js';
 
 const USAGE = 'Usage: self-maintaining-mcp learn --agent <name> --repo <path> --github-repo <owner/name> [--server <dir>]... [--settings <adapt.yaml>]';
 
@@ -44,21 +46,23 @@ export const learn = defineCommand({
     const settings = parseAdaptSettings(defaults);
     const config = loadAgentConfig(deps.env);
     const github = deps.createGitHubClient({ token: requireGitHubToken(config, 'learn opens a pull request with the lessons'), fetch: deps.fetch, sleep: deps.sleep });
-    const traces = await readTraces(servers, defaults, config, deps);
+    const folders = await Promise.all(servers.map((dir) => loadServerFolder(dir, { readFile: deps.readFile, defaults })));
+    const traces = await readTraces(folders, config, deps);
     const { models, prices } = agentModels(config, deps.createModel);
     const adapt = { settings, model: deps.createModel(config, 'analyser', settings.model) };
     const check = deps.createFixtureCheck(agent, FIXTURE_CASES, { root: repo, models, prices, adapt, run: deps.run, clock: deps.clock });
     const memory = createFileMemoryStore(join(repo, 'memory'));
-    const result = await runLearningLoop(agent, { traces, model: deps.createModel(config, 'learner'), memory, check, repo, githubRepo, git: createGitClient(deps.run), github, clock: deps.clock });
+    const examples: ExampleDeps | undefined = (SPECIALIST_NAMES as readonly string[]).includes(agent) ? { serverRepos: new Map(folders.map((folder) => [folder.repo.config.name, folder.pipeline.repo])), rules: settings.analysers['secret-exposure'] } : undefined;
+    const result = await runLearningLoop(agent, { traces, model: deps.createModel(config, 'learner'), memory, check, repo, githubRepo, git: createGitClient(deps.run), github, clock: deps.clock, ...(examples === undefined ? {} : { examples }) });
     deps.stdout(JSON.stringify({ agent, patterns: result.patterns.length, kept: result.kept, dropped: result.dropped, ...(result.pullRequest === undefined ? {} : { pullRequest: result.pullRequest }) }));
     return EXIT.ok;
   },
 });
 
-async function readTraces(servers: readonly string[], defaults: string, config: AgentConfig, deps: LearnDeps): Promise<Trace[]> {
+async function readTraces(folders: readonly ServerFolder[], config: AgentConfig, deps: LearnDeps): Promise<Trace[]> {
   const perServer = await Promise.all(
-    servers.map(async (dir) => {
-      const store = openTraceStore(await loadServerFolder(dir, { readFile: deps.readFile, defaults }), config, deps);
+    folders.map(async (folder) => {
+      const store = openTraceStore(folder, config, deps);
       try {
         return await store.readTraces();
       } finally {

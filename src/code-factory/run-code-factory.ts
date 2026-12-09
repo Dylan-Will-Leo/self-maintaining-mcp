@@ -8,7 +8,8 @@ import { canonicalJson, type Clock, createDeadLetter, type DeadLetterSink, error
 import { type CodeFactoryCost, createRunBudget, DEFAULT_RUN_BUDGET, type RunBudget } from './budget.js';
 import type { GitClient, Run } from './git-client.js';
 import type { GitHubClient } from './github-client.js';
-import { buildWorkItems, InvalidReport, isSpecReport, parseReport, type ReportDeadLetter, type WorkItem } from './intake.js';
+import type { FindingSkip } from './findings-in-flight.js';
+import { buildWorkItems, InvalidReport, isSpecReport, parseReport, type ReportDeadLetter, type SkippedFinding, type WorkItem } from './intake.js';
 import type { MemoryAgent, MemoryStore } from './memory-store.js';
 import { renderPullRequest } from './render-pull-request.js';
 import { readApiSnapshot, readToolSnapshot, writeApiSnapshot, writeToolSnapshot } from './repo-config.js';
@@ -50,13 +51,16 @@ export type CodeFactoryRun = {
   readonly workItems: readonly WorkItem[];  // follow-ups after the intake's
   readonly outcomes: readonly WorkItemOutcome[];
   readonly needsPerson: readonly Finding[];
+  readonly skipped: readonly SkippedFinding[];
   readonly deadLetters: readonly ReportDeadLetter[];  // the reports' own
+  readonly window?: AdaptReport['window'];  // the adapt report's, which a revision's rerun needs. None with only spec reports
   readonly apiSnapshot?: ApiSnapshotMove;  // only in a run with a spec report
   readonly cost: CodeFactoryCost;
   readonly pullRequest?: string;
 };
 
-export type RunCodeFactoryInput = { readonly reports: readonly unknown[]; readonly repo: string; readonly githubRepo: string };
+// skip: findings already in an open PR, or in one a person closed, by finding id. See findingsToSkip.
+export type RunCodeFactoryInput = { readonly reports: readonly unknown[]; readonly repo: string; readonly githubRepo: string; readonly skip?: ReadonlyMap<string, FindingSkip> };
 
 export type RunCodeFactoryDeps = {
   readonly models: Readonly<Record<MemoryAgent, BaseChatModel>>;
@@ -76,8 +80,8 @@ export type RunCodeFactoryDeps = {
   readonly history?: WorkHistory;  // past work items: each finished one is recorded, and specialists see the most similar
 };
 
-export async function runCodeFactory({ reports, repo, githubRepo }: RunCodeFactoryInput, deps: RunCodeFactoryDeps): Promise<CodeFactoryRun> {
-  const intake = buildWorkItems(reports);
+export async function runCodeFactory({ reports, repo, githubRepo, skip }: RunCodeFactoryInput, deps: RunCodeFactoryDeps): Promise<CodeFactoryRun> {
+  const intake = buildWorkItems(reports, skip === undefined ? {} : { skip });
   const { server, window, specReport } = reportHeaders(reports);
   if (specReport !== undefined && deps.api === undefined) throw new InvalidReport('reports', 'a spec report needs the new API spec: pass deps.api');
   const startedAt = deps.clock();
@@ -94,7 +98,9 @@ export async function runCodeFactory({ reports, repo, githubRepo }: RunCodeFacto
     workItems: intake.workItems,
     outcomes: [],
     needsPerson: intake.needsPerson,
+    skipped: intake.skipped,
     deadLetters: intake.deadLetters,
+    ...(window === undefined ? {} : { window }),
   };
   if (intake.workItems.length === 0) return { ...run, cost: spend.summary() };
 
@@ -164,9 +170,9 @@ export async function runCodeFactory({ reports, repo, githubRepo }: RunCodeFacto
 
 // Commits a work item that passed, or resets the worktree and dead-letters it or leaves it for a person. Nothing a work
 // item does fails the run, and a reset work item leaves nothing behind for the next one.
-type Finished = { readonly outcome: WorkItemOutcome; readonly diffSummary?: string };
+export type Finished = { readonly outcome: WorkItemOutcome; readonly diffSummary?: string };
 
-async function runOne(request: WorkItemRequest, workItemDeps: WorkItemDeps, deps: RunCodeFactoryDeps & { readonly trace: Tracer }): Promise<Finished> {
+export async function runOne(request: WorkItemRequest, workItemDeps: WorkItemDeps, deps: RunCodeFactoryDeps & { readonly trace: Tracer }): Promise<Finished> {
   const { worktree, workItem } = request;
   const deadLettered = async ({ agent, step, reason }: { agent: AgentName; step: string; reason: string }): Promise<Finished> => {
     await deps.git.reset(worktree);
@@ -193,7 +199,7 @@ async function runOne(request: WorkItemRequest, workItemDeps: WorkItemDeps, deps
   try {
     await updateToolSnapshot(worktree, toolsBefore, deps);
     const diffSummary = summarizeDiff(await deps.git.diff(worktree));
-    committed = { diffSummary, commit: await deps.git.commit(worktree, commitMessage(workItem)) };
+    committed = { diffSummary, commit: await deps.git.commit(worktree, commitMessage(workItem, request.reviewComment)) };
   } catch (error) {
     await deps.trace({ ...commitTrace, result: 'failed' });
     return orchestrator('commit', error);
@@ -296,8 +302,9 @@ async function updateToolSnapshot(worktree: string, toolsBefore: readonly Tool[]
   await writeToolSnapshot(worktree, { approvedAt: deps.clock().toISOString(), tools });
 }
 
-const commitMessage = (workItem: WorkItem): string => {
+const commitMessage = (workItem: WorkItem, reviewComment: WorkItemRequest['reviewComment']): string => {
   const { handoff, target, specialist, findings } = workItem;
+  if (reviewComment !== undefined) return `fix(${target.name}): answer review comment ${reviewComment.id}\n\nReview comment: ${reviewComment.id} on ${reviewComment.path}\nSpecialist: ${specialist}\n`;
   if (handoff !== undefined) return `fix(${target.name}): follow-up to ${handoff.from}\n\nHandoff: ${handoff.reason}\nSpecialist: ${specialist}\n`;
   const analysers = [...new Set(findings.map((f) => f.analyser))].join(', ');
   return `fix(${target.name}): ${analysers}\n\nFindings:\n${findings.map((f) => `- ${f.title} (${f.id})`).join('\n')}\nSpecialist: ${specialist}\n`;

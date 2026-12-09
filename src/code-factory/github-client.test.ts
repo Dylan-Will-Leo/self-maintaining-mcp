@@ -139,6 +139,44 @@ describe('createGitHubClient', () => {
     expect(calls).toHaveLength(2);
   });
 
+  it('listReviewComments_twoPages_returnsEveryCommentWithItsAuthorAndThread', async () => {
+    const withAuthor = (id: number, body: string, association: string, inReplyTo?: number) => ({
+      ...aReviewComment(id, body),
+      user: { login: `user-${id}` },
+      author_association: association,
+      ...(inReplyTo === undefined ? {} : { in_reply_to_id: inReplyTo }),
+    });
+    const { client, calls } = aClient(
+      aResponse(200, [withAuthor(1, 'Name the statuses.', 'MEMBER')], { link: `<${COMMENTS_URL}&page=2>; rel="next"` }),
+      aResponse(200, [withAuthor(2, 'Done.', 'NONE', 1)]),
+    );
+
+    const comments = await client.listReviewComments(PR_URL);
+
+    expect(comments).toEqual([
+      { id: 1, author: 'user-1', authorAssociation: 'MEMBER', path: 'src/server.ts', commitId: 'c1', body: 'Name the statuses.' },
+      { id: 2, author: 'user-2', authorAssociation: 'NONE', inReplyTo: 1, path: 'src/server.ts', commitId: 'c2', body: 'Done.' },
+    ]);
+    expect(calls.map((call) => call.url)).toEqual([COMMENTS_URL, `${COMMENTS_URL}&page=2`]);
+  });
+
+  it('replyToReviewComment_validReply_postsToTheCommentsRepliesAndReturnsTheReplyId', async () => {
+    const { client, calls } = aClient(aResponse(201, { id: 9 }));
+
+    const id = await client.replyToReviewComment(PR_URL, 1, 'Done in 0123456.');
+
+    expect(id).toBe(9);
+    expect(calls).toEqual([expect.objectContaining({ url: 'https://api.github.com/repos/acme/orders-mcp/pulls/7/comments/1/replies', init: expect.objectContaining({ method: 'POST', body: JSON.stringify({ body: 'Done in 0123456.' }) }) })]);
+  });
+
+  it.each(['listReviewComments', 'replyToReviewComment'] as const)('%s_notAPullRequestUrl_throwsGitHubNotFoundWithoutCallingGitHub', async (method) => {
+    const { client, calls } = aClient();
+    const url = 'https://github.com/acme/orders-mcp/issues/7';
+
+    await expect(method === 'listReviewComments' ? client.listReviewComments(url) : client.replyToReviewComment(url, 1, 'reply')).rejects.toThrow(GitHubNotFound);
+    expect(calls).toEqual([]);
+  });
+
   it('getPullRequest_notAPullRequestUrl_throwsGitHubNotFoundWithoutCallingGitHub', async () => {
     const { client, calls } = aClient();
 

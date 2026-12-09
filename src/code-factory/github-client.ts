@@ -19,10 +19,16 @@ export type ReviewComment = { readonly body: string; readonly commitId: string; 
 
 export type PullRequestStatus = { readonly state: 'open' | 'merged' | 'closed'; readonly comments: readonly ReviewComment[] };
 
-// No merge, approve or delete: a person does those.
+// authorAssociation: GitHub's word for the author's access to the repo, such as OWNER, MEMBER, COLLABORATOR or NONE.
+// inReplyTo: the comment that starts the thread, unset on that first comment.
+export type ThreadedReviewComment = ReviewComment & { readonly id: number; readonly author: string; readonly authorAssociation: string; readonly inReplyTo?: number };
+
+// No merge, approve, resolve or delete: a person does those.
 export type GitHubClient = {
   openPullRequest(pr: PullRequestRequest): Promise<string>;  // opens a draft PR and returns its URL
   getPullRequest(url: string): Promise<PullRequestStatus>;
+  listReviewComments(url: string): Promise<ThreadedReviewComment[]>;
+  replyToReviewComment(url: string, comment: number, body: string): Promise<number>;  // returns the reply's id
 };
 
 export type GitHubClientDeps = {
@@ -68,7 +74,18 @@ export class GitHubRequestFailed extends Error {
 
 const CreatedSchema = z.object({ html_url: z.string() });
 const PullSchema = z.object({ state: z.enum(['open', 'closed']), merged: z.boolean() });
-const CommentsSchema = z.array(z.object({ body: z.string(), commit_id: z.string(), path: z.string() }));
+const CommentsSchema = z.array(
+  z.object({
+    id: z.int(),
+    body: z.string(),
+    commit_id: z.string(),
+    path: z.string(),
+    user: z.object({ login: z.string() }).nullish(),
+    author_association: z.string().optional(),
+    in_reply_to_id: z.int().optional(),
+  }),
+);
+const ReplySchema = z.object({ id: z.int() });
 const ErrorBodySchema = z.object({ message: z.string() });
 
 export function createGitHubClient({ token, fetch, sleep }: GitHubClientDeps): GitHubClient {
@@ -126,20 +143,46 @@ export function createGitHubClient({ token, fetch, sleep }: GitHubClientDeps): G
     openPullRequest: async ({ repo, base, branch, title, body }) =>
       (await send(`/repos/${repo}/pulls`, CreatedSchema, { method: 'POST', body: { title, head: branch, base, body, draft: true } })).html_url,
     getPullRequest: async (url) => {
-      const [, repo, number] = PULL_REQUEST_URL.exec(url) ?? [];
-      if (repo === undefined || number === undefined) throw new GitHubNotFound(`pull request at ${url}`);
+      const { repo, number } = pullRequestOf(url);
       const pull = await send(`/repos/${repo}/pulls/${number}`, PullSchema);
-      const comments: ReviewComment[] = [];
-      for (let page: string | undefined = `${API}/repos/${repo}/pulls/${number}/comments?per_page=100`; page !== undefined; ) {
-        // The token goes with every request, so a next page must stay on the GitHub API.
-        if (!page.startsWith(`${API}/`)) throw new GitHubRequestFailed(200, 'the next page of review comments is not on api.github.com');
-        const { data, next }: { data: z.infer<typeof CommentsSchema>; next: string | undefined } = await sendTo(page, CommentsSchema);
-        comments.push(...data.map(({ body, commit_id, path }) => ({ body, commitId: commit_id, path })));
-        page = next;
-      }
+      const comments = (await reviewComments(repo, number)).map(({ body, commit_id, path }) => ({ body, commitId: commit_id, path }));
       return { state: pull.merged ? 'merged' : pull.state, comments };
     },
+    listReviewComments: async (url) => {
+      const { repo, number } = pullRequestOf(url);
+      return (await reviewComments(repo, number)).map(({ id, body, commit_id, path, user, author_association, in_reply_to_id }) => ({
+        id,
+        author: user?.login ?? 'ghost',
+        authorAssociation: author_association ?? 'NONE',
+        ...(in_reply_to_id === undefined ? {} : { inReplyTo: in_reply_to_id }),
+        path,
+        commitId: commit_id,
+        body,
+      }));
+    },
+    replyToReviewComment: async (url, comment, body) => {
+      const { repo, number } = pullRequestOf(url);
+      return (await send(`/repos/${repo}/pulls/${number}/comments/${comment}/replies`, ReplySchema, { method: 'POST', body: { body } })).id;
+    },
   };
+
+  async function reviewComments(repo: string, number: string): Promise<z.infer<typeof CommentsSchema>> {
+    const comments: z.infer<typeof CommentsSchema> = [];
+    for (let page: string | undefined = `${API}/repos/${repo}/pulls/${number}/comments?per_page=100`; page !== undefined; ) {
+      // The token goes with every request, so a next page must stay on the GitHub API.
+      if (!page.startsWith(`${API}/`)) throw new GitHubRequestFailed(200, 'the next page of review comments is not on api.github.com');
+      const { data, next }: { data: z.infer<typeof CommentsSchema>; next: string | undefined } = await sendTo(page, CommentsSchema);
+      comments.push(...data);
+      page = next;
+    }
+    return comments;
+  }
+}
+
+function pullRequestOf(url: string): { readonly repo: string; readonly number: string } {
+  const [, repo, number] = PULL_REQUEST_URL.exec(url) ?? [];
+  if (repo === undefined || number === undefined) throw new GitHubNotFound(`pull request at ${url}`);
+  return { repo, number };
 }
 
 const nextPage = ({ headers }: Response): string | undefined => /<([^>]+)>;\s*rel="next"/.exec(headers.get('link') ?? '')?.[1];

@@ -10,6 +10,7 @@ import { createFakeGitHub, type FakeGitHub } from '../../../test/fake-github.js'
 import { createFakeModel, type FakeModel, unusedModel } from '../../../test/fake-model.js';
 import { createRepoFixture, createServerFolderFixture, fixtureToolLister, loadAgentLlmFixture, reportFixturePath } from '../../../test/fixtures.js';
 import type { CodeFactoryRun } from '../../code-factory/index.js';
+import { globFiles } from '../source-files.js';
 import { factory, type FactoryDeps } from './factory.js';
 
 const run = promisify(execFile);
@@ -33,6 +34,8 @@ type Summary = {
   readonly branch: string;
   readonly pullRequest?: string;
   readonly outcomes: readonly { readonly workItem: string; readonly status: string }[];
+  readonly skipped: readonly { readonly finding: string; readonly reason: string; readonly pullRequest: string }[];
+  readonly skippedNotChecked?: string;
 };
 
 type Setup = { readonly repo: string; readonly remote: string; readonly dir: string; readonly cleanup: () => Promise<void> };
@@ -58,10 +61,10 @@ const agentModel = async (): Promise<FakeModel> =>
 
 type Recorded = { readonly stdout: string[]; readonly stderr: string[]; readonly tokens: string[] };
 
-function depsFor(env: Readonly<Record<string, string>>, model: BaseChatModel, github: FakeGitHub): { deps: FactoryDeps; recorded: Recorded } {
+function depsFor(env: Readonly<Record<string, string>>, model: BaseChatModel, github: FakeGitHub, now = '2026-10-01T09:30:00.000Z'): { deps: FactoryDeps; recorded: Recorded } {
   const recorded: Recorded = { stdout: [], stderr: [], tokens: [] };
   const deps: FactoryDeps = {
-    clock: () => new Date('2026-10-01T09:30:00.000Z'),
+    clock: () => new Date(now),
     env,
     readFile: (path) => readFile(path, 'utf8'),
     writeFile: async (path, text) => {
@@ -73,6 +76,7 @@ function depsFor(env: Readonly<Record<string, string>>, model: BaseChatModel, gi
     run,
     fetch: () => Promise.reject(new Error('no network in tests')),
     sleep: () => Promise.resolve(),
+    glob: globFiles,
     memoryDir: MEMORY,
     createToolLister: () => fixtureToolLister,
     createModel: (_config, role) => (role === 'analyser' ? createFakeModel() : model),
@@ -122,6 +126,11 @@ describe('factory', () => {
       expect(summaryOf(recorded).pullRequest).toBe(`dry-run:${BRANCH}`);
     });
 
+    it('factory_dryRun_skipsNothingAndSaysWhy', () => {
+      expect(summaryOf(recorded).skipped).toEqual([]);
+      expect(summaryOf(recorded).skippedNotChecked).toMatch(/dry run reads no GitHub token/);
+    });
+
     it('factory_dryRun_writesTheRunToRuns', async () => {
       const written = JSON.parse(await readFile(summaryOf(recorded).run, 'utf8')) as CodeFactoryRun;
 
@@ -156,6 +165,75 @@ describe('factory', () => {
       expect(github.pullRequests).toEqual([expect.objectContaining({ repo: 'acme/orders-mcp', base: 'main', branch: BRANCH })]);
       expect(summaryOf(recorded).pullRequest).toBe(github.pullRequests[0]?.url);
       expect(await git(setup.remote, 'rev-parse', BRANCH)).toBe(await git(setup.repo, 'rev-parse', BRANCH));
+    });
+  });
+
+  describe('secondRun', () => {
+    let setup: Setup;
+    let github: FakeGitHub;
+    let first: Summary;
+
+    beforeAll(async () => {
+      setup = await setUp();
+      github = createFakeGitHub();
+      const built = depsFor(WITH_TOKEN, await agentModel(), github);
+      await factory(['--server', setup.dir, ...REPORT], built.deps);
+      first = summaryOf(built.recorded);
+    }, TIMEOUT_MS);
+
+    afterAll(async () => {
+      await setup.cleanup();
+    });
+
+    let day = 1;
+    const secondRun = async (...flags: string[]) => {
+      day += 1;
+      const built = depsFor(WITH_TOKEN, unusedModel(), github, `2026-10-${String(day).padStart(2, '0')}T09:30:00.000Z`);
+      const exitCode = await factory(['--server', setup.dir, ...REPORT, ...flags], built.deps);
+      return { exitCode, summary: summaryOf(built.recorded), stderr: built.recorded.stderr };
+    };
+
+    const committedFindings = async (): Promise<string[]> => {
+      const run = JSON.parse(await readFile(first.run, 'utf8')) as CodeFactoryRun;
+      return run.workItems.flatMap((workItem) => workItem.findings.map((finding) => finding.id));
+    };
+
+    it('factory_secondRunWhileThePullRequestIsOpen_opensNoPullRequestAndListsTheFindingInFlight', async () => {
+      const { exitCode, summary, stderr } = await secondRun();
+
+      expect(stderr).toEqual([]);
+      expect(exitCode).toBe(0);
+      expect(summary.outcomes).toEqual([]);
+      expect(summary.pullRequest).toBeUndefined();
+      expect(summary.skipped).toEqual((await committedFindings()).map((finding) => ({ finding, reason: 'in-flight', pullRequest: first.pullRequest })));
+      expect(github.pullRequests).toHaveLength(1);
+    });
+
+    it('factory_secondRunAfterThePullRequestWasClosed_listsTheFindingRejected', async () => {
+      github.setStatus(first.pullRequest ?? '', { state: 'closed', comments: [] });
+
+      const { summary } = await secondRun();
+
+      expect(summary.outcomes).toEqual([]);
+      expect(summary.skipped.map((skipped) => skipped.reason)).toEqual((await committedFindings()).map(() => 'rejected'));
+    });
+
+    it('factory_includeRejected_skipsNothing', async () => {
+      github.setStatus(first.pullRequest ?? '', { state: 'closed', comments: [] });
+
+      const { summary } = await secondRun('--include-rejected');
+
+      expect(summary.skipped).toEqual([]);
+      expect(summary.outcomes).toHaveLength(1);
+    });
+
+    it('factory_secondRunAfterThePullRequestMerged_skipsNothing', async () => {
+      github.setStatus(first.pullRequest ?? '', { state: 'merged', comments: [] });
+
+      const { summary } = await secondRun();
+
+      expect(summary.skipped).toEqual([]);
+      expect(summary.outcomes).toHaveLength(1);
     });
   });
 

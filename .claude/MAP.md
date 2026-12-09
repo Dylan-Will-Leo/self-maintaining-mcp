@@ -29,7 +29,7 @@ Where each part of self-maintaining-mcp lives. For what the parts do and how the
 | Path | Area | Start here |
 |---|---|---|
 | `src/bin.ts` | PIPELINE | The CLI entry point and composition root: the only file that reads `process.env` |
-| `src/pipeline/` | PIPELINE | `cli.ts` (`runCli`), `command.ts` (`defineCommand`, `CommandDeps`), `server-folder.ts` (`loadServerFolder`, `serverFolderPaths`), `pipeline-config.ts`, `source-files.ts` (`readSourceFiles`), `folder-files.ts` (report and required-file helpers), `no-model.ts`, `builders.ts` (`agentModels`, `openTraceStore`, `requireGitHubToken`), `deps.ts` (`createCodeFactoryDeps`), `dry-run.ts`, `observations.ts`, `usage-log.ts`, `commands/collect.ts`, `commands/collect-spec.ts`, `commands/adapt.ts`, `commands/spec.ts`, `commands/factory.ts`, `commands/pr-outcome.ts`, `commands/learn.ts`. *Planned:* `run` |
+| `src/pipeline/` | PIPELINE | `cli.ts` (`runCli`), `command.ts` (`defineCommand`, `CommandDeps`), `server-folder.ts` (`loadServerFolder`, `serverFolderPaths`), `pipeline-config.ts`, `source-files.ts` (`readSourceFiles`), `folder-files.ts` (report and required-file helpers), `no-model.ts`, `builders.ts` (`agentModels`, `openTraceStore`, `requireGitHubToken`), `deps.ts` (`createCodeFactoryDeps`), `dry-run.ts`, `observations.ts`, `usage-log.ts`, `commands/collect.ts`, `commands/collect-spec.ts`, `commands/adapt.ts`, `commands/spec.ts`, `commands/factory.ts`, `commands/revise.ts`, `commands/scorecard.ts`, `commands/pr-outcome.ts`, `commands/learn.ts`, `earlier-runs.ts` (`readEarlierRuns`, `skipFromEarlierRuns`). *Planned:* `run` |
 | `src/shared/` | shared | `finding.ts`, `merge-findings.ts`, `model-step.ts`, `model.ts`, `agent-config.ts`, `dead-letter.ts`, `redact.ts`, `render-findings.ts`, `run-cost.ts`, `claude-code-model.ts` (`ClaudeCodeChatModel`, `createClaudeRun`) |
 | `src/mcp/` | MCP | `with-usage.ts` (usage middleware), `run-adapt.ts`, `signals.ts`, `adapt-settings.ts`, `render-report.ts` |
 | `src/mcp/analysers/` | MCP | One file per adapt analyser; `index.ts` builds them by phase |
@@ -37,8 +37,8 @@ Where each part of self-maintaining-mcp lives. For what the parts do and how the
 | `src/api/` | API | `run-collectors.ts`, `load-spec.ts`, `spec-delta.ts`, `run-spec-agent.ts`, `render-spec-report.ts`, `tool-bindings.ts` |
 | `src/api/collectors/` | API | `spec-source`, `sandbox-probe`, `production-probe`, `gateway-logs` |
 | `src/api/analysers/` | API | One file per spec analyser; `index.ts` builds the phase 1 set |
-| `src/code-factory/` | CODE-FACTORY | `run-code-factory.ts`, `intake.ts`, `routing.ts`, `work-item-graph.ts`, `workspace.ts`, `tools.ts`, `rerun.ts` |
-| `src/code-factory/` | CODE-FACTORY | Memory and learning: `memory-store.ts`, `trace.ts`, `work-history.ts`, `learning-loop.ts`, `fixture-check.ts`, `fixture-cases.ts`, `repo-fixture.ts`, `pull-request-outcome.ts` |
+| `src/code-factory/` | CODE-FACTORY | `run-code-factory.ts`, `code-factory-run.ts` (`CodeFactoryRunSchema`), `intake.ts`, `findings-in-flight.ts` (`findingsToSkip`), `revise-run.ts` (`reviseRun`), `routing.ts`, `work-item-graph.ts`, `workspace.ts`, `tools.ts`, `rerun.ts` |
+| `src/code-factory/` | CODE-FACTORY | Memory and learning: `memory-store.ts`, `trace.ts`, `work-history.ts`, `learning-loop.ts`, `scorecard.ts` (`scoreAgents`, `renderScorecard`), `fixture-check.ts`, `fixture-cases.ts`, `repo-fixture.ts`, `pull-request-outcome.ts` |
 | `src/code-factory/` | CODE-FACTORY | Outside world: `git-client.ts`, `github-client.ts`, `process-tool-lister.ts`, `budget.ts`, `render-pull-request.ts` |
 
 Each area's public API is its `index.ts`. Import another area only through it.

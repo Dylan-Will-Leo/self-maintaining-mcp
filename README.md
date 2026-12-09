@@ -110,7 +110,9 @@ Then run the commands:
 | `adapt --server <dir> [--rules-only]` | Reports what to fix in the server, from the usage log, tools, config and permissions | unless `--rules-only` | no |
 | `replay --server <dir> --dead-letter <id>` | Reruns one failed analyser step and merges its findings into the report | if the step did | no |
 | `factory --server <dir> --report <file>... [--dry-run]` | Fixes the reports' findings as commits, and opens a draft PR | yes | unless `--dry-run` |
+| `revise --server <dir> --run <runs/id.json>` | Answers maintainers' review comments on a factory PR with follow-up commits and replies | yes | yes |
 | `pr-outcome --server <dir> --run <runs/id.json>` | Records whether a factory PR was merged, so the agents can learn from it | no | yes |
+| `scorecard --server <dir>... [--since <iso>]` | Shows, for each agent and memory version, how often its work commits and merges, review rounds and cost | no | no |
 | `learn --agent <name> --repo <path> --github-repo <owner/name>` | Proposes changes to an agent's memory from past runs, as a draft PR | yes | yes |
 
 Run a command with no options to see all of them. Each command except `collect-spec` prints one JSON summary on stdout and logs to stderr. They exit `0` when done, `1` when something failed and `2` on wrong usage. [`plans/PIPELINE/OVERVIEW.md`](plans/PIPELINE/OVERVIEW.md#cli) has the details.
@@ -129,8 +131,8 @@ Models go through OpenRouter and are set through environment variables.
 | `OPENROUTER_API_KEY` | every model call |
 | `ADAPT_MODEL_ANALYSER`, `ADAPT_MODEL_CODER`, `ADAPT_MODEL_TESTER`, `ADAPT_MODEL_REVIEWER`, `ADAPT_MODEL_LEARNER` | the model for each role, as an OpenRouter model id |
 | `ADAPT_MODEL_PRICES` | US$ per million tokens per model, as JSON, so `--max-cost` can stop a run and reports show cost |
-| `ADAPT_MODEL_EMBEDDING` | the code factory's work history |
-| `GITHUB_TOKEN` | opening PRs: `factory` without `--dry-run`, `pr-outcome` and `learn` |
+| `ADAPT_MODEL_EMBEDDING` | the code factory's work history, with `openrouter` only |
+| `GITHUB_TOKEN` | opening PRs: `factory` without `--dry-run`, `revise`, `pr-outcome` and `learn` |
 
 You pay for every model call. `factory` stops at `--max-cost`.
 

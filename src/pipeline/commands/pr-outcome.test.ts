@@ -5,6 +5,7 @@ import { createFakeEmbeddings } from '../../../test/fake-embeddings.js';
 import { createFakeGitHub, type FakeGitHub } from '../../../test/fake-github.js';
 import { createRepoFixture, createServerFolderFixture, type RepoFixture } from '../../../test/fixtures.js';
 import { parseTraceLog } from '../../code-factory/index.js';
+import { globFiles } from '../source-files.js';
 import { prOutcome, type PrOutcomeDeps } from './pr-outcome.js';
 
 const ENV = { OPENROUTER_API_KEY: 'fake-openrouter-key', ADAPT_MODEL_ANALYSER: 'fake/analyser', GITHUB_TOKEN: 'fake-github-token' };
@@ -61,10 +62,27 @@ describe('prOutcome', () => {
       sleep: () => Promise.resolve(),
       createEmbeddings: () => createFakeEmbeddings(),
       createGitHubClient: () => github,
+      glob: globFiles,
     };
   }
 
   const traces = async () => parseTraceLog(await readFile(join(dir, 'traces.jsonl'), 'utf8').catch(() => ''));
+
+  it('prOutcome_runWithARevision_recordsTheRevisionsCommitsToo', async () => {
+    const revision = { run: 'a1b2c3d4e5f60718', outcomes: [{ ...committed('w1-revision', 'c4'), comment: 7 }, { workItem: 'w3-revision', status: 'needs-person', reason: 'a question', comment: 8 }], replies: [], skipped: [], cost: {} };
+    await writeFile(join(dir, 'runs', 'a1b2c3d4e5f60718-revision-1.json'), JSON.stringify(revision));
+    github.setStatus(pullRequest, { state: 'merged', comments: [] });
+
+    const exitCode = await prOutcome(['--server', dir, '--run', runFile], deps());
+
+    expect(exitCode).toBe(0);
+    expect((await traces()).map((trace) => [trace.workItem, trace.commit, trace.outcome?.pr])).toEqual([
+      ['w1', 'c1', 'merged'],
+      ['w3', 'c3', 'merged'],
+      ['w1-revision', 'c4', 'merged'],
+    ]);
+    expect(JSON.parse(stdout.join('\n'))).toEqual(expect.objectContaining({ recorded: 3, revisions: 1 }));
+  });
 
   it('prOutcome_mergedPullRequest_writesOneOutcomeTracePerCommittedWorkItem', async () => {
     github.setStatus(pullRequest, { state: 'merged', comments: [] });
@@ -78,7 +96,7 @@ describe('prOutcome', () => {
       ['w1', 'outcome', 'merged'],
       ['w3', 'outcome', 'merged'],
     ]);
-    expect(JSON.parse(stdout.join('\n'))).toEqual({ run: 'a1b2c3d4e5f60718', pullRequest, recorded: 2 });
+    expect(JSON.parse(stdout.join('\n'))).toEqual({ run: 'a1b2c3d4e5f60718', pullRequest, recorded: 2, revisions: 0 });
   });
 
   it('prOutcome_openPullRequest_writesNothingAndExits0', async () => {
@@ -86,7 +104,7 @@ describe('prOutcome', () => {
 
     expect(exitCode).toBe(0);
     expect(await traces()).toEqual([]);
-    expect(JSON.parse(stdout.join('\n'))).toEqual({ run: 'a1b2c3d4e5f60718', pullRequest, recorded: 0 });
+    expect(JSON.parse(stdout.join('\n'))).toEqual({ run: 'a1b2c3d4e5f60718', pullRequest, recorded: 0, revisions: 0 });
   });
 
   it('prOutcome_runWithoutPullRequest_writesNothing', async () => {
@@ -95,7 +113,7 @@ describe('prOutcome', () => {
     const exitCode = await prOutcome(['--server', dir, '--run', runFile], deps());
 
     expect(exitCode).toBe(0);
-    expect(JSON.parse(stdout.join('\n'))).toEqual({ run: 'a1b2c3d4e5f60718', recorded: 0 });
+    expect(JSON.parse(stdout.join('\n'))).toEqual({ run: 'a1b2c3d4e5f60718', recorded: 0, revisions: 0 });
   });
 
   it('prOutcome_invalidRunFile_exits1NamingIt', async () => {
