@@ -1,6 +1,6 @@
 # A recorded demo for the README
 
-Branch: `feature/cli-ui--demo-recording`, from `epic/cli-ui`. Step 5 of the [CLI UI plan](../../plans/PIPELINE/CLI-UI.md). Depends on the [shell](ticket-12-interactive-shell.md) and its [banner](ticket-13-startup-banner.md).
+Branch: `feature/cli-ui--demo-recording`, from `epic/cli-ui`. Step 5 of the [CLI UI plan](../../plans/PIPELINE/CLI-UI.md). Depends on the [shell](ticket-12-interactive-shell.md) and its [banner](../archive/pipeline/ticket-13-startup-banner.md).
 
 ## What is the problem we are trying to solve?
 

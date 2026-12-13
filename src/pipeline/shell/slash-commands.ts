@@ -11,7 +11,7 @@ import type { DirEntry } from './complete.js';
 
 const USAGE_PREFIX = 'Usage: self-maintaining-mcp ';
 
-export type ServerCheck = { readonly dir: string; readonly message: string } | { readonly error: string };
+export type ServerCheck = { readonly dir: string; readonly name: string; readonly message: string } | { readonly error: string };
 
 export const expandHome = (path: string, home: string): string => (path === '~' ? home : /^~[/\\]/.test(path) ? join(home, path.slice(2)) : path);
 
@@ -34,7 +34,7 @@ export async function checkServerFolder(path: string, context: { readonly home: 
   }
   const config = PipelineConfigSchema.safeParse(yaml);
   if (!config.success) return { error: `${pipelinePath}: ${z.prettifyError(config.error)}` };
-  return { dir, message: `server folder: ${config.data.server} (repo ${config.data.repo})` };
+  return { dir, name: config.data.server, message: `server folder: ${config.data.server} (repo ${config.data.repo})` };
 }
 
 export function renderHelp(catalog: CommandCatalog): string {

@@ -1,6 +1,6 @@
 import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { PassThrough } from 'node:stream';
 import { stripVTControlCharacters } from 'node:util';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -54,6 +54,8 @@ function shellDeps(terminal: Terminal, home: string, cwd: string, runs: (readonl
     terminal: true,
     colour: false,
     version: '0.1.0',
+    models: { kind: 'none' },
+    columns: 100,
     catalog: catalogOf({ adapt }),
     runCommand: async (argv) => {
       runs.push(argv);
@@ -110,14 +112,41 @@ describe('runShell', () => {
     expect(terminal.text()).toContain('exit 2');
   });
 
-  it('runShell_startedInAServerFolder_usesIt', async () => {
+  it('runShell_startedInAServerFolder_usesItAndShowsItInTheBanner', async () => {
     const terminal = aTerminal();
-    const done = runShell(shellDeps(terminal, home, server.path));
+    const runs: (readonly string[])[] = [];
+    const done = runShell(shellDeps(terminal, home, server.path, runs));
 
-    terminal.input.end('/exit\n');
+    terminal.input.write('adapt --rules-only\n/exit\n');
 
     expect(await done).toBe(0);
-    expect(terminal.text()).toContain('server folder: orders');
+    expect(terminal.text()).toContain(` server  orders ${server.path} · `);
+    expect(runs).toEqual([['adapt', '--rules-only', '--server', server.path]]);
+  });
+
+  it('runShell_opens_withTheBannerForItsModelsAndFolder', async () => {
+    const terminal = aTerminal();
+    const deps = shellDeps(terminal, home, tmpdir());
+    const done = runShell({ ...deps, models: { kind: 'set', provider: 'openrouter', models: { analyser: 'fake/analyser' } } });
+
+    terminal.input.write('/exit\n');
+
+    expect(await done).toBe(0);
+    const text = terminal.text();
+    expect(text).toContain('███╗   ███╗');
+    expect(text).toContain(' self-maintaining-mcp 0.1.0');
+    expect(text).toContain(' models  openrouter · analyser fake/analyser');
+    expect(text).toContain(' server  none: /server <dir>');
+  });
+
+  it('runShell_folderUnderHome_isShownWithATilde', async () => {
+    const terminal = aTerminal();
+    const done = runShell(shellDeps(terminal, dirname(server.path), server.path));
+
+    terminal.input.write('/exit\n');
+
+    expect(await done).toBe(0);
+    expect(terminal.text()).toContain(` server  orders ${join('~', basename(server.path))} · `);
   });
 
   it('runShell_serverThatIsNotAServerFolder_saysSoAndKeepsTheLastOne', async () => {

@@ -17,3 +17,4 @@ export { catalogOf, type CommandCatalog } from './shell/catalog.js';
 export { createChildRunner } from './shell/child-runner.js';
 export { listDirectory } from './shell/list-directory.js';
 export { runShell, type ShellDeps } from './shell/shell.js';
+export { bannerModels } from './ui/banner.js';
