@@ -6,6 +6,7 @@ import { type CodeFactoryDepsInput, createCodeFactoryDeps } from '../deps.js';
 import { DEFAULT_SETTINGS_PATH, readRequired } from '../folder-files.js';
 import { loadServerFolder, serverFolderPaths } from '../server-folder.js';
 import { createFactoryProgressView, type FactoryProgressView } from '../ui/factory-progress-view.js';
+import { printsJson, summaryOutput } from '../ui/terminal.js';
 
 const USAGE = 'Usage: self-maintaining-mcp factory --server <dir> --report <file>... [--dry-run] [--max-cost <usd>] [--settings <adapt.yaml>]';
 
@@ -21,7 +22,7 @@ export const factory = defineCommand({
     settings: { type: 'string' },
   },
   required: ['server', 'report'],
-  run: async ({ server, report: reportPaths, 'dry-run': dryRun = false, 'max-cost': maxCost, settings = DEFAULT_SETTINGS_PATH }, deps: FactoryDeps) => {
+  run: async ({ server, report: reportPaths, 'dry-run': dryRun = false, 'max-cost': maxCost, settings = DEFAULT_SETTINGS_PATH, json }, deps: FactoryDeps) => {
     const maxCostUsd = maxCost === undefined ? undefined : Number(maxCost);
     if (maxCostUsd !== undefined && !(maxCostUsd > 0)) {
       deps.stderr(USAGE);
@@ -30,7 +31,9 @@ export const factory = defineCommand({
     const folder = await loadServerFolder(server, { readFile: deps.readFile, defaults: await readRequired(settings, deps.readFile) });
     const reports = await Promise.all(reportPaths.map((path) => readReport(path, deps)));
     const codeFactoryDeps = await createCodeFactoryDeps(folder, { reports, dryRun, ...(maxCostUsd === undefined ? {} : { maxCostUsd }) }, deps);
-    const progress = deps.isTty ? createFactoryProgressView(codeFactoryDeps.traces, { server: folder.pipeline.server, workItems: buildWorkItems(reports).workItems, dryRun }, deps) : undefined;
+    const output = summaryOutput(deps, json);
+    const start = { server: folder.pipeline.server, workItems: buildWorkItems(reports).workItems, dryRun };
+    const progress = output === undefined ? undefined : createFactoryProgressView(codeFactoryDeps.traces, start, { output, clock: deps.clock });
     let run: CodeFactoryRun;
     try {
       run = await runCodeFactory({ reports, repo: folder.pipeline.repo, githubRepo: folder.pipeline.githubRepo }, withProgress(codeFactoryDeps, progress));
@@ -40,7 +43,7 @@ export const factory = defineCommand({
     progress?.finish(run);
     const runPath = join(serverFolderPaths(server).runs, `${run.id}.json`);
     await deps.writeFile(runPath, `${JSON.stringify(run, null, 2)}\n`);
-    deps.stdout(JSON.stringify(summary(runPath, run)));
+    if (printsJson(deps, json)) deps.stdout(JSON.stringify(summary(runPath, run)));
     return run.outcomes.some((outcome) => outcome.status === 'dead-lettered') ? EXIT.failed : EXIT.ok;
   },
 });

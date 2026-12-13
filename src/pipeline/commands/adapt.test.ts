@@ -8,7 +8,7 @@ import { type AdaptReport, AdaptReportSchema, createJsonlDeadLetterSink, createM
 import { globFiles } from '../source-files.js';
 import { eventsInWindow } from '../usage-log.js';
 import { adapt, type AdaptDeps } from './adapt.js';
-import { A_TERMINAL, NO_TERMINAL } from '../../../test/terminal.js';
+import { A_TERMINAL, INTERACTIVE, NO_TERMINAL } from '../../../test/terminal.js';
 
 const CLOCK = new Date('2026-10-01T00:00:00.000Z');
 const WINDOW = ['--since', '2026-09-01T00:00:00Z', '--until', '2026-09-30T23:59:59Z'];
@@ -108,7 +108,31 @@ describe('adapt', () => {
     expect(summary().findings).toEqual({ critical: count('critical'), high: count('high'), medium: count('medium'), low: count('low') });
   });
 
-  it('adapt_inATerminal_printsTheSummaryToStderrAndTheSameJsonToStdout', async () => {
+  it('adapt_stdoutATerminal_printsTheSummaryToStdoutInsteadOfTheJson', async () => {
+    const dir = await setUp('loose-schema', 'loose-schema');
+
+    const exitCode = await adapt(['--server', dir, ...WINDOW, '--rules-only'], deps({ env: {}, terminal: INTERACTIVE }));
+
+    expect(exitCode).toBe(0);
+    expect(stderr).toEqual([]);
+    expect(stdout).toHaveLength(1);
+    expect(stdout[0]).toMatch(/^adapt · orders · 2026-09-01 → 2026-09-30 · rules only\n/);
+    expect(stdout[0]).toContain('● critical  rug-pull');
+  });
+
+  it('adapt_stdoutATerminalWithJsonFlag_printsOnlyTheSameJsonLine', async () => {
+    const dir = await setUp('loose-schema', 'loose-schema');
+    await adapt(['--server', dir, ...WINDOW, '--rules-only'], deps({ env: {} }));
+    const plainStdout = stdout;
+
+    const exitCode = await adapt(['--server', dir, ...WINDOW, '--rules-only', '--json'], deps({ env: {}, terminal: INTERACTIVE }));
+
+    expect(exitCode).toBe(0);
+    expect(stderr).toEqual([]);
+    expect(stdout).toEqual(plainStdout);
+  });
+
+  it('adapt_stdoutAPipeStderrATerminal_printsTheSummaryToStderrAndTheSameJsonToStdout', async () => {
     const dir = await setUp('loose-schema', 'loose-schema');
     await adapt(['--server', dir, ...WINDOW, '--rules-only'], deps({ env: {} }));
     const plainStdout = stdout;

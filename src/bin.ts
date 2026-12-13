@@ -36,8 +36,9 @@ const PACKAGE_JSON = fileURLToPath(new URL('../package.json', import.meta.url));
 
 const createToolLister = (command: readonly string[], rules: SecretRules) => createProcessToolLister({ command, rules });
 
-// process.stderr's types say isTTY is always a boolean, but it is undefined when stderr is a pipe or a file.
+// The streams' types say isTTY is always a boolean, but it is undefined when the stream is a pipe or a file.
 const stderrIsTty = (process.stderr.isTTY as boolean | undefined) === true;
+const stdoutIsTty = (process.stdout.isTTY as boolean | undefined) === true;
 
 const deps: CommandDeps = {
   clock: () => new Date(),
@@ -49,8 +50,10 @@ const deps: CommandDeps = {
   stdout: (line) => process.stdout.write(`${line}\n`),
   stderr: (line) => process.stderr.write(`${line}\n`),
   isTty: stderrIsTty,
+  stdoutIsTty,
   columns: terminalColumns(stderrIsTty, process.stderr.columns),
-  colour: colourEnabled(stderrIsTty, process.env),
+  stdoutColumns: terminalColumns(stdoutIsTty, process.stdout.columns),
+  colour: colourEnabled(stderrIsTty || stdoutIsTty, process.env),
 };
 
 // What the code factory commands share: the environment, processes, network, and the model and GitHub factories.
@@ -68,8 +71,7 @@ const adaptDeps = { ...deps, env: process.env, glob: globFiles, realpath, create
 
 const commands = { 'collect-spec': collectSpec, collect, adapt, replay, spec, factory, 'pr-outcome': prOutcome, learn };
 
-// process.stdin's and process.stdout's isTTY are undefined, not false, when they aren't terminals.
-const inTerminal = (process.stdin.isTTY as boolean | undefined) === true && (process.stdout.isTTY as boolean | undefined) === true;
+const inTerminal = (process.stdin.isTTY as boolean | undefined) === true && stdoutIsTty;
 
 async function shell(): Promise<number> {
   const { version } = z.object({ version: z.string() }).parse(JSON.parse(await readFile(PACKAGE_JSON, 'utf8')));

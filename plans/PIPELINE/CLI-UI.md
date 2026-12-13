@@ -17,8 +17,8 @@ A terminal interface people enjoy using and can show in a screenshot: readable s
 
 ## Design
 
-- **One output per stream.** When stdout is a terminal, a command prints its summary there instead of the JSON line, unless `--json` is passed. When stdout is a pipe or a file, it prints the JSON line, and the summary goes to stderr if stderr is a terminal. `bin.ts` sets `isTty` and `stdoutIsTty` from `process.stderr` and `process.stdout`; tests pass them in. See [ticket 15](../../tickets/pipeline/ticket-15-output-modes.md).
-- **Colour** comes from `picocolors`, off when `NO_COLOR` is set or stderr isn't a terminal.
+- **One output per stream.** When stdout is a terminal, a command prints its summary there instead of the JSON line, unless `--json` is passed. When stdout is a pipe or a file, it prints the JSON line, and the summary goes to stderr if stderr is a terminal. `bin.ts` sets `isTty` and `stdoutIsTty` from `process.stderr` and `process.stdout`; tests pass them in. See [ticket 15](../../tickets/archive/pipeline/ticket-15-output-modes.md).
+- **Colour** comes from `picocolors`, off when `NO_COLOR` is set. A summary only ever goes to a terminal.
 - **Renderers are pure:** `renderAdaptSummary(report, options) → string` and the like, in `src/pipeline/ui/`, so tests compare strings, with colour off.
 - **`factory` progress comes from its traces.** The command wraps the run's `TraceSink`: each trace is written as today and also updates the progress view. The code factory doesn't change.
 - **The shell runs each command as a child of the same binary**, so a command behaves the same typed in the shell or in a script, and Ctrl-C stops the command without closing the shell. Running in-process through `runCli` would need cancellation in every command. The shell takes the runner as a dependency: tests run commands in-process.
@@ -31,7 +31,7 @@ A terminal interface people enjoy using and can show in a screenshot: readable s
 3. The interactive shell — [ticket 12](../../tickets/pipeline/ticket-12-interactive-shell.md). Built; Windows is checked by CI on the epic PR.
 4. The shell's banner — [ticket 13](../../tickets/pipeline/ticket-13-startup-banner.md).
 5. A recorded demo for the README — [ticket 14](../../tickets/pipeline/ticket-14-demo-recording.md).
-6. Output modes: the summary in a terminal, JSON for scripts and with `--json` — [ticket 15](../../tickets/pipeline/ticket-15-output-modes.md).
+6. Output modes: the summary in a terminal, JSON for scripts and with `--json` — [ticket 15](../../tickets/archive/pipeline/ticket-15-output-modes.md). Done.
 
 ## Open questions
 

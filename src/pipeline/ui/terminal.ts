@@ -36,13 +36,33 @@ export const plural = (count: number, word: string): string => `${count} ${word}
 
 // What a command needs to print a summary for a person.
 export type TerminalDeps = {
-  readonly isTty: boolean;  // stderr is a terminal: only then is a summary printed
-  readonly columns: number;
-  readonly colour: boolean;
+  readonly isTty: boolean;  // stderr is a terminal
+  readonly stdoutIsTty: boolean;
+  readonly columns: number;  // stderr's
+  readonly stdoutColumns: number;
+  readonly colour: boolean;  // NO_COLOR is unset. A summary only ever goes to a terminal
   readonly stderr: (line: string) => void;
 };
 
-// Scripts and CI read stdout's JSON, so the summary goes to stderr and only in a terminal.
-export function printSummary(deps: TerminalDeps, render: (options: TerminalOptions) => string): void {
-  if (deps.isTty) deps.stderr(render({ colour: deps.colour, width: deps.columns }));
+export type OutputDeps = TerminalDeps & { readonly stdout: (line: string) => void };
+
+export type SummaryOutput = { readonly write: (text: string) => void; readonly options: TerminalOptions };
+
+// A person at a terminal gets the summary on stdout. A script gets the JSON line there, or asks for it with --json,
+// and the summary goes to stderr only when stderr is a terminal and stdout isn't.
+export const printsJson = (deps: TerminalDeps, json: boolean): boolean => json || !deps.stdoutIsTty;
+
+/** Where a command's summary goes, if anywhere. */
+export function summaryOutput(deps: OutputDeps, json: boolean): SummaryOutput | undefined {
+  if (deps.stdoutIsTty) return json ? undefined : { write: deps.stdout, options: { colour: deps.colour, width: deps.stdoutColumns } };
+  return deps.isTty ? { write: deps.stderr, options: { colour: deps.colour, width: deps.columns } } : undefined;
+}
+
+export type Result = { readonly jsonLine: string; readonly render: (options: TerminalOptions) => string };
+
+/** Prints a command's result: the JSON line, the summary, or both on different streams. */
+export function printResult(deps: OutputDeps, json: boolean, { jsonLine, render }: Result): void {
+  if (printsJson(deps, json)) deps.stdout(jsonLine);
+  const output = summaryOutput(deps, json);
+  output?.write(render(output.options));
 }

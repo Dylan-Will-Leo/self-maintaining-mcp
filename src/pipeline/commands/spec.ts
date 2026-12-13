@@ -8,7 +8,7 @@ import { InvalidServerFolder } from '../invalid-server-folder.js';
 import { newestSpecObservation, readObservations } from '../observations.js';
 import { loadServerFolder, type ServerFolder, serverFolderPaths } from '../server-folder.js';
 import { renderSpecSummary } from '../ui/spec-summary.js';
-import { printSummary } from '../ui/terminal.js';
+import { printResult } from '../ui/terminal.js';
 
 const USAGE = 'Usage: self-maintaining-mcp spec --server <dir> [--changelog <file>] [--settings <adapt.yaml>]';
 
@@ -20,13 +20,15 @@ export const spec = defineCommand({
   usage: USAGE,
   options: { server: { type: 'string' }, changelog: { type: 'string' }, settings: { type: 'string' } },
   required: ['server'],
-  run: async ({ server, changelog, settings = DEFAULT_SETTINGS_PATH }, deps: SpecDeps) => {
+  run: async ({ server, changelog, settings = DEFAULT_SETTINGS_PATH, json }, deps: SpecDeps) => {
     const folder = await loadServerFolder(server, { readFile: deps.readFile, defaults: await readRequired(settings, deps.readFile) });
     const ctx = await loadContext(folder, changelog, deps);
     const report = await runSpecAgent(ctx, { analysers: phase1SpecAnalysers(), clock: deps.clock });
     const reports = await writeReportFiles(server, `${report.generatedAt.slice(0, 10)}-spec`, report, renderSpecReport(report), deps);
-    deps.stdout(JSON.stringify({ reports, spec: report.spec, findings: countByUrgency(report.findings), skipped: report.skipped }));
-    printSummary(deps, (options) => renderSpecSummary(report, { reportPath: reports.markdown }, options));
+    printResult(deps, json, {
+      jsonLine: JSON.stringify({ reports, spec: report.spec, findings: countByUrgency(report.findings), skipped: report.skipped }),
+      render: (options) => renderSpecSummary(report, { reportPath: reports.markdown }, options),
+    });
     return EXIT.ok;
   },
 });

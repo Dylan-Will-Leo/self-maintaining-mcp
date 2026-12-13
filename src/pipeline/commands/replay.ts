@@ -18,7 +18,7 @@ import { InvalidServerFolder } from '../invalid-server-folder.js';
 import { noModel } from '../no-model.js';
 import { loadServerFolder, serverFolderPaths } from '../server-folder.js';
 import { renderAdaptSummary } from '../ui/adapt-summary.js';
-import { printSummary } from '../ui/terminal.js';
+import { printResult } from '../ui/terminal.js';
 import { type AdaptDeps, analyserPrice, loadAdaptContext } from './adapt.js';
 
 const USAGE = 'Usage: self-maintaining-mcp replay --server <dir> --dead-letter <id> [--settings <adapt.yaml>]';
@@ -29,7 +29,7 @@ export const replay = defineCommand({
   usage: USAGE,
   options: { server: { type: 'string' }, 'dead-letter': { type: 'string' }, settings: { type: 'string' } },
   required: ['server', 'dead-letter'],
-  run: async ({ server, 'dead-letter': id, settings: settingsPath = DEFAULT_SETTINGS_PATH }, deps: AdaptDeps) => {
+  run: async ({ server, 'dead-letter': id, settings: settingsPath = DEFAULT_SETTINGS_PATH, json }, deps: AdaptDeps) => {
     const folder = await loadServerFolder(server, { readFile: deps.readFile, defaults: await readRequired(settingsPath, deps.readFile) });
     const deadLetter = await findDeadLetter(serverFolderPaths(server).deadLetters, id, deps);
     const analyser = defaultAnalysers(folder.settings).find((candidate) => candidate.name === deadLetter.analyser);
@@ -52,8 +52,10 @@ export const replay = defineCommand({
       cost: base.cost === undefined ? result.cost : addCosts(base.cost, result.cost),
     };
     const reports = await writeReportFiles(server, replayedName(deadLetter), report, renderReport(report), deps);
-    deps.stdout(JSON.stringify({ reports, findings: countByUrgency(report.findings), deadLetters: report.deadLetters }));
-    printSummary(deps, (options) => renderAdaptSummary(report, { command: 'replay', rulesOnly: deadLetter.method === 'rules', reportPath: reports.markdown }, options));
+    printResult(deps, json, {
+      jsonLine: JSON.stringify({ reports, findings: countByUrgency(report.findings), deadLetters: report.deadLetters }),
+      render: (options) => renderAdaptSummary(report, { command: 'replay', rulesOnly: deadLetter.method === 'rules', reportPath: reports.markdown }, options),
+    });
     return result.deadLetter === undefined ? EXIT.ok : EXIT.failed;
   },
 });
