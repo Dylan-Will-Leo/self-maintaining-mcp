@@ -11,7 +11,7 @@ import { createFakeModel, type FakeModel, unusedModel } from '../../../test/fake
 import { createRepoFixture, createServerFolderFixture, fixtureToolLister, loadAgentLlmFixture, reportFixturePath } from '../../../test/fixtures.js';
 import type { CodeFactoryRun } from '../../code-factory/index.js';
 import { factory, type FactoryDeps } from './factory.js';
-import { NO_TERMINAL } from '../../../test/terminal.js';
+import { A_TERMINAL, NO_TERMINAL } from '../../../test/terminal.js';
 
 const run = promisify(execFile);
 const git = async (cwd: string, ...args: string[]): Promise<string> => (await run('git', args, { cwd })).stdout.trim();
@@ -59,10 +59,10 @@ const agentModel = async (): Promise<FakeModel> =>
 
 type Recorded = { readonly stdout: string[]; readonly stderr: string[]; readonly tokens: string[] };
 
-function depsFor(env: Readonly<Record<string, string>>, model: BaseChatModel, github: FakeGitHub): { deps: FactoryDeps; recorded: Recorded } {
+function depsFor(env: Readonly<Record<string, string>>, model: BaseChatModel, github: FakeGitHub, terminal = NO_TERMINAL): { deps: FactoryDeps; recorded: Recorded } {
   const recorded: Recorded = { stdout: [], stderr: [], tokens: [] };
   const deps: FactoryDeps = {
-    ...NO_TERMINAL,
+    ...terminal,
     clock: () => new Date('2026-10-01T09:30:00.000Z'),
     env,
     readFile: (path) => readFile(path, 'utf8'),
@@ -130,6 +130,41 @@ describe('factory', () => {
       expect(dirname(summaryOf(recorded).run)).toBe(join(setup.dir, 'runs'));
       expect(summaryOf(recorded).run).toBe(join(setup.dir, 'runs', `${written.id}.json`));
       expect(written.outcomes.map((outcome) => outcome.status)).toEqual(['committed']);
+    });
+
+    it('factory_dryRunWithoutATerminal_printsNothingToStderrAndOneJsonLineToStdout', () => {
+      expect(recorded.stderr).toEqual([]);
+      expect(recorded.stdout).toHaveLength(1);
+      expect(Object.keys(summaryOf(recorded))).toEqual(['run', 'branch', 'pullRequest', 'outcomes', 'cost']);
+    });
+  });
+
+  describe('dryRunInATerminal', () => {
+    let setup: Setup;
+    let recorded: Recorded;
+    let exitCode: number;
+
+    beforeAll(async () => {
+      setup = await setUp();
+      const built = depsFor(MODEL_ENV, await agentModel(), createFakeGitHub(), A_TERMINAL);
+      recorded = built.recorded;
+      exitCode = await factory(['--server', setup.dir, ...REPORT, '--dry-run'], built.deps);
+    }, TIMEOUT_MS);
+
+    afterAll(async () => {
+      await setup.cleanup();
+    });
+
+    it('factory_dryRunInATerminal_showsTheWorkItemsThenTheCommitAndBranch', () => {
+      expect(exitCode).toBe(0);
+      expect(recorded.stderr[0]).toContain('factory · orders · 1 work item · dry run');
+      expect(recorded.stderr.at(-1)).toMatch(/list_orders {2}tool-design {2}tester ✓ {2}specialist ✓ {2}checks ✓ {2}review ✓ {2}committed [0-9a-f]{7}/);
+      expect(recorded.stderr.at(-1)).toContain(`→ ${BRANCH}`);
+    });
+
+    it('factory_dryRunInATerminal_stillPrintsTheJsonLineToStdout', () => {
+      expect(recorded.stdout).toHaveLength(1);
+      expect(summaryOf(recorded).outcomes.map((outcome) => outcome.status)).toEqual(['committed']);
     });
   });
 

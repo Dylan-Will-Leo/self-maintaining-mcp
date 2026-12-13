@@ -35,7 +35,7 @@ Each command picks one output for stdout, the way `gh` and `kubectl` do:
 - `TerminalDeps` gains `stdoutIsTty: boolean`, set in `bin.ts` from `process.stdout.isTTY`, like `isTty` for stderr. Width comes from the stream the summary goes to.
 - `printSummary` becomes `printResult(deps, { json, render })` in `src/pipeline/ui/terminal.ts`: it applies the table above. Each command calls it instead of `deps.stdout(JSON.stringify(...))` plus `printSummary`.
 - `defineCommand` adds `--json` to every command's options, so no command repeats it, and passes it to `run`.
-- Commands without a summary yet (`collect-spec`, `pr-outcome`, `learn`, and `factory` until [ticket 11](ticket-11-factory-progress.md)) keep printing JSON in every mode.
+- Commands without a summary yet (`collect-spec`, `pr-outcome`, `learn`, and `factory` until [ticket 11](../archive/pipeline/ticket-11-factory-progress.md)) keep printing JSON in every mode.
 - Risk: a script run in a pty that parses stdout, such as `expect`, now gets the summary. It needs `--json`. CI runners give no terminal, so CI is unaffected.
 
 ### Out of scope

@@ -26,7 +26,7 @@ A terminal interface people enjoy using and can show in a screenshot: readable s
 ## Steps
 
 1. Terminal summaries for `spec`, `adapt`, `replay` and `collect` — [ticket 10](../../tickets/archive/pipeline/ticket-10-terminal-summaries.md). Done.
-2. Live `factory` progress — [ticket 11](../../tickets/pipeline/ticket-11-factory-progress.md).
+2. Live `factory` progress — [ticket 11](../../tickets/archive/pipeline/ticket-11-factory-progress.md). Done.
 3. The interactive shell — [ticket 12](../../tickets/pipeline/ticket-12-interactive-shell.md).
 4. The shell's banner — [ticket 13](../../tickets/pipeline/ticket-13-startup-banner.md).
 5. A recorded demo for the README — [ticket 14](../../tickets/pipeline/ticket-14-demo-recording.md).

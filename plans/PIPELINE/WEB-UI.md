@@ -32,7 +32,7 @@ A page on localhost for people who would rather click than type. It shows each s
 - **Forms come from the command's options.** A string option is a text box, a boolean a checkbox, and a repeated one a list. `--server` is filled in from the page. The registry's parser checks the argv, so a bad form value gets the same usage error the CLI gives.
 - **Files are the API.** Pages read `reports/*.json`, `runs/*.json` and `dead-letters.jsonl` through the existing schemas: `AdaptReportSchema`, `SpecReportSchema`, `DeadLetterSchema` and `parseReport`. A report written by the CLI shows up on the next page load, and one written from the page shows up in `ls`.
 - **Shared summaries.** The terminal and the page render the same `FindingsSummary` view model from `src/pipeline/ui/` ([ticket 10](../../tickets/archive/pipeline/ticket-10-terminal-summaries.md) on `epic/cli-ui`). Building the model is a pure function of the report. One renderer writes ANSI text, the other HTML.
-- **`factory` progress comes from the same progress model** as the terminal's (`applyTrace`, [ticket 11](../../tickets/pipeline/ticket-11-factory-progress.md) on `epic/cli-ui`). It goes to the browser as server-sent events.
+- **`factory` progress comes from the same progress model** as the terminal's (`applyTrace`, [ticket 11](../../tickets/archive/pipeline/ticket-11-factory-progress.md) on `epic/cli-ui`). It goes to the browser as server-sent events.
 - **Pages are built on the server, as HTML from pure functions** (`renderServerPage(view) → string`), the way the terminal summaries are built. One small script adds forms and live updates. No framework and no build step; `node:http` serves it all.
 - **Local only:**
   - It binds `127.0.0.1` and has no flag to change that.
