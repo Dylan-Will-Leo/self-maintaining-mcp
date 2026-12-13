@@ -5,7 +5,9 @@ import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { ToolInputParsingException } from '@langchain/core/tools';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { z } from 'zod';
 import { createRepoFixture, loadAgentLlmFixture, type RepoFixture } from '../../test/fixtures.js';
+import { ALLOWED_CHILD_ENV } from './child-env.js';
 import type { Run } from './git-client.js';
 import { createWorkspaceTools, ToolRejected, type WorkspaceTools } from './tools.js';
 
@@ -26,6 +28,15 @@ const UNSAFE_PATHS = [
   ['GitDirectory', '.git/config', '.git is off limits'],
 ] as const;
 
+const CHECK_TIMEOUT = 60_000;
+const PRINT_ENV_NAMES = "process.stdout.write('ENV ' + JSON.stringify(Object.keys(process.env)) + '\\n');\n";
+
+const stubParentSecrets = (): void => {
+  vi.stubEnv('OPENROUTER_API_KEY', 'fake-openrouter-key-0000');
+  vi.stubEnv('GITHUB_TOKEN', 'fake-github-token-0000');
+  vi.stubEnv('PARENT_ONLY_SETTING', 'fake-parent-value');
+};
+
 const rejectionOf = (call: Promise<unknown>): Promise<unknown> => call.then(() => expect.fail('the call was not rejected'), (error: unknown) => error);
 
 describe('createWorkspaceTools', () => {
@@ -44,6 +55,7 @@ describe('createWorkspaceTools', () => {
   });
 
   afterEach(async () => {
+    vi.unstubAllEnvs();
     await repo.cleanup();
     await rm(outside, { recursive: true, force: true });
   });
@@ -148,6 +160,31 @@ describe('createWorkspaceTools', () => {
 
     expect(fakeRun).toHaveBeenCalledWith('npm', ['run', 'lint'], expect.objectContaining({ timeout: 300_000 }));
     expect(result.split('\n')).toEqual(['exit code 0', ...Array.from({ length: 200 }, (_, i) => `line ${i + 50}`)]);
+  });
+
+  it('runCommand_secretsInParentEnv_passesOnlyAllowedNames', async () => {
+    stubParentSecrets();
+    const fakeRun = vi.fn<Run>().mockResolvedValue({ stdout: '', stderr: '' });
+    const fakeTools = await createWorkspaceTools(repo.path, fakeRun);
+
+    await fakeTools.runCommand.invoke({ command: 'npm test' });
+
+    const env = fakeRun.mock.calls[0]?.[2].env ?? {};
+    expect(env).toMatchObject({ NODE_ENV: 'test' });
+    expect(Object.keys(env).filter((name) => !ALLOWED_CHILD_ENV.includes(name))).toEqual([]);
+  });
+
+  it('runCommand_realNpmTestWithSecretsInParentEnv_checkPassesWithoutThem', { timeout: CHECK_TIMEOUT }, async () => {
+    stubParentSecrets();
+    await writeFile(join(repo.path, 'package.json'), JSON.stringify({ name: 'env-check', private: true, scripts: { test: 'node print-env.mjs' } }));
+    await writeFile(join(repo.path, 'print-env.mjs'), PRINT_ENV_NAMES);
+
+    const result = await tools.runCommand.invoke({ command: 'npm test' });
+
+    const names = z.array(z.string()).parse(JSON.parse(/^ENV (.*)$/m.exec(result)?.[1] ?? 'null'));
+    expect(result.split('\n')[0]).toBe('exit code 0');
+    expect(names).toContain('NODE_ENV');
+    expect(names.filter((name) => ['OPENROUTER_API_KEY', 'GITHUB_TOKEN', 'PARENT_ONLY_SETTING'].includes(name))).toEqual([]);
   });
 
   it('runCommand_timedOut_saysSoWithOutput', async () => {

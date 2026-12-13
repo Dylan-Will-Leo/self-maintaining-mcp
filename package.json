@@ -1,7 +1,23 @@
 {
   "name": "self-maintaining-mcp",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
+  "description": "A team of AI agents that maintain, improve and optimise MCP servers and integrate API changes.",
+  "license": "UNLICENSED",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Dylan-Will-Leo/self-maintaining-mcp.git"
+  },
+  "files": [
+    "dist",
+    "!dist/**/*.map",
+    "config",
+    "memory",
+    "templates",
+    "LICENSE",
+    "README.md",
+    "SECURITY.md"
+  ],
   "type": "module",
   "bin": {
     "self-maintaining-mcp": "dist/bin.js"
@@ -20,7 +36,8 @@
     "fixtures:api": "tsx fixtures/api/scripts/v2.ts",
     "demo:setup": "tsx scripts/demo-setup.ts",
     "rules:stale": "tsx scripts/rules-stale.ts",
-    "rules:watch": "tsx scripts/rules-watch.ts"
+    "rules:watch": "tsx scripts/rules-watch.ts",
+    "licences": "tsx scripts/licences.ts"
   },
   "dependencies": {
     "@apidevtools/swagger-parser": "13.1.0",

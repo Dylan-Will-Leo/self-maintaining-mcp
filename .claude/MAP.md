@@ -10,7 +10,7 @@ Where each part of self-maintaining-mcp lives. For what the parts do and how the
 | `tickets/<area>/` | Open tickets. `tickets/archive/<area>/` holds done ones: the log of past work |
 | `src/` | Code, one folder per area, tests next to source as `<file>.test.ts` |
 | `test/` | Cross-area test helpers and fakes: `fixtures.ts`, `fake-model.ts`, `fake-github.ts`, `fake-api.ts`, `fake-embeddings.ts`, `trace-fixtures.ts`, `demo-setup.ts` (the demo repo and server folder) with `demo.e2e.test.ts`, and `area-boundaries.test.ts` |
-| `scripts/` | `demo-setup.ts`, the `npm run demo:setup` entry point |
+| `scripts/` | `npm run` entry points: `demo-setup.ts`, `rules-stale.ts`, `rules-watch.ts`, and `licences.ts`, whose logic is in `test/licences.ts` |
 | `plans/PIPELINE/DEMO.md` | The demo script and its rehearsal results |
 | `plans/MCP/IMPROVEMENT-LOOP.md` | The improvement loop: finding feedback in, override PRs out |
 | `plans/MCP/RULE-REVIEW.md` | Rule review: allow-listed sources in, stricter security rules out through the code factory |
@@ -19,7 +19,8 @@ Where each part of self-maintaining-mcp lives. For what the parts do and how the
 | `memory/agents/<agent>/` | Code factory agent skills and lessons, loaded at runtime. Not `.claude/skills/` |
 | `templates/github/` | Workflows a company copies into its repos: `collect-spec.yml` |
 | `.claude/` | `CLAUDE.md`, this map, and the project skills in `skills/` for developers' coding assistants |
-| `.github/workflows/ci.yml` | Lint, typecheck, build and tests on Ubuntu, Windows and macOS |
+| `.github/workflows/ci.yml` | Lint, typecheck, build and tests on Ubuntu, Windows and macOS; a gitleaks scan of the new commits and the licence check |
+| `.gitleaks.toml` | gitleaks' default rules, allowing the fake fixture values |
 
 ## `src/`
 

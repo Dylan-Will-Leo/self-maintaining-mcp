@@ -9,9 +9,10 @@ Its own tickets, in [`tickets/open-source/`](../tickets/open-source/), worked in
 | Ticket | Why it blocks |
 |---|---|
 | [01 Run checks without secrets](../tickets/open-source/ticket-01-checks-without-secrets.md) | Model-written checks can read `OPENROUTER_API_KEY` and `GITHUB_TOKEN` today |
-| [02 The tester sees the new spec](../tickets/open-source/ticket-02-tester-sees-the-new-spec.md) | The main use case, an API change fixed by the code factory, never commits |
-| [03 CI checks for a public repo](../tickets/open-source/ticket-03-public-repo-ci.md) | Secret scan and dependency licence check, before outside contributors arrive |
+| [02 The tester sees the new spec](../tickets/archive/open-source/ticket-02-tester-sees-the-new-spec.md) | The main use case, an API change fixed by the code factory, never commits |
+| [03 CI checks for a public repo](../tickets/archive/open-source/ticket-03-public-repo-ci.md) | Secret scan and dependency licence check, before outside contributors arrive |
 | [04 An installable package](../tickets/open-source/ticket-04-installable-package.md) | The CLI only runs from a clone |
+| [06 A README for newcomers](../tickets/archive/open-source/ticket-06-readme-for-newcomers.md), before 05 | A visitor can't easily find how to install, try, use or fork it |
 | [05 Rehearse the demo through OpenRouter](../tickets/open-source/ticket-05-openrouter-rehearsal.md) | The default provider has never run the demo. Needs a key |
 
 ## From other phases
@@ -34,7 +35,7 @@ Decisions and repo settings, not code:
 - [ ] Anthropic's terms checked for documenting `ADAPT_MODEL_PROVIDER=claude-code` publicly; if not allowed, the docs drop it
 - [ ] `SECURITY.md`: the code factory runs model-written code, what the safeguards are, what they don't stop, and how to report a vulnerability
 - [ ] `CONTRIBUTING.md`, from the workflow in `.claude/CLAUDE.md`, with issue and PR templates
-- [ ] README quick start for a stranger, and a status line: phase 0, Windows slower ([#154](https://github.com/Dylan-Will-Leo/self-maintaining-mcp/issues/154))
+- [x] README quick start for a stranger, and a status line: phase 0, Windows slower ([#154](https://github.com/Dylan-Will-Leo/self-maintaining-mcp/issues/154))
 - [ ] Every link in `README.md`, `plans/` and `.claude/` works from GitHub
 - [ ] Branch protection on `main`: PR required, `ci` must pass
 - [ ] Repo description and topics set

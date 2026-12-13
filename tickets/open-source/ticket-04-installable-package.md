@@ -30,8 +30,8 @@ The first thing a visitor to a public repo does is try to run it. Publishing to 
 
 ## Definition of done
 
-- [ ] Tests written first (TDD) and passing: the packed package installs and runs `adapt --rules-only` from outside the repo
-- [ ] A test showing the package holds no `fixtures/`, `src/` or `test/` files
+- [x] Tests written first (TDD) and passing: the packed package installs and runs `adapt --rules-only` from outside the repo
+- [x] A test showing the package holds no `fixtures/`, `src/` or `test/` files
 - [ ] Passes on Windows in CI
-- [ ] Typecheck, lint, build and the relevant tests pass
-- [ ] README `## Run it` covers installing from a packed package
+- [x] Typecheck, lint, build and the relevant tests pass
+- [x] README `## Run it` covers installing from a packed package

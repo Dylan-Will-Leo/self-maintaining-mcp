@@ -95,6 +95,8 @@ The next six epics. Each runs as in `## Git` in `.claude/CLAUDE.md`. PIPELINE ph
 | Work history | The database of a code factory's traces and past work items, searched by similarity so a specialist sees how similar findings went before. `WorkHistory` |
 | Worked example | A change people merged with no comments, kept in `memory/agents/<specialist>/examples/<analyser>.md` and loaded with that analyser's work items. `ExampleFile` |
 | Learning loop | The job that turns one agent's traces into proposed lesson changes, checks them on fixture work items and opens them as a PR. `runLearningLoop` |
+| Revision | A follow-up commit the code factory makes on its own open PR, from a review comment by someone who can merge. `reviseRun`, the `revise` command |
+| Agent scorecard | One row per code factory agent and skill version: work items, committed, merged, review rounds and cost per committed work item, from traces. `scoreAgents` |
 | Collector | A part of the API area that reads the API or its surroundings and writes observations: `spec-source`, `sandbox-probe`, `production-probe`, `gateway-logs` |
 | Observation | One thing a collector saw: a spec, a probe response or an hour of gateway traffic. `Observation` |
 | Observation log | JSONL file of observations, read by the spec agent |
@@ -103,3 +105,6 @@ The next six epics. Each runs as in `## Git` in `.claude/CLAUDE.md`. PIPELINE ph
 | Server folder | `servers/<server>/`: everything we keep about one MCP server outside its repo: pipeline config, adapt settings override, source config, logs, reports and runs. `ServerFolder`, read by `loadServerFolder` |
 | Pipeline config | `pipeline.yaml` in a server folder: the server's repo checkout, GitHub repo, tools command, source globs and run budget. `PipelineConfig` |
 | CLI | `self-maintaining-mcp`, the one command line entry point to every area, built in `src/bin.ts` from commands in `src/pipeline/commands/` |
+| Command registry | Every CLI command, built once with its dependencies and a description of its flags, so the CLI, the web UI and the shell run the same commands. `createCommands` |
+| Web UI | `self-maintaining-mcp ui`: a page on localhost that shows server folders, reports and runs, and runs CLI commands from the command registry. See [`WEB-UI.md`](PIPELINE/WEB-UI.md) |
+| Job | One command run started from the web UI, with its command line, output and exit code. Kept in memory; the files it writes are the record. `Job` |

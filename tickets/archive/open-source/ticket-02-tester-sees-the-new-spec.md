@@ -31,7 +31,7 @@ The tester and specialist on a spec work item see the new spec, not just the old
 
 ## Definition of done
 
-- [ ] Tests written first (TDD) and passing: the `create_refund` work item on `reports/api-v2-required-field.json` commits with the recorded response
-- [ ] A test showing a tool work item's prompt doesn't carry a spec
-- [ ] Typecheck, lint and the relevant tests pass
-- [ ] `plans/CODE-FACTORY/OVERVIEW.md` and `plans/PIPELINE/DEMO.md` updated: the demo expects a `create_refund` commit
+- [x] Tests written first (TDD) and passing: the `create_refund` work item on `reports/api-v2-required-field.json` commits with the recorded response
+- [x] A test showing a tool work item's prompt doesn't carry a spec
+- [x] Typecheck, lint and the relevant tests pass
+- [x] `plans/CODE-FACTORY/OVERVIEW.md` and `plans/PIPELINE/DEMO.md` updated: the demo expects a `create_refund` commit

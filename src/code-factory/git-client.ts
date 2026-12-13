@@ -2,7 +2,13 @@ import { lstat, mkdtemp, realpath, unlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-export type RunOptions = { readonly cwd: string; readonly timeout?: number; readonly maxBuffer?: number; readonly shell?: boolean };
+export type RunOptions = {
+  readonly cwd: string;
+  readonly timeout?: number;
+  readonly maxBuffer?: number;
+  readonly shell?: boolean;
+  readonly env?: Readonly<Record<string, string>>;  // replaces the parent environment when set
+};
 
 export type Run = (file: string, args: readonly string[], options: RunOptions) => Promise<{ readonly stdout: string; readonly stderr: string }>;
 

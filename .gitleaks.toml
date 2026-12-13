@@ -1,0 +1,8 @@
+# gitleaks' default rules, minus the obviously fake values fixtures and tests use. A real key never contains these.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Obviously fake fixture values"
+regexTarget = "match"
+regexes = ['''sk_live_FAKE''', '''(?i)\bfake-''', '''xoxb-fake''']

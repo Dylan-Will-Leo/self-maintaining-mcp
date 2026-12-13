@@ -25,7 +25,7 @@ Two new CI checks, on the same triggers as today:
 
 ## Definition of done
 
-- [ ] The secret scan passes on the current tree and fails on a branch with a fake-looking-real key (shown in the PR, then removed)
-- [ ] The licence check passes on the current dependencies; any exception is named and justified in the PR
-- [ ] A full-history `gitleaks` run is clean, or its findings are dealt with
-- [ ] `.claude/CLAUDE.md` `## Commands` and the CI note list the new checks
+- [x] The secret scan passes on the current tree and fails on a branch with a fake-looking-real key (shown in the PR, then removed)
+- [x] The licence check passes on the current dependencies; any exception is named and justified in the PR
+- [x] A full-history `gitleaks` run is clean, or its findings are dealt with
+- [x] `.claude/CLAUDE.md` `## Commands` and the CI note list the new checks
