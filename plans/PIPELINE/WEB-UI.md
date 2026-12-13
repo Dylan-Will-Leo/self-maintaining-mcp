@@ -16,7 +16,7 @@ A page on localhost for people who would rather click than type. It shows each s
 - Out: hosting it for a team, logins, more than one user — it is a local tool, like the CLI. A hosted UI is a different security model.
 - Out: a database or any state the CLI can't see — the server folder's files are the only record.
 - Out: editing `adapt.yaml`, `pipeline.yaml` or reports in the page — the files stay the source of truth and are edited by hand or by the code factory.
-- Out: cancelling a running command — the shell's Ctrl-C ([ticket 12](../../tickets/pipeline/ticket-12-interactive-shell.md) on `epic/cli-ui`) has the same problem. Solve it once for both.
+- Out: cancelling a running command. The shell ([ticket 12](../../tickets/pipeline/ticket-12-interactive-shell.md) on `epic/cli-ui`) stops one with Ctrl-C because it runs each command as a child process; a job runner could do the same.
 
 ## Design
 

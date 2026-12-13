@@ -13,3 +13,7 @@ export { learn, type LearnDeps } from './commands/learn.js';
 export { globFiles } from './source-files.js';
 export { type CommandDeps, type CommandSpec, type CommandValues, type DefinedCommand, defineCommand, EXIT } from './command.js';
 export { colourEnabled, type TerminalDeps, terminalColumns } from './ui/terminal.js';
+export { catalogOf, type CommandCatalog } from './shell/catalog.js';
+export { createChildRunner } from './shell/child-runner.js';
+export { listDirectory } from './shell/list-directory.js';
+export { runShell, type ShellDeps } from './shell/shell.js';
