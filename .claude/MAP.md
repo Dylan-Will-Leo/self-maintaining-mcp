@@ -10,8 +10,9 @@ Where each part of self-maintaining-mcp lives. For what the parts do and how the
 | `tickets/<area>/` | Open tickets. `tickets/archive/<area>/` holds done ones: the log of past work |
 | `src/` | Code, one folder per area, tests next to source as `<file>.test.ts` |
 | `test/` | Cross-area test helpers and fakes: `fixtures.ts`, `fake-model.ts`, `fake-github.ts`, `fake-api.ts`, `fake-embeddings.ts`, `trace-fixtures.ts`, `demo-setup.ts` (the demo repo and server folder) with `demo.e2e.test.ts`, and `area-boundaries.test.ts` |
-| `scripts/` | `npm run` entry points: `demo-setup.ts`, `rules-stale.ts`, `rules-watch.ts`, and `licences.ts`, whose logic is in `test/licences.ts` |
+| `scripts/` | `npm run` entry points: `demo-setup.ts`, `demo-record.ts` with `demo.tape`, `rules-stale.ts`, `rules-watch.ts`, and `licences.ts`, whose logic is in `test/licences.ts`. `demo-edit/` edits the demo recording into the README's GIF |
 | `plans/PIPELINE/DEMO.md` | The demo script and its rehearsal results |
+| `docs/` | `demo.gif` for the README, and `demo/`: one clip of the demo per command |
 | `plans/MCP/IMPROVEMENT-LOOP.md` | The improvement loop: finding feedback in, override PRs out |
 | `plans/MCP/RULE-REVIEW.md` | Rule review: allow-listed sources in, stricter security rules out through the code factory |
 | `fixtures/` | Dummy MCP servers, configs, API specs, usage and gateway logs, reports, LLM responses, repos and memory. See `fixtures/README.md` |

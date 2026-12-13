@@ -130,3 +130,20 @@ Recorded on 2026-12-13, every role on `haiku` through `claude-code`. The first t
 | 2, kept | 89,222 | 18,994 | $0.018 |
 
 Re-record when the shell's or a summary's output changes. Check the last frame before committing: a run with a failed work item makes a poor demo, so take it again.
+
+### Editing the recording
+
+`docs/demo.gif` is an edit of the raw recording, an MP4 of the tape (add `Output <file>.mp4` to `scripts/demo.tape`). [`scripts/demo-edit/edit.sh`](../../scripts/demo-edit/edit.sh) makes it. It needs ffmpeg and uv:
+
+```sh
+scripts/demo-edit/edit.sh <raw.mp4>
+```
+
+| Step | What it does |
+|---|---|
+| Retime | Typing and the `spec` and `adapt` output at 1.3x, the `factory` run at 15x, then the summary at 1x with a 1.2 s hold |
+| [`steady-cursor.py`](../../scripts/demo-edit/steady-cursor.py) | Draws the cursor in frames where it blinked off, and fades in each change bigger than typing over 7 frames |
+| Clips | One MP4 per command in `docs/demo/`: `1-launch`, `2-spec`, `3-adapt` and `4-factory`, each cut just before its command is typed, for editing a longer video |
+| GIF | Fades in and out, 1280 wide at 15 fps, on a palette of the theme's colours from [`palette.py`](../../scripts/demo-edit/palette.py). Fails over 2 MB |
+
+The cut points at the top of `edit.sh` are for the 2026-12-13 take. Measure them again for a new take.
