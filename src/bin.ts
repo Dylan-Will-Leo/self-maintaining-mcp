@@ -13,6 +13,7 @@ import { createJsonlDeadLetterSink, createModel } from './mcp/index.js';
 import { createEmbeddings, type SecretRules } from './shared/index.js';
 import {
   adapt,
+  bannerModels,
   catalogOf,
   collect,
   collectSpec,
@@ -83,6 +84,8 @@ async function shell(): Promise<number> {
     terminal: true,
     colour: colourEnabled(true, process.env),
     version,
+    models: bannerModels(process.env),
+    columns: terminalColumns(true, process.stdout.columns),
     catalog: catalogOf(commands),
     runCommand: createChildRunner({
       spawn,

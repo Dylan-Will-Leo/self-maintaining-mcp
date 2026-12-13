@@ -1,11 +1,12 @@
-import { resolve } from 'node:path';
+import { isAbsolute, relative, resolve, sep } from 'node:path';
 import { createInterface, type Interface } from 'node:readline';
 import { errorReason } from '../../shared/index.js';
 import { isMissing } from '../folder-files.js';
 import { serverFolderPaths } from '../server-folder.js';
+import { type BannerModels, renderBanner } from '../ui/banner.js';
 import { paletteFor, type Palette } from '../ui/terminal.js';
 import { type CommandCatalog, SUMMARY_COMMANDS } from './catalog.js';
-import { asksForLatest, prepareArgv, serverFor } from './command-args.js';
+import { asksForLatest, latestReports, prepareArgv, serverFor } from './command-args.js';
 import { complete, type DirEntry } from './complete.js';
 import { HISTORY_SIZE, historyPath, parseHistory, renderHistory } from './history.js';
 import { parseLine } from './parse-line.js';
@@ -22,6 +23,8 @@ export type ShellDeps = {
   readonly terminal: boolean;
   readonly colour: boolean;
   readonly version: string;
+  readonly models: BannerModels;
+  readonly columns: number;
   readonly catalog: CommandCatalog;
   readonly runCommand: (argv: readonly string[]) => Promise<CommandResult>;  // a command's summary goes straight to the terminal; its stdout comes back
   readonly readFile: (path: string) => Promise<string>;
@@ -169,16 +172,26 @@ function openReadline(session: Session, history: readonly string[]): { readonly 
   return { rl, saved: () => saving };
 }
 
+// A folder under the home folder is shown from ~, as a person would type it.
+function displayPath(dir: string, home: string): string {
+  const fromHome = relative(home, dir);
+  return fromHome === '' || fromHome.startsWith('..') || isAbsolute(fromHome) ? dir : `~${sep}${fromHome}`;
+}
+
+async function bannerServer(session: Session, folder: { readonly dir: string; readonly name: string }) {
+  const reports = await listDir(session, serverFolderPaths(folder.dir).reports);
+  return { name: folder.name, dir: displayPath(folder.dir, session.deps.home), latestReports: latestReports(reports.map(({ name }) => name)) };
+}
+
 /** The interactive shell: reads lines until `/exit` or Ctrl-D, running each through the same commands as the command line. */
 export async function runShell(deps: ShellDeps): Promise<number> {
   const palette = paletteFor({ colour: deps.colour, width: 80 });
   const session: Session = { deps, palette, print: (text) => deps.output.write(`${text}\n`), server: undefined };
-  session.print(`${palette.bold('self-maintaining-mcp')} ${deps.version} ${palette.dim('· /help lists commands · /exit or Ctrl-D leaves')}`);
   const startedIn = await checkServerFolder(deps.cwd, deps);
-  if (!('error' in startedIn)) {
-    session.server = startedIn.dir;
-    session.print(startedIn.message);
-  }
+  if (!('error' in startedIn)) session.server = startedIn.dir;
+  const server = 'error' in startedIn ? undefined : await bannerServer(session, startedIn);
+  session.print(renderBanner({ version: deps.version, models: deps.models, ...(server === undefined ? {} : { server }) }, { colour: deps.colour, width: deps.columns }));
+  session.print('');
   const { rl, saved } = openReadline(session, await loadHistory(deps));
   const input = { closed: false };  // the input can end, closing readline, while lines it already read are still queued
   rl.on('close', () => {
