@@ -5,6 +5,8 @@
 [![Node ≥ 24](https://img.shields.io/badge/node-%E2%89%A5%2024-339933?logo=nodedotjs&logoColor=white)](https://nodejs.org)
 [![MCP](https://img.shields.io/badge/MCP-servers-6E56CF)](https://modelcontextprotocol.io)
 
+![The interactive shell on the demo server: spec finds that create_refund doesn't send the newly required reason, adapt --rules-only finds a changed tool, two unused grants and a loose schema, then factory fixes create_refund after one review round and list_orders, and leaves the two grants for a person](docs/demo.gif)
+
 **Self-maintaining agent interfaces for APIs.**
 
 A team of AI agents that maintain, improve and optimise MCP servers and integrate API changes. It watches how agents use your MCP server and what changes in the API behind it, reports what to fix, and writes the fixes as a draft PR for a person to review.

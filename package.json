@@ -35,6 +35,7 @@
     "fixtures:reports": "tsx fixtures/reports/scripts/record.ts",
     "fixtures:api": "tsx fixtures/api/scripts/v2.ts",
     "demo:setup": "tsx scripts/demo-setup.ts",
+    "demo:record": "tsx scripts/demo-record.ts",
     "rules:stale": "tsx scripts/rules-stale.ts",
     "rules:watch": "tsx scripts/rules-watch.ts",
     "licences": "tsx scripts/licences.ts"

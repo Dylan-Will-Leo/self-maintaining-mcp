@@ -8,7 +8,7 @@ export type BannerModels =
 
 export type BannerServer = {
   readonly name: string;
-  readonly dir: string;  // as the person would type it, with ~ for the home folder
+  readonly dir: string;  // as shown
   readonly latestReports: readonly string[];
 };
 

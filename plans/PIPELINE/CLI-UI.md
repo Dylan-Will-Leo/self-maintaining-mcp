@@ -30,5 +30,5 @@ A terminal interface people enjoy using and can show in a screenshot: readable s
 2. Live `factory` progress — [ticket 11](../../tickets/archive/pipeline/ticket-11-factory-progress.md). Done.
 3. The interactive shell — [ticket 12](../../tickets/pipeline/ticket-12-interactive-shell.md). Built; Windows is checked by CI on the epic PR.
 4. The shell's banner — [ticket 13](../../tickets/archive/pipeline/ticket-13-startup-banner.md). Done.
-5. A recorded demo for the README — [ticket 14](../../tickets/pipeline/ticket-14-demo-recording.md).
+5. A recorded demo for the README — [ticket 14](../../tickets/archive/pipeline/ticket-14-demo-recording.md). Done.
 6. Output modes: the summary in a terminal, JSON for scripts and with `--json` — [ticket 15](../../tickets/archive/pipeline/ticket-15-output-modes.md). Done.
