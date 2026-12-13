@@ -21,18 +21,18 @@ A terminal interface people enjoy using and can show in a screenshot: readable s
 - **Colour** comes from `picocolors`, off when `NO_COLOR` is set or stderr isn't a terminal.
 - **Renderers are pure:** `renderAdaptSummary(report, options) → string` and the like, in `src/pipeline/ui/`, so tests compare strings, with colour off.
 - **`factory` progress comes from its traces.** The command wraps the run's `TraceSink`: each trace is written as today and also updates the progress view. The code factory doesn't change.
-- **The shell runs the same commands in-process**, through `runCli`, so a command behaves the same typed in the shell or in a script.
+- **The shell runs each command as a child of the same binary**, so a command behaves the same typed in the shell or in a script, and Ctrl-C stops the command without closing the shell. Running in-process through `runCli` would need cancellation in every command. The shell takes the runner as a dependency: tests run commands in-process.
+- **The shell uses `node:readline`**, not Ink. It has history, tab completion and Ctrl-C handling built in, and adds no dependency. The live views already redraw with ANSI cursor moves, so nothing needs React.
 
 ## Steps
 
 1. Terminal summaries for `spec`, `adapt`, `replay` and `collect` — [ticket 10](../../tickets/archive/pipeline/ticket-10-terminal-summaries.md). Done.
 2. Live `factory` progress — [ticket 11](../../tickets/archive/pipeline/ticket-11-factory-progress.md). Done.
-3. The interactive shell — [ticket 12](../../tickets/pipeline/ticket-12-interactive-shell.md).
+3. The interactive shell — [ticket 12](../../tickets/pipeline/ticket-12-interactive-shell.md). Built; Windows is checked by CI on the epic PR.
 4. The shell's banner — [ticket 13](../../tickets/pipeline/ticket-13-startup-banner.md).
 5. A recorded demo for the README — [ticket 14](../../tickets/pipeline/ticket-14-demo-recording.md).
 6. Output modes: the summary in a terminal, JSON for scripts and with `--json` — [ticket 15](../../tickets/pipeline/ticket-15-output-modes.md).
 
 ## Open questions
 
-- Ink (React for the terminal, which Claude Code uses) or `node:readline` for the shell? Ink makes live layouts and input easy, but adds React. Steps 1 and 2 don't need it. Decide in ticket 12.
 - What the banner shows: a wordmark, a mascot, or both. Decide in ticket 13, with a mock-up.

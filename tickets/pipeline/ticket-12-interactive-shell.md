@@ -38,8 +38,9 @@ Outside a terminal, no command still prints usage and exits `2`, as today.
 
 ## Definition of done
 
-- [ ] Tests written first (TDD) and passing: line parsing, `--server` defaulting, `--report latest`, completion of commands, flags and report files
-- [ ] A test running the shell on a fake terminal: `/server`, then `adapt --rules-only` on the `orders` fixture, then `/exit`
-- [ ] A test showing no command outside a terminal still exits `2` with usage
-- [ ] Typecheck, lint, build and the relevant tests pass, on Windows too
-- [ ] README and `plans/PIPELINE/OVERVIEW.md` `### CLI` describe the shell
+- [x] Tests written first (TDD) and passing: line parsing, `--server` defaulting, `--report latest`, completion of commands, flags and report files
+- [x] A test running the shell on a fake terminal: `/server`, then `adapt --rules-only` on the `orders` fixture, then `/exit`
+- [x] A test showing no command outside a terminal still exits `2` with usage
+- [x] Typecheck, lint, build and the relevant tests pass
+- [ ] The same on Windows: CI runs it on the epic PR into `main`, as PRs into an epic don't run CI
+- [x] README and `plans/PIPELINE/OVERVIEW.md` `### CLI` describe the shell

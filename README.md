@@ -76,6 +76,16 @@ node dist/bin.js factory --server $SERVER --report $SERVER/reports/<date>-spec.j
 git -C ~/demo/repos/orders-mcp log -p main..code-factory/orders-<date>
 ```
 
+Or run the same commands from the interactive shell. With no command, in a terminal, `node dist/bin.js` opens it:
+
+```
+❯ /server ~/demo/servers/orders
+❯ adapt --rules-only
+❯ factory --report latest --dry-run --max-cost 1
+```
+
+In the shell, `--server` defaults to the folder set with `/server`, `--report latest` picks the newest reports, and Tab completes commands, flags and paths. `/help` lists everything.
+
 `--dry-run` commits on a local branch and never pushes or opens a PR. [`DEMO.md`](plans/PIPELINE/DEMO.md) has the full script, what to expect at each step, and what to do when a step fails.
 
 ## Use it on your own server
