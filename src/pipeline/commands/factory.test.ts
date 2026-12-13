@@ -11,7 +11,7 @@ import { createFakeModel, type FakeModel, unusedModel } from '../../../test/fake
 import { createRepoFixture, createServerFolderFixture, fixtureToolLister, loadAgentLlmFixture, reportFixturePath } from '../../../test/fixtures.js';
 import type { CodeFactoryRun } from '../../code-factory/index.js';
 import { factory, type FactoryDeps } from './factory.js';
-import { A_TERMINAL, NO_TERMINAL } from '../../../test/terminal.js';
+import { A_TERMINAL, INTERACTIVE, NO_TERMINAL } from '../../../test/terminal.js';
 
 const run = promisify(execFile);
 const git = async (cwd: string, ...args: string[]): Promise<string> => (await run('git', args, { cwd })).stdout.trim();
@@ -165,6 +165,31 @@ describe('factory', () => {
     it('factory_dryRunInATerminal_stillPrintsTheJsonLineToStdout', () => {
       expect(recorded.stdout).toHaveLength(1);
       expect(summaryOf(recorded).outcomes.map((outcome) => outcome.status)).toEqual(['committed']);
+    });
+  });
+
+  describe('dryRunInteractive', () => {
+    let setup: Setup;
+    let recorded: Recorded;
+    let exitCode: number;
+
+    beforeAll(async () => {
+      setup = await setUp();
+      const built = depsFor(MODEL_ENV, await agentModel(), createFakeGitHub(), INTERACTIVE);
+      recorded = built.recorded;
+      exitCode = await factory(['--server', setup.dir, ...REPORT, '--dry-run'], built.deps);
+    }, TIMEOUT_MS);
+
+    afterAll(async () => {
+      await setup.cleanup();
+    });
+
+    it('factory_dryRunWithStdoutATerminal_drawsTheProgressOnStdoutWithoutTheJson', () => {
+      expect(exitCode).toBe(0);
+      expect(recorded.stderr).toEqual([]);
+      expect(recorded.stdout[0]).toContain('factory · orders · 1 work item · dry run');
+      expect(recorded.stdout.at(-1)).toContain('1 committed · 0 for a person');
+      expect(recorded.stdout.some((text) => text.startsWith('{'))).toBe(false);
     });
   });
 

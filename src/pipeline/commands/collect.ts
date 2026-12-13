@@ -16,7 +16,7 @@ import { defineCommand, EXIT } from '../command.js';
 import { InvalidServerFolder } from '../invalid-server-folder.js';
 import { serverFolderPaths } from '../server-folder.js';
 import { renderCollectSummary } from '../ui/collect-summary.js';
-import { printSummary, type TerminalDeps } from '../ui/terminal.js';
+import { printResult, type TerminalDeps } from '../ui/terminal.js';
 
 const USAGE = 'Usage: self-maintaining-mcp collect --server <dir> [--gateway-log <access.jsonl>]';
 
@@ -74,7 +74,7 @@ export const collect = defineCommand({
   usage: USAGE,
   options: { server: { type: 'string' }, 'gateway-log': { type: 'string' } },
   required: ['server'],
-  run: async ({ server, 'gateway-log': gatewayLog }, deps: CollectDeps) => {
+  run: async ({ server, 'gateway-log': gatewayLog, json }, deps: CollectDeps) => {
     const paths = serverFolderPaths(server);
     const [config, observations] = await Promise.all([readConfig(paths.sourceConfig, deps.readFile), readLog(paths.observationLog, deps.readFile)]);
     const summary = await runCollectors(config, {
@@ -85,8 +85,10 @@ export const collect = defineCommand({
       collectors: phase0Collectors(gatewayLog === undefined ? {} : { readGatewayLog: () => deps.readFile(gatewayLog) }),
       sink: deps.createSink(paths.observationLog),
     });
-    deps.stdout(JSON.stringify(summary, null, 2));
-    printSummary(deps, (options) => renderCollectSummary(summary, { server: basename(resolve(server)) }, options));
+    printResult(deps, json, {
+      jsonLine: JSON.stringify(summary, null, 2),
+      render: (options) => renderCollectSummary(summary, { server: basename(resolve(server)) }, options),
+    });
     return summary.failed.length === 0 ? EXIT.ok : EXIT.failed;
   },
 });

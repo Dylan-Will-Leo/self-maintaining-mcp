@@ -15,7 +15,7 @@ function aView(stepMs: number) {
     now += stepMs;
     return time;
   };
-  const view = createFactoryProgressView(sink, { server: 'orders', workItems: looseSchema.run.workItems, dryRun: true }, { ...A_TERMINAL, stderr: (line) => stderr.push(line), clock });
+  const view = createFactoryProgressView(sink, { server: 'orders', workItems: looseSchema.run.workItems, dryRun: true }, { output: { write: (line) => stderr.push(line), options: { colour: false, width: A_TERMINAL.columns } }, clock });
   return { view, sink, stderr };
 }
 

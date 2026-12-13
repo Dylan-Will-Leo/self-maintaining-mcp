@@ -138,8 +138,16 @@ Reads and validates one server folder and the config files in its repo.
 
 - Model keys, prices and `GITHUB_TOKEN` come from the environment through `loadAgentConfig`. A command that needs none of them, such as `adapt --rules-only`, never reads them.
 - `ADAPT_MODEL_PROVIDER` picks who answers model calls: `openrouter` (default, needs `OPENROUTER_API_KEY`) or `claude-code`, which needs no key and runs one headless `claude -p` per call on the user's Claude plan. Each call costs about 4,000 input tokens of CLI overhead before its prompt.
-- In a terminal, `collect`, `spec`, `adapt` and `replay` also write a summary to stderr: findings by urgency, totals, dead letters and the report path. Colour is off with `NO_COLOR`. When stderr isn't a terminal they print nothing more, so stdout's JSON is all a script sees. Renderers are in `src/pipeline/ui/`. See the [CLI UI plan](CLI-UI.md).
-- In a terminal, `factory` also shows its progress on stderr: one line per work item, redrawn as each agent finishes a step, at most 10 times a second, then the totals, branch and PR. The progress comes from the run's traces: `factory` wraps its `TraceSink`, so the code factory doesn't change.
+- `collect`, `spec`, `adapt` and `replay` have a summary for a person: findings by urgency, totals, dead letters and the report path. `factory`'s summary is its live progress: one line per work item, redrawn as each agent finishes a step, at most 10 times a second, then the totals, branch and PR. It comes from the run's traces: `factory` wraps its `TraceSink`, so the code factory doesn't change. Renderers are in `src/pipeline/ui/`. See the [CLI UI plan](CLI-UI.md).
+- Every command takes `--json`. Where the summary and the JSON line go is decided by `printResult` in `src/pipeline/ui/terminal.ts`:
+
+  | stdout is | `--json` | stdout gets | stderr gets |
+  |---|---|---|---|
+  | a terminal | no | the summary | errors only |
+  | a terminal | yes | the JSON line | errors only |
+  | a pipe or a file | either | the JSON line | the summary, if stderr is a terminal |
+
+  So `adapt ... | jq`, `$(adapt ...)` and CI get the JSON line, and `adapt ... > out.json` still shows the summary. A script that runs in a pseudo-terminal and parses stdout, such as `expect`, needs `--json`. `collect-spec`, `pr-outcome` and `learn` have no summary and print the JSON line in every mode. Colour is off with `NO_COLOR`.
 - With no command, in a terminal, the CLI opens an interactive shell (`runShell` in `src/pipeline/shell/`). Commands are typed without the program name, `--server` defaults to the shell's server folder, and `--report latest` picks the newest adapt and spec reports. `/server <dir>`, `/help`, `/reports` and `/exit` (or Ctrl-D) are its own commands. Tab completes commands, flags, report files and paths. History is kept in `~/.self-maintaining-mcp/history`. Each command runs as a child of the binary: its summary shows, its JSON line is hidden unless the command has no summary, and Ctrl-C stops it without closing the shell. Outside a terminal, no command prints usage and exits `2`.
 - Exit codes: `0` success, `1` the run failed or a collector, analyser or work item failed, `2` usage. The JSON summary names what failed.
 - Each command is built with `defineCommand({ usage, options, required, run })` in `src/pipeline/command.ts`. It returns `2` with usage on a missing, empty or unknown flag, and `1` with the message when `run` throws `InvalidServerFolder`, `InvalidSpec`, `InvalidBindings`, `InvalidReport`, `InvalidAdaptInput`, `InvalidAgentConfig`, `ToolListFailed`, `DirtyWorkingTree`, `DetachedHead`, `GitHubAuthFailed`, `GitHubNotFound`, `InvalidTraceLog` or `InvalidMemoryFile`. Any other error keeps its stack.
