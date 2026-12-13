@@ -12,7 +12,16 @@ import { parse, parseDocument } from 'yaml';
 import type { z } from 'zod';
 import type { FixtureHooks } from '../fixtures/mcp/fixture-hooks.js';
 import healthyTools from '../fixtures/mcp/healthy/expected-tools.json' with { type: 'json' };
-import { commitFixtureRepo, createRepoFixture as createRepoFixtureIn, type RepoFixture, type RepoFixtureInput, type ToolLister } from '../src/code-factory/index.js';
+import {
+  type CodeFactoryRun,
+  commitFixtureRepo,
+  createRepoFixture as createRepoFixtureIn,
+  parseTraceLog,
+  type RepoFixture,
+  type RepoFixtureInput,
+  type ToolLister,
+  type Trace,
+} from '../src/code-factory/index.js';
 import { createFakeModel } from './fake-model.js';
 import {
   type ApiSourceConfig,
@@ -461,4 +470,11 @@ export async function createServerFolderFixture(name: string, repo: string): Pro
     await cleanup();
     throw error;
   }
+}
+
+export type FactoryRunFixture = { readonly traces: readonly Trace[]; readonly run: CodeFactoryRun };
+
+export async function loadFactoryRunFixture(name: 'loose-schema' | 'required-field'): Promise<FactoryRunFixture> {
+  const [traces, run] = await Promise.all([readFile(fixturePath(`factory-runs/${name}/traces.jsonl`), 'utf8'), readFile(fixturePath(`factory-runs/${name}/run.json`), 'utf8')]);
+  return { traces: parseTraceLog(traces), run: JSON.parse(run) as CodeFactoryRun };
 }

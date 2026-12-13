@@ -1,10 +1,11 @@
 import { join } from 'node:path';
-import { type CodeFactoryReport, type CodeFactoryRun, InvalidReport, parseReport, runCodeFactory } from '../../code-factory/index.js';
+import { buildWorkItems, type CodeFactoryReport, type CodeFactoryRun, InvalidReport, parseReport, runCodeFactory, type RunCodeFactoryDeps } from '../../code-factory/index.js';
 import { errorReason } from '../../shared/index.js';
 import { type CommandDeps, defineCommand, EXIT } from '../command.js';
 import { type CodeFactoryDepsInput, createCodeFactoryDeps } from '../deps.js';
 import { DEFAULT_SETTINGS_PATH, readRequired } from '../folder-files.js';
 import { loadServerFolder, serverFolderPaths } from '../server-folder.js';
+import { createFactoryProgressView, type FactoryProgressView } from '../ui/factory-progress-view.js';
 
 const USAGE = 'Usage: self-maintaining-mcp factory --server <dir> --report <file>... [--dry-run] [--max-cost <usd>] [--settings <adapt.yaml>]';
 
@@ -29,18 +30,23 @@ export const factory = defineCommand({
     const folder = await loadServerFolder(server, { readFile: deps.readFile, defaults: await readRequired(settings, deps.readFile) });
     const reports = await Promise.all(reportPaths.map((path) => readReport(path, deps)));
     const codeFactoryDeps = await createCodeFactoryDeps(folder, { reports, dryRun, ...(maxCostUsd === undefined ? {} : { maxCostUsd }) }, deps);
+    const progress = deps.isTty ? createFactoryProgressView(codeFactoryDeps.traces, { server: folder.pipeline.server, workItems: buildWorkItems(reports).workItems, dryRun }, deps) : undefined;
     let run: CodeFactoryRun;
     try {
-      run = await runCodeFactory({ reports, repo: folder.pipeline.repo, githubRepo: folder.pipeline.githubRepo }, codeFactoryDeps);
+      run = await runCodeFactory({ reports, repo: folder.pipeline.repo, githubRepo: folder.pipeline.githubRepo }, withProgress(codeFactoryDeps, progress));
     } finally {
       codeFactoryDeps.history?.close();
     }
+    progress?.finish(run);
     const runPath = join(serverFolderPaths(server).runs, `${run.id}.json`);
     await deps.writeFile(runPath, `${JSON.stringify(run, null, 2)}\n`);
     deps.stdout(JSON.stringify(summary(runPath, run)));
     return run.outcomes.some((outcome) => outcome.status === 'dead-lettered') ? EXIT.failed : EXIT.ok;
   },
 });
+
+const withProgress = (codeFactoryDeps: RunCodeFactoryDeps, progress: FactoryProgressView | undefined): RunCodeFactoryDeps =>
+  progress === undefined ? codeFactoryDeps : { ...codeFactoryDeps, traces: progress.traces };
 
 async function readReport(path: string, deps: FactoryDeps): Promise<CodeFactoryReport> {
   const text = await readRequired(path, deps.readFile);
