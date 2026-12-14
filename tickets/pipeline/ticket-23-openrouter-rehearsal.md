@@ -1,6 +1,6 @@
 # Rehearse the demo through OpenRouter
 
-Branch: `feature/open-source--openrouter-rehearsal`, from `epic/open-source`. Open source phase, ticket 5. See [`plans/OPEN-SOURCE.md`](../../plans/OPEN-SOURCE.md). Needs an OpenRouter key.
+Branch: `feature/openrouter-rehearsal`, from `main`. Was open source ticket 05; moved here when the open source phase closed, since it didn't block the release. See [`plans/PIPELINE/DEMO.md`](../../plans/PIPELINE/DEMO.md). Needs an OpenRouter key.
 
 ## What is the problem we are trying to solve?
 

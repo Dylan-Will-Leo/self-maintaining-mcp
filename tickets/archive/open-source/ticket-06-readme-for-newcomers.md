@@ -1,6 +1,6 @@
 # A README for newcomers: install, try, use, fork
 
-Branch: `feature/open-source--readme`, from `epic/open-source`. Open source phase, ticket 6, worked before [ticket 05](../../open-source/ticket-05-openrouter-rehearsal.md). See [`plans/OPEN-SOURCE.md`](../../../plans/OPEN-SOURCE.md).
+Branch: `feature/open-source--readme`, from `epic/open-source`. Open source phase, ticket 6, worked before [ticket 05](../../pipeline/ticket-23-openrouter-rehearsal.md). See [`plans/OPEN-SOURCE.md`](../../../plans/OPEN-SOURCE.md).
 
 ## What is the problem we are trying to solve?
 
