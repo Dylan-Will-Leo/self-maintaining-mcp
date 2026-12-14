@@ -47,11 +47,11 @@ export const ServerConfigSchema = z
     rateLimit: z.strictObject({ perUserPerMinute: z.int().positive() }).readonly().optional(),
   })
   .refine((config) => config.transport !== 'http' || config.http !== undefined, {
-    message: 'an http transport needs an http block',
+    error: 'an http transport needs an http block',
     path: ['http'],
   })
   .refine((config) => config.transport !== 'stdio' || config.auth.kind !== 'oauth', {
-    message: 'oauth needs an http transport',
+    error: 'oauth needs an http transport',
     path: ['auth'],
   })
   .readonly();

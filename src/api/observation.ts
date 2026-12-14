@@ -23,7 +23,7 @@ export const ResponseShapeSchema: z.ZodType<ResponseShape> = z.lazy(() =>
 );
 
 const OnTheHourSchema = TimestampSchema.refine((value) => Date.parse(value) % 3_600_000 === 0, {
-  message: 'must be the start of an hour',
+  error: 'must be the start of an hour',
 });
 
 const SpecObservationSchema = z.strictObject({
