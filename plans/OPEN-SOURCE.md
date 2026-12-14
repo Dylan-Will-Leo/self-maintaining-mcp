@@ -1,6 +1,6 @@
 # Open source
 
-The release checklist. The repo is public under [Apache 2.0](../LICENSE). The open source phase is done and merged into `main`, so what's left is the release tag and the announcement.
+The release checklist. The repo is public under [Apache 2.0](../LICENSE). The open source phase is done and merged into `main`, released as `v0.1.0` and announced. Nothing is left on this checklist.
 
 ## Open source phase
 
@@ -33,5 +33,5 @@ Two tickets from other phases also had to reach `main` first, and both did: [cod
 - [x] Dependabot alerts resolved (#207)
 - [x] Rulesets: `main` needs a PR with one approval, `ci` passing and 90% coverage; `v*` tags only from org admins
 - [x] Repo description and topics set
-- [ ] Release tagged `v0.1.0` on the commit that merges this checklist
-- [ ] Repo announced
+- [x] Release tagged [`v0.1.0`](https://github.com/Dylan-Will-Leo/self-maintaining-mcp/releases/tag/v0.1.0)
+- [x] Repo announced on X
