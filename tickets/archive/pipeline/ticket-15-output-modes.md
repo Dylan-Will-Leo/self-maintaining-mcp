@@ -40,7 +40,7 @@ Each command picks one output for stdout, the way `gh` and `kubectl` do:
 
 ### Out of scope
 
-- The interactive shell's output: [ticket 12](../../pipeline/ticket-12-interactive-shell.md) already shows the summary and hides the JSON.
+- The interactive shell's output: [ticket 12](ticket-12-interactive-shell.md) already shows the summary and hides the JSON.
 
 ## Definition of done
 

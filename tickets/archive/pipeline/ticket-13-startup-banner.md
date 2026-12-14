@@ -1,6 +1,6 @@
 # The shell's banner
 
-Branch: `feature/cli-ui--startup-banner`, from `epic/cli-ui`. Step 4 of the [CLI UI plan](../../../plans/PIPELINE/CLI-UI.md). Depends on [the interactive shell](../../pipeline/ticket-12-interactive-shell.md).
+Branch: `feature/cli-ui--startup-banner`, from `epic/cli-ui`. Step 4 of the [CLI UI plan](../../../plans/PIPELINE/CLI-UI.md). Depends on [the interactive shell](ticket-12-interactive-shell.md).
 
 ## What is the problem we are trying to solve?
 

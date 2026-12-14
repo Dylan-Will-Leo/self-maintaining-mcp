@@ -16,7 +16,7 @@ A page on localhost for people who would rather click than type. It shows each s
 - Out: hosting it for a team, logins, more than one user — it is a local tool, like the CLI. A hosted UI is a different security model.
 - Out: a database or any state the CLI can't see — the server folder's files are the only record.
 - Out: editing `adapt.yaml`, `pipeline.yaml` or reports in the page — the files stay the source of truth and are edited by hand or by the code factory.
-- Out: cancelling a running command. The shell ([ticket 12](../../tickets/pipeline/ticket-12-interactive-shell.md) on `epic/cli-ui`) stops one with Ctrl-C because it runs each command as a child process; a job runner could do the same.
+- Out: cancelling a running command. The shell ([ticket 12](../../tickets/archive/pipeline/ticket-12-interactive-shell.md) on `epic/cli-ui`) stops one with Ctrl-C because it runs each command as a child process; a job runner could do the same.
 
 ## Design
 
@@ -27,7 +27,7 @@ A page on localhost for people who would rather click than type. It shows each s
 ```
 
 - **The web UI is a CLI command.** `ui` is registered in `src/bin.ts` beside `adapt` and `factory`, and gets its dependencies from the same composition root. It never reads `process.env` itself.
-- **One command registry.** `createCommands(deps)` in `src/pipeline/registry.ts` builds every command, with what each one needs and a description from its `defineCommand` spec: name, summary, usage, options and required flags. `bin.ts` runs a command from `process.argv`. The web UI and the shell ([ticket 12](../../tickets/pipeline/ticket-12-interactive-shell.md)) run the same ones from a typed or clicked command line.
+- **One command registry.** `createCommands(deps)` in `src/pipeline/registry.ts` builds every command, with what each one needs and a description from its `defineCommand` spec: name, summary, usage, options and required flags. `bin.ts` runs a command from `process.argv`. The web UI and the shell ([ticket 12](../../tickets/archive/pipeline/ticket-12-interactive-shell.md)) run the same ones from a typed or clicked command line.
 - **The page runs commands only through the registry, as argv.** A form builds `['adapt', '--server', dir, '--rules-only']` and runs it through the registry, catching the command's stdout and stderr. No route calls `runAdapt` or `runCodeFactory` directly. `test/area-boundaries.test.ts` makes `src/pipeline/web/` import only `src/pipeline/` modules and the report schemas.
 - **Forms come from the command's options.** A string option is a text box, a boolean a checkbox, and a repeated one a list. `--server` is filled in from the page. The registry's parser checks the argv, so a bad form value gets the same usage error the CLI gives.
 - **Files are the API.** Pages read `reports/*.json`, `runs/*.json` and `dead-letters.jsonl` through the existing schemas: `AdaptReportSchema`, `SpecReportSchema`, `DeadLetterSchema` and `parseReport`. A report written by the CLI shows up on the next page load, and one written from the page shows up in `ls`.
