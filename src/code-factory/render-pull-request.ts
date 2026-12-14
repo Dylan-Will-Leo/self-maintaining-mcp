@@ -64,6 +64,7 @@ export function renderPullRequest(run: CodeFactoryRun, budget: Pick<RunBudget, '
 
   const sections: [string, string[]][] = [
     ['API snapshot', run.apiSnapshot === undefined ? [] : apiSnapshotLines(run.apiSnapshot)],
+    ['Skipped', run.skipped.map(({ finding, reason, pullRequest }) => `${findingLine(finding)}, on ${target(finding)}. ${reason === 'in-flight' ? `Already in open ${pullRequest}` : `A person closed ${pullRequest} without merging it`}`)],
     ['Left for a person', [...run.needsPerson.map((finding) => `${findingLine(finding)}, on ${target(finding)}. ${finding.suggestion}`), ...forPerson]],
     [
       'Dead-lettered work items',

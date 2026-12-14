@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createRepoFixture } from '../../test/fixtures.js';
-import { createGitClient } from './git-client.js';
+import { BranchDiverged, createGitClient } from './git-client.js';
 
 const run = promisify(execFile);
 
@@ -82,12 +82,19 @@ describe('createGitClient', () => {
 
     const shown = await client.show(repo, sha);
 
-    expect(shown.message).toBe('Edit notes\n\nFindings: none');
-    expect(shown.diff).toMatch(/^diff --git a\/notes\.txt b\/notes\.txt\n[\s\S]*-first\n\+second$/);
+    expect(shown?.message).toBe('Edit notes\n\nFindings: none');
+    expect(shown?.diff).toMatch(/^diff --git a\/notes\.txt b\/notes\.txt\n[\s\S]*-first\n\+second$/);
   });
 
-  it('show_unknownCommit_throws', async () => {
-    await expect(client.show(await aRepo(), '0123456789abcdef0123456789abcdef01234567')).rejects.toThrow();
+  it('show_unknownCommit_returnsUndefined', async () => {
+    expect(await client.show(await aRepo(), '0123456789abcdef0123456789abcdef01234567')).toBeUndefined();
+  });
+
+  it('show_notARepo_throws', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'not-a-repo-'));
+    cleanups.push(() => rm(dir, { recursive: true, force: true }));
+
+    await expect(client.show(dir, '0123456789abcdef0123456789abcdef01234567')).rejects.toThrow();
   });
 
   it('push_committedBranch_updatesRemote', async () => {
@@ -103,6 +110,60 @@ describe('createGitClient', () => {
     await client.push(worktree, BRANCH);
 
     expect(await git(remote, 'rev-parse', BRANCH)).toBe(sha);
+  });
+
+  describe('openBranchWorktree', () => {
+    // A repo whose pushed run branch holds one commit, with the run's worktree removed as runCodeFactory leaves it.
+    const aRepoWithPushedBranch = async () => {
+      const repo = await aRepo();
+      const remote = await mkdtemp(join(tmpdir(), 'remote-'));
+      cleanups.push(() => rm(remote, { recursive: true, force: true }));
+      await git(remote, 'init', '--quiet', '--bare');
+      await git(repo, 'remote', 'add', 'origin', remote);
+      const worktree = await client.addWorktree(repo, BRANCH);
+      await writeFile(join(worktree, 'notes.txt'), 'new\n');
+      const sha = await client.commit(worktree, 'Add notes');
+      await client.push(worktree, BRANCH);
+      await client.removeWorktree(repo, worktree);
+      return { repo, remote, sha };
+    };
+
+    const opened = async (repo: string) => {
+      const worktree = await client.openBranchWorktree(repo, BRANCH);
+      cleanups.push(() => rm(worktree, { recursive: true, force: true }));
+      return worktree;
+    };
+
+    it('openBranchWorktree_branchMatchingTheRemote_checksItOutAtItsHead', async () => {
+      const { repo, sha } = await aRepoWithPushedBranch();
+
+      const worktree = await opened(repo);
+
+      expect({ branch: await git(worktree, 'branch', '--show-current'), head: await git(worktree, 'rev-parse', 'HEAD') }).toEqual({ branch: BRANCH, head: sha });
+    });
+
+    it('openBranchWorktree_branchOnlyOnTheRemote_checksItOutFromThere', async () => {
+      const { repo, sha } = await aRepoWithPushedBranch();
+      await git(repo, 'branch', '--quiet', '-D', BRANCH);
+
+      const worktree = await opened(repo);
+
+      expect(await git(worktree, 'rev-parse', 'HEAD')).toBe(sha);
+    });
+
+    it('openBranchWorktree_localBranchAheadOfTheRemote_throwsBranchDiverged', async () => {
+      const { repo } = await aRepoWithPushedBranch();
+      const worktree = await client.openBranchWorktree(repo, BRANCH);
+      await writeFile(join(worktree, 'notes.txt'), 'local only\n');
+      await client.commit(worktree, 'Local only');
+      await client.removeWorktree(repo, worktree);
+
+      await expect(client.openBranchWorktree(repo, BRANCH)).rejects.toThrow(BranchDiverged);
+    });
+
+    it('openBranchWorktree_branchNameStartingWithADash_throwsWithoutRunningGit', async () => {
+      await expect(client.openBranchWorktree(await aRepo(), '--upload-pack=touch')).rejects.toThrow('is not a branch name');
+    });
   });
 
   it('reset_editedAddedAndUntrackedFiles_removesThemAndKeepsCommits', async () => {

@@ -26,8 +26,10 @@ import {
   listDirectory,
   prOutcome,
   replay,
+  revise,
   runCli,
   runShell,
+  scorecard,
   spec,
   terminalColumns,
 } from './pipeline/index.js';
@@ -70,7 +72,7 @@ const agentDeps = {
 
 const adaptDeps = { ...deps, env: process.env, glob: globFiles, realpath, createToolLister, createModel, createDeadLetterSink: createJsonlDeadLetterSink };
 
-const commands = { 'collect-spec': collectSpec, collect, adapt, replay, spec, factory, 'pr-outcome': prOutcome, learn };
+const commands = { 'collect-spec': collectSpec, collect, adapt, replay, spec, factory, revise, scorecard, 'pr-outcome': prOutcome, learn };
 
 const inTerminal = (process.stdin.isTTY as boolean | undefined) === true && stdoutIsTty;
 
@@ -113,8 +115,10 @@ process.exitCode = argv.length === 0 && inTerminal
         adapt: (args) => adapt(args, adaptDeps),
         replay: (args) => replay(args, adaptDeps),
         spec: (args) => spec(args, { ...deps, createToolLister }),
-        factory: (args) => factory(args, { ...deps, ...agentDeps, memoryDir: MEMORY_DIR, createToolLister }),
-        'pr-outcome': (args) => prOutcome(args, { ...deps, ...agentDeps }),
+        factory: (args) => factory(args, { ...deps, ...agentDeps, glob: globFiles, memoryDir: MEMORY_DIR, createToolLister }),
+        revise: (args) => revise(args, { ...deps, ...agentDeps, glob: globFiles, memoryDir: MEMORY_DIR, createToolLister }),
+        scorecard: (args) => scorecard(args, { ...deps, ...agentDeps }),
+        'pr-outcome': (args) => prOutcome(args, { ...deps, ...agentDeps, glob: globFiles }),
         learn: (args) => learn(args, { ...deps, ...agentDeps, createFixtureCheck }),
       },
       stderr: deps.stderr,

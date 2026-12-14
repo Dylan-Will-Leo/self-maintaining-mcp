@@ -6,4 +6,6 @@ export const dryRunGit = (git: GitClient): GitClient => ({ ...git, push: () => P
 export const dryRunGitHub = (): GitHubClient => ({
   openPullRequest: ({ branch }) => Promise.resolve(`dry-run:${branch}`),
   getPullRequest: (url) => Promise.reject(new Error(`${url} is from a dry run, so there is no pull request to read`)),
+  listReviewComments: (url) => Promise.reject(new Error(`${url} is from a dry run, so there is no pull request to read`)),
+  replyToReviewComment: (url) => Promise.reject(new Error(`${url} is from a dry run, so there is no pull request to reply on`)),
 });

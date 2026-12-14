@@ -1,6 +1,6 @@
 import type { TerminalDeps } from '../src/pipeline/index.js';
 
-type TerminalSettings = Omit<TerminalDeps, 'stderr'>;
+export type TerminalSettings = Omit<TerminalDeps, 'stderr'>;
 
 // Neither stream is a terminal, as in CI: stdout gets the JSON line and nothing else is printed.
 export const NO_TERMINAL: TerminalSettings = { isTty: false, stdoutIsTty: false, columns: 80, stdoutColumns: 80, colour: false };

@@ -27,6 +27,7 @@ import {
 } from './memory-store.js';
 import { LEARNER_PROMOTE, LEARNER_PROPOSE, LEARNER_SERVER_ENTRY, learnerInstructions } from './prompts.js';
 import { isRoutedAnalyserName, SPECIALIST_NAMES } from './routing.js';
+import { type AgentScore, renderScorecard, scoreAgents } from './scorecard.js';
 import type { Trace } from './trace.js';
 import { DirtyWorkingTree, openWorkspace } from './workspace.js';
 
@@ -63,8 +64,8 @@ export type LearningLoopDeps = {
   readonly examples?: ExampleDeps;  // without it, the loop proposes no worked examples
 };
 
-// serverRepo: the local checkout of the MCP server the traces come from, which holds their commits.
-export type ExampleDeps = { readonly serverRepo: string; readonly rules: SecretRules };
+// serverRepos: the local checkout of each MCP server the traces come from, by server name. Each holds that server's commits.
+export type ExampleDeps = { readonly serverRepos: ReadonlyMap<string, string>; readonly rules: SecretRules };
 
 export type Pattern =
   // server: set when every work item with the comment is on that one server, so it becomes a server entry, not a lesson.
@@ -88,6 +89,7 @@ export type DroppedProposal = { readonly proposal: Proposal; readonly reason: st
 
 export type LearningLoopResult = {
   readonly agent: MemoryAgent;
+  readonly scores: readonly AgentScore[];  // the agent's, at the current lessons version and the one before
   readonly patterns: readonly Pattern[];
   readonly kept: readonly Proposal[];
   readonly dropped: readonly DroppedProposal[];
@@ -139,7 +141,8 @@ export async function runLearningLoop(agent: MemoryAgent, deps: LearningLoopDeps
   const workItems = workItemsOf(agent, deps.traces);
   const current = workItems.filter((w) => w.lessons === lessonsFile.version && w.skill === skill.version);
   const patterns = findPatterns(current, options);
-  const rollback = measure(workItems, lessonsFile);
+  const scores = scoreAgents(deps.traces).filter((score) => score.agent === agent && score.lessonsVersion >= lessonsFile.version - 1 && score.lessonsVersion <= lessonsFile.version);
+  const rollback = measure(workItems, scores, lessonsFile);
   const rolledBack = new Set(rollback?.kind === 'rollback' ? rollback.lessons : []);
   const removals = rejectedLessons(workItems, lessonsFile.lessons, options).filter((p) => p.kind === 'remove-lesson' && !rolledBack.has(p.lesson));
   const leaving = new Set([...rolledBack, ...removals.flatMap((p) => (p.kind === 'remove-lesson' ? [p.lesson] : []))]);
@@ -147,14 +150,14 @@ export async function runLearningLoop(agent: MemoryAgent, deps: LearningLoopDeps
   const examples = await proposeExamples(agent, workItems, deps);
   const promotions = await proposePromotions(agent, workItems, { ...lessonsFile, lessons: lessonsFile.lessons.filter((lesson) => !leaving.has(lesson.id)) }, options, deps);
   const entries = await proposeServerEntries(agent, patterns, workItems, options, deps);
-  const candidates = [...(rollback === undefined ? [] : [rollback]), ...removals, ...proposed.candidates, ...examples, ...promotions.candidates];
-  const notProposed = [...proposed.dropped, ...promotions.dropped, ...entries.dropped];
-  if (candidates.length === 0 && entries.candidates.length === 0) return { agent, patterns, kept: [], dropped: notProposed };
+  const candidates = [...(rollback === undefined ? [] : [rollback]), ...removals, ...proposed.candidates, ...examples.candidates, ...promotions.candidates];
+  const notProposed = [...proposed.dropped, ...examples.dropped, ...promotions.dropped, ...entries.dropped];
+  if (candidates.length === 0 && entries.candidates.length === 0) return { agent, scores, patterns, kept: [], dropped: notProposed };
 
   const version = lessonsFile.version + 1;
   const checked = candidates.length === 0 ? { kept: [], dropped: [] } : await checkProposals(candidates, { agent, lessons: lessonsFile.lessons, version, deps });
   const kept = [...checked.kept, ...entries.candidates];
-  const result = { agent, patterns, kept, dropped: [...notProposed, ...checked.dropped] };
+  const result = { agent, scores, patterns, kept, dropped: [...notProposed, ...checked.dropped] };
   if (kept.length === 0) return result;
 
   const lessonsChanged = kept.some((proposal) => LESSON_KINDS.has(proposal.kind));
@@ -253,19 +256,25 @@ function rejectedLessons(workItems: readonly WorkItemView[], lessons: readonly L
 }
 
 // Compares the current lessons version with the one before it. Rolling back removes the lessons the current version added.
-function measure(workItems: readonly WorkItemView[], file: LessonsFile): Proposal | undefined {
-  const at = (version: number) => workItems.filter((w) => w.lessons === version && w.outcome !== undefined);
+// The scorecard's numbers at the current lessons version against the one before, over every skill version.
+function measure(workItems: readonly WorkItemView[], scores: readonly AgentScore[], file: LessonsFile): Proposal | undefined {
+  const at = (version: number) => {
+    const rows = scores.filter((score) => score.lessonsVersion === version);
+    const sum = (count: (score: AgentScore) => number) => rows.reduce((total, score) => total + count(score), 0);
+    return { closed: sum((s) => s.closed), merged: sum((s) => s.merged), committed: sum((s) => s.committed), reviewRounds: sum((s) => s.meanReviewRounds * s.committed) };
+  };
   const [now, before] = [at(file.version), at(file.version - 1)];
   const added = file.lessons.filter((lesson) => lesson.addedIn === file.version).map((lesson) => lesson.id);
-  if (now.length === 0 || before.length === 0 || added.length === 0) return undefined;
-  const mergeRate = (ws: readonly WorkItemView[]) => ws.filter(isMerged).length / ws.length;
-  const reviewRounds = (ws: readonly WorkItemView[]) => ws.reduce((sum, w) => sum + w.reviews.length, 0) / ws.length;
+  if (now.closed === 0 || before.closed === 0 || added.length === 0) return undefined;
+  const mergeRate = (counts: typeof now) => counts.merged / counts.closed;
+  const reviewRounds = (counts: typeof now) => counts.reviewRounds / counts.committed;
   const worse = [
     ...(mergeRate(now) < mergeRate(before) ? [`merge rate ${percent(mergeRate(now))} at version ${file.version}, against ${percent(mergeRate(before))} at version ${file.version - 1}`] : []),
     ...(reviewRounds(now) > reviewRounds(before) ? [`${reviewRounds(now).toFixed(1)} review rounds per work item, against ${reviewRounds(before).toFixed(1)}`] : []),
   ];
   if (worse.length === 0) return undefined;
-  return { kind: 'rollback', from: file.version, to: file.version - 1, lessons: added, reason: worse.join('; '), sources: now.flatMap((w) => w.outcome?.id ?? []) };
+  const sources = workItems.filter((w) => w.lessons === file.version).flatMap((w) => w.outcome?.id ?? []);
+  return { kind: 'rollback', from: file.version, to: file.version - 1, lessons: added, reason: worse.join('; '), sources };
 }
 
 const percent = (rate: number): string => `${Math.round(rate * 100)}%`;
@@ -318,26 +327,38 @@ async function readExample(repo: string, agent: MemoryAgent, analyser: string): 
 }
 
 // The newest clean merge for each analyser the agent fixed. A diff over the cap gives no example, and neither does the work
-// item the current example already comes from.
-async function proposeExamples(agent: MemoryAgent, workItems: readonly WorkItemView[], deps: LearningLoopDeps): Promise<Proposal[]> {
+// item the current example already comes from. A commit no checkout holds, as in a shallow clone, is dropped with the reason.
+async function proposeExamples(agent: MemoryAgent, workItems: readonly WorkItemView[], deps: LearningLoopDeps): Promise<{ candidates: Proposal[]; dropped: DroppedProposal[] }> {
   const { examples } = deps;
-  if (examples === undefined || !isSpecialist(agent)) return [];
+  if (examples === undefined || !isSpecialist(agent)) return { candidates: [], dropped: [] };
   const analysers = [...new Set(workItems.flatMap((w) => w.analysers))].filter(isRoutedAnalyserName).toSorted();
-  const proposals = await Promise.all(
-    analysers.map(async (analyser): Promise<Proposal[]> => {
+  const results = await Promise.all(
+    analysers.map(async (analyser): Promise<{ proposal: Proposal; reason?: string } | undefined> => {
       const [newest] = workItems.filter((w) => w.analysers.includes(analyser) && isCleanMerge(w)).toSorted((a, b) => (b.outcome?.ts ?? '').localeCompare(a.outcome?.ts ?? ''));
       const outcome = newest?.outcome;
-      if (newest === undefined || outcome?.commit === undefined) return [];
+      if (newest === undefined || outcome?.commit === undefined) return undefined;
       const sources = [outcome.id];
-      if ((await readExample(deps.repo, agent, analyser))?.sources.join() === sources.join()) return [];
-      const shown = await deps.git.show(examples.serverRepo, outcome.commit);
-      if (shown.diff.split('\n').length > MAX_EXAMPLE_DIFF_LINES) return [];
+      if ((await readExample(deps.repo, agent, analyser))?.sources.join() === sources.join()) return undefined;
+      const unshown: Proposal = { kind: 'add-example', analyser, workItem: newest.workItem, title: outcome.commit, body: '', sources };
+      const server = newest.server ?? 'an unnamed server';
+      const serverRepo = newest.server === undefined ? undefined : examples.serverRepos.get(newest.server);
+      if (serverRepo === undefined) return { proposal: unshown, reason: `no checkout of ${server} was given` };
+      const shown = await deps.git.show(serverRepo, outcome.commit);
+      if (shown === undefined) return { proposal: unshown, reason: `commit ${outcome.commit} is not in the checkout of ${server}` };
+      if (shown.diff.split('\n').length > MAX_EXAMPLE_DIFF_LINES) return undefined;
       const message = redactSecrets(shown.message, examples.rules);
       const title = message.split('\n')[0]?.trim() || 'A merged change';
-      return [{ kind: 'add-example', analyser, workItem: newest.workItem, title, body: exampleBody(analyser, message, redactSecrets(shown.diff, examples.rules)), sources }];
+      return { proposal: { kind: 'add-example', analyser, workItem: newest.workItem, title, body: exampleBody(analyser, message, redactSecrets(shown.diff, examples.rules)), sources } };
     }),
   );
-  return proposals.flat();
+  const candidates: Proposal[] = [];
+  const dropped: DroppedProposal[] = [];
+  for (const result of results) {
+    if (result === undefined) continue;
+    if (result.reason === undefined) candidates.push(result.proposal);
+    else dropped.push({ proposal: result.proposal, reason: result.reason });
+  }
+  return { candidates, dropped };
 }
 
 // A fence longer than any run of backticks in the text, so a diff that holds one can't close it.
@@ -623,7 +644,7 @@ function patternLine(pattern: Pattern): string {
   }
 }
 
-function renderBody({ agent, patterns, kept, dropped }: Omit<LearningLoopResult, 'pullRequest'>): string {
+function renderBody({ agent, scores, patterns, kept, dropped }: Omit<LearningLoopResult, 'pullRequest'>): string {
   return [
     `The learning loop's proposals for \`${agent}\`'s memory, from its traces and PR outcomes. Each was checked on the fixture work items. Review each before merging: the agent loads them on its next run.`,
     '',
@@ -638,5 +659,6 @@ function renderBody({ agent, patterns, kept, dropped }: Omit<LearningLoopResult,
     ...kept.map(proposalLine),
     ...(dropped.length === 0 ? [] : ['', '## Dropped', '', ...dropped.map(({ proposal, reason }) => `${proposalLine(proposal)} Dropped: ${reason}.`)]),
     ...(patterns.length === 0 ? [] : ['', '## Patterns found', '', ...patterns.map(patternLine)]),
+    ...(scores.length === 0 ? [] : ['', '## Scorecard', '', `\`${agent}\` at the current lessons version and the one before, from every trace the loop read.`, '', renderScorecard(scores)]),
   ].join('\n') + '\n';
 }

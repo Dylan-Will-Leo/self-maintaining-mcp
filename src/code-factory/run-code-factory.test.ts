@@ -29,6 +29,7 @@ import { DeadLetterSchema, redactSecrets } from '../shared/index.js';
 import { createGitClient } from './git-client.js';
 import { InvalidReport } from './intake.js';
 import { createFileMemoryStore, type MemoryAgent, type MemoryStore } from './memory-store.js';
+import { REVIEWER_REVIEW, SPECIALIST_CHANGE, TESTER_WRITE } from './prompts.js';
 import { readApiBindings, readRepoConfig, readRepoSource } from './repo-config.js';
 import { createMemoryTraceSink, type MemoryTraceSink, TraceSchema } from './trace.js';
 import type { ToolLister } from './rerun.js';
@@ -310,10 +311,10 @@ describe('runCodeFactory', () => {
       expect(new Set(traces.traces.map((trace) => trace.server))).toEqual(new Set([result.server]));
       expect(traces.traces.map(({ run: runId, workItem: id, agent, step, versions, result: stepResult, commit: sha }) => ({ runId, id, agent, step, versions, stepResult, sha }))).toEqual([
         { runId: result.id, id: undefined, agent: 'orchestrator', step: 'intake', versions: {}, stepResult: 'passed', sha: undefined },
-        { runId: result.id, id: workItem, agent: 'tester', step: 'write', versions: memoryVersions(tester, 4), stepResult: 'passed', sha: undefined },
-        { runId: result.id, id: workItem, agent: 'tool-design', step: 'change', versions: memoryVersions(specialist, 4), stepResult: 'passed', sha: undefined },
+        { runId: result.id, id: workItem, agent: 'tester', step: 'write', versions: memoryVersions(tester, TESTER_WRITE.version), stepResult: 'passed', sha: undefined },
+        { runId: result.id, id: workItem, agent: 'tool-design', step: 'change', versions: memoryVersions(specialist, SPECIALIST_CHANGE.version), stepResult: 'passed', sha: undefined },
         { runId: result.id, id: workItem, agent: 'tester', step: 'verify', versions: {}, stepResult: 'passed', sha: undefined },
-        { runId: result.id, id: workItem, agent: 'reviewer', step: 'review', versions: memoryVersions(reviewer, 2), stepResult: 'approved', sha: undefined },
+        { runId: result.id, id: workItem, agent: 'reviewer', step: 'review', versions: memoryVersions(reviewer, REVIEWER_REVIEW.version), stepResult: 'approved', sha: undefined },
         { runId: result.id, id: workItem, agent: 'orchestrator', step: 'commit', versions: {}, stepResult: 'passed', sha: commit },
         { runId: result.id, id: undefined, agent: 'orchestrator', step: 'pull-request', versions: {}, stepResult: 'passed', sha: undefined },
       ]);

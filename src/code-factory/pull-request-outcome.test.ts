@@ -29,6 +29,7 @@ async function aRunWithPullRequest(github: FakeGitHub): Promise<CodeFactoryRun> 
     workItems: [],
     outcomes: [aCommitted('w1', 'c1'), { workItem: 'w2', status: 'needs-person', reason: 'a person must decide' }, aCommitted('w3', 'c3')],
     needsPerson: [],
+    skipped: [],
     deadLetters: [],
     cost: { totalUsd: 0, inputTokens: 0, outputTokens: 0, byAgent: {}, byWorkItem: {} },
     pullRequest,

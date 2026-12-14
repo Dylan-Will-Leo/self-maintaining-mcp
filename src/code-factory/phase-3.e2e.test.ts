@@ -160,7 +160,7 @@ describe('code factory phase 3', () => {
         git: createGitClient(run),
         github,
         clock,
-        examples: { serverRepo: serverRepo.path, rules: settings.analysers['secret-exposure'] },
+        examples: { serverRepos: new Map([['orders', serverRepo.path]]), rules: settings.analysers['secret-exposure'] },
       });
 
       expect(result.dropped).toEqual([]);

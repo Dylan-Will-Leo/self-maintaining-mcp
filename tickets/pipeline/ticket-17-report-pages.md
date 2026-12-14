@@ -24,7 +24,7 @@ Each dead letter shows the `replay` command line for it, ready to copy.
 
 - Routes in `src/pipeline/web/server.ts`: `/servers/<name>`, `/servers/<name>/reports/<file>`, `/servers/<name>/runs/<id>`. `<name>` must be a folder the list found and `<file>` a file in its `reports/`, or `404`.
 - Reports parse with `AdaptReportSchema` and `SpecReportSchema`, dead letters with `DeadLetterSchema` line by line, as `replay` reads them. A file that fails its schema shows the zod error on the page, not a `500`.
-- Runs: `runs/<id>.json` has no full schema today, only `PullRequestRunSchema` for `pr-outcome`. Add `CodeFactoryRunSchema` in `src/code-factory/`, exported from its entry point, and parse with it. `pr-outcome` keeps its own loose schema.
+- Runs parse with `CodeFactoryRunSchema` from the code factory's entry point, added by [code factory ticket 27](../archive/code-factory/ticket-27-findings-in-flight.md). The run page lists its `skipped` findings too.
 - Page renderers are pure: `renderServerPage`, `renderReportPage`, `renderRunPage` in `src/pipeline/web/pages/`, tested as inline snapshots on the report fixtures under `fixtures/reports/`.
 - The report page's summary block is written here and replaced by the shared summary in [ticket 20](ticket-20-shared-summaries.md).
 
@@ -33,6 +33,4 @@ Each dead letter shows the `replay` command line for it, ready to copy.
 - [ ] Tests written first (TDD) and passing: each page on fixture reports, a fixture run and a fixture `dead-letters.jsonl`
 - [ ] A report with no findings shows "no findings", not an empty list
 - [ ] A report that fails its schema shows the error; an unknown server, report or run is `404`
-- [ ] `CodeFactoryRunSchema` parses every run the code factory tests write
 - [ ] Typecheck, lint, build and the relevant tests pass
-- [ ] CODE-FACTORY `## Types` lists `CodeFactoryRunSchema`
