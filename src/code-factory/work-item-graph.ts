@@ -58,7 +58,7 @@ const TestSchema = z
     patch: z.string().min(1).optional(),
     needsPerson: z.string().min(1).optional(),  // why no test can show the findings
   })
-  .refine((test) => (test.patch === undefined) !== (test.needsPerson === undefined), { message: 'return either patch or needsPerson' });
+  .refine((test) => (test.patch === undefined) !== (test.needsPerson === undefined), { error: 'return either patch or needsPerson' });
 
 const ChangeSchema = z
   .strictObject({
@@ -66,8 +66,8 @@ const ChangeSchema = z
     handoffs: z.array(HandoffSchema).optional(),
     needsPerson: z.string().min(1).optional(),  // why the fix isn't safe to automate
   })
-  .refine((change) => (change.patch === undefined) !== (change.needsPerson === undefined), { message: 'return either patch or needsPerson' })
-  .refine((change) => change.needsPerson === undefined || change.handoffs === undefined, { message: 'needsPerson takes no handoffs' });
+  .refine((change) => (change.patch === undefined) !== (change.needsPerson === undefined), { error: 'return either patch or needsPerson' })
+  .refine((change) => change.needsPerson === undefined || change.handoffs === undefined, { error: 'needsPerson takes no handoffs' });
 
 const ReviewSchema = z.strictObject({ verdict: z.enum(['approve', 'changes-requested']), comments: z.array(z.string().min(1)) });
 

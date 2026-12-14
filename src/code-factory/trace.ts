@@ -36,7 +36,7 @@ export const TraceSchema = z
       .readonly()
       .optional(),
   })
-  .refine((trace) => (trace.result === undefined) !== (trace.outcome === undefined), { message: 'a trace has either a result or an outcome', path: ['result'] })
+  .refine((trace) => (trace.result === undefined) !== (trace.outcome === undefined), { error: 'a trace has either a result or an outcome', path: ['result'] })
   .readonly();
 
 export type Trace = z.infer<typeof TraceSchema>;
