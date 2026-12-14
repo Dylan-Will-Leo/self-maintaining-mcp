@@ -39,6 +39,19 @@ export async function openWorkspace({ repo, branch: wanted }: { readonly repo: s
   return { worktree, branch, base };
 }
 
+// A worktree on a run's pushed branch, for a revision. The branch must hold the same commits here as on the remote.
+export async function openRunWorkspace({ repo, branch }: { readonly repo: string; readonly branch: string }, deps: { readonly git: GitClient }): Promise<string> {
+  if (!(await deps.git.isClean(repo))) throw new DirtyWorkingTree(repo);
+  const worktree = await deps.git.openBranchWorktree(repo, branch);
+  try {
+    await linkNodeModules(repo, worktree);
+  } catch (error) {
+    await deps.git.removeWorktree(repo, worktree);
+    throw error;
+  }
+  return worktree;
+}
+
 // A run that opened a PR keeps its branch, so a second run on the same day takes the next free name.
 async function freeBranch(repo: string, base: string, git: GitClient): Promise<string> {
   let branch = base;

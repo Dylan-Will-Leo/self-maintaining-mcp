@@ -11,6 +11,7 @@ export const TraceSchema = z
     id: z.string().regex(/^[0-9a-f]{16}$/),
     run: z.string().min(1),
     workItem: z.string().min(1).optional(),
+    revisionOf: z.int().positive().optional(),  // the review comment a revision answers
     server: z.string().min(1).optional(),  // the MCP server the run worked on. None on an outcome trace
     agent: z.enum(['orchestrator', 'tester', 'reviewer', ...SPECIALIST_NAMES]),
     step: z.string().min(1),
@@ -86,15 +87,18 @@ export function parseTraceLog(text: string): Trace[] {
 
 export type Tracer = (step: TraceStep, key?: string) => Promise<Trace>;  // key: what makes the trace unique in its run, in place of its count
 
-export type TracerOptions = { readonly run: string; readonly server?: string; readonly sink: TraceSink; readonly clock: Clock; readonly rules: SecretRules };
+// revisionOf: set for a revision of the run, on every trace and in every id, so its ids never repeat the run's.
+export type TracerOptions = { readonly run: string; readonly server?: string; readonly revisionOf?: number; readonly sink: TraceSink; readonly clock: Clock; readonly rules: SecretRules };
 
 // Fills in the run, time and id, redacts every string, and writes the trace. Ids count up within the run unless a key is
 // given, since a fixed clock can give two steps the same time.
-export function createTracer({ run, server, sink, clock, rules }: TracerOptions): Tracer {
+export function createTracer({ run, server, revisionOf, sink, clock, rules }: TracerOptions): Tracer {
   let count = 0;
+  const scope = revisionOf === undefined ? run : `${run}:revision-${revisionOf}`;
   return async (step, key) => {
     count += 1;
-    const trace = TraceSchema.parse(redactStrings({ id: hash(`${run}:${key ?? count}`), run, ...(server === undefined ? {} : { server }), ts: clock().toISOString(), ...step }, rules));
+    const base = { id: hash(`${scope}:${key ?? count}`), run, ...(server === undefined ? {} : { server }), ...(revisionOf === undefined ? {} : { revisionOf }), ts: clock().toISOString() };
+    const trace = TraceSchema.parse(redactStrings({ ...base, ...step }, rules));
     await sink.write(trace);
     return trace;
   };

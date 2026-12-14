@@ -6,7 +6,7 @@ Code factory phase 4. Phase 3 made one run work on a real repo. Phase 4 makes th
 
 - A second `factory` run while the first run's PR is open opens no PR that repeats it.
 - A reviewer's change request on a code factory PR gets a follow-up commit, or a reply saying why not, from one `revise` run.
-- One table shows, for each agent and skill version, how often its work items commit, merge and need review rounds. It measures the [plan's goal](OVERVIEW.md#goal) that each specialist gets better over time.
+- One table shows, for each agent, skill version and lessons version, how often its work items commit, merge and need review rounds. It measures the [plan's goal](OVERVIEW.md#goal) that each specialist gets better over time.
 - `learn` run from the CLI proposes every proposal kind, worked examples included.
 
 ## Scope
@@ -39,7 +39,7 @@ Code factory phase 4. Phase 3 made one run work on a real repo. Phase 4 makes th
 
 ### Agent scorecard
 
-- `scoreAgents(traces, window)` in `src/code-factory/scorecard.ts` is pure: traces in, one row per agent and skill version out. A row holds work items, committed, needs a person, dead-lettered, mean review rounds, merged of committed, and cost per committed work item.
+- `scoreAgents(traces, window)` in `src/code-factory/scorecard.ts` is pure: traces in, one row per agent, skill version and lessons version out. A row holds work items, committed, needs a person, dead-lettered, mean review rounds, merged of committed, and cost per committed work item.
 - It uses the outcome traces `pr-outcome` already writes. Work items whose PR is still open count as committed, not merged.
 - The PIPELINE `scorecard` command prints it across server folders. The learning loop's PR description adds the agent's rows, for the current version and the one before, so a reviewer sees what the last change did.
 
@@ -50,46 +50,10 @@ Code factory phase 4. Phase 3 made one run work on a real repo. Phase 4 makes th
 ## Contracts
 
 ### `reviseRun`
-Turns the review comments on a run's PR into revision commits and replies.
-
-| | |
-|---|---|
-| Input | `(run: CodeFactoryRun, deps: RunCodeFactoryDeps)` |
-| Output | `Promise<Revision>` |
-| Errors | `DirtyWorkingTree`, `GitHubAuthFailed`, `GitHubNotFound`. A PR that isn't open throws `InvalidReport` naming its state |
-| Side effects | A worktree on the run's branch, commits, a push to that branch, one reply per comment, traces. LLM calls as in a run, from `config.models` |
+Built: see the [CODE-FACTORY contract](OVERVIEW.md#reviserun), with `Revision`.
 
 ### `scoreAgents`
-Scores each agent and skill version from traces.
-
-| | |
-|---|---|
-| Input | `(traces: Trace[], window: { from: string; to: string })` |
-| Output | `AgentScore[]` |
-| Errors | None |
-| Side effects | None |
-
-```ts
-type Revision = {
-  run: string;                                  // the run revised
-  outcomes: (WorkItemOutcome & { comment: number })[];
-  replies: { comment: number; kind: 'committed' | 'for-a-person' | 'dead-lettered'; body: string }[];
-  skipped: { comment: number; reason: 'answered' | 'not-a-maintainer' }[];
-  cost: CodeFactoryCost;
-};
-
-type AgentScore = {
-  agent: AgentName;
-  skillVersion: number;
-  workItems: number;
-  committed: number;
-  needsPerson: number;
-  deadLettered: number;
-  merged: number;                               // of committed, once their PR closed
-  meanReviewRounds: number;
-  costPerCommittedUsd?: number;                 // unset when no work item committed or any was unpriced
-};
-```
+Built: see the [CODE-FACTORY contract](OVERVIEW.md#scoreagents), with `AgentScore`. Rows are per agent, skill version and lessons version, since the learning loop's rollback compares lessons versions.
 
 ### Commands
 
@@ -103,12 +67,12 @@ type AgentScore = {
 
 Epic `epic/code-factory-phase-4`, from `main`.
 
-1. `learn` proposes worked examples — [ticket 26](../../tickets/code-factory/ticket-26-learn-worked-examples.md).
-2. Skip findings in flight and rejected — [ticket 27](../../tickets/code-factory/ticket-27-findings-in-flight.md).
-3. `reviseRun` — [ticket 28](../../tickets/code-factory/ticket-28-revise-run.md).
-4. The `revise` command — [ticket 29](../../tickets/code-factory/ticket-29-revise-command.md).
-5. The agent scorecard — [ticket 30](../../tickets/code-factory/ticket-30-agent-scorecard.md).
-6. Check phase 4 end to end — [ticket 31](../../tickets/code-factory/ticket-31-phase-4-acceptance.md).
+1. `learn` proposes worked examples — done, [ticket 26](../../tickets/archive/code-factory/ticket-26-learn-worked-examples.md).
+2. Skip findings in flight and rejected — done, [ticket 27](../../tickets/archive/code-factory/ticket-27-findings-in-flight.md).
+3. `reviseRun` — done, [ticket 28](../../tickets/archive/code-factory/ticket-28-revise-run.md).
+4. The `revise` command — done, [ticket 29](../../tickets/archive/code-factory/ticket-29-revise-command.md).
+5. The agent scorecard — done, [ticket 30](../../tickets/archive/code-factory/ticket-30-agent-scorecard.md).
+6. Check phase 4 end to end — done, [ticket 31](../../tickets/archive/code-factory/ticket-31-phase-4-acceptance.md). `src/code-factory/phase-4.e2e.test.ts` checks the first three goals in one sequence: a run, a second run that skips the finding as `in-flight`, a revision and a repeat that answers nothing, then a merge whose scorecard counts the work item and its revision. A second case closes the PR unmerged and the next run skips the finding as `rejected`. The fourth goal, worked examples from `learn`, has no step there: it reads a memory repo, not a server's runs, and `learn_cleanMergedWorkItem_proposesItsWorkedExample` in `src/pipeline/commands/learn.test.ts` covers it.
 
 ## Open questions
 

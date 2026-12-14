@@ -4,7 +4,7 @@ The PIPELINE area wires the other three areas into software someone can run. It 
 
 ## Goal
 
-- Every area entry point runs from one CLI command: `collect`, `collect-spec`, `spec`, `adapt`, `factory`, `pr-outcome` and `learn`.
+- Every area entry point runs from one CLI command: `collect`, `collect-spec`, `spec`, `adapt`, `factory`, `revise`, `scorecard`, `pr-outcome` and `learn`.
 - One server folder holds everything we keep about one MCP server, outside its repo. Every command reads it through one loader.
 - `adapt --rules-only` and `spec` run with no network and no model.
 - `factory --dry-run` commits on a local branch and never pushes or opens a PR.
@@ -53,9 +53,10 @@ servers/<server>/
   observations.jsonl   # observation log
   dead-letters.jsonl
   traces.sqlite        # work history, when ADAPT_MODEL_EMBEDDING is set
-  traces.jsonl         # traces, when it isn't. factory, pr-outcome and learn pick the same one (openTraceStore)
+  traces.jsonl         # traces, when it isn't. factory, revise, pr-outcome and learn pick the same one (openTraceStore)
   reports/<date>-adapt.json, <date>-adapt.md, <date>-spec.json, <date>-spec.md
   runs/<id>.json       # one CodeFactoryRun per factory run
+  runs/<id>-revision-<n>.json  # one Revision per revise of that run, n counting from 1
 ```
 
 ```yaml
@@ -131,9 +132,11 @@ Reads and validates one server folder and the config files in its repo.
 | `spec` | `runSpecAgent` over `api-snapshot.yaml` and the newest spec observation, by `collectedAt` | `[--changelog <file>] [--settings <file>]` | `reports/<date>-spec.{json,md}` | built |
 | `adapt` | `runAdapt` over the usage log for a window, `--since` inclusive and `--until` exclusive | `[--since <iso>] [--until <iso>] [--rules-only] [--settings <file>]`. `--until` defaults to now, `--since` to `unused-tools` `confidentWindowDays` before it | `reports/<until date>-adapt.{json,md}`, dead letters | built |
 | `replay` | `runAnalyserStep` for the one failed step of an adapt dead letter, over its window. Merges the findings into the report and drops the dead letter. A model dead letter needs the analyser model; a rules one never reads it | `--dead-letter <id> [--settings <file>]`. An unknown id exits `1`, and so does a step that fails again, after writing a new dead letter | `reports/<until date>-adapt-replayed.{json,md}`, built on the replayed report when one exists, else the original. A dead letter if it fails again | built |
-| `factory` | `runCodeFactory` over report files, with every dependency from `createCodeFactoryDeps` in `src/pipeline/deps.ts` | `--report <file>... [--dry-run] [--max-cost <usd>] [--settings <file>]`. `--dry-run` commits on the local branch, never pushes or opens a PR, and never reads `GITHUB_TOKEN` | `runs/<id>.json`, a branch, a draft PR unless `--dry-run` | built |
-| `pr-outcome` | `recordPullRequestOutcome` for one run, parsed with `PullRequestRunSchema`. Nothing while the PR is open | `--run <runs/id.json> [--settings <file>]` | outcome traces | built |
-| `learn` | `runLearningLoop` for one agent, on this repo, over the traces of every `--server` folder, with the code factory's fixture check | `--agent <name> --repo <path> --github-repo <owner/name> [--server <dir>]... [--settings <file>]`. `--server` is optional and repeatable. An unknown `--agent` exits `2` | a `learning-loop/` branch and draft PR | built |
+| `factory` | `runCodeFactory` over report files, with every dependency from `createCodeFactoryDeps` in `src/pipeline/deps.ts`. First it reads `runs/<id>.json`, asks GitHub each PR's state, and skips findings already in an open PR (`in-flight`) or in one closed unmerged (`rejected`), listed under `skipped` | `--report <file>... [--dry-run] [--include-rejected] [--max-cost <usd>] [--settings <file>]`. `--dry-run` commits on the local branch, never pushes or opens a PR, and never reads `GITHUB_TOKEN`, so it skips nothing and says so in `skippedNotChecked`. `--include-rejected` works on rejected findings again | `runs/<id>.json`, a branch, a draft PR unless `--dry-run` | built |
+| `revise` | `reviseRun` for one run, parsed with `CodeFactoryRunSchema`, with every dependency from `createCodeFactoryDeps`. Exits `1` when a revision was dead-lettered | `--run <runs/id.json> [--settings <file>]`. No dry run: it always needs `GITHUB_TOKEN` | commits pushed to the run's branch, replies on the PR, `runs/<id>-revision-<n>.json` | built |
+| `scorecard` | `scoreAgents` over the traces of every `--server` folder, read through `openTraceStore` | `--server <dir>... [--since <iso>] [--until <iso>] [--settings <file>]`. A time that doesn't parse exits `2` | stdout only: `{ window, scores }` | built |
+| `pr-outcome` | `recordPullRequestOutcome` for one run and every `runs/<id>-revision-<n>.json` beside it, parsed with `PullRequestRunSchema` and `PullRequestRevisionSchema`. Nothing while the PR is open | `--run <runs/id.json> [--settings <file>]` | outcome traces | built |
+| `learn` | `runLearningLoop` for one agent, on this repo, over the traces of every `--server` folder, with the code factory's fixture check. A specialist also gets each folder's `pipeline.repo` checkout, so it can propose worked examples | `--agent <name> --repo <path> --github-repo <owner/name> [--server <dir>]... [--settings <file>]`. `--server` is optional and repeatable. An unknown `--agent` exits `2` | a `learning-loop/` branch and draft PR | built |
 | `run` | `collect`, `spec`, `adapt` and `factory` in order | `--since --until [--dry-run]` | all of the above | 1 |
 
 - Model keys, prices and `GITHUB_TOKEN` come from the environment through `loadAgentConfig`. A command that needs none of them, such as `adapt --rules-only`, never reads them.

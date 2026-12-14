@@ -115,6 +115,7 @@ describe('the demo, with the fake model', () => {
       run,
       fetch: () => Promise.reject(new Error('no network in tests')),
       sleep: () => Promise.resolve(),
+      glob: globFiles,
       memoryDir: MEMORY,
       createToolLister,
       createModel: (_config, role) => (role === 'analyser' ? createFakeModel() : model),
