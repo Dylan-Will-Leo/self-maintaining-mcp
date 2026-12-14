@@ -1,4 +1,4 @@
-import { isAbsolute, relative, resolve, sep } from 'node:path';
+import { isAbsolute, relative, resolve } from 'node:path';
 import { createInterface, type Interface } from 'node:readline';
 import { errorReason } from '../../shared/index.js';
 import { isMissing } from '../folder-files.js';
@@ -82,7 +82,7 @@ async function setServer(session: Session, path: string | undefined): Promise<vo
     session.print(session.palette.yellow(check.error));
     return;
   }
-  session.server = check.dir;
+  session.server = fromCwd(check.dir, session.deps.cwd);
   session.print(check.message);
 }
 
@@ -172,15 +172,18 @@ function openReadline(session: Session, history: readonly string[]): { readonly 
   return { rl, saved: () => saving };
 }
 
-// A folder under the home folder is shown from ~, as a person would type it.
-function displayPath(dir: string, home: string): string {
-  const fromHome = relative(home, dir);
-  return fromHome === '' || fromHome.startsWith('..') || isAbsolute(fromHome) ? dir : `~${sep}${fromHome}`;
+// A server folder inside the current one is passed to commands relative to it, so their report paths stay short.
+function fromCwd(dir: string, cwd: string): string {
+  const path = relative(cwd, dir);
+  if (path === '') return '.';
+  return path.startsWith('..') || isAbsolute(path) ? dir : path;
 }
+
+const CURRENT_FOLDER = '(current folder)';
 
 async function bannerServer(session: Session, folder: { readonly dir: string; readonly name: string }) {
   const reports = await listDir(session, serverFolderPaths(folder.dir).reports);
-  return { name: folder.name, dir: displayPath(folder.dir, session.deps.home), latestReports: latestReports(reports.map(({ name }) => name)) };
+  return { name: folder.name, dir: CURRENT_FOLDER, latestReports: latestReports(reports.map(({ name }) => name)) };
 }
 
 /** The interactive shell: reads lines until `/exit` or Ctrl-D, running each through the same commands as the command line. */
@@ -188,7 +191,7 @@ export async function runShell(deps: ShellDeps): Promise<number> {
   const palette = paletteFor({ colour: deps.colour, width: 80 });
   const session: Session = { deps, palette, print: (text) => deps.output.write(`${text}\n`), server: undefined };
   const startedIn = await checkServerFolder(deps.cwd, deps);
-  if (!('error' in startedIn)) session.server = startedIn.dir;
+  if (!('error' in startedIn)) session.server = fromCwd(startedIn.dir, deps.cwd);
   const server = 'error' in startedIn ? undefined : await bannerServer(session, startedIn);
   session.print(renderBanner({ version: deps.version, models: deps.models, ...(server === undefined ? {} : { server }) }, { colour: deps.colour, width: deps.columns }));
   session.print('');

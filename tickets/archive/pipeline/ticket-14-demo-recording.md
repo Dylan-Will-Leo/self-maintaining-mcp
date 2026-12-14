@@ -1,6 +1,6 @@
 # A recorded demo for the README
 
-Branch: `feature/cli-ui--demo-recording`, from `epic/cli-ui`. Step 5 of the [CLI UI plan](../../plans/PIPELINE/CLI-UI.md). Depends on the [shell](ticket-12-interactive-shell.md) and its [banner](../archive/pipeline/ticket-13-startup-banner.md).
+Branch: `feature/cli-ui--demo-recording`, from `epic/cli-ui`. Step 5 of the [CLI UI plan](../../../plans/PIPELINE/CLI-UI.md). Depends on the [shell](../../pipeline/ticket-12-interactive-shell.md) and its [banner](ticket-13-startup-banner.md).
 
 ## What is the problem we are trying to solve?
 
@@ -26,6 +26,6 @@ A short GIF at the top of the README: the shell opening, `spec` and `adapt` find
 
 ## Definition of done
 
-- [ ] `npm run demo:record` produces `docs/demo.gif` from a clean clone, with the steps in `plans/PIPELINE/DEMO.md`
-- [ ] The README shows it, with alt text
-- [ ] `plans/PIPELINE/DEMO.md` says how to re-record it and what it costs in model calls
+- [x] `npm run demo:record` produces `docs/demo.gif` from a clean clone, with the steps in `plans/PIPELINE/DEMO.md`
+- [x] The README shows it, with alt text
+- [x] `plans/PIPELINE/DEMO.md` says how to re-record it and what it costs in model calls

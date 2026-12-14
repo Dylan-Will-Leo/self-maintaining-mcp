@@ -70,6 +70,8 @@ Use the project skill for the task instead of improvising. Each skill holds the 
 | Regenerate log fixtures | `npm run fixtures:logs` |
 | Regenerate report fixtures | `npm run fixtures:reports` |
 | Build the demo | `npm run demo:setup -- --out <dir>`, then [`plans/PIPELINE/DEMO.md`](../plans/PIPELINE/DEMO.md) |
+| Record the README's demo GIF (vhs, model calls) | `npm run demo:record`, see [`plans/PIPELINE/DEMO.md`](../plans/PIPELINE/DEMO.md#recording-the-readmes-gif) |
+| Edit a raw recording into the GIF and clips (ffmpeg, uv) | `scripts/demo-edit/edit.sh <raw.mp4>`, see [`plans/PIPELINE/DEMO.md`](../plans/PIPELINE/DEMO.md#editing-the-recording) |
 | List analyser rules not reviewed in 180 days | `npm run rules:stale` |
 | Check for a newer MCP spec than the analysers cite (network) | `npm run rules:watch` |
 | Check production dependency licences against the allowlist | `npm run licences` |

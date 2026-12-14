@@ -107,3 +107,43 @@ The first rehearsal, before the fixes, committed 1 work item of 4 and dead-lette
 - The tester had no way to say no test could show a finding, so it wrote its reason where the patch goes. It can now return `needsPerson`, as the specialist does.
 
 On 2026-12-08, after the tester and specialist got the new spec, the `create_refund` work item alone (`factory` with only the spec report, `haiku` through `claude-code`) committed: 5 calls, one of them a review round that asked for `reason` to be passed through, 46,214 input and 12,118 output tokens, $0.011 at list price, 72 s.
+
+## Recording the README's GIF
+
+`docs/demo.gif` is recorded from [`scripts/demo.tape`](../../scripts/demo.tape) with [vhs](https://github.com/charmbracelet/vhs) (`brew install vhs`):
+
+```sh
+npm run build
+export ADAPT_MODEL_PROVIDER=claude-code
+export ADAPT_MODEL_ANALYSER=haiku ADAPT_MODEL_CODER=haiku ADAPT_MODEL_TESTER=haiku ADAPT_MODEL_REVIEWER=haiku
+export ADAPT_MODEL_PRICES='{"haiku":{"input":0.1,"output":0.5}}'
+npm run demo:record
+```
+
+`demo:record` sets up a fresh demo folder in a temp folder, records the changed API, and runs the tape: the shell's banner, `spec`, `adapt --rules-only` and `factory --report latest --dry-run`. It prints what `factory` spent, fails if the GIF is over 2 MB, and deletes the folder. Only `factory` calls a model.
+
+Recorded on 2026-12-13, every role on `haiku` through `claude-code`. The first take was dropped: the tester's output for `create_refund` failed validation, so the work item failed. The second take is the GIF: 2 commits, `create_refund` after one review round and `list_orders`, and both unused grants left for a person, in 108 s.
+
+| Take | Input tokens | Output tokens | Cost at list price |
+|---|---|---|---|
+| 1, dropped | 59,145 | 11,401 | $0.012 |
+| 2, kept | 89,222 | 18,994 | $0.018 |
+
+Re-record when the shell's or a summary's output changes. Check the last frame before committing: a run with a failed work item makes a poor demo, so take it again.
+
+### Editing the recording
+
+`docs/demo.gif` is an edit of the raw recording, an MP4 of the tape (add `Output <file>.mp4` to `scripts/demo.tape`). [`scripts/demo-edit/edit.sh`](../../scripts/demo-edit/edit.sh) makes it. It needs ffmpeg and uv:
+
+```sh
+scripts/demo-edit/edit.sh <raw.mp4>
+```
+
+| Step | What it does |
+|---|---|
+| Retime | Typing and the `spec` and `adapt` output at 1.3x, the `factory` run at 15x, then the summary at 1x with a 1.2 s hold |
+| [`steady-cursor.py`](../../scripts/demo-edit/steady-cursor.py) | Draws the cursor in frames where it blinked off, and fades in each change bigger than typing over 7 frames |
+| Clips | One MP4 per command in `docs/demo/`: `1-launch`, `2-spec`, `3-adapt` and `4-factory`, each cut just before its command is typed, for editing a longer video |
+| GIF | Fades in and out, 1280 wide at 15 fps, on a palette of the theme's colours from [`palette.py`](../../scripts/demo-edit/palette.py). Fails over 2 MB |
+
+The cut points at the top of `edit.sh` are for the 2026-12-13 take. Measure them again for a new take.

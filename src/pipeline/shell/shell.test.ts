@@ -1,6 +1,6 @@
 import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { basename, dirname, join } from 'node:path';
+import { dirname, join, relative } from 'node:path';
 import { PassThrough } from 'node:stream';
 import { stripVTControlCharacters } from 'node:util';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -89,7 +89,7 @@ describe('runShell', () => {
   it('runShell_serverThenAdaptRulesOnlyThenExit_showsTheSummaryNotTheJson', async () => {
     const terminal = aTerminal();
     const runs: (readonly string[])[] = [];
-    const done = runShell(shellDeps(terminal, home, tmpdir(), runs));
+    const done = runShell(shellDeps(terminal, home, home, runs));
 
     terminal.input.write(`/server ${server.path}\nadapt --rules-only\n/exit\n`);
 
@@ -120,8 +120,8 @@ describe('runShell', () => {
     terminal.input.write('adapt --rules-only\n/exit\n');
 
     expect(await done).toBe(0);
-    expect(terminal.text()).toContain(` server  orders ${server.path} · `);
-    expect(runs).toEqual([['adapt', '--rules-only', '--server', server.path]]);
+    expect(terminal.text()).toContain(' server  orders (current folder) · ');
+    expect(runs).toEqual([['adapt', '--rules-only', '--server', '.']]);
   });
 
   it('runShell_opens_withTheBannerForItsModelsAndFolder', async () => {
@@ -139,16 +139,6 @@ describe('runShell', () => {
     expect(text).toContain(' server  none: /server <dir>');
   });
 
-  it('runShell_folderUnderHome_isShownWithATilde', async () => {
-    const terminal = aTerminal();
-    const done = runShell(shellDeps(terminal, dirname(server.path), server.path));
-
-    terminal.input.write('/exit\n');
-
-    expect(await done).toBe(0);
-    expect(terminal.text()).toContain(` server  orders ${join('~', basename(server.path))} · `);
-  });
-
   it('runShell_serverThatIsNotAServerFolder_saysSoAndKeepsTheLastOne', async () => {
     const terminal = aTerminal();
     const runs: (readonly string[])[] = [];
@@ -158,7 +148,7 @@ describe('runShell', () => {
 
     expect(await done).toBe(0);
     expect(terminal.text()).toContain(`${home} is not a server folder: no pipeline.yaml`);
-    expect(runs[0]).toEqual(['adapt', '--rules-only', '--server', server.path]);
+    expect(runs[0]).toEqual(['adapt', '--rules-only', '--server', relative(tmpdir(), server.path)]);
   });
 
   it('runShell_helpReportsAndUnknownSlash_answerWithoutRunningACommand', async () => {
