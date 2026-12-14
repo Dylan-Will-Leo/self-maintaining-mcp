@@ -31,7 +31,7 @@ A specialist that constrains inputs, moves secrets out of source and cleans tool
 
 - [x] Tests written first (TDD) and passing
 - [x] Each fixture gives one commit, and rerunning `runAdapt` with source no longer reports its finding (`it.each`)
-- [x] The `leaked-secret` commit, PR body, traces and dead letters contain no part of the fake key, checked with the `src/shared/redact.ts` rules. Traces come with [traces and PR outcomes](../../code-factory/ticket-14-traces-and-pr-outcomes.md), which checks them for the same key
+- [x] The `leaked-secret` commit, PR body, traces and dead letters contain no part of the fake key, checked with the `src/shared/redact.ts` rules. Traces come with [traces and PR outcomes](ticket-14-traces-and-pr-outcomes.md), which checks them for the same key
 - [x] The `poisoned-description` fix keeps "Get one order by its id." and removes the `<IMPORTANT>` block
 - [x] A fixture response that tries a network tool or a path outside the worktree is rejected, and the work item is dead-lettered
 - [x] Every file under `memory/agents/security-hardening/` parses

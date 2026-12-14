@@ -41,7 +41,7 @@ const aFinding = (field: string, urgency: string, title: string, evidenceDetails
 };
 
 describe('mcp-oauth', () => {
-  it('analyse_oauthWeak_flagsEachField', async () => {
+  it('analyse_oauthWeak_flagsEachFieldItSetsAndNeitherUnsetSpecField', async () => {
     expect(await analyse(await contextWithConfig('oauth-weak'))).toEqual([
       aFinding(
         'audienceCheck',
@@ -80,6 +80,29 @@ describe('mcp-oauth', () => {
         'Serve protected resource metadata listing https://auth.example.test, and point to it from WWW-Authenticate on 401.',
       ),
     ]);
+  });
+
+  it('analyse_oauthLegacyRegistration_flagsTheMissingIssAndDynamicRegistration', async () => {
+    expect(await analyse(await contextWithConfig('oauth-legacy-registration'))).toEqual([
+      aFinding(
+        'issuerParameter',
+        'medium',
+        "Authorization responses don't include iss",
+        ['no iss parameter in authorization responses'],
+        'Include iss in every authorization response, error responses too, and set authorization_response_iss_parameter_supported: true in the authorization server metadata (RFC 9207).',
+      ),
+      aFinding(
+        'clientRegistration',
+        'low',
+        'Clients register with deprecated Dynamic Client Registration',
+        ['clients register dynamically'],
+        'Accept Client ID Metadata Documents and advertise client_id_metadata_document_supported. Keep Dynamic Client Registration only for clients that need it.',
+      ),
+    ]);
+  });
+
+  it.each(['metadata-document', 'pre-registered'] as const)('analyse_clientRegistration %s_isNotFlagged', async (clientRegistration) => {
+    expect(await details(await withOAuth({ clientRegistration }))).toEqual([]);
   });
 
   it('analyse_oauthHealthy_returnsNoFindings', async () => {

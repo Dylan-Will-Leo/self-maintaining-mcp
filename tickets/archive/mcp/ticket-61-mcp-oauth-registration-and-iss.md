@@ -1,6 +1,6 @@
 # `mcp-oauth` checks client registration and the `iss` parameter
 
-Branch: `feature/adapt-phase-6--mcp-oauth-registration-and-iss`, from `epic/adapt-phase-6`. Step 2 of the [MCP spec 2026-07-28 plan](../../plans/MCP/SPEC-2026-07-28.md).
+Branch: `feature/adapt-phase-6--mcp-oauth-registration-and-iss`, from `epic/adapt-phase-6`. Step 2 of the [MCP spec 2026-07-28 plan](../../../plans/MCP/SPEC-2026-07-28.md).
 
 ## What is the problem we are trying to solve?
 
@@ -32,12 +32,14 @@ An unset field gives no finding.
 - `src/mcp/analysers/mcp-oauth.ts` gains the two exposures, with urgencies and confidences in `config/adapt.yaml` and directions in the strictness table.
 - `config/oauth-healthy` sets `issuerParameter: true` and `clientRegistration: metadata-document`. A new `config/oauth-legacy-registration` sets `false` and `dynamic`.
 - `mcp-oauth` routes to `access-control`, which has no skill for it yet. Add `memory/agents/access-control/skills/mcp-oauth.md`, covering every `mcp-oauth` rule, the two new ones included.
-- Provenance: cite `MCP spec 2026-07-28, authorization` and keep RFC 9700, which covers mix-up attacks.
+- Provenance: cite `MCP spec 2026-07-28, authorization` and keep RFC 9700, which covers mix-up attacks. RFC 9207, which defines `iss` in authorization responses, is added.
+- Settings: `issuerUrgency: medium` and `registrationUrgency: low`, both `more urgent` in the strictness table.
+- `oauth-weak` is unchanged: it sets neither field, so its exact-findings test shows an unset field gives no finding.
 
 ## Definition of done
 
-- [ ] Tests written first (TDD) and passing: each new finding on `oauth-legacy-registration`; `oauth-healthy` and an unset field give none
-- [ ] Every existing `server.yaml` fixture still parses
-- [ ] Report fixtures regenerated, if any change
-- [ ] Typecheck, lint and the relevant tests pass
-- [ ] MCP `## Types` `ServerConfig`, the `mcp-oauth` row and the spec plan updated
+- [x] Tests written first (TDD) and passing: each new finding on `oauth-legacy-registration`; `oauth-healthy` and an unset field give none
+- [x] Every existing `server.yaml` fixture still parses
+- [x] Report fixtures regenerated, if any change: none changed
+- [x] Typecheck, lint and the relevant tests pass
+- [x] MCP `## Types` `ServerConfig`, the `mcp-oauth` row and the spec plan updated

@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -17,6 +17,7 @@ import {
   commitFixtureRepo,
   createRepoFixture as createRepoFixtureIn,
   parseTraceLog,
+  removeFixtureDir,
   type RepoFixture,
   type RepoFixtureInput,
   type ToolLister,
@@ -439,7 +440,7 @@ export const createRepoFixture = (input: RepoFixtureInput): Promise<RepoFixture>
 // A git repo holding the fixtures/memory tree as memory/, for the learning loop. files: paths under memory/ to overwrite.
 export async function createMemoryRepoFixture(files: Readonly<Record<string, string>> = {}): Promise<RepoFixture> {
   const path = await mkdtemp(join(tmpdir(), 'memory-repo-'));
-  const cleanup = () => rm(path, { recursive: true, force: true });
+  const cleanup = () => removeFixtureDir(path);
   try {
     await cp(fixturePath('memory'), join(path, 'memory'), { recursive: true });
     for (const [file, text] of Object.entries(files)) {
@@ -457,7 +458,7 @@ export async function createMemoryRepoFixture(files: Readonly<Record<string, str
 // Copies fixtures/servers/<name> to a temp dir, points its pipeline.yaml at repo and adds logs/healthy as usage.jsonl.
 export async function createServerFolderFixture(name: string, repo: string): Promise<RepoFixture> {
   const path = await mkdtemp(join(tmpdir(), 'server-folder-'));
-  const cleanup = () => rm(path, { recursive: true, force: true });
+  const cleanup = () => removeFixtureDir(path);
   try {
     await cp(fixturePath(`servers/${name}`), path, { recursive: true });
     const pipelinePath = join(path, 'pipeline.yaml');

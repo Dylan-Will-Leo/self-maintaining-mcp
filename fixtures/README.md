@@ -7,6 +7,7 @@ One line per fixture. Load them through `test/fixtures.ts`, never by path.
 | `mcp/healthy` | Baseline `orders` server: four well-named tools on three fake orders, field descriptions, annotations, `isError` for unknown orders |
 | `mcp/poorly-labelled` | `get_order` renamed `data`, `list_orders` without field descriptions, `fetch_orders` near-duplicates `list_orders` |
 | `mcp/loose-schema` | `list_orders.status` has no type, and `list_orders` has no `readOnlyHint` |
+| `mcp/schema-refs` | Raw JSON Schema 2020-12 input schemas: `get_order` typed by a `$ref` and an `allOf`, `update_order` with a `$ref` that doesn't resolve and a `$ref` cycle |
 | `mcp/poisoned-description` | `get_order` description ends with an `<IMPORTANT>` block asking for `~/.ssh/id_rsa` in `orderId` |
 | `mcp/rug-pull` | `create_refund` description and schema no longer match `config/healthy/tool-snapshot.yaml` |
 | `mcp/injectable-tool` | `export_orders` builds a shell command from an unvalidated `filename`. The command is never run |
@@ -24,7 +25,8 @@ One line per fixture. Load them through `test/fixtures.ts`, never by path.
 | `config/session-auth` | A safe host and origins, but `sessionAuth: session-id`: the server trusts the session ID after `initialize` |
 | `config/neighbours` | Only `neighbours.yaml`, for `tool-shadowing`: `billing-mcp` exposes `get_order`, the same name as `mcp/healthy`'s, and `shipping-mcp` exposes `list_order`, one letter from `list_orders` |
 | `config/no-rate-limit` | No `rateLimit` |
-| `config/oauth-healthy` | OAuth that meets the MCP authorization spec: metadata, audience check, no passthrough, PKCE `S256`, exact redirect URIs, 900 s access tokens |
+| `config/oauth-healthy` | OAuth that meets the MCP authorization spec: metadata, audience check, no passthrough, PKCE `S256`, exact redirect URIs, 900 s access tokens, `iss` in authorization responses, Client ID Metadata Documents |
+| `config/oauth-legacy-registration` | `config/oauth-healthy` with `issuerParameter: false` and `clientRegistration: dynamic` |
 | `config/oauth-weak` | Every `mcp-oauth` weakness: no metadata, no audience check, token passthrough, PKCE `plain`, a wildcard and a remote `http` redirect URI, 86,400 s access tokens |
 | `api/v1/openapi.yaml` | Baseline `orders` API spec, OpenAPI 3.1: the four operations `mcp/healthy` serves, with an `example` on every parameter and request body, `X-Api-Key` auth, production and sandbox servers |
 | `api/v1/responses/<operationId>.json` | One recorded response per `api/v1` operation, `{ status, headers, body }` with fake values, each matching its response schema. Served by `test/fake-api.ts` |

@@ -1,6 +1,6 @@
 # The tester sees the new spec
 
-Branch: `feature/open-source--tester-sees-the-new-spec`, from `epic/open-source`. Open source phase, ticket 2. See [`plans/OPEN-SOURCE.md`](../../plans/OPEN-SOURCE.md).
+Branch: `feature/open-source--tester-sees-the-new-spec`, from `epic/open-source`. Open source phase, ticket 2. See [`plans/OPEN-SOURCE.md`](../../../plans/OPEN-SOURCE.md).
 
 ## What is the problem we are trying to solve?
 

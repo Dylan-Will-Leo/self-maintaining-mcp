@@ -1,6 +1,6 @@
 # Healthy MCP fixture server
 
-Branch: `feature/adapt-fixtures--healthy-mcp-fixture`, from `epic/adapt-fixtures`. Phase 0, ticket 3 of 6. Depends on [project scaffold](../../mcp/ticket-project-scaffold.md).
+Branch: `feature/adapt-fixtures--healthy-mcp-fixture`, from `epic/adapt-fixtures`. Phase 0, ticket 3 of 6. Depends on [project scaffold](ticket-project-scaffold.md).
 
 ## What is the problem we are trying to solve?
 

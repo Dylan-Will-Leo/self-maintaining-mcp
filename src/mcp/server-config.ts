@@ -23,6 +23,8 @@ const OAuthAuthSchema = z
         pkce: z.enum(['S256', 'plain', 'none']),
         redirectUris: z.array(z.string().min(1)).min(1).readonly(),
         accessTokenTtlSeconds: z.int().positive(),
+        issuerParameter: z.boolean().optional(),  // unset: unknown, no finding
+        clientRegistration: z.enum(['metadata-document', 'pre-registered', 'dynamic']).optional(),
       })
       .readonly(),
   })

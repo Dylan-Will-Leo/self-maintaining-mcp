@@ -1,6 +1,6 @@
 # CI checks for a public repo
 
-Branch: `feature/open-source--public-repo-ci`, from `epic/open-source`. Open source phase, ticket 3. See [`plans/OPEN-SOURCE.md`](../../plans/OPEN-SOURCE.md).
+Branch: `feature/open-source--public-repo-ci`, from `epic/open-source`. Open source phase, ticket 3. See [`plans/OPEN-SOURCE.md`](../../../plans/OPEN-SOURCE.md).
 
 ## What is the problem we are trying to solve?
 

@@ -73,6 +73,57 @@ describe('tool-schema', () => {
     expect(await analyse(await withTools([tool]))).toEqual([]);
   });
 
+  const ORDER = { type: 'object', properties: { orderId: { type: 'string' } } };
+  const withParam = (param: Record<string, unknown>, defs: Record<string, unknown> = { Order: ORDER }): Tool =>
+    aTool({ inputSchema: { type: 'object', $defs: defs, properties: { order: { description: 'The order', ...param } } } });
+  const detailsOf = async (tool: Tool) => (await analyse(await withTools([tool]))).flatMap((f) => f.evidence.map((e) => e.detail));
+
+  it.each<[string, Record<string, unknown>]>([
+    ['localRef', { $ref: '#/$defs/Order' }],
+    ['refToARef', { $ref: '#/$defs/Alias' }],
+    ['allOf', { allOf: [{ $ref: '#/$defs/Order' }, { required: ['orderId'] }] }],
+    ['ifThen', { if: { required: ['orderId'] }, then: { type: 'object' } }],
+    ['not', { not: { type: 'null' } }],
+    ['escapedPointer', { $ref: '#/$defs/a~1b~0c' }],
+  ])('analyse_paramTypedBy %s_returnsNoFindings', async (_, param) => {
+    expect(await detailsOf(withParam(param, { Order: ORDER, Alias: { $ref: '#/$defs/Order' }, 'a/b~c': ORDER }))).toEqual([]);
+  });
+
+  it('analyse_refThatDoesNotResolve_isFlaggedNamingTheRef', async () => {
+    expect(await detailsOf(withParam({ $ref: '#/$defs/Missing' }))).toEqual(["get_order.order's $ref #/$defs/Missing doesn't resolve in the schema"]);
+  });
+
+  it('analyse_refCycle_endsAtTheDepthLimitAndIsFlagged', async () => {
+    const details = await detailsOf(withParam({ $ref: '#/$defs/A' }, { A: { $ref: '#/$defs/B' }, B: { $ref: '#/$defs/A' } }));
+
+    expect(details).toEqual([`get_order.order's $ref chain is longer than ${settings.analysers['tool-schema'].maxRefDepth} or loops`]);
+  });
+
+  it('analyse_remoteRef_isFlaggedAsNotFetchedNotAsUntyped', async () => {
+    expect(await detailsOf(withParam({ $ref: 'https://schemas.example/order.json' }))).toEqual([
+      "get_order.order's $ref https://schemas.example/order.json is remote, and clients don't fetch remote refs",
+    ]);
+  });
+
+  it('analyse_allOfWithNoTypedBranch_isFlaggedAsUntyped', async () => {
+    expect(await detailsOf(withParam({ allOf: [{ required: ['orderId'] }] }))).toEqual(['get_order.order has no type']);
+  });
+
+  it('analyse_schemaRefsFixture_flagsOnlyTheBrokenRefAndTheCycle', async () => {
+    const findings = await analyse(await contextWithMcp('schema-refs'));
+
+    expect(findings).toEqual([
+      expect.objectContaining({
+        target: { kind: 'tool', name: 'update_order' },
+        evidence: [
+          { source: 'tools', ref: 'update_order.inputSchema.properties.address', detail: "update_order.address's $ref #/$defs/Address doesn't resolve in the schema" },
+          { source: 'tools', ref: 'update_order.inputSchema.properties.parent', detail: `update_order.parent's $ref chain is longer than ${settings.analysers['tool-schema'].maxRefDepth} or loops` },
+        ],
+        suggestion: 'Point the $ref of address and parent at a schema defined in the tool, such as under $defs.',
+      }),
+    ]);
+  });
+
   it.each(['get_', 'list_', 'search_', 'find_', 'fetch_'])('analyse_%sToolWithoutReadOnlyHint_isFlagged', async (verb) => {
     const findings = await analyse(await withTools([aTool({ name: `${verb}order`, annotations: { readOnlyHint: false } })]));
 

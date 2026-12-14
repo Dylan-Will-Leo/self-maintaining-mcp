@@ -25,6 +25,7 @@ const CONFIG_FIXTURES = [
   ['no-rate-limit', ['server.rateLimit']],
   ['oauth-healthy', ['server.auth']],
   ['oauth-weak', ['server.auth']],
+  ['oauth-legacy-registration', ['server.auth']],
 ] as const;
 
 const sourceLinesAddedToHealthy = async (name: string) => {

@@ -1,6 +1,6 @@
 # Watch for new MCP spec versions
 
-Branch: `feature/adapt-phase-5--mcp-spec-watch`, from `epic/adapt-phase-5`. Phase 5, ticket 50. Depends on [rule provenance](ticket-47-rule-provenance.md). The first deterministic step of [rule review](ticket-49-rule-review-plan.md).
+Branch: `feature/adapt-phase-5--mcp-spec-watch`, from `epic/adapt-phase-5`. Phase 5, ticket 50. Depends on [rule provenance](ticket-47-rule-provenance.md). The first deterministic step of [rule review](../../mcp/ticket-49-rule-review-plan.md).
 
 ## What is the problem we are trying to solve?
 

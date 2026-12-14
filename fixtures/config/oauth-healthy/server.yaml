@@ -19,5 +19,7 @@ auth:
       - http://127.0.0.1/callback
       - https://agent.example.test/callback
     accessTokenTtlSeconds: 900
+    issuerParameter: true
+    clientRegistration: metadata-document
 rateLimit:
   perUserPerMinute: 60

@@ -31,6 +31,6 @@ A memory folder per MCP server, with an index that says which agents need each e
 - [x] `load('tool-design', 'orders')` returns only the `tool-design` entry, and `load('reviewer', 'orders')` only the reviewer one
 - [x] A server with no folder returns `server: []`
 - [x] An index line pointing at a missing file, or with mismatched `agents`, throws `InvalidMemoryFile` (`it.each`)
-- [x] Traces record the server memory version an agent loaded: `AgentMemory.versions.server`, the `INDEX.md` version, which [traces](../../code-factory/ticket-14-traces-and-pr-outcomes.md) copy into `Trace.versions.server`
+- [x] Traces record the server memory version an agent loaded: `AgentMemory.versions.server`, the `INDEX.md` version, which [traces](ticket-14-traces-and-pr-outcomes.md) copy into `Trace.versions.server`
 - [x] Typecheck, lint and tests pass
 - [x] Server memory in `plans/CODE-FACTORY/OVERVIEW.md` and the glossary entry in `plans/OVERVIEW.md` match what was built

@@ -18,10 +18,17 @@ const FIXTURE_GIT_CONFIG = [
   ['core.autocrlf', 'false'],
 ] as const;
 
+// Windows refuses to remove a folder while a process still runs in it (EBUSY, EPERM), as git can just after a test times out.
+const REMOVE_RETRIES = 5;
+const REMOVE_RETRY_DELAY_MS = 200;
+
+export const removeFixtureDir = (path: string): Promise<void> =>
+  rm(path, { recursive: true, force: true, maxRetries: REMOVE_RETRIES, retryDelay: REMOVE_RETRY_DELAY_MS });
+
 export async function createRepoFixture({ mcp, config, api }: RepoFixtureInput, { root, run }: RepoFixtureDeps): Promise<RepoFixture> {
   const fixture = (relativePath: string) => join(root, 'fixtures', relativePath);
   const path = await mkdtemp(join(tmpdir(), `repo-${mcp}-`));
-  const cleanup = () => rm(path, { recursive: true, force: true });
+  const cleanup = () => removeFixtureDir(path);
   try {
     await cp(fixture('repos/template'), path, { recursive: true });
     await mkdir(join(path, 'src'));

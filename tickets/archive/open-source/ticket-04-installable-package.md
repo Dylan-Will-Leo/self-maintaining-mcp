@@ -1,6 +1,6 @@
 # An installable package
 
-Branch: `feature/open-source--installable-package`, from `epic/open-source`. Open source phase, ticket 4. See [`plans/OPEN-SOURCE.md`](../../plans/OPEN-SOURCE.md).
+Branch: `feature/open-source--installable-package`, from `epic/open-source`. Open source phase, ticket 4. See [`plans/OPEN-SOURCE.md`](../../../plans/OPEN-SOURCE.md).
 
 ## What is the problem we are trying to solve?
 
@@ -32,6 +32,6 @@ The first thing a visitor to a public repo does is try to run it. Publishing to 
 
 - [x] Tests written first (TDD) and passing: the packed package installs and runs `adapt --rules-only` from outside the repo
 - [x] A test showing the package holds no `fixtures/`, `src/` or `test/` files
-- [ ] Passes on Windows in CI
+- [x] Passes on Windows in CI: the epic PR, #175
 - [x] Typecheck, lint, build and the relevant tests pass
 - [x] README `## Run it` covers installing from a packed package

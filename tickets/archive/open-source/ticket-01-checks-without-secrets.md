@@ -1,6 +1,6 @@
 # Run checks without secrets in the environment
 
-Branch: `feature/open-source--checks-without-secrets`, from `epic/open-source`. Open source phase, ticket 1. See [`plans/OPEN-SOURCE.md`](../../plans/OPEN-SOURCE.md).
+Branch: `feature/open-source--checks-without-secrets`, from `epic/open-source`. Open source phase, ticket 1. See [`plans/OPEN-SOURCE.md`](../../../plans/OPEN-SOURCE.md).
 
 ## What is the problem we are trying to solve?
 
@@ -34,6 +34,6 @@ Checks run with a short allowlist of environment variables, the same way the pro
 
 - [x] Tests written first (TDD) and passing: a check never sees `OPENROUTER_API_KEY`, `GITHUB_TOKEN` or any other variable outside the allowlist
 - [x] A test showing a check still passes with the allowlist, on the fixture repo
-- [ ] Passes on Windows in CI
+- [x] Passes on Windows in CI: the epic PR, #175
 - [x] Typecheck, lint and the relevant tests pass
 - [x] `plans/CODE-FACTORY/OVERVIEW.md` says what a check's environment holds
