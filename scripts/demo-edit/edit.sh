@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Edits a raw recording of scripts/demo.tape into the README's GIF and one clip per command.
+# Edits a raw recording of scripts/demo.tape into the demo GIF and one clip per command.
 # Needs ffmpeg and uv. See plans/PIPELINE/DEMO.md "Editing the recording".
 #
 #   scripts/demo-edit/edit.sh <raw.mp4>

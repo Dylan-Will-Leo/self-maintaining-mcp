@@ -5,7 +5,11 @@
 [![Node ≥ 24](https://img.shields.io/badge/node-%E2%89%A5%2024-339933?logo=nodedotjs&logoColor=white)](https://nodejs.org)
 [![MCP](https://img.shields.io/badge/MCP-servers-6E56CF)](https://modelcontextprotocol.io)
 
-![The interactive shell on the demo server: spec finds that create_refund doesn't send the newly required reason, adapt --rules-only finds a changed tool, two unused grants and a loose schema, then factory fixes create_refund after one review round and list_orders, and leaves the two grants for a person](docs/demo.gif)
+![The shell opens on the demo server, and spec finds that the API now requires a reason that create_refund doesn't send](docs/images/demo-spec.png)
+
+![adapt --rules-only finds a tool that changed since it was approved, two unused grants and a loose schema](docs/images/demo-adapt.png)
+
+![factory fixes create_refund after one review round and list_orders, and leaves the two unused grants for a person](docs/images/demo-factory.png)
 
 **Self-maintaining agent interfaces for APIs.**
 

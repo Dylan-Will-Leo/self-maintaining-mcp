@@ -1,4 +1,4 @@
-# The README's demo GIF. Run it with `npm run demo:record`, which sets up a fresh demo folder and
+# The demo GIF. Run it with `npm run demo:record`, which sets up a fresh demo folder and
 # sets DEMO_SERVER and DEMO_BIN. factory needs a model: see plans/PIPELINE/DEMO.md.
 
 Output docs/demo.gif

@@ -108,7 +108,7 @@ The first rehearsal, before the fixes, committed 1 work item of 4 and dead-lette
 
 On 2026-12-08, after the tester and specialist got the new spec, the `create_refund` work item alone (`factory` with only the spec report, `haiku` through `claude-code`) committed: 5 calls, one of them a review round that asked for `reason` to be passed through, 46,214 input and 12,118 output tokens, $0.011 at list price, 72 s.
 
-## Recording the README's GIF
+## Recording the demo GIF
 
 `docs/demo.gif` is recorded from [`scripts/demo.tape`](../../scripts/demo.tape) with [vhs](https://github.com/charmbracelet/vhs) (`brew install vhs`):
 
@@ -147,3 +147,14 @@ scripts/demo-edit/edit.sh <raw.mp4>
 | GIF | Fades in and out, 1280 wide at 15 fps, on a palette of the theme's colours from [`palette.py`](../../scripts/demo-edit/palette.py). Fails over 2 MB |
 
 The cut points at the top of `edit.sh` are for the 2026-12-13 take. Measure them again for a new take.
+
+### The README's screenshots
+
+The README shows three stills of the same take instead of the GIF, in `docs/images/`: `demo-spec.png` (banner and `spec`), `demo-adapt.png` and `demo-factory.png`. Each is a full-width crop of a final frame at 2560 px, 2x the tape's 1280, with 64 px of the theme's background (`#1d1d2d`) above and below. `demo-spec.png` is from the last frame of `docs/demo/2-spec.mp4`, the other two from the last frame of the raw recording:
+
+```sh
+ffmpeg -sseof -0.2 -i <raw.mp4> -frames:v 1 -update 1 last.png
+ffmpeg -i last.png -vf "crop=2560:450:0:918,pad=iw:ih+128:0:64:color=0x1d1d2d" docs/images/demo-factory.png
+```
+
+The crop offsets are for the 2026-12-13 take: `spec` 820 px from y 50, `adapt` 376 px from y 532, `factory` 450 px from y 918. Retake the stills with the GIF.
