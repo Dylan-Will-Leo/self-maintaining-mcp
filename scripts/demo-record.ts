@@ -1,4 +1,4 @@
-// npm run demo:record: records the README's demo GIF, docs/demo.gif, from scripts/demo.tape on a fresh demo folder.
+// npm run demo:record: records the demo GIF, docs/demo.gif, from scripts/demo.tape on a fresh demo folder.
 // Needs vhs on PATH, a build (npm run build), and a model for factory (see plans/PIPELINE/DEMO.md).
 import { execFile, spawn } from 'node:child_process';
 import { access, mkdtemp, readdir, readFile, rm, stat } from 'node:fs/promises';
