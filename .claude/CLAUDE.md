@@ -13,10 +13,9 @@ A team of AI agents that maintains, improves and optimises MCP servers and integ
 
 ```
 plans/OVERVIEW.md          # goal, areas, architecture, roadmap, glossary
-plans/OPEN-SOURCE.md       # what must be done before the repo goes public
+plans/OPEN-SOURCE.md       # the release checklist
 plans/<AREA>/OVERVIEW.md   # API, MCP, CODE-FACTORY, PIPELINE: scope, types, contracts, steps
 tickets/<area>/ticket-<slug>.md          # open tickets
-tickets/open-source/ticket-<slug>.md     # the open source phase, its own epic across areas
 tickets/archive/<area>/ticket-<slug>.md  # done tickets: the log of past work
 config/adapt.yaml          # adapt settings: every tunable analyser, model and report value
 fixtures/                  # dummy MCP servers, API specs, logs, recorded LLM responses
@@ -77,7 +76,7 @@ Use the project skill for the task instead of improvising. Each skill holds the 
 | Check production dependency licences against the allowlist | `npm run licences` |
 | Scan for committed secrets ([gitleaks](https://github.com/gitleaks/gitleaks) 8.30.1) | `gitleaks git --config .gitleaks.toml --redact` |
 
-CI (`.github/workflows/ci.yml`) runs lint, typecheck, build and tests on Ubuntu, Windows and macOS for PRs into `main` and pushes to `main`. On Ubuntu it also scans the new commits for secrets and checks licences. `ci` fails when any job fails. PRs into an epic don't run CI. The repo has no branch protection, so a red `ci` job doesn't block a merge: check it before merging.
+CI (`.github/workflows/ci.yml`) runs lint, typecheck, build and tests on Ubuntu, Windows and macOS for PRs into `main` and pushes to `main`. On Ubuntu it also scans the new commits for secrets and checks licences. `ci` fails when any job fails. PRs into an epic don't run CI. The `Main Protection` ruleset requires a PR into `main` with one approval, a green `ci` and 90% coverage. Only org admins can create `v*` release tags.
 
 ## Rules that must not slip
 

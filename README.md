@@ -7,10 +7,6 @@
 
 ![The shell opens on the demo server, and spec finds that the API now requires a reason that create_refund doesn't send](docs/images/demo-spec.png)
 
-![adapt --rules-only finds a tool that changed since it was approved, two unused grants and a loose schema](docs/images/demo-adapt.png)
-
-![factory fixes create_refund after one review round and list_orders, and leaves the two unused grants for a person](docs/images/demo-factory.png)
-
 **Self-maintaining agent interfaces for APIs.**
 
 A team of AI agents that maintain, improve and optimise MCP servers and integrate API changes. It watches how agents use your MCP server and what changes in the API behind it, reports what to fix, and writes the fixes as a draft PR for a person to review.
@@ -75,12 +71,16 @@ node dist/bin.js adapt --server $SERVER --rules-only
 
 `spec` reports that `create_refund` doesn't send the newly required `reason`, and `adapt` reports a tool changed since it was approved, unused grants and a loose tool schema. The reports are in `$SERVER/reports/`.
 
+![adapt --rules-only finds a tool that changed since it was approved, two unused grants and a loose schema](docs/images/demo-adapt.png)
+
 To let the agents fix them, set up a model (see [Models and keys](#models-and-keys)), then:
 
 ```sh
 node dist/bin.js factory --server $SERVER --report $SERVER/reports/<date>-spec.json --report $SERVER/reports/<date>-adapt.json --dry-run --max-cost 1
 git -C ~/demo/repos/orders-mcp log -p main..code-factory/orders-<date>
 ```
+
+![factory fixes create_refund after one review round and list_orders, and leaves the two unused grants for a person](docs/images/demo-factory.png)
 
 Or run the same commands from the interactive shell. With no command, in a terminal, `node dist/bin.js` opens it:
 
@@ -131,7 +131,7 @@ Then run the commands:
 | `scorecard --server <dir>... [--since <iso>]` | Shows, for each agent and memory version, how often its work commits and merges, review rounds and cost | no | no |
 | `learn --agent <name> --repo <path> --github-repo <owner/name>` | Proposes changes to an agent's memory from past runs, as a draft PR | yes | yes |
 
-Run a command with no options to see all of them. Each command except `collect-spec` prints one JSON summary on stdout and logs to stderr. They exit `0` when done, `1` when something failed and `2` on wrong usage. [`plans/PIPELINE/OVERVIEW.md`](plans/PIPELINE/OVERVIEW.md#cli) has the details.
+Run a command with no options to see all of them. `collect-spec` prints nothing. In a terminal, `collect`, `spec`, `adapt`, `replay` and `factory` print a readable summary; through a pipe or a file, or with `--json`, they print one JSON summary line on stdout. `revise`, `pr-outcome`, `scorecard` and `learn` always print the JSON line. Logs go to stderr. They exit `0` when done, `1` when something failed and `2` on wrong usage. [`plans/PIPELINE/OVERVIEW.md`](plans/PIPELINE/OVERVIEW.md#cli) has the details.
 
 Not ready for outside users yet:
 
