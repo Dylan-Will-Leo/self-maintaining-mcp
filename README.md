@@ -5,6 +5,12 @@
 [![Node ≥ 24](https://img.shields.io/badge/node-%E2%89%A5%2024-339933?logo=nodedotjs&logoColor=white)](https://nodejs.org)
 [![MCP](https://img.shields.io/badge/MCP-servers-6E56CF)](https://modelcontextprotocol.io)
 
+![The shell opens on the demo server, and spec finds that the API now requires a reason that create_refund doesn't send](docs/images/demo-spec.png)
+
+![adapt --rules-only finds a tool that changed since it was approved, two unused grants and a loose schema](docs/images/demo-adapt.png)
+
+![factory fixes create_refund after one review round and list_orders, and leaves the two unused grants for a person](docs/images/demo-factory.png)
+
 **Self-maintaining agent interfaces for APIs.**
 
 A team of AI agents that maintain, improve and optimise MCP servers and integrate API changes. It watches how agents use your MCP server and what changes in the API behind it, reports what to fix, and writes the fixes as a draft PR for a person to review.
@@ -75,6 +81,16 @@ To let the agents fix them, set up a model (see [Models and keys](#models-and-ke
 node dist/bin.js factory --server $SERVER --report $SERVER/reports/<date>-spec.json --report $SERVER/reports/<date>-adapt.json --dry-run --max-cost 1
 git -C ~/demo/repos/orders-mcp log -p main..code-factory/orders-<date>
 ```
+
+Or run the same commands from the interactive shell. With no command, in a terminal, `node dist/bin.js` opens it:
+
+```
+❯ /server ~/demo/servers/orders
+❯ adapt --rules-only
+❯ factory --report latest --dry-run --max-cost 1
+```
+
+In the shell, `--server` defaults to the folder set with `/server`, `--report latest` picks the newest reports, and Tab completes commands, flags and paths. `/help` lists everything.
 
 `--dry-run` commits on a local branch and never pushes or opens a PR. [`DEMO.md`](plans/PIPELINE/DEMO.md) has the full script, what to expect at each step, and what to do when a step fails.
 

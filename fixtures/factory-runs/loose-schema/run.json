@@ -1,0 +1,126 @@
+{
+  "id": "00ea9a7c51d03baa",
+  "server": "orders",
+  "branch": "code-factory/orders-2026-10-01",
+  "workItems": [
+    {
+      "id": "d39d796981951d14",
+      "specialist": "tool-design",
+      "target": {
+        "kind": "tool",
+        "name": "list_orders"
+      },
+      "findings": [
+        {
+          "id": "3ab4863a3b93ac58",
+          "analyser": "tool-schema",
+          "category": "optimisation",
+          "urgency": "low",
+          "confidence": 0.9,
+          "target": {
+            "kind": "tool",
+            "name": "list_orders"
+          },
+          "title": "list_orders has 2 schema problems",
+          "evidence": [
+            {
+              "source": "tools",
+              "ref": "list_orders.inputSchema.properties.status",
+              "detail": "list_orders.status has no type"
+            },
+            {
+              "source": "tools",
+              "ref": "list_orders.annotations",
+              "detail": "list_orders has no readOnlyHint"
+            }
+          ],
+          "suggestion": "Give status a type. Mark list_orders readOnlyHint: true.",
+          "related": [
+            "8ac9ff283749f5e1"
+          ],
+          "method": "rules"
+        }
+      ],
+      "urgency": "low"
+    }
+  ],
+  "outcomes": [
+    {
+      "workItem": "d39d796981951d14",
+      "status": "committed",
+      "commit": "6199c1f7d54b189a9c9d08b01ee2040491258cb5",
+      "reviewRounds": 1,
+      "checks": [
+        {
+          "command": "npm test",
+          "passed": true
+        },
+        {
+          "command": "npm run lint",
+          "passed": true
+        },
+        {
+          "command": "npm run typecheck",
+          "passed": true
+        }
+      ],
+      "rerun": {
+        "analysers": [
+          "tool-schema"
+        ],
+        "remaining": [],
+        "toConfirm": []
+      },
+      "comments": [
+        "Types status with the ORDER_STATUSES enum the handler already checks, and marks list_orders read-only. The handler changes no state."
+      ],
+      "handoffs": []
+    }
+  ],
+  "needsPerson": [
+    {
+      "id": "8ac9ff283749f5e1",
+      "analyser": "rug-pull",
+      "category": "security",
+      "urgency": "critical",
+      "confidence": 1,
+      "target": {
+        "kind": "tool",
+        "name": "list_orders"
+      },
+      "title": "list_orders changed since the tool snapshot approved 2026-08-15T00:00:00Z",
+      "evidence": [
+        {
+          "source": "tools",
+          "ref": "list_orders.inputSchema",
+          "detail": "changed since the snapshot"
+        },
+        {
+          "source": "tools",
+          "ref": "list_orders.annotations",
+          "detail": "changed since the snapshot"
+        }
+      ],
+      "suggestion": "Review the change to list_orders, then re-approve the tool snapshot or roll the tool back.",
+      "related": [
+        "3ab4863a3b93ac58"
+      ],
+      "method": "rules"
+    }
+  ],
+  "deadLetters": [],
+  "cost": {
+    "totalUsd": 0,
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "byAgent": {
+      "tester": 0,
+      "tool-design": 0,
+      "reviewer": 0
+    },
+    "byWorkItem": {
+      "d39d796981951d14": 0
+    }
+  },
+  "pullRequest": "https://github.example/fake-org/orders-mcp/pull/1"
+}

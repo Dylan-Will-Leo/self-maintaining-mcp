@@ -12,6 +12,7 @@ import { createRepoFixture, createServerFolderFixture, fixtureToolLister, loadAg
 import type { CodeFactoryRun } from '../../code-factory/index.js';
 import { globFiles } from '../source-files.js';
 import { factory, type FactoryDeps } from './factory.js';
+import { A_TERMINAL, INTERACTIVE, NO_TERMINAL, type TerminalSettings } from '../../../test/terminal.js';
 
 const run = promisify(execFile);
 const git = async (cwd: string, ...args: string[]): Promise<string> => (await run('git', args, { cwd })).stdout.trim();
@@ -61,9 +62,12 @@ const agentModel = async (): Promise<FakeModel> =>
 
 type Recorded = { readonly stdout: string[]; readonly stderr: string[]; readonly tokens: string[] };
 
-function depsFor(env: Readonly<Record<string, string>>, model: BaseChatModel, github: FakeGitHub, now = '2026-10-01T09:30:00.000Z'): { deps: FactoryDeps; recorded: Recorded } {
+type DepsOptions = { readonly terminal?: TerminalSettings; readonly now?: string };
+
+function depsFor(env: Readonly<Record<string, string>>, model: BaseChatModel, github: FakeGitHub, { terminal = NO_TERMINAL, now = '2026-10-01T09:30:00.000Z' }: DepsOptions = {}): { deps: FactoryDeps; recorded: Recorded } {
   const recorded: Recorded = { stdout: [], stderr: [], tokens: [] };
   const deps: FactoryDeps = {
+    ...terminal,
     clock: () => new Date(now),
     env,
     readFile: (path) => readFile(path, 'utf8'),
@@ -138,6 +142,66 @@ describe('factory', () => {
       expect(summaryOf(recorded).run).toBe(join(setup.dir, 'runs', `${written.id}.json`));
       expect(written.outcomes.map((outcome) => outcome.status)).toEqual(['committed']);
     });
+
+    it('factory_dryRunWithoutATerminal_printsNothingToStderrAndOneJsonLineToStdout', () => {
+      expect(recorded.stderr).toEqual([]);
+      expect(recorded.stdout).toHaveLength(1);
+      expect(Object.keys(summaryOf(recorded))).toEqual(['run', 'branch', 'pullRequest', 'outcomes', 'skipped', 'cost', 'skippedNotChecked']);
+    });
+  });
+
+  describe('dryRunInATerminal', () => {
+    let setup: Setup;
+    let recorded: Recorded;
+    let exitCode: number;
+
+    beforeAll(async () => {
+      setup = await setUp();
+      const built = depsFor(MODEL_ENV, await agentModel(), createFakeGitHub(), { terminal: A_TERMINAL });
+      recorded = built.recorded;
+      exitCode = await factory(['--server', setup.dir, ...REPORT, '--dry-run'], built.deps);
+    }, TIMEOUT_MS);
+
+    afterAll(async () => {
+      await setup.cleanup();
+    });
+
+    it('factory_dryRunInATerminal_showsTheWorkItemsThenTheCommitAndBranch', () => {
+      expect(exitCode).toBe(0);
+      expect(recorded.stderr[0]).toContain('factory · orders · 1 work item · dry run');
+      expect(recorded.stderr.at(-1)).toMatch(/list_orders {2}tool-design {2}tester ✓ {2}specialist ✓ {2}checks ✓ {2}review ✓ {2}committed [0-9a-f]{7}/);
+      expect(recorded.stderr.at(-1)).toContain(`→ ${BRANCH}`);
+    });
+
+    it('factory_dryRunInATerminal_stillPrintsTheJsonLineToStdout', () => {
+      expect(recorded.stdout).toHaveLength(1);
+      expect(summaryOf(recorded).outcomes.map((outcome) => outcome.status)).toEqual(['committed']);
+    });
+  });
+
+  describe('dryRunInteractive', () => {
+    let setup: Setup;
+    let recorded: Recorded;
+    let exitCode: number;
+
+    beforeAll(async () => {
+      setup = await setUp();
+      const built = depsFor(MODEL_ENV, await agentModel(), createFakeGitHub(), { terminal: INTERACTIVE });
+      recorded = built.recorded;
+      exitCode = await factory(['--server', setup.dir, ...REPORT, '--dry-run'], built.deps);
+    }, TIMEOUT_MS);
+
+    afterAll(async () => {
+      await setup.cleanup();
+    });
+
+    it('factory_dryRunWithStdoutATerminal_drawsTheProgressOnStdoutWithoutTheJson', () => {
+      expect(exitCode).toBe(0);
+      expect(recorded.stderr).toEqual([]);
+      expect(recorded.stdout[0]).toContain('factory · orders · 1 work item · dry run');
+      expect(recorded.stdout.at(-1)).toContain('1 committed · 0 for a person');
+      expect(recorded.stdout.some((text) => text.startsWith('{'))).toBe(false);
+    });
   });
 
   describe('realRun', () => {
@@ -188,7 +252,7 @@ describe('factory', () => {
     let day = 1;
     const secondRun = async (...flags: string[]) => {
       day += 1;
-      const built = depsFor(WITH_TOKEN, unusedModel(), github, `2026-10-${String(day).padStart(2, '0')}T09:30:00.000Z`);
+      const built = depsFor(WITH_TOKEN, unusedModel(), github, { now: `2026-10-${String(day).padStart(2, '0')}T09:30:00.000Z` });
       const exitCode = await factory(['--server', setup.dir, ...REPORT, ...flags], built.deps);
       return { exitCode, summary: summaryOf(built.recorded), stderr: built.recorded.stderr };
     };

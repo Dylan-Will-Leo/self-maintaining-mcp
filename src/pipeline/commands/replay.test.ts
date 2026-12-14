@@ -8,6 +8,7 @@ import { type AdaptReport, AdaptReportSchema, createJsonlDeadLetterSink } from '
 import { globFiles } from '../source-files.js';
 import { adapt, type AdaptDeps } from './adapt.js';
 import { replay } from './replay.js';
+import { NO_TERMINAL } from '../../../test/terminal.js';
 
 const CLOCK = new Date('2026-10-01T00:00:00.000Z');
 const LATER = new Date('2026-10-02T00:00:00.000Z');
@@ -44,6 +45,7 @@ describe('replay', () => {
     stderr = [];
     modelCalls = 0;
     return {
+      ...NO_TERMINAL,
       clock: () => now,
       env: MODEL_ENV,
       readFile: (path) => readFile(path, 'utf8'),

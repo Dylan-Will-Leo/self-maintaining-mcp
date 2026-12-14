@@ -12,6 +12,7 @@ import {
 import { type Observation, type SpecReport, SpecReportSchema } from '../../api/index.js';
 import type { ToolLister } from '../../code-factory/index.js';
 import { spec, type SpecDeps } from './spec.js';
+import { A_TERMINAL, NO_TERMINAL } from '../../../test/terminal.js';
 
 const CLOCK = new Date('2026-10-01T00:00:00.000Z');
 
@@ -48,10 +49,11 @@ describe('spec', () => {
     return server.path;
   }
 
-  function deps(toolLister: ToolLister = fixtureToolLister): SpecDeps {
+  function deps(toolLister: ToolLister = fixtureToolLister, terminal = NO_TERMINAL): SpecDeps {
     stdout = [];
     stderr = [];
     return {
+      ...terminal,
       clock: () => CLOCK,
       readFile: (path) => readFile(path, 'utf8'),
       writeFile: async (path, text) => {
@@ -148,5 +150,15 @@ describe('spec', () => {
 
     expect(exitCode).toBe(1);
     expect(stderr.join('\n')).toContain(changelog);
+  });
+
+  it('spec_inATerminal_printsTheSummaryToStderr', async () => {
+    const dir = await setUp([await specObservation('v1', '2026-09-30T00:00:00.000Z')]);
+
+    const exitCode = await spec(['--server', dir], deps(fixtureToolLister, A_TERMINAL));
+
+    expect(exitCode).toBe(0);
+    expect(stdout).toHaveLength(1);
+    expect(stderr).toEqual([`spec · orders · Orders API 1.0.0 → 1.0.0\n\n  ✓ no findings\n  → ${join(dir, 'reports', '2026-10-01-spec.md')}`]);
   });
 });

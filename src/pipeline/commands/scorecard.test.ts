@@ -6,6 +6,7 @@ import { createRepoFixture, createServerFolderFixture, type RepoFixture } from '
 import { tracesOf } from '../../../test/trace-fixtures.js';
 import type { Trace } from '../../code-factory/index.js';
 import { scorecard, type ScorecardDeps } from './scorecard.js';
+import { NO_TERMINAL } from '../../../test/terminal.js';
 
 const ENV = { OPENROUTER_API_KEY: 'fake-openrouter-key', ADAPT_MODEL_ANALYSER: 'fake/analyser' };
 
@@ -30,6 +31,7 @@ describe('scorecard', () => {
     stdout = [];
     stderr = [];
     return {
+      ...NO_TERMINAL,
       clock: () => new Date('2026-12-01T00:00:00.000Z'),
       env: ENV,
       readFile: (path) => readFile(path, 'utf8'),

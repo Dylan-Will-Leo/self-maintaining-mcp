@@ -33,7 +33,7 @@ describe('defineCommand', () => {
     );
 
     expect(exitCode).toBe(0);
-    expect(seen).toEqual([{ server: 'servers/orders', 'dry-run': true, report: ['a.json', 'b.json'] }]);
+    expect(seen).toEqual([{ server: 'servers/orders', 'dry-run': true, report: ['a.json', 'b.json'], json: false }]);
     expect(errors).toEqual([]);
   });
 
@@ -70,5 +70,19 @@ describe('defineCommand', () => {
     const bug = new TypeError('cannot read properties of undefined');
 
     await expect(demo(() => Promise.reject(bug))(['--server', 'servers/orders'], deps)).rejects.toBe(bug);
+  });
+
+  it('command_jsonFlag_isAcceptedByEveryCommandAndPassedToRun', async () => {
+    const { errors, deps } = capture();
+    const seen: Readonly<Record<string, unknown>>[] = [];
+
+    const exitCode = await demo((values) => (seen.push(values), Promise.resolve(0)))(['--server', 'servers/orders', '--json'], deps);
+
+    expect([exitCode, errors]).toEqual([0, []]);
+    expect(seen).toEqual([{ server: 'servers/orders', json: true }]);
+  });
+
+  it('command_options_listJsonForCompletion', () => {
+    expect(Object.keys(demo().options)).toEqual(['server', 'since', 'dry-run', 'report', 'json']);
   });
 });

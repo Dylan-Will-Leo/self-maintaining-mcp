@@ -13,6 +13,7 @@ import { setUpDemo, type Demo } from './demo-setup.js';
 import { createFakeEmbeddings } from './fake-embeddings.js';
 import { createFakeModel, unusedModel } from './fake-model.js';
 import { loadAgentLlmFixture, reportFixturePath } from './fixtures.js';
+import { NO_TERMINAL } from './terminal.js';
 
 const run = promisify(execFile);
 const git = async (cwd: string, ...args: readonly string[]) => (await run('git', args, { cwd })).stdout.trim();
@@ -38,6 +39,7 @@ function commandDeps(): { deps: CommandDeps; output: Output } {
   return {
     output,
     deps: {
+      ...NO_TERMINAL,
       clock: () => new Date('2026-10-01T09:30:00.000Z'),
       readFile: (path) => readFile(path, 'utf8'),
       writeFile: async (path, text) => {

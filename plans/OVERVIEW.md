@@ -41,7 +41,7 @@ See [`.claude/MAP.md`](../.claude/MAP.md) for where each part lives in the repo.
 
 ## Roadmap
 
-The next five epics. Each runs as in `## Git` in `.claude/CLAUDE.md`. PIPELINE phase 0 comes first, since it makes the rest runnable; code factory tickets 18 and 19 land with it.
+The next six epics. Each runs as in `## Git` in `.claude/CLAUDE.md`. PIPELINE phase 0 comes first, since it makes the rest runnable; code factory tickets 18 and 19 land with it.
 
 | Epic | Delivers | Tickets |
 |---|---|---|
@@ -50,6 +50,7 @@ The next five epics. Each runs as in `## Git` in `.claude/CLAUDE.md`. PIPELINE p
 | `epic/api-phase-2` | `config/spec.yaml`, model steps, observation signals, `spec-drift`, `deprecation-headers`, `undocumented-operations`, `changelog-review` | [`tickets/api/`](../tickets/api/) 27 to 35 |
 | `epic/adapt-phase-5` | Session auth, `tool-shadowing`, cost, dead letter replay, rule provenance, improvement loop and rule review plans, MCP spec watch | [`tickets/mcp/`](../tickets/mcp/) 43 to 50 |
 | `epic/open-source` | What the repo needs before it goes public: checks without secrets, the tester seeing the new spec, public-repo CI, an installable package, an OpenRouter rehearsal. See [`OPEN-SOURCE.md`](OPEN-SOURCE.md) | [`tickets/open-source/`](../tickets/open-source/) 01 to 05 |
+| `epic/cli-ui` | Terminal summaries, live `factory` progress, an interactive shell with its own banner, and a recorded demo for the README. See [`CLI-UI.md`](PIPELINE/CLI-UI.md) | [`tickets/pipeline/`](../tickets/pipeline/) 10 to 14 |
 
 ## Glossary
 

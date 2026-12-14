@@ -4,7 +4,7 @@ Branch: `feature/web-ui--command-registry`, from `epic/web-ui`. Step 3 of the [w
 
 ## What is the problem we are trying to solve?
 
-The commands are wired up inside `src/bin.ts`, as closures over `process.stdout`. Nothing else can run them with its own output, or ask what flags a command takes. The web UI needs both, to run a command as a job and to draw its form. So does the shell ([ticket 12](ticket-12-interactive-shell.md)) for tab completion. Without one registry, each would wire the commands again, and they would drift.
+The commands are wired up inside `src/bin.ts`, as closures over `process.stdout`. Nothing else can run them with its own output, or ask what flags a command takes. The web UI needs both, to run a command as a job and to draw its form. So does the shell ([ticket 12](../archive/pipeline/ticket-12-interactive-shell.md)) for tab completion. Without one registry, each would wire the commands again, and they would drift.
 
 ## Who is impacted?
 

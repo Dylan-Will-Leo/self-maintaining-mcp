@@ -13,6 +13,7 @@ import { replyMarker } from '../../code-factory/index.js';
 import { globFiles } from '../source-files.js';
 import { factory } from './factory.js';
 import { revise, type ReviseDeps } from './revise.js';
+import { NO_TERMINAL } from '../../../test/terminal.js';
 
 const run = promisify(execFile);
 const git = async (cwd: string, ...args: string[]): Promise<string> => (await run('git', args, { cwd })).stdout.trim();
@@ -34,6 +35,7 @@ type Recorded = { readonly stdout: string[]; readonly stderr: string[] };
 function depsFor(env: Readonly<Record<string, string>>, model: BaseChatModel, github: FakeGitHub): { deps: ReviseDeps; recorded: Recorded } {
   const recorded: Recorded = { stdout: [], stderr: [] };
   const deps: ReviseDeps = {
+    ...NO_TERMINAL,
     clock: () => new Date('2026-10-01T09:30:00.000Z'),
     env,
     readFile: (path) => readFile(path, 'utf8'),
