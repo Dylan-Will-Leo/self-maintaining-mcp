@@ -76,7 +76,7 @@ describe('createFileMemoryStore', () => {
         analyserSkill: expect.stringContaining(`# ${analyser}`),
         lessons: [],
         server: [],
-        versions: { skill: 1, analyserSkill: analyser === 'transport-exposure' ? 2 : 1, lessons: 1 },
+        versions: { skill: 1, analyserSkill: analyser === 'transport-exposure' ? 3 : 1, lessons: 1 },
       });
     },
   );
