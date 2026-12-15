@@ -40,7 +40,7 @@ The tool deletes files it doesn't own in the user's repo, and the phase 0 demo c
 - [x] Tests written first (TDD) and passing: `removeWorktree_nodeModulesJunction_leavesTheLinkedFolderIntact` in `git-client.test.ts` fails on Windows without the fix
 - [x] A worktree without a linked `node_modules` is still removed: `removeWorktree_thenDeleteBranch_leavesOnlyMain`
 - [x] Typecheck, lint and build pass
-- [ ] `src/code-factory` tests pass on the final code: an earlier version of the fix passed the full suite on Windows, but the last change (only `ENOENT` is ignored, tests use `rm`) wasn't run
+- [x] `src/code-factory` tests pass on the final code: `main` CI on Windows at febaaf9 passed `git-client.test.ts` (26 tests) and `run-code-factory.test.ts` (142 tests)
 - [x] Code factory plan updated: `GitClient` removes the link before the worktree
 
 ## Out of scope
