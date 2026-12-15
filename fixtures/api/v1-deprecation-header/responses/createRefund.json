@@ -1,0 +1,5 @@
+{
+  "status": 201,
+  "headers": { "content-type": "application/json" },
+  "body": { "refund": { "orderId": "ord_1001", "amountCents": 500 } }
+}
