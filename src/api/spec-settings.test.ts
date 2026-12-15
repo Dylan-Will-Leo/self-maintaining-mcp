@@ -45,6 +45,7 @@ describe('parseSpecSettings', () => {
       'breaking-requests',
       'breaking-responses',
       'deprecated-operations',
+      'deprecation-headers',
       'new-fields',
       'new-operations',
       'removed-operations',

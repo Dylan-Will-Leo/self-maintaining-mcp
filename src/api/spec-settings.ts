@@ -19,6 +19,7 @@ export const SpecSettingsSchema = z
         'deprecated-operations': section({ sunsetWithinDays: z.int().positive() }),
         'renamed-operations': section({ candidateConfidence: RateSchema }),
         'spec-drift': section({ boundUrgency: UrgencySchema, unboundUrgency: UrgencySchema, extraFieldUrgency: UrgencySchema }),
+        'deprecation-headers': section({ sunsetWithinDays: z.int().positive(), nearSunsetUrgency: UrgencySchema, urgency: UrgencySchema }),
         'new-operations': section({}),
         'new-fields': section({}),
       })

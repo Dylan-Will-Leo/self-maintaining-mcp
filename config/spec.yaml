@@ -26,6 +26,11 @@ analysers:
     unboundUrgency: medium       # the same on an operation no tool calls
     extraFieldUrgency: low       # only fields the schema doesn't list: they break nothing
     confidence: 1
+  deprecation-headers:
+    sunsetWithinDays: 30         # as deprecated-operations
+    nearSunsetUrgency: high      # a Sunset header within sunsetWithinDays, or passed, on a bound operation
+    urgency: medium              # any other Deprecation or Sunset header the spec doesn't show
+    confidence: 1
   new-operations:
     confidence: 1
   new-fields:

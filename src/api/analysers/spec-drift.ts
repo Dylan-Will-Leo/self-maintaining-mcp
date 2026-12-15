@@ -8,6 +8,7 @@ import type { SpecAnalyser } from '../spec-analyser.js';
 import type { SpecContext } from '../spec-context.js';
 import type { FieldChange } from '../spec-delta.js';
 import type { SpecAnalyserSettings } from '../spec-settings.js';
+import { boundTools } from './bound-tools.js';
 import { fieldPath, unescapePointer } from './response-field.js';
 
 const NAME = 'spec-drift';
@@ -80,10 +81,6 @@ function driftsOf(spec: ApiSpec, operation: Operation, signal: ProbeSignal): Dri
   const ref = `${signal.collector} ${signal.operation} ${signal.lastSeen}`;
   return [...(signal.documentedStatus ? [] : [statusDrift(spec, operation, signal, ref)]), ...signal.shape.map((change) => fieldDrift(operation, change, ref))];
 }
-
-// Bindings name operations as the snapshot did; a tool counts when its name still finds this operation.
-const boundTools = (ctx: SpecContext, operation: Operation): string[] =>
-  ctx.bindings.bindings.filter(({ operations }) => operations.some((name) => findOperation(ctx.after, name)?.key === operation.key)).map(({ tool }) => tool).sort();
 
 function toFinding(ctx: SpecContext, operation: Operation, name: string, signals: readonly ProbeSignal[], settings: Settings): RuleFinding {
   const drifts = signals.flatMap((signal) => driftsOf(ctx.after, operation, signal));

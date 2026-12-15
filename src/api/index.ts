@@ -58,5 +58,6 @@ export { createRenamedOperationsAnalyser } from './analysers/renamed-operations.
 export { createAuthChangesAnalyser } from './analysers/auth-changes.js';
 export { createBreakingResponsesAnalyser } from './analysers/breaking-responses.js';
 export { createSpecDriftAnalyser } from './analysers/spec-drift.js';
+export { createDeprecationHeadersAnalyser } from './analysers/deprecation-headers.js';
 export { phase1SpecAnalysers } from './analysers/index.js';
 export { parseSpecSettings, type SpecAnalyserSettings, type SpecSettings, SpecSettingsSchema } from './spec-settings.js';

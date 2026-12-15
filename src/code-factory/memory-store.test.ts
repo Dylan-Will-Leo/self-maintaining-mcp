@@ -102,6 +102,7 @@ describe('createFileMemoryStore', () => {
     'renamed-operations',
     'changelog-review',
     'spec-drift',
+    'deprecation-headers',
   ] as const)('load_apiCompatibilityWith %s_returnsItsPlaybook', async (analyser) => {
     const memory = await createFileMemoryStore(MEMORY).load('api-compatibility', 'orders', analyser);
 
