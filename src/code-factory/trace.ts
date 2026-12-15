@@ -11,15 +11,18 @@ export const TraceSchema = z
     id: z.string().regex(/^[0-9a-f]{16}$/),
     run: z.string().min(1),
     workItem: z.string().min(1).optional(),
+    revisionOf: z.int().positive().optional(),  // the review comment a revision answers
+    server: z.string().min(1).optional(),  // the MCP server the run worked on. None on an outcome trace
     agent: z.enum(['orchestrator', 'tester', 'reviewer', ...SPECIALIST_NAMES]),
     step: z.string().min(1),
     ts: TimestampSchema,
     // The memory and prompt versions the step loaded. Empty for a step that calls no model.
     versions: z
-      .strictObject({ skill: version.optional(), analyserSkills: z.record(z.string(), version).optional(), lessons: version.optional(), server: version.optional(), prompt: version.optional() })
+      .strictObject({ skill: version.optional(), analyserSkills: z.record(z.string(), version).optional(), examples: z.record(z.string(), version).optional(), lessons: version.optional(), server: version.optional(), prompt: version.optional() })
       .readonly(),
     toolCalls: z.array(z.strictObject({ tool: z.string().min(1), argsHash: z.string().regex(/^[0-9a-f]{64}$/), ok: z.boolean() }).readonly()).readonly(),
     diffSummary: z.string().optional(),  // files and line counts, never file contents
+    costUsd: z.number().nonnegative().optional(),  // what the step's model calls cost. None on a step that charged no call
     checks: z.array(z.strictObject({ command: z.enum(['npm test', 'npm run lint', 'npm run typecheck']), passed: z.boolean() }).readonly()).readonly().optional(),
     rerun: z.strictObject({ analysers: z.array(z.string()).readonly(), remaining: z.array(z.string()).readonly(), toConfirm: z.array(z.string()).readonly() }).readonly().optional(),
     commit: z.string().min(1).optional(),
@@ -34,7 +37,7 @@ export const TraceSchema = z
       .readonly()
       .optional(),
   })
-  .refine((trace) => (trace.result === undefined) !== (trace.outcome === undefined), { message: 'a trace has either a result or an outcome', path: ['result'] })
+  .refine((trace) => (trace.result === undefined) !== (trace.outcome === undefined), { error: 'a trace has either a result or an outcome', path: ['result'] })
   .readonly();
 
 export type Trace = z.infer<typeof TraceSchema>;
@@ -84,15 +87,18 @@ export function parseTraceLog(text: string): Trace[] {
 
 export type Tracer = (step: TraceStep, key?: string) => Promise<Trace>;  // key: what makes the trace unique in its run, in place of its count
 
-export type TracerOptions = { readonly run: string; readonly sink: TraceSink; readonly clock: Clock; readonly rules: SecretRules };
+// revisionOf: set for a revision of the run, on every trace and in every id, so its ids never repeat the run's.
+export type TracerOptions = { readonly run: string; readonly server?: string; readonly revisionOf?: number; readonly sink: TraceSink; readonly clock: Clock; readonly rules: SecretRules };
 
 // Fills in the run, time and id, redacts every string, and writes the trace. Ids count up within the run unless a key is
 // given, since a fixed clock can give two steps the same time.
-export function createTracer({ run, sink, clock, rules }: TracerOptions): Tracer {
+export function createTracer({ run, server, revisionOf, sink, clock, rules }: TracerOptions): Tracer {
   let count = 0;
+  const scope = revisionOf === undefined ? run : `${run}:revision-${revisionOf}`;
   return async (step, key) => {
     count += 1;
-    const trace = TraceSchema.parse(redactStrings({ id: hash(`${run}:${key ?? count}`), run, ts: clock().toISOString(), ...step }, rules));
+    const base = { id: hash(`${scope}:${key ?? count}`), run, ...(server === undefined ? {} : { server }), ...(revisionOf === undefined ? {} : { revisionOf }), ts: clock().toISOString() };
+    const trace = TraceSchema.parse(redactStrings({ ...base, ...step }, rules));
     await sink.write(trace);
     return trace;
   };

@@ -18,6 +18,7 @@ import { createToolNamingAnalyser } from './tool-naming.js';
 import { createToolOverlapAnalyser } from './tool-overlap.js';
 import { createToolPerformanceAnalyser } from './tool-performance.js';
 import { createToolSchemaAnalyser } from './tool-schema.js';
+import { createToolShadowingAnalyser } from './tool-shadowing.js';
 import { createTransportExposureAnalyser } from './transport-exposure.js';
 import { createUnusedPermissionsAnalyser } from './unused-permissions.js';
 import { createUnusedToolsAnalyser } from './unused-tools.js';
@@ -55,9 +56,12 @@ export const phase3Analysers = ({ analysers, report }: AdaptSettings): Analyser[
 
 export const phase4Analysers = ({ analysers }: AdaptSettings): Analyser[] => [createMcpOAuthAnalyser(analysers['mcp-oauth'])];
 
+export const phase5Analysers = ({ analysers }: AdaptSettings): Analyser[] => [createToolShadowingAnalyser(analysers['tool-shadowing'])];
+
 export const defaultAnalysers = (settings: AdaptSettings): Analyser[] => [
   ...phase1Analysers(settings),
   ...phase2Analysers(settings),
   ...phase3Analysers(settings),
   ...phase4Analysers(settings),
+  ...phase5Analysers(settings),
 ];

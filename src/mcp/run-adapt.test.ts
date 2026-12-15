@@ -98,6 +98,7 @@ describe('runAdapt', () => {
       skipped: [],
       deadLetters: [],
       overrides: [],
+      cost: { totalUsd: 0, inputTokens: 0, outputTokens: 0, calls: 0, byAnalyser: {} },
     });
     expect(AdaptReportSchema.parse(report)).toEqual(report);
   });

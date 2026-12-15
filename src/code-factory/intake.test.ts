@@ -17,7 +17,18 @@ const reportWith = (...findings: Finding[]): AdaptReport => ({ ...looseSchema, f
 
 describe('buildWorkItems', () => {
   it('buildWorkItems_healthyReport_returnsNothingToDo', async () => {
-    expect(buildWorkItems([await loadReportFixture('healthy')])).toEqual({ workItems: [], needsPerson: [], deadLetters: [] });
+    expect(buildWorkItems([await loadReportFixture('healthy')])).toEqual({ workItems: [], needsPerson: [], skipped: [], deadLetters: [] });
+  });
+
+  it('buildWorkItems_skippedFinding_isNoWorkItemAndListedWithItsPullRequest', () => {
+    const pullRequest = 'https://github.example/acme/orders-mcp/pull/1';
+    const finding = findingOf('tool-schema');
+
+    const { workItems, needsPerson, skipped } = buildWorkItems([looseSchema], { skip: new Map([[finding.id, { reason: 'in-flight', pullRequest }]]) });
+
+    expect(workItems).toEqual([]);
+    expect(needsPerson).toEqual([findingOf('rug-pull')]);
+    expect(skipped).toEqual([{ finding, reason: 'in-flight', pullRequest }]);
   });
 
   it('buildWorkItems_looseSchemaReport_routesToolSchemaToToolDesignAndRugPullToPerson', () => {
@@ -95,6 +106,7 @@ describe('buildWorkItems', () => {
     expect(buildWorkItems([report])).toEqual({
       workItems: [{ id: expect.stringMatching(/^[0-9a-f]{16}$/), specialist: 'api-compatibility', target: { kind: 'operation', name: 'deleteOrder' }, findings: report.findings, urgency: 'critical' }],
       needsPerson: [],
+      skipped: [],
       deadLetters: [],
     });
   });

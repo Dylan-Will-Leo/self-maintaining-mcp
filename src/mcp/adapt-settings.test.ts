@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { parse, stringify } from 'yaml';
 import { readAdaptSettingsDefaults } from '../../test/fixtures.js';
-import { parseAdaptSettings, SECURITY_SETTINGS } from './adapt-settings.js';
+import { listStaleRules, parseAdaptSettings, type Provenance, SECURITY_SETTINGS } from './adapt-settings.js';
 import { defaultAnalysers } from './analysers/index.js';
 import { InvalidAdaptInput } from './invalid-adapt-input.js';
 
@@ -14,7 +15,15 @@ const expectInvalid = (parse: () => unknown, message: string) => {
 
 describe('parseAdaptSettings', () => {
   it('parseAdaptSettings_defaultsOnly_holdsCurrentThresholdsAndNoOverrides', () => {
-    expect(defaults.analysers['overused-tools']).toEqual({ enabled: true, minCalls: 50, share: 0.75, repeatRate: 0.2, urgency: 'medium', confidence: 0.8 });
+    expect(defaults.analysers['overused-tools']).toEqual({
+      enabled: true,
+      minCalls: 50,
+      share: 0.75,
+      repeatRate: 0.2,
+      urgency: 'medium',
+      confidence: 0.8,
+      provenance: { basis: ['measured on fixtures'], reviewed: '2026-10-27' },
+    });
     expect(defaults.model).toEqual({ timeoutMs: 30_000, maxRetries: 2, maxTokens: 1_000, temperature: 0, findingConfidence: 0.7 });
     expect(defaults.report).toEqual({ deadLetterOutputChars: 4_000, quotedSpanChars: 80 });
     expect(defaults.overrides).toEqual([]);
@@ -103,6 +112,33 @@ describe('parseAdaptSettings', () => {
   });
 
   it.each([
+    ['an optimisation analyser', 'overused-tools'],
+    ['a security analyser', 'mcp-oauth'],
+  ])('parseAdaptSettings_overrideOfProvenanceOn%s_isRejected', (_, analyser) => {
+    const override = `analysers:\n  ${analyser}:\n    provenance: { basis: [trust me], reviewed: 2099-01-01 }\n`;
+
+    expectInvalid(() => parseAdaptSettings(defaultsText, override), `analysers["${analyser}"].provenance: can only be set in config/adapt.yaml`);
+  });
+
+  it.each([
+    ['NoProvenance', (section: Record<string, unknown>) => delete section['provenance'], 'at analysers["overused-tools"].provenance'],
+    ['AnEmptyBasis', (section: Record<string, unknown>) => (section['provenance'] = { basis: [], reviewed: '2026-10-27' }), 'at analysers["overused-tools"].provenance.basis'],
+    ['AReviewDateThatIsNotADate', (section: Record<string, unknown>) => (section['provenance'] = { basis: ['RFC 9700'], reviewed: 'last week' }), 'at analysers["overused-tools"].provenance.reviewed'],
+  ])('parseAdaptSettings_defaultsSectionWith%s_throwsWithKeyPath', (_, change, path) => {
+    const raw = parse(defaultsText) as { analysers: Record<string, Record<string, unknown>> };
+    change(raw.analysers['overused-tools'] ?? {});
+
+    expectInvalid(() => parseAdaptSettings(stringify(raw)), path);
+  });
+
+  it('parseAdaptSettings_defaults_giveEverySectionABasisAndAReviewDate', () => {
+    for (const section of Object.values(defaults.analysers)) {
+      expect(section.provenance.basis.length).toBeGreaterThan(0);
+      expect(section.provenance.reviewed).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    }
+  });
+
+  it.each([
     ['model', 'model:\n  maxTokens: 1\n'],
     ['report', 'report:\n  quotedSpanChars: 100000\n'],
   ])('parseAdaptSettings_overrideOf%s_isRejected', (section, override) => {
@@ -111,7 +147,7 @@ describe('parseAdaptSettings', () => {
 
   it.each([
     ['an unknown key', 'analysers:\n  overused-tools:\n    minCals: 10\n', 'Unrecognized key: "minCals"\n  → at analysers["overused-tools"]'],
-    ['an unknown analyser', 'analysers:\n  tool-shadowing:\n    enabled: false\n', 'Unrecognized key: "tool-shadowing"\n  → at analysers'],
+    ['an unknown analyser', 'analysers:\n  tool-vibes:\n    enabled: false\n', 'Unrecognized key: "tool-vibes"\n  → at analysers'],
     ['a rate over 1', 'analysers:\n  overused-tools:\n    share: 1.5\n', 'at analysers["overused-tools"].share'],
     ['a count that is not positive', 'analysers:\n  tool-performance:\n    minCalls: 0\n', 'at analysers["tool-performance"].minCalls'],
     ['an unknown urgency', 'analysers:\n  api-keys:\n    keysInQueryUrgency: urgent\n', 'at analysers["api-keys"].keysInQueryUrgency'],
@@ -139,6 +175,24 @@ describe('parseAdaptSettings', () => {
     expect(defaultsText).toContain(from);
 
     expectInvalid(() => parseAdaptSettings(defaultsText.replace(from, to)), path);
+  });
+});
+
+describe('listStaleRules', () => {
+  const reviewedOn = (reviewed: string): { readonly provenance: Provenance } => ({ provenance: { basis: ['RFC 9700'], reviewed } });
+  const clock = () => new Date('2026-12-06T12:00:00.000Z');
+
+  it('listStaleRules_fixedClock_returnsOnlySectionsReviewedMoreThanMaxAgeDaysAgoOldestFirst', () => {
+    const analysers = { fresh: reviewedOn('2026-12-01'), boundary: reviewedOn('2026-06-09'), old: reviewedOn('2026-06-08'), older: reviewedOn('2025-01-01') };
+
+    expect(listStaleRules({ analysers }, clock, 180)).toEqual([
+      { analyser: 'older', reviewed: '2025-01-01', ageDays: 704 },
+      { analyser: 'old', reviewed: '2026-06-08', ageDays: 181 },
+    ]);
+  });
+
+  it('listStaleRules_everySectionRecent_returnsNothing', () => {
+    expect(listStaleRules({ analysers: { a: reviewedOn('2026-12-06') } }, clock, 180)).toEqual([]);
   });
 });
 

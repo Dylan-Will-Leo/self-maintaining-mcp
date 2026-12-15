@@ -16,7 +16,7 @@ A job that reads one agent's traces, finds recurring patterns, proposes memory c
 
 ## Technical approach
 
-- `src/code-factory/learning-loop.ts` exports `runLearningLoop(agent, deps)`. It follows the six steps in the [plan](../../plans/CODE-FACTORY/OVERVIEW.md#learning-loop):
+- `src/code-factory/learning-loop.ts` exports `runLearningLoop(agent, deps)`. It follows the six steps in the [plan](../../../plans/CODE-FACTORY/OVERVIEW.md#learning-loop):
   1. **Collect** the agent's traces since its memory files' versions last changed.
   2. **Find patterns** by rules: review comments that recur in at least 3 work items, reverted or closed commits, analysers averaging over 2 review rounds, and lessons loaded in runs whose commits were rejected.
   3. **Propose** with the model: a new lesson, a skill edit, a server memory entry or a worked example, each citing its trace ids. The output is validated with zod, and its cited ids must exist.

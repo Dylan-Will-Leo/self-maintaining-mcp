@@ -48,6 +48,17 @@ describe('loadInstructions', () => {
     });
   });
 
+  it('loadInstructions_analyserWithAWorkedExample_includesItAndReturnsItsVersion', async () => {
+    const fixtureMemory = createFileMemoryStore(MEMORY_FIXTURE_ROOT);
+    const { example = '' } = await fixtureMemory.load('tool-design', 'billing', 'tool-schema');
+
+    const { instructions, versions } = await loadInstructions(SPECIALIST_CHANGE, fixtureMemory, { agent: 'tool-design', server: 'billing', analysers: ['tool-naming', 'tool-schema'] });
+
+    expect(example).not.toBe('');
+    expect(instructions).toContain(`Worked example for tool-schema, a change people merged:\n${example.trimEnd()}`);
+    expect(versions.examples).toEqual({ 'tool-schema': 2 });
+  });
+
   it('loadInstructions_noAnalyser_returnsNoAnalyserSkillVersions', async () => {
     const { versions } = await loadInstructions(SPECIALIST_CHANGE, memory, { agent: 'reviewer', server: 'orders', analysers: [] });
 

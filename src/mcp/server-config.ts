@@ -23,6 +23,8 @@ const OAuthAuthSchema = z
         pkce: z.enum(['S256', 'plain', 'none']),
         redirectUris: z.array(z.string().min(1)).min(1).readonly(),
         accessTokenTtlSeconds: z.int().positive(),
+        issuerParameter: z.boolean().optional(),  // unset: unknown, no finding
+        clientRegistration: z.enum(['metadata-document', 'pre-registered', 'dynamic']).optional(),
       })
       .readonly(),
   })
@@ -36,6 +38,8 @@ export const ServerConfigSchema = z
       .strictObject({
         host: z.string().min(1),
         allowedOrigins: z.array(z.string().min(1)).readonly(),
+        // per-request: every request is authenticated. session-id: the session is trusted after initialize, which the MCP spec forbids.
+        sessionAuth: z.enum(['per-request', 'session-id']),
       })
       .readonly()
       .optional(),
@@ -43,11 +47,11 @@ export const ServerConfigSchema = z
     rateLimit: z.strictObject({ perUserPerMinute: z.int().positive() }).readonly().optional(),
   })
   .refine((config) => config.transport !== 'http' || config.http !== undefined, {
-    message: 'an http transport needs an http block',
+    error: 'an http transport needs an http block',
     path: ['http'],
   })
   .refine((config) => config.transport !== 'stdio' || config.auth.kind !== 'oauth', {
-    message: 'oauth needs an http transport',
+    error: 'oauth needs an http transport',
     path: ['auth'],
   })
   .readonly();

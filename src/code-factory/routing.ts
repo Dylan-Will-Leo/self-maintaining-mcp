@@ -17,6 +17,7 @@ export const ROUTES: Readonly<Record<RoutedAnalyserName, Route>> = {
   'tool-naming': 'tool-design',
   'tool-schema': 'tool-design',
   'tool-overlap': 'tool-design',
+  'tool-shadowing': 'tool-design',
   'tool-confusion': 'tool-design',
   'context-footprint': 'tool-design',
   'unused-tools': 'tool-design',

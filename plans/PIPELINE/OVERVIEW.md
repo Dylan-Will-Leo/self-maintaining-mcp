@@ -4,9 +4,9 @@ The PIPELINE area wires the other three areas into software someone can run. It 
 
 ## Goal
 
-- Every area entry point runs from one CLI command: `collect`, `collect-spec`, `spec`, `adapt`, `factory`, `pr-outcome` and `learn`.
+- Every area entry point runs from one CLI command: `collect`, `collect-spec`, `spec`, `adapt`, `factory`, `revise`, `scorecard`, `pr-outcome` and `learn`.
 - One server folder holds everything we keep about one MCP server, outside its repo. Every command reads it through one loader.
-- `adapt --rules-only` and `spec` run with no network and no model.
+- `adapt --rules-only` and `spec --rules-only` run with no network and no model.
 - `factory --dry-run` commits on a local branch and never pushes or opens a PR.
 - Every command exits `0` on success, `1` when its run fails, and `2` with usage on bad flags.
 
@@ -16,7 +16,8 @@ The PIPELINE area wires the other three areas into software someone can run. It 
 - Phase 1: one `run` command that chains the areas, filtering findings before the code factory, scheduling and packaging. See `## Steps`.
 - Out: analysers, collectors, specialists and their logic — they belong to `API`, `MCP` and `CODE-FACTORY`. PIPELINE only calls their public entry points.
 - Out: hosting MCP servers — the company hosts them, with `withUsage` in front.
-- Out: a web UI or service — the CLI is the only interface until a company needs more.
+- In, planned: a localhost web UI over the server folders, run by the `ui` command through the same commands as the CLI. See the [web UI plan](WEB-UI.md).
+- Out: a hosted web UI or service — the web UI is local, for one person, like the CLI.
 
 ## Design
 
@@ -38,7 +39,7 @@ The PIPELINE area wires the other three areas into software someone can run. It 
 - **Tools come from the server itself.** `tools.command` in `pipeline.yaml` starts the server over stdio in the repo or worktree, and the CLI calls `tools/list` through the MCP SDK client. The same `ToolLister` serves `adapt` and the code factory's rerun.
 - **Reports are files.** `adapt` and `spec` write JSON and Markdown to `reports/`. `factory` reads report files, so any report can be inspected, edited out of a run, or replayed.
 - Commands never print logs to stdout. Stdout carries the command's JSON summary only, so a schedule can parse it.
-- Every command reads `config/adapt.yaml` from the working directory unless `--settings` names another file.
+- Every command reads the package's own `config/adapt.yaml`, resolved from the package root and not the working directory, unless `--settings` names another file. The packed package holds `dist`, `config`, `memory`, `templates`, `README.md`, `SECURITY.md` and `LICENSE` once added; `src/pipeline/pack.e2e.test.ts` runs it from outside the repo.
 
 ### Server folder
 
@@ -47,12 +48,15 @@ servers/<server>/
   pipeline.yaml        # Pipeline config: repo, tools command, source globs, log paths, budget
   adapt.yaml           # optional adapt settings override
   api.yaml             # optional source config, enables collect and spec
+  neighbours.yaml      # optional neighbours file, enables tool-shadowing
   usage.jsonl          # usage log, written by the company's withUsage sink
   observations.jsonl   # observation log
   dead-letters.jsonl
-  traces.sqlite        # work history
+  traces.sqlite        # work history, when ADAPT_MODEL_EMBEDDING is set
+  traces.jsonl         # traces, when it isn't. factory, revise, pr-outcome and learn pick the same one (openTraceStore)
   reports/<date>-adapt.json, <date>-adapt.md, <date>-spec.json, <date>-spec.md
   runs/<id>.json       # one CodeFactoryRun per factory run
+  runs/<id>-revision-<n>.json  # one Revision per revise of that run, n counting from 1
 ```
 
 ```yaml
@@ -85,6 +89,7 @@ type ServerFolder = {
   pipeline: PipelineConfig;
   settings: AdaptSettings;      // config/adapt.yaml merged with adapt.yaml
   sourceConfig?: ApiSourceConfig;
+  neighbours?: Neighbours;      // from neighbours.yaml
   repo: {                       // read from pipeline.repo
     config: ServerConfig;
     permissions: PermissionFile;
@@ -112,7 +117,7 @@ Reads and validates one server folder and the config files in its repo.
 
 | | |
 |---|---|
-| Input | `(dir: string, deps: { readFile; defaults: AdaptSettings })` |
+| Input | `(dir: string, deps: { readFile; defaults: string })`, `defaults` the `config/adapt.yaml` text for `parseAdaptSettings` |
 | Output | `Promise<ServerFolder>` |
 | Errors | `InvalidServerFolder` — a required file is missing or fails its schema, naming the file and the zod path. `pipeline.yaml` `server` differs from `server.yaml` `name`. An `adapt.yaml` override that breaks a security rule throws as `parseAdaptSettings` does |
 | Side effects | Reads files |
@@ -123,24 +128,40 @@ Reads and validates one server folder and the config files in its repo.
 | Command | Runs | Flags | Writes | Phase |
 |---|---|---|---|---|
 | `collect-spec` | One `SpecObservation` from the company's CI. See [API contract](../API/OVERVIEW.md#collect-spec) | `--spec --ref --out` | `--out` | built |
-| `collect` | `runCollectors`. See [API contract](../API/OVERVIEW.md#collect). Moves to `--server` in phase 0 | `--config --log [--gateway-log]` | the observation log | built |
-| `spec` | `runSpecAgent` over `api-snapshot.yaml` and the newest spec observation | `[--changelog <file>]` | `reports/<date>-spec.{json,md}` | 0 |
-| `adapt` | `runAdapt` over the usage log for a window | `--since <iso> --until <iso> [--rules-only]` | `reports/<date>-adapt.{json,md}`, dead letters | 0 |
-| `factory` | `runCodeFactory` over report files | `--report <file>... [--dry-run] [--max-cost <usd>]` | `runs/<id>.json`, a branch, a draft PR unless `--dry-run` | 0 |
-| `pr-outcome` | `recordPullRequestOutcome` for one run | `--run <runs/id.json>` | outcome traces | 0 |
-| `learn` | `runLearningLoop` for one agent, on this repo | `--agent <name> --repo <path> --github-repo <owner/name>`, no `--server` | a `learning-loop/` branch and draft PR | 0 |
+| `collect` | `runCollectors` over the folder's `api.yaml`. See [API contract](../API/OVERVIEW.md#collect) | `[--gateway-log <file>]` | the observation log | built |
+| `spec` | `runSpecAgent` over `api-snapshot.yaml` and the newest spec observation, by `collectedAt`, with `config/spec.yaml`. The model and dead letters are built as `adapt` builds them | `[--changelog <file>] [--rules-only] [--settings <file>]` | `reports/<date>-spec.{json,md}` | built |
+| `adapt` | `runAdapt` over the usage log for a window, `--since` inclusive and `--until` exclusive | `[--since <iso>] [--until <iso>] [--rules-only] [--settings <file>]`. `--until` defaults to now, `--since` to `unused-tools` `confidentWindowDays` before it | `reports/<until date>-adapt.{json,md}`, dead letters | built |
+| `replay` | `runAnalyserStep` for the one failed step of an adapt dead letter, over its window. Merges the findings into the report and drops the dead letter. A model dead letter needs the analyser model; a rules one never reads it | `--dead-letter <id> [--settings <file>]`. An unknown id exits `1`, and so does a step that fails again, after writing a new dead letter | `reports/<until date>-adapt-replayed.{json,md}`, built on the replayed report when one exists, else the original. A dead letter if it fails again | built |
+| `factory` | `runCodeFactory` over report files, with every dependency from `createCodeFactoryDeps` in `src/pipeline/deps.ts`. First it reads `runs/<id>.json`, asks GitHub each PR's state, and skips findings already in an open PR (`in-flight`) or in one closed unmerged (`rejected`), listed under `skipped` | `--report <file>... [--dry-run] [--include-rejected] [--max-cost <usd>] [--settings <file>]`. `--dry-run` commits on the local branch, never pushes or opens a PR, and never reads `GITHUB_TOKEN`, so it skips nothing and says so in `skippedNotChecked`. `--include-rejected` works on rejected findings again | `runs/<id>.json`, a branch, a draft PR unless `--dry-run` | built |
+| `revise` | `reviseRun` for one run, parsed with `CodeFactoryRunSchema`, with every dependency from `createCodeFactoryDeps`. Exits `1` when a revision was dead-lettered | `--run <runs/id.json> [--settings <file>]`. No dry run: it always needs `GITHUB_TOKEN` | commits pushed to the run's branch, replies on the PR, `runs/<id>-revision-<n>.json` | built |
+| `scorecard` | `scoreAgents` over the traces of every `--server` folder, read through `openTraceStore` | `--server <dir>... [--since <iso>] [--until <iso>] [--settings <file>]`. A time that doesn't parse exits `2` | stdout only: `{ window, scores }` | built |
+| `pr-outcome` | `recordPullRequestOutcome` for one run and every `runs/<id>-revision-<n>.json` beside it, parsed with `PullRequestRunSchema` and `PullRequestRevisionSchema`. Nothing while the PR is open | `--run <runs/id.json> [--settings <file>]` | outcome traces | built |
+| `learn` | `runLearningLoop` for one agent, on this repo, over the traces of every `--server` folder, with the code factory's fixture check. A specialist also gets each folder's `pipeline.repo` checkout, so it can propose worked examples | `--agent <name> --repo <path> --github-repo <owner/name> [--server <dir>]... [--settings <file>]`. `--server` is optional and repeatable. An unknown `--agent` exits `2` | a `learning-loop/` branch and draft PR | built |
 | `run` | `collect`, `spec`, `adapt` and `factory` in order | `--since --until [--dry-run]` | all of the above | 1 |
 
 - Model keys, prices and `GITHUB_TOKEN` come from the environment through `loadAgentConfig`. A command that needs none of them, such as `adapt --rules-only`, never reads them.
+- `ADAPT_MODEL_PROVIDER` picks who answers model calls: `openrouter` (default, needs `OPENROUTER_API_KEY`) or `claude-code`, which needs no key and runs one headless `claude -p` per call on the user's Claude plan. Each call costs about 4,000 input tokens of CLI overhead before its prompt.
+- `collect`, `spec`, `adapt` and `replay` have a summary for a person: findings by urgency, totals, dead letters and the report path. `factory`'s summary is its live progress: one line per work item, redrawn as each agent finishes a step, at most 10 times a second, then the totals, branch and PR. It comes from the run's traces: `factory` wraps its `TraceSink`, so the code factory doesn't change. Renderers are in `src/pipeline/ui/`. See the [CLI UI plan](CLI-UI.md).
+- Every command takes `--json`. Where the summary and the JSON line go is decided by `printResult` in `src/pipeline/ui/terminal.ts`:
+
+  | stdout is | `--json` | stdout gets | stderr gets |
+  |---|---|---|---|
+  | a terminal | no | the summary | errors only |
+  | a terminal | yes | the JSON line | errors only |
+  | a pipe or a file | either | the JSON line | the summary, if stderr is a terminal |
+
+  So `adapt ... | jq`, `$(adapt ...)` and CI get the JSON line, and `adapt ... > out.json` still shows the summary. A script that runs in a pseudo-terminal and parses stdout, such as `expect`, needs `--json`. `collect-spec`, `pr-outcome` and `learn` have no summary and print the JSON line in every mode. Colour is off with `NO_COLOR`.
+- With no command, in a terminal, the CLI opens an interactive shell (`runShell` in `src/pipeline/shell/`). It opens with a banner (`renderBanner` in `src/pipeline/ui/banner.ts`, art in `banner-art.ts`): the MCP wordmark, the version, the model provider and models or a warning that none is set, the server folder and its latest reports, and how to get help. Under 60 columns the banner is one line. Commands are typed without the program name, `--server` defaults to the shell's server folder (passed relative to the current folder when inside it, so report paths stay short), and `--report latest` picks the newest adapt and spec reports. `/server <dir>`, `/help`, `/reports` and `/exit` (or Ctrl-D) are its own commands. Tab completes commands, flags, report files and paths. History is kept in `~/.self-maintaining-mcp/history`. Each command runs as a child of the binary: its summary shows, its JSON line is hidden unless the command has no summary, and Ctrl-C stops it without closing the shell. Outside a terminal, no command prints usage and exits `2`.
 - Exit codes: `0` success, `1` the run failed or a collector, analyser or work item failed, `2` usage. The JSON summary names what failed.
+- Each command is built with `defineCommand({ usage, options, required, run })` in `src/pipeline/command.ts`. It returns `2` with usage on a missing, empty or unknown flag, and `1` with the message when `run` throws `InvalidServerFolder`, `InvalidSpec`, `InvalidBindings`, `InvalidReport`, `InvalidAdaptInput`, `InvalidAgentConfig`, `ToolListFailed`, `DirtyWorkingTree`, `DetachedHead`, `GitHubAuthFailed`, `GitHubNotFound`, `InvalidTraceLog` or `InvalidMemoryFile`. Any other error keeps its stack.
 
 ## Fixtures
 
 ```
 fixtures/
-  servers/orders/        # server folder for mcp/healthy + config/healthy + api/v1: pipeline.yaml, api.yaml, usage.jsonl from logs/healthy.jsonl
+  servers/orders/        # server folder for mcp/healthy + config/healthy + api/v1: pipeline.yaml, api.yaml, usage.jsonl copied from logs/healthy.jsonl by createServerFolderFixture
   servers/loose-schema/  # same, repo built from mcp/loose-schema
-  servers/invalid/       # one broken file each: pipeline.yaml, a server name mismatch, an override that disables a security analyser
+  servers/invalid/<case>/ # bad-pipeline, name-mismatch, security-override: one broken file each
   mcp/stdio.ts           # starts any mcp/ fixture's createServer over stdio, for tools.command
 ```
 
@@ -151,15 +172,16 @@ fixtures/
 
 Phase 0 builds the CLI, as epic `epic/pipeline-phase-0`. `factory` and `learn` need the code factory's process tool lister and fixture check from [code factory phase 3](../CODE-FACTORY/OVERVIEW.md#steps).
 
-1. Define `PipelineConfigSchema` and `loadServerFolder` with the server folder fixtures — [ticket](../../tickets/pipeline/ticket-01-server-folder.md).
-2. Move the commands to `src/pipeline/` and give `collect` `--server` — [ticket](../../tickets/pipeline/ticket-02-command-layout.md).
-3. Build `adapt` — `fixtures/servers/orders` with `--rules-only` yields zero findings — [ticket](../../tickets/pipeline/ticket-03-adapt-command.md).
-4. Build `spec` — `api/v1` against itself yields zero findings — [ticket](../../tickets/pipeline/ticket-04-spec-command.md).
-5. Build `factory` — `--dry-run` on `reports/loose-schema.json` commits one work item and opens no PR — [ticket](../../tickets/pipeline/ticket-05-factory-command.md).
-6. Build `pr-outcome` and `learn` — [ticket](../../tickets/pipeline/ticket-06-pr-outcome-and-learn-commands.md).
-7. Check phase 0 end to end with the built binary — [ticket](../../tickets/pipeline/ticket-07-phase-0-acceptance.md). Done: the CLI table matches what was built.
-8. Build the demo and run it once with real models — `npm run demo:setup` gives a folder every command runs on, and the demo script in `DEMO.md` runs without a dead letter — [ticket](../../tickets/pipeline/ticket-08-demo.md).
-9. Phase 1, planned once phase 0 has run against a real server:
+1. Define `PipelineConfigSchema` and `loadServerFolder` with the server folder fixtures — [ticket](../../tickets/archive/pipeline/ticket-01-server-folder.md). Done.
+2. Move the commands to `src/pipeline/` and give `collect` `--server` — [ticket](../../tickets/archive/pipeline/ticket-02-command-layout.md). Done.
+3. Build `adapt` — `fixtures/servers/orders` with `--rules-only` yields zero findings — [ticket](../../tickets/archive/pipeline/ticket-03-adapt-command.md). Done.
+4. Build `spec` — `api/v1` against itself yields zero findings — [ticket](../../tickets/archive/pipeline/ticket-04-spec-command.md). Done.
+5. Build `factory` — `--dry-run` on `reports/loose-schema.json` commits one work item and opens no PR — [ticket](../../tickets/archive/pipeline/ticket-05-factory-command.md). Done.
+6. Build `pr-outcome` and `learn` — [ticket](../../tickets/archive/pipeline/ticket-06-pr-outcome-and-learn-commands.md). Done.
+7. Check phase 0 end to end with the built binary — [ticket](../../tickets/archive/pipeline/ticket-07-phase-0-acceptance.md). Done: the CLI table matches what was built, `src/pipeline/bin.e2e.test.ts` runs `dist/bin.js` with only `PATH`, and `collect --config --log` is removed.
+8. Answer model calls with local Claude Code when there's no OpenRouter key — `ADAPT_MODEL_PROVIDER=claude-code` runs `adapt` with no key — [ticket](../../tickets/archive/pipeline/ticket-09-claude-code-model.md). Done: 9 `haiku` calls on a copy of `orders`, no dead letters.
+9. Build the demo and run it once with real models — `npm run demo:setup` gives a folder every command runs on, and the demo script in [`DEMO.md`](DEMO.md) runs without a dead letter — [ticket](../../tickets/archive/pipeline/ticket-08-demo.md). Done: rehearsed on `haiku` through `claude-code`, no dead letters, 15 model calls.
+10. Phase 1, planned once phase 0 has run against a real server:
    - `run`: chain `collect`, `spec`, `adapt` and `factory` for one server.
    - Filter findings before the code factory, by urgency and confidence. A report with an override of a security analyser needs human review first.
    - Schedule `run`, `pr-outcome` and `learn`.

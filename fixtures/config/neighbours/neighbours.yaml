@@ -1,0 +1,5 @@
+servers:
+  - name: billing-mcp
+    tools: [get_order, list_invoices]
+  - name: shipping-mcp
+    tools: [list_order, track_parcel]

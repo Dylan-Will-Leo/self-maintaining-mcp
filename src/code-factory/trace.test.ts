@@ -44,6 +44,16 @@ const aStep = (overrides: Partial<TraceStep> = {}): TraceStep => ({
 });
 
 describe('createTracer', () => {
+  it('createTracer_withAServer_writesItOnEveryTrace', async () => {
+    const sink = createMemoryTraceSink();
+    const trace = createTracer({ run: RUN, server: 'orders', sink, clock, rules });
+
+    await trace(aStep());
+    await trace(aStep());
+
+    expect(sink.traces.map((written) => written.server)).toEqual(['orders', 'orders']);
+  });
+
   it('createTracer_twoSteps_writesEachWithTheRunTheClockAndItsOwnId', async () => {
     const sink = createMemoryTraceSink();
     const trace = createTracer({ run: RUN, sink, clock, rules });

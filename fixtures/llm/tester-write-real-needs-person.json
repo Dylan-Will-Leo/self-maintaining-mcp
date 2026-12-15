@@ -1,0 +1,3 @@
+{
+  "needsPerson": "The finding rests only on an old usage log showing zero support-bot calls, and the grant lives in permissions.yaml, which the server never reads, so no MCP client test can show it being fixed or wrongly kept; a person needs to decide whether to remove the support-bot grant."
+}

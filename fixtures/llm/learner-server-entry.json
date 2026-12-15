@@ -1,0 +1,17 @@
+{
+  "entries": [
+    {
+      "title": "Tool tests folder",
+      "description": "where the orders repo keeps tool tests",
+      "text": "Put each tool's tests in test/tools/<tool>.test.ts, not beside the source. The maintainers ask for it on every PR.",
+      "agents": [
+        "tool-design"
+      ],
+      "sources": [
+        "9e1fba8ea2062d1e",
+        "96aae1b5fa04b248",
+        "316a99235d09bd29"
+      ]
+    }
+  ]
+}

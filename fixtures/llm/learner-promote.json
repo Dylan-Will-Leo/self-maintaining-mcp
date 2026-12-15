@@ -1,0 +1,3 @@
+{
+  "skill": "---\nname: tool-schema\nversion: 2\ndescription: How to fix tool-schema findings.\n---\n\n# tool-schema\n\n## Describing a parameter\n\n- Say what the value is and its format.\n- Name every value a parameter takes, such as the statuses `list_orders.status` accepts, so the reviewer need not ask.\n\n## Typing a parameter\n\n- Type the parameter by what the handler accepts.\n"
+}

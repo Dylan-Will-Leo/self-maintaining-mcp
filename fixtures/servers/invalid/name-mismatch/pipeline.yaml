@@ -1,0 +1,8 @@
+server: payments
+# repo is set by createServerFolderFixture to a createRepoFixture checkout.
+repo: ../../repos/orders-mcp
+githubRepo: acme/orders-mcp
+tools:
+  command: [npx, tsx, src/stdio.ts]
+source: ['src/**/*.ts']
+budget: { maxWorkItems: 10, maxReviewRounds: 3, maxCostUsd: 5 }

@@ -79,7 +79,7 @@ The API area watches the APIs our MCP servers wrap. The company hiring us owns t
 Both areas emit the same findings, so the finding types and the orchestration parts that don't depend on the inputs live in `src/shared/`, imported through `src/shared/index.ts`:
 
 - `Finding`, `Evidence`, `Urgency`, `FindingCategory` and their schemas, `findingId`, canonical JSON, `Clock`, `TimestampSchema` and the redaction rules.
-- The model step's call and repair loop, `requestModelFindings`, the prompt builder `buildAnalyserPrompt`, and the dead letter queue. Each area words its own data and output rules, and checks its own allowed targets. **Only `API` checks that a model finding's urgency is one its prompt lists** (`AnalyserPrompt.urgencies`); whether `MCP` does too is decided in [ticket 51](../../tickets/mcp/ticket-51-model-step-urgencies.md).
+- The model step's call and repair loop, `requestModelFindings`, the prompt builder `buildAnalyserPrompt`, and the dead letter queue. Each area words its own data and output rules, and checks its own allowed targets. **Only `API` checks that a model finding's urgency is one its prompt lists** (`AnalyserPrompt.urgencies`); whether `MCP` does too is decided in [ticket 65](../../tickets/mcp/ticket-65-model-step-urgencies.md).
 - The model factory, `createModel` and `AgentConfig`.
 - `mergeFindings`: merge by id, relate findings on the same target, sort by urgency, confidence and id. `runAdapt` and `runSpecAgent` both call it.
 
@@ -295,7 +295,7 @@ Suggestion: add a required `reason` parameter to `create_refund` and pass it thr
 ## Contracts
 
 ### Source config
-`api.yaml` next to `server.yaml`, validated by `ApiSourceConfigSchema`. Says which collectors run for one server and where they read from. Holds no secrets: probe keys are named by environment variable and read at the entry point.
+`api.yaml` in the [server folder](../PIPELINE/OVERVIEW.md#server-folder), validated by `ApiSourceConfigSchema`. Says which collectors run for one server and where they read from. Holds no secrets: probe keys are named by environment variable and read at the entry point.
 
 ```yaml
 probeTag: self-maintaining-mcp
@@ -328,13 +328,13 @@ Runs the enabled collectors for one server and writes their observations to the 
 | Side effects | HTTP requests from the probe and spec URL collectors, tagged with `probeTag`; reads the gateway log file; writes observations to `sink` |
 
 ### `collect`
-The CLI that runs collection for one server, on a schedule we own.
+The CLI that runs collection for one server, on a schedule we own. Part of the [PIPELINE CLI](../PIPELINE/OVERVIEW.md#cli).
 
 | | |
 |---|---|
-| Input | `npx self-maintaining-mcp collect --config <api.yaml> --log <observations.jsonl> [--gateway-log <access.jsonl>]`, with each `probeKeyEnv` set in the environment |
-| Output | New observations appended to `--log`, the `runCollectors` summary as JSON on stdout. Exit code `0`, or `1` when a collector failed |
-| Errors | Exit code `1` naming the file when `--config` or `--log` can't be read or doesn't parse. A missing `--log` starts a new log. Exit code `2` with usage for missing or unknown flags |
+| Input | `npx self-maintaining-mcp collect --server <dir> [--gateway-log <access.jsonl>]`, with each `probeKeyEnv` set in the environment. Reads the folder's `api.yaml` and appends to its `observations.jsonl` |
+| Output | New observations appended to the folder's `observations.jsonl`, the `runCollectors` summary as JSON on stdout. Exit code `0`, or `1` when a collector failed |
+| Errors | Exit code `1` naming the file when `api.yaml` or the observation log can't be read or doesn't parse. A missing log starts a new one. Exit code `2` with usage for missing or unknown flags, or `--server` with `--config` or `--log` |
 | Side effects | Those of `runCollectors`. The only code that reads `process.env` (through `src/bin.ts`) |
 
 ### `collect-spec`

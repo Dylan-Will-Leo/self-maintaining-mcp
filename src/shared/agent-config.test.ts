@@ -9,6 +9,7 @@ const anEnv = (): Record<string, string | undefined> => ({
 describe('loadAgentConfig', () => {
   it('loadAgentConfig_bothVariablesSet_returnsConfig', () => {
     expect(loadAgentConfig(anEnv())).toEqual({
+      provider: 'openrouter',
       openRouterApiKey: 'sk-or-fake-0000',
       models: { analyser: 'vendor/fake-model' },
       prices: {},
@@ -102,5 +103,57 @@ describe('modelPrice', () => {
 
   it('modelPrice_roleNotSet_throwsInvalidAgentConfigNamingRoleVariable', () => {
     expect(() => modelPrice(loadAgentConfig(anEnv()), 'coder')).toThrow('ADAPT_MODEL_CODER is not set');
+  });
+});
+
+describe('loadAgentConfig with the claude-code provider', () => {
+  const claudeEnv = (extra: Record<string, string> = {}): Record<string, string | undefined> => ({
+    ADAPT_MODEL_PROVIDER: 'claude-code',
+    PATH: '/usr/bin:/bin',
+    HOME: '/home/fake',
+    USER: 'fake-user',
+    ...extra,
+  });
+
+  it('loadAgentConfig_claudeCodeAlone_usesSonnetForEveryRoleWithoutAKey', () => {
+    expect(loadAgentConfig(claudeEnv())).toEqual({
+      provider: 'claude-code',
+      models: { analyser: 'sonnet', coder: 'sonnet', tester: 'sonnet', reviewer: 'sonnet', learner: 'sonnet' },
+      prices: {},
+      childEnv: { PATH: '/usr/bin:/bin', HOME: '/home/fake', USER: 'fake-user' },
+    });
+  });
+
+  it('loadAgentConfig_claudeCodeWithRoleVariable_usesIt', () => {
+    expect(loadAgentConfig(claudeEnv({ ADAPT_MODEL_ANALYSER: 'haiku' })).models).toEqual(expect.objectContaining({ analyser: 'haiku', coder: 'sonnet' }));
+  });
+
+  it('loadAgentConfig_claudeCode_neverReadsTheOpenRouterKeyOrOtherVariables', () => {
+    const config = loadAgentConfig(claudeEnv({ OPENROUTER_API_KEY: 'sk-or-fake-0000', SOME_SECRET: 'fake-secret-value' }));
+
+    expect(JSON.stringify(config)).not.toContain('sk-or-fake-0000');
+    expect(JSON.stringify(config)).not.toContain('fake-secret-value');
+  });
+
+  it('loadAgentConfig_claudeCodeWithEmbeddingModel_throwsNamingTheProvider', () => {
+    expect(() => loadAgentConfig(claudeEnv({ ADAPT_MODEL_EMBEDDING: 'fake/embedding' }))).toThrow('ADAPT_MODEL_EMBEDDING is not supported with ADAPT_MODEL_PROVIDER=claude-code');
+  });
+
+  it('loadAgentConfig_unknownProvider_throwsNamingTheVariable', () => {
+    expect(() => loadAgentConfig({ ...anEnv(), ADAPT_MODEL_PROVIDER: 'other' })).toThrow('ADAPT_MODEL_PROVIDER');
+  });
+
+  it('loadAgentConfig_openrouterProviderNamed_behavesAsTheDefault', () => {
+    expect(loadAgentConfig({ ...anEnv(), ADAPT_MODEL_PROVIDER: 'openrouter' })).toEqual(loadAgentConfig(anEnv()));
+  });
+
+  it('modelPrice_claudeCodeUnpricedModel_isFree', () => {
+    expect(modelPrice(loadAgentConfig(claudeEnv()), 'coder')).toEqual({ input: 0, output: 0 });
+  });
+
+  it('modelPrice_claudeCodePricedModel_returnsItsPrice', () => {
+    const config = loadAgentConfig(claudeEnv({ ADAPT_MODEL_PRICES: '{"sonnet":{"input":3,"output":15}}' }));
+
+    expect(modelPrice(config, 'coder')).toEqual({ input: 3, output: 15 });
   });
 });

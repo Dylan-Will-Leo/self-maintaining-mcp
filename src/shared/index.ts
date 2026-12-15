@@ -71,4 +71,5 @@ export {
 } from './render-findings.js';
 export { keyShapeOf, redact, redactSecrets, type SecretRules, secretNamePattern } from './redact.js';
 export { DeadLetterOutputCharsSchema, LabelSchema, ModelSectionSchema, RateSchema, SECRET_RULES_SHAPE } from './settings-schema.js';
+export { callCostUsd, type RunCost, type TokenUsage } from './run-cost.js';
 export { TimestampSchema } from './timestamp.js';

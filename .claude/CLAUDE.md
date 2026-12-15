@@ -6,13 +6,14 @@ A team of AI agents that maintains, improves and optimises MCP servers and integ
 
 - TypeScript (strict, ESM), Node 24, npm
 - `@modelcontextprotocol/sdk` for MCP servers and clients
-- LangChain.js with all models through OpenRouter
+- LangChain.js with all models through OpenRouter, or local Claude Code when `ADAPT_MODEL_PROVIDER=claude-code`
 - zod at every boundary, Vitest for tests
 
 ## Layout
 
 ```
 plans/OVERVIEW.md          # goal, areas, architecture, roadmap, glossary
+plans/OPEN-SOURCE.md       # the release checklist
 plans/<AREA>/OVERVIEW.md   # API, MCP, CODE-FACTORY, PIPELINE: scope, types, contracts, steps
 tickets/<area>/ticket-<slug>.md          # open tickets
 tickets/archive/<area>/ticket-<slug>.md  # done tickets: the log of past work
@@ -23,6 +24,7 @@ memory/agents/             # code factory agent skills and lessons, loaded at ru
 src/<area>/                # code, tests next to source as <file>.test.ts
 src/bin.ts                 # CLI entry point: the only code that reads process.env
 test/                      # cross-area fixtures helpers and fakes
+scripts/                   # npm run entry points, such as demo:setup
 .claude/MAP.md             # where each part lives
 .claude/skills/            # project skills, see below
 ```
@@ -64,16 +66,24 @@ Use the project skill for the task instead of improvising. Each skill holds the 
 | All tests | `npm test` |
 | One test file | `npx vitest run src/mcp/diff-tools.test.ts` |
 | One area | `npx vitest run src/code-factory` |
+| The built binary, end to end | `npm run build && npx vitest run src/pipeline/bin.e2e.test.ts` |
 | Regenerate log fixtures | `npm run fixtures:logs` |
 | Regenerate report fixtures | `npm run fixtures:reports` |
+| Build the demo | `npm run demo:setup -- --out <dir>`, then [`plans/PIPELINE/DEMO.md`](../plans/PIPELINE/DEMO.md) |
+| Record the demo GIF (vhs, model calls) | `npm run demo:record`, see [`plans/PIPELINE/DEMO.md`](../plans/PIPELINE/DEMO.md#recording-the-demo-gif) |
+| Edit a raw recording into the GIF and clips (ffmpeg, uv) | `scripts/demo-edit/edit.sh <raw.mp4>`, see [`plans/PIPELINE/DEMO.md`](../plans/PIPELINE/DEMO.md#editing-the-recording) |
+| List analyser rules not reviewed in 180 days | `npm run rules:stale` |
+| Check for a newer MCP spec than the analysers cite (network) | `npm run rules:watch` |
+| Check production dependency licences against the allowlist | `npm run licences` |
+| Scan for committed secrets ([gitleaks](https://github.com/gitleaks/gitleaks) 8.30.1) | `gitleaks git --config .gitleaks.toml --redact` |
 
-CI (`.github/workflows/ci.yml`) runs these on Ubuntu, Windows and macOS for PRs into `main` and pushes to `main`. PRs into an epic don't run CI. The repo has no branch protection, so a red `ci` job doesn't block a merge: check it before merging.
+CI (`.github/workflows/ci.yml`) runs lint, typecheck, build and tests on Ubuntu, Windows and macOS for PRs into `main` and pushes to `main`. On Ubuntu it also scans the new commits for secrets and checks licences. `ci` fails when any job fails. PRs into an epic don't run CI. The `Main Protection` ruleset requires a PR into `main` with one approval, a green `ci` and 90% coverage. Only org admins can create `v*` release tags.
 
 ## Rules that must not slip
 
 The `review` and `test` skills hold the full conventions. These are the ones that break things when missed:
 
-- **No real network, MCP servers or OpenRouter calls in tests.** Use fixtures and fakes.
+- **No real network, MCP servers, OpenRouter or `claude` calls in tests.** Use fixtures and fakes.
 - **stdio MCP servers never write to stdout** outside the transport. Logs go to stderr.
 - **Dependencies, config, clock and model are passed in**, never imported singletons or read from `process.env` inside logic.
 - **Model output is untrusted input.** Validate it with zod before acting on it.

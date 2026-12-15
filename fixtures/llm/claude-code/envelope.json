@@ -1,0 +1,26 @@
+{
+  "type": "result",
+  "subtype": "success",
+  "is_error": false,
+  "duration_ms": 2095,
+  "duration_api_ms": 2043,
+  "num_turns": 2,
+  "stop_reason": "tool_use",
+  "session_id": "00000000-0000-0000-0000-000000000000",
+  "total_cost_usd": 0.0010152,
+  "usage": {
+    "input_tokens": 2,
+    "cache_creation_input_tokens": 4385,
+    "cache_read_input_tokens": 0,
+    "output_tokens": 276,
+    "service_tier": "standard"
+  },
+  "modelUsage": {
+    "claude-haiku-5-5": { "inputTokens": 2, "outputTokens": 276, "cacheReadInputTokens": 0, "cacheCreationInputTokens": 4385, "costUSD": 0.0010152 }
+  },
+  "permission_denials": [],
+  "terminal_reason": "completed",
+  "result": "{\"urgency\":\"low\",\"tool\":\"list_orders\"}",
+  "structured_output": { "urgency": "low", "tool": "list_orders" },
+  "uuid": "00000000-0000-0000-0000-000000000001"
+}

@@ -1,4 +1,5 @@
 import type { Tool } from '@modelcontextprotocol/sdk/types.js';
+import type { Neighbours } from './neighbours.js';
 import type { PermissionFile } from './permission-file.js';
 import type { ServerConfig } from './server-config.js';
 import type { SourceFile } from './source-file.js';
@@ -13,4 +14,5 @@ export type AdaptContext = {
   readonly permissions: PermissionFile;
   readonly events: readonly UsageEvent[];
   readonly source?: readonly SourceFile[];
+  readonly neighbours?: Neighbours;  // the server folder's neighbours.yaml, when it has one
 };

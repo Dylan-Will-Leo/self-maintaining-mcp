@@ -106,6 +106,15 @@ describe('runAdapt end to end', () => {
         ['mcp-oauth', 'rules', 'auth.oauth.accessTokenTtlSeconds'],
       ],
     ],
+    [
+      'configOAuthLegacyRegistration',
+      { ...healthy, config: 'oauth-legacy-registration' },
+      {},
+      [
+        ['mcp-oauth', 'rules', 'auth.oauth.issuerParameter'],
+        ['mcp-oauth', 'rules', 'auth.oauth.clientRegistration'],
+      ],
+    ],
     ['mcpRugPull', { ...healthy, mcp: 'rug-pull' }, {}, [['rug-pull', 'rules', 'create_refund']]],
     [
       'mcpLeakedSecret',
@@ -224,6 +233,7 @@ describe('runAdapt end to end', () => {
       { analyser: 'secret-exposure', reason: 'does not apply' },
       { analyser: 'input-injection', reason: 'does not apply' },
       { analyser: 'mcp-oauth', reason: 'does not apply' },
+      { analyser: 'tool-shadowing', reason: 'does not apply' },
     ]);
     expect(renderReport(report)).not.toContain('## Dead letters');
   });
@@ -237,6 +247,7 @@ describe('runAdapt end to end', () => {
       { analyser: 'api-keys', reason: 'does not apply' },
       { analyser: 'secret-exposure', reason: 'does not apply' },
       { analyser: 'input-injection', reason: 'does not apply' },
+      { analyser: 'tool-shadowing', reason: 'does not apply' },
     ]);
   });
 
@@ -250,6 +261,7 @@ describe('runAdapt end to end', () => {
     ['no-rate-limit', 'mcp-oauth', 'api-keys'],
     ['oauth-healthy', 'api-keys', 'mcp-oauth'],
     ['oauth-weak', 'api-keys', 'mcp-oauth'],
+    ['oauth-legacy-registration', 'api-keys', 'mcp-oauth'],
   ] as const)('runAdapt_%sConfig_runsOnlyItsAuthAnalyser', async (config, skippedAnalyser, ranAnalyser) => {
     const { report } = await run({ ...healthy, config });
 
@@ -301,6 +313,7 @@ describe('runAdapt end to end', () => {
     expect(markdown).toMatchInlineSnapshot(`
       "# Adapt report: orders
       2026-09-01 to 2026-09-30 · generated 2026-10-01T00:00:00.000Z · 6 findings (3 critical, 1 high, 2 medium)
+      Model cost: unpriced, 9 calls, 0 input and 0 output tokens
 
       ## Critical
 
@@ -348,6 +361,7 @@ describe('runAdapt end to end', () => {
       - \`secret-exposure\`: does not apply
       - \`input-injection\`: does not apply
       - \`mcp-oauth\`: does not apply
+      - \`tool-shadowing\`: does not apply
 
       ## Dead letters
       - \`chaining-patterns\` · model · \`b66cf017a43dd8da\`: model findings are missing. Reason: invalid output: target delete_order → get_order → list_orders is not one of the allowed targets

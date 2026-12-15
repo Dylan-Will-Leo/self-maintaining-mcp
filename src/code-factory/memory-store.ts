@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import { basename, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { parse as parseYaml, stringify as stringifyYaml } from 'yaml';
 import { z } from 'zod';
 import { errorReason } from '../shared/index.js';
@@ -34,17 +34,22 @@ const LessonSchema = z.strictObject({
 
 const LessonsFileSchema = MemoryFileSchema.extend({ lessons: z.array(LessonSchema).max(MAX_LESSONS) });
 
+// sources: the outcome trace of the work item the example comes from.
+const ExampleFileSchema = MemoryFileSchema.extend({ analyser: z.string().min(1), sources: z.array(z.string().min(1)).min(1) });
+
 export type MemoryFile = z.infer<typeof MemoryFileSchema>;
 export type Lesson = z.infer<typeof LessonSchema>;
 export type LessonsFile = z.infer<typeof LessonsFileSchema>;
+export type ExampleFile = z.infer<typeof ExampleFileSchema>;
 
 // server is the version of the server's INDEX.md. Absent when the server has no memory folder.
-export type MemoryVersions = { readonly skill: number; readonly analyserSkill?: number; readonly lessons: number; readonly server?: number };
+export type MemoryVersions = { readonly skill: number; readonly analyserSkill?: number; readonly lessons: number; readonly example?: number; readonly server?: number };
 
 export type AgentMemory = {
   readonly skill: string;
   readonly analyserSkill?: string;
   readonly lessons: readonly Lesson[];
+  readonly example?: string;  // the worked example for the analyser
   readonly server: readonly string[];  // the INDEX.md entries marked for this agent
   readonly versions: MemoryVersions;
 };
@@ -52,7 +57,7 @@ export type AgentMemory = {
 // The orchestrator is code and has no memory.
 export type MemoryAgent = Exclude<AgentName, 'orchestrator'>;
 
-const MemoryAgentSchema = z.enum(['tester', 'reviewer', ...SPECIALIST_NAMES] satisfies MemoryAgent[]);
+export const MemoryAgentSchema = z.enum(['tester', 'reviewer', ...SPECIALIST_NAMES] satisfies MemoryAgent[]);
 
 const ServerEntryFileSchema = MemoryFileSchema.extend({ agents: z.array(MemoryAgentSchema).min(1) });
 
@@ -80,7 +85,7 @@ const sameAgents = (a: readonly MemoryAgent[], b: readonly MemoryAgent[]): boole
 };
 
 // The server name comes from a report, so it must stay one folder under servers/.
-const isOneSegment = (server: string): boolean => server !== '' && server !== '.' && server !== '..' && !/[/\\]/.test(server);
+export const isOneSegment = (server: string): boolean => server !== '' && server !== '.' && server !== '..' && !/[/\\]/.test(server);
 
 export type MemoryStore = { load(agent: MemoryAgent, server: string, analyser?: RoutedAnalyserName): Promise<AgentMemory> };
 
@@ -88,12 +93,20 @@ const FRONTMATTER = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/;
 
 /** Parses one file under `memory/`. `file` is its path from the memory root, used in errors and to pick the schema. */
 export function parseMemoryFile(file: string, text: string): MemoryFile & { body: string } {
-  return parseWith(file, text, basename(file) === 'lessons.md' ? LessonsFileSchema : MemoryFileSchema);
+  if (basename(file) === 'lessons.md') return parseWith(file, text, LessonsFileSchema);
+  return parseWith(file, text, basename(dirname(file)) === 'examples' ? ExampleFileSchema : MemoryFileSchema);
 }
 
 export const parseLessonsFile = (file: string, text: string): LessonsFile & { body: string } => parseWith(file, text, LessonsFileSchema);
 
 export const renderLessonsFile = (file: LessonsFile): string => `---\n${stringifyYaml(file).trimEnd()}\n---\n`;
+
+export const parseExampleFile = (file: string, text: string): ExampleFile & { body: string } => parseWith(file, text, ExampleFileSchema);
+
+export const renderExampleFile = (file: ExampleFile, body: string): string => `---\n${stringifyYaml(file).trimEnd()}\n---\n\n${body}`;
+
+// A server's INDEX.md, or one of its entries, which also lists its agents.
+export const renderServerMemoryFile = (file: MemoryFile & { readonly agents?: readonly MemoryAgent[] }, body: string): string => `---\n${stringifyYaml(file).trimEnd()}\n---\n\n${body}`;
 
 function parseWith<T extends object>(file: string, text: string, schema: z.ZodType<T>): T & { body: string } {
   const match = FRONTMATTER.exec(text);
@@ -113,14 +126,24 @@ export function createFileMemoryStore(root: string): MemoryStore {
   const read = async <T extends object>(file: string, schema: z.ZodType<T>) =>
     parseWith(file, await readFile(join(root, ...file.split('/')), 'utf8'), schema);
 
-  const readAnalyserSkill = async (agent: MemoryAgent, analyser: RoutedAnalyserName | undefined) => {
-    if (analyser === undefined) return undefined;
+  const readIfFound = async <T extends object>(file: string, schema: z.ZodType<T>) => {
     try {
-      return await read(`agents/${agent}/skills/${analyser}.md`, MemoryFileSchema);
+      return await read(file, schema);
     } catch (error) {
       if (isNotFound(error)) return undefined;
       throw error;
     }
+  };
+
+  const readAnalyserSkill = async (agent: MemoryAgent, analyser: RoutedAnalyserName | undefined) =>
+    analyser === undefined ? undefined : readIfFound(`agents/${agent}/skills/${analyser}.md`, MemoryFileSchema);
+
+  const readExample = async (agent: MemoryAgent, analyser: RoutedAnalyserName | undefined) => {
+    if (analyser === undefined) return undefined;
+    const file = `agents/${agent}/examples/${analyser}.md`;
+    const example = await readIfFound(file, ExampleFileSchema);
+    if (example !== undefined && example.analyser !== analyser) throw new InvalidMemoryFile(file, `analyser ${example.analyser} differs from its file name`);
+    return example;
   };
 
   const readEntry = async (file: string, agents: readonly MemoryAgent[]) => {
@@ -152,21 +175,24 @@ export function createFileMemoryStore(root: string): MemoryStore {
 
   return {
     async load(agent, server, analyser) {
-      const [skill, analyserSkill, lessons, serverMemory] = await Promise.all([
+      const [skill, analyserSkill, lessons, example, serverMemory] = await Promise.all([
         read(`agents/${agent}/SKILL.md`, MemoryFileSchema),
         readAnalyserSkill(agent, analyser),
         read(`agents/${agent}/lessons.md`, LessonsFileSchema),
+        readExample(agent, analyser),
         readServerMemory(agent, server),
       ]);
       return {
         skill: skill.body,
         ...(analyserSkill === undefined ? {} : { analyserSkill: analyserSkill.body }),
         lessons: lessons.lessons,
+        ...(example === undefined ? {} : { example: example.body }),
         server: serverMemory?.entries ?? [],
         versions: {
           skill: skill.version,
           ...(analyserSkill === undefined ? {} : { analyserSkill: analyserSkill.version }),
           lessons: lessons.version,
+          ...(example === undefined ? {} : { example: example.version }),
           ...(serverMemory === undefined ? {} : { server: serverMemory.version }),
         },
       };

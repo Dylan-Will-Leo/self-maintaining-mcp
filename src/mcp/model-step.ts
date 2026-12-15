@@ -1,12 +1,12 @@
 import type { BaseChatModel } from '@langchain/core/language_models/chat_models';
-import { asData, errorReason, findingId, type ModelFinding, type ModelStepFailure, requestModelFindings } from '../shared/index.js';
+import { asData, errorReason, findingId, type ModelFinding, type ModelStepFailure, requestModelFindings, type TokenUsage } from '../shared/index.js';
 import type { AdaptContext } from './adapt-context.js';
 import type { Analyser, ModelStep } from './analyser.js';
 import type { Finding, RuleFinding } from './finding.js';
 import { RULE_FINDINGS_KEY } from './prompts/shared.js';
 import type { Signals } from './signals.js';
 
-export type ModelStepOutcome = { readonly findings: readonly Finding[] } | { readonly failure: ModelStepFailure };
+export type ModelStepOutcome = ({ readonly findings: readonly Finding[] } | { readonly failure: ModelStepFailure }) & { readonly usage: readonly (TokenUsage | undefined)[] };
 
 export type ModelStepRun = {
   readonly analyser: Analyser;
@@ -22,9 +22,9 @@ export async function runModelStep(run: ModelStepRun, model: BaseChatModel, conf
     const targets = step.targets(ctx, signals);
     const messages = await step.prompt.template.formatMessages(promptInput(step.input(ctx, signals, ruleFindings), ruleFindings));
     const result = await requestModelFindings({ name: analyser.name, messages, check: (findings) => check(findings, targets, ctx) }, model);
-    return 'failure' in result ? result : { findings: result.findings.map((f) => toFinding(analyser, step, f, confidence)) };
+    return 'failure' in result ? result : { findings: result.findings.map((f) => toFinding(analyser, step, f, confidence)), usage: result.usage };
   } catch (error) {
-    return { failure: { reason: errorReason(error), attempts: 0 } };
+    return { failure: { reason: errorReason(error), attempts: 0 }, usage: [] };
   }
 }
 

@@ -28,7 +28,7 @@ const aPermissionFile = () => ({
 const aServerConfig = () => ({
   name: 'orders',
   transport: 'http',
-  http: { host: '127.0.0.1', allowedOrigins: ['https://agent.example.test'] },
+  http: { host: '127.0.0.1', allowedOrigins: ['https://agent.example.test'], sessionAuth: 'per-request' },
   auth: { kind: 'api-key', keysInQuery: false, maxKeyAgeDays: 90 },
   rateLimit: { perUserPerMinute: 60 },
 });
@@ -132,6 +132,8 @@ describe('adapt input schemas', () => {
 
   it.each<[string, unknown, readonly PropertyKey[]]>([
     ['oauthOnStdio', { ...without(anOAuthServerConfig(), 'http'), transport: 'stdio' }, ['auth']],
+    ['httpWithoutSessionAuth', { ...anOAuthServerConfig(), http: { host: '127.0.0.1', allowedOrigins: ['https://agent.example.test'] } }, ['http', 'sessionAuth']],
+    ['unknownSessionAuth', { ...anOAuthServerConfig(), http: { host: '127.0.0.1', allowedOrigins: ['https://agent.example.test'], sessionAuth: 'cookie' } }, ['http', 'sessionAuth']],
     ['unknownPkce', withOAuth({ pkce: 'S512' }), ['auth', 'oauth', 'pkce']],
     ['emptyAuthorizationServers', withOAuth({ authorizationServers: [] }), ['auth', 'oauth', 'authorizationServers']],
     ['nonUrlResource', withOAuth({ resource: 'orders' }), ['auth', 'oauth', 'resource']],

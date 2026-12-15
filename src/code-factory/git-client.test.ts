@@ -1,11 +1,11 @@
 import { execFile } from 'node:child_process';
-import { lstat, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
+import { lstat, mkdtemp, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createRepoFixture } from '../../test/fixtures.js';
-import { createGitClient } from './git-client.js';
+import { BranchDiverged, createGitClient } from './git-client.js';
 
 const run = promisify(execFile);
 
@@ -72,6 +72,31 @@ describe('createGitClient', () => {
     });
   });
 
+  it('show_commitFromAnotherBranch_returnsItsMessageAndOnlyItsDiff', async () => {
+    const repo = await aRepo();
+    const worktree = await aWorktree(repo);
+    await writeFile(join(worktree, 'notes.txt'), 'first\n');
+    await client.commit(worktree, 'Add notes');
+    await writeFile(join(worktree, 'notes.txt'), 'second\n');
+    const sha = await client.commit(worktree, 'Edit notes\n\nFindings: none');
+
+    const shown = await client.show(repo, sha);
+
+    expect(shown?.message).toBe('Edit notes\n\nFindings: none');
+    expect(shown?.diff).toMatch(/^diff --git a\/notes\.txt b\/notes\.txt\n[\s\S]*-first\n\+second$/);
+  });
+
+  it('show_unknownCommit_returnsUndefined', async () => {
+    expect(await client.show(await aRepo(), '0123456789abcdef0123456789abcdef01234567')).toBeUndefined();
+  });
+
+  it('show_notARepo_throws', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'not-a-repo-'));
+    cleanups.push(() => rm(dir, { recursive: true, force: true }));
+
+    await expect(client.show(dir, '0123456789abcdef0123456789abcdef01234567')).rejects.toThrow();
+  });
+
   it('push_committedBranch_updatesRemote', async () => {
     const repo = await aRepo();
     const remote = await mkdtemp(join(tmpdir(), 'remote-'));
@@ -85,6 +110,60 @@ describe('createGitClient', () => {
     await client.push(worktree, BRANCH);
 
     expect(await git(remote, 'rev-parse', BRANCH)).toBe(sha);
+  });
+
+  describe('openBranchWorktree', () => {
+    // A repo whose pushed run branch holds one commit, with the run's worktree removed as runCodeFactory leaves it.
+    const aRepoWithPushedBranch = async () => {
+      const repo = await aRepo();
+      const remote = await mkdtemp(join(tmpdir(), 'remote-'));
+      cleanups.push(() => rm(remote, { recursive: true, force: true }));
+      await git(remote, 'init', '--quiet', '--bare');
+      await git(repo, 'remote', 'add', 'origin', remote);
+      const worktree = await client.addWorktree(repo, BRANCH);
+      await writeFile(join(worktree, 'notes.txt'), 'new\n');
+      const sha = await client.commit(worktree, 'Add notes');
+      await client.push(worktree, BRANCH);
+      await client.removeWorktree(repo, worktree);
+      return { repo, remote, sha };
+    };
+
+    const opened = async (repo: string) => {
+      const worktree = await client.openBranchWorktree(repo, BRANCH);
+      cleanups.push(() => rm(worktree, { recursive: true, force: true }));
+      return worktree;
+    };
+
+    it('openBranchWorktree_branchMatchingTheRemote_checksItOutAtItsHead', async () => {
+      const { repo, sha } = await aRepoWithPushedBranch();
+
+      const worktree = await opened(repo);
+
+      expect({ branch: await git(worktree, 'branch', '--show-current'), head: await git(worktree, 'rev-parse', 'HEAD') }).toEqual({ branch: BRANCH, head: sha });
+    });
+
+    it('openBranchWorktree_branchOnlyOnTheRemote_checksItOutFromThere', async () => {
+      const { repo, sha } = await aRepoWithPushedBranch();
+      await git(repo, 'branch', '--quiet', '-D', BRANCH);
+
+      const worktree = await opened(repo);
+
+      expect(await git(worktree, 'rev-parse', 'HEAD')).toBe(sha);
+    });
+
+    it('openBranchWorktree_localBranchAheadOfTheRemote_throwsBranchDiverged', async () => {
+      const { repo } = await aRepoWithPushedBranch();
+      const worktree = await client.openBranchWorktree(repo, BRANCH);
+      await writeFile(join(worktree, 'notes.txt'), 'local only\n');
+      await client.commit(worktree, 'Local only');
+      await client.removeWorktree(repo, worktree);
+
+      await expect(client.openBranchWorktree(repo, BRANCH)).rejects.toThrow(BranchDiverged);
+    });
+
+    it('openBranchWorktree_branchNameStartingWithADash_throwsWithoutRunningGit', async () => {
+      await expect(client.openBranchWorktree(await aRepo(), '--upload-pack=touch')).rejects.toThrow('is not a branch name');
+    });
   });
 
   it('reset_editedAddedAndUntrackedFiles_removesThemAndKeepsCommits', async () => {
@@ -167,17 +246,17 @@ describe('createGitClient', () => {
       expect((await lstat(join(worktree, 'node_modules'))).isSymbolicLink()).toBe(true);
     });
 
-    it('removeWorktree_nodeModulesSymlink_keepsTheRepoDependencies', async () => {
+    it('removeWorktree_nodeModulesJunction_leavesTheLinkedFolderIntact', async () => {
       const repo = await aRepo();
-      const dependencies = await mkdtemp(join(tmpdir(), 'node-modules-'));
-      cleanups.push(() => rm(dependencies, { recursive: true, force: true }));
-      await writeFile(join(dependencies, 'index.js'), 'export {};\n');
+      const linked = await mkdtemp(join(tmpdir(), 'linked-node-modules-'));
+      cleanups.push(() => rm(linked, { recursive: true, force: true }));
+      await writeFile(join(linked, 'package.json'), '{}\n');
       const worktree = await aWorktree(repo);
-      await symlink(dependencies, join(worktree, 'node_modules'), 'junction');
+      await symlink(linked, join(worktree, 'node_modules'), 'junction');
 
       await client.removeWorktree(repo, worktree);
 
-      expect(await readFile(join(dependencies, 'index.js'), 'utf8')).toBe('export {};\n');
+      expect(await readdir(linked)).toEqual(['package.json']);
     });
   });
 

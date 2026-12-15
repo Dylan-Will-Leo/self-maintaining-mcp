@@ -24,6 +24,7 @@ const ANALYSER_NAMES = [
   'secret-exposure',
   'usage-anomaly',
   'input-injection',
+  'tool-shadowing',
 ] as const;
 
 export const AnalyserNameSchema = z.enum(ANALYSER_NAMES);

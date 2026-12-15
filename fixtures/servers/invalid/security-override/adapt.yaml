@@ -1,0 +1,3 @@
+analysers:
+  dangerous-permissions:
+    enabled: false

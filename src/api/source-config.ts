@@ -11,7 +11,7 @@ const isAllowedUrl = (value: string): boolean => {
   return protocol === 'https:' || (protocol === 'http:' && (hostname === 'localhost' || hostname.endsWith('.test')));
 };
 
-const ProbeUrlSchema = z.url().refine(isAllowedUrl, { message: 'must be https, or http on localhost or a .test host' });
+const ProbeUrlSchema = z.url().refine(isAllowedUrl, { error: 'must be https, or http on localhost or a .test host' });
 
 const ProbeKeyEnvSchema = z.string().regex(ENV_NAME, 'must be an environment variable name, such as ORDERS_PROBE_KEY');
 
