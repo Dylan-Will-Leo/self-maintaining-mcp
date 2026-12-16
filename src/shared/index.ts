@@ -60,6 +60,7 @@ export {
   type ModelStepRequest,
   type ModelStepResult,
   requestModelFindings,
+  unlistedUrgency,
 } from './model-step.js';
 export {
   escapeHtml,

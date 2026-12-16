@@ -1,5 +1,5 @@
 import type { BaseChatModel } from '@langchain/core/language_models/chat_models';
-import { asData, errorReason, findingId, type ModelFinding, type ModelStepFailure, RULE_FINDINGS_KEY, requestModelFindings, type Urgency } from '../shared/index.js';
+import { asData, errorReason, findingId, type ModelFinding, type ModelStepFailure, RULE_FINDINGS_KEY, requestModelFindings, unlistedUrgency, type Urgency } from '../shared/index.js';
 import { findOperation } from './api-spec.js';
 import type { Finding, RuleFinding } from './finding.js';
 import type { ObservationSignals } from './observation-signals.js';
@@ -44,8 +44,7 @@ const documentedOperation = (name: string, ctx: SpecContext): Target | undefined
 function check(findings: readonly ModelFinding[], targetOf: (name: string) => Target | undefined, urgencies: readonly Urgency[]): string | undefined {
   const invented = findings.find((f) => targetOf(f.target) === undefined);
   if (invented !== undefined) return `target ${invented.target} is not one of the allowed targets`;
-  const raised = findings.find((f) => !urgencies.includes(f.urgency));
-  return raised === undefined ? undefined : `urgency ${raised.urgency} is not one of the allowed urgencies`;
+  return unlistedUrgency(findings, urgencies);
 }
 
 const toFinding = (analyser: SpecAnalyser, finding: ModelFinding, resolved: Target | undefined, confidence: number): Finding => {
