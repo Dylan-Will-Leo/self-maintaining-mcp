@@ -3,9 +3,7 @@ import healthyTools from '../../../fixtures/mcp/healthy/expected-tools.json' wit
 import { loadApiFixture, loadBindingsFixture, loadSpecSettingsFixture } from '../../../test/fixtures.js';
 import { RULE_FINDINGS_KEY, usesRuleFindings } from '../../shared/index.js';
 import { loadSpec } from '../load-spec.js';
-import { phase1SpecAnalysers } from '../analysers/index.js';
-import { createChangelogReviewAnalyser } from '../analysers/changelog-review.js';
-import { createUndocumentedOperationsAnalyser } from '../analysers/undocumented-operations.js';
+import { phase2SpecAnalysers } from '../analysers/index.js';
 import type { SpecAnalyser, SpecModelStep } from '../spec-analyser.js';
 import { computeSpecDelta } from '../spec-delta.js';
 import { checkBindings } from '../tool-bindings.js';
@@ -15,11 +13,7 @@ const settings = await loadSpecSettingsFixture();
 
 type WithModelStep = SpecAnalyser & { readonly modelStep: SpecModelStep };
 
-const ANALYSERS: readonly WithModelStep[] = [
-  ...phase1SpecAnalysers(settings),
-  createUndocumentedOperationsAnalyser(settings.analysers['undocumented-operations']),
-  createChangelogReviewAnalyser(settings.analysers['changelog-review']),
-].flatMap((analyser) =>
+const ANALYSERS: readonly WithModelStep[] = phase2SpecAnalysers(settings).flatMap((analyser) =>
   analyser.modelStep === undefined ? [] : [{ ...analyser, modelStep: analyser.modelStep }],
 );
 

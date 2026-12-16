@@ -1,6 +1,6 @@
 import type { BaseChatModel } from '@langchain/core/language_models/chat_models';
 import type { Tool } from '@modelcontextprotocol/sdk/types.js';
-import { loadSpec, phase1SpecAnalysers, runSpecAgent, type SpecSettings } from '../api/index.js';
+import { loadSpec, phase2SpecAnalysers, runSpecAgent, type SpecSettings } from '../api/index.js';
 import {
   type AdaptReport,
   type AdaptSettings,
@@ -72,7 +72,7 @@ async function rerunSpecAgent(worktree: string, workItem: WorkItem, deps: RerunD
     { server: deps.server, before: spec, after: spec, observations: [], bindings, tools },
     {
       settings: deps.api.settings,
-      analysers: phase1SpecAnalysers(deps.api.settings).filter((analyser) => names.has(analyser.name)),
+      analysers: phase2SpecAnalysers(deps.api.settings).filter((analyser) => names.has(analyser.name)),
       clock: deps.clock,
       model: deps.adapt.model,
       deadLetters: createMemoryDeadLetterSink(),

@@ -409,7 +409,7 @@ Model findings target an operation in either spec, unless the step's `target` re
 | Errors | `InvalidApiInput` — invalid YAML, or a missing, unknown or out-of-bounds key, named by its path |
 | Side effects | None |
 
-- `phase1SpecAnalysers(settings)` builds each analyser from its section.
+- `phase1SpecAnalysers(settings)` and `phase2SpecAnalysers(settings)` build each analyser from its section. `phase2SpecAnalysers` adds `spec-drift`, `deprecation-headers`, `undocumented-operations` and `changelog-review` to the eight phase 1 analysers; the `spec` command and the code factory's rerun use it.
 - **No server override.** API findings are compatibility findings: loosening one per server hides a breaking change. Overrides wait for a company that needs one.
 - Phase 1 urgencies stay in code: the [urgency table](#urgency) fixes each one. A phase 2 rule whose urgency is a choice gets an urgency key, such as `spec-drift`'s `boundUrgency`, `unboundUrgency` and `extraFieldUrgency`, or `deprecation-headers`' `nearSunsetUrgency` and `urgency`.
 
@@ -478,7 +478,7 @@ Phase 0 builds the collectors, as epic `epic/api-phase-0`. Phase 1 builds the sp
    2. Add the model step and confirm renames with it — [ticket](../../tickets/archive/api/ticket-28-spec-model-step.md). Then the coverage model steps — [ticket](../../tickets/archive/api/ticket-29-coverage-model-steps.md).
    3. Build `ObservationSignals` — [ticket](../../tickets/archive/api/ticket-30-observation-signals.md).
    4. Build the phase 2 analysers — tickets: [`spec-drift`](../../tickets/archive/api/ticket-31-spec-drift-analyser.md), [`deprecation-headers`](../../tickets/archive/api/ticket-32-deprecation-headers-analyser.md), [`undocumented-operations`](../../tickets/archive/api/ticket-33-undocumented-operations-analyser.md), [`changelog-review`](../../tickets/archive/api/ticket-34-changelog-review-analyser.md).
-   5. Check phase 2 end to end — [ticket](../../tickets/api/ticket-35-phase-2-acceptance.md). Done: `phase2SpecAnalysers` runs all twelve analysers, and the analysers tables match what was built.
+   5. Check phase 2 end to end — [ticket](../../tickets/archive/api/ticket-35-phase-2-acceptance.md). Done: `phase2SpecAnalysers` runs all twelve analysers, `src/api/phase-2.e2e.test.ts` checks them together, the code factory fixes a `spec-drift` finding, and the analysers tables match what was built.
 
 ## Open questions
 

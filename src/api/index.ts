@@ -61,5 +61,5 @@ export { createSpecDriftAnalyser } from './analysers/spec-drift.js';
 export { createDeprecationHeadersAnalyser } from './analysers/deprecation-headers.js';
 export { createUndocumentedOperationsAnalyser } from './analysers/undocumented-operations.js';
 export { createChangelogReviewAnalyser } from './analysers/changelog-review.js';
-export { phase1SpecAnalysers } from './analysers/index.js';
+export { phase1SpecAnalysers, phase2SpecAnalysers } from './analysers/index.js';
 export { parseSpecSettings, type SpecAnalyserSettings, type SpecSettings, SpecSettingsSchema } from './spec-settings.js';
