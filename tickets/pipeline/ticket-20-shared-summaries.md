@@ -1,6 +1,6 @@
 # One summary for the terminal and the page
 
-Branch: `feature/web-ui--shared-summaries`, from `epic/web-ui`. Step 5 of the [web UI plan](../../plans/PIPELINE/WEB-UI.md). Depends on [the report pages](ticket-17-report-pages.md), and starts once `epic/cli-ui` [ticket 10](../archive/pipeline/ticket-10-terminal-summaries.md) is in `main` and `main` is merged into `epic/web-ui`.
+Branch: `feature/web-ui--shared-summaries`, from `epic/web-ui`. Step 5 of the [web UI plan](../../plans/PIPELINE/WEB-UI.md). Depends on [the report pages](../archive/pipeline/ticket-17-report-pages.md), and starts once `epic/cli-ui` [ticket 10](../archive/pipeline/ticket-10-terminal-summaries.md) is in `main` and `main` is merged into `epic/web-ui`.
 
 ## What is the problem we are trying to solve?
 

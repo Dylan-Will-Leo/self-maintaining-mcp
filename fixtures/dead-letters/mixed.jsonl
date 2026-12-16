@@ -1,0 +1,4 @@
+{"id":"3f1c9a7e5b2d4c60","server":"orders","generatedAt":"2026-10-01T00:00:00.000Z","reason":"model output failed validation twice: findings.0.target is not a tool the server lists","analyser":"tool-naming","window":{"from":"2026-09-01T00:00:00.000Z","to":"2026-10-01T00:00:00.000Z"},"method":"model","attempts":2,"promptVersion":3,"output":"{\"findings\":[{\"target\":\"<script>alert(1)</script>\"}]}"}
+{"id":"8b04d2e6a1f37c95","server":"orders","generatedAt":"2026-10-01T00:00:00.000Z","reason":"rules threw: Cannot read properties of undefined (reading 'calls')","analyser":"overused-tools","window":{"from":"2026-09-01T00:00:00.000Z","to":"2026-10-01T00:00:00.000Z"},"method":"rules"}
+{"id":"c2e7f05b9d4a1386","server":"orders","generatedAt":"2026-10-02T00:00:00.000Z","reason":"review rounds ran out: the reviewer still asked for changes after 3 rounds","method":"work-item","agent":"tool-design","step":"change","workItem":"a48aa7077280413c"}
+{"id":"","server":"orders"}
