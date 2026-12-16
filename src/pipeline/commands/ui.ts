@@ -1,6 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
 import { type CommandDeps, defineCommand, EXIT } from '../command.js';
+import type { Registry } from '../registry.js';
 import { DEFAULT_SETTINGS_PATH, readRequired } from '../folder-files.js';
 import { type Listen, PortInUse } from '../web/http.js';
 import { createWebServer } from '../web/server.js';
@@ -17,6 +18,8 @@ export type UiDeps = CommandDeps &
   WebFileDeps & {
     readonly listen: Listen;
     readonly token: string;  // random per start, made by src/bin.ts
+    readonly newId: () => string;  // for jobs
+    readonly commands: Registry;  // what the page runs, the same commands as the CLI
   };
 
 const parsePort = (text: string): number | undefined => (/^\d{1,5}$/.test(text) && Number(text) <= 65_535 ? Number(text) : undefined);

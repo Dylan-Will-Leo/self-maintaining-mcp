@@ -26,3 +26,11 @@ pre { white-space: pre-wrap; word-break: break-word; margin: 0.25rem 0; }
 .evidence { margin: 0.25rem 0; padding-left: 1.2rem; }
 .command { background: color-mix(in srgb, var(--line) 35%, transparent); padding: 0.35rem 0.6rem; border-radius: 4px; }
 td ul { margin: 0; padding-left: 1.1rem; }
+details { margin: 0.4rem 0; }
+summary { cursor: pointer; }
+.command-form { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; margin: 0.5rem 0 0.75rem 1rem; }
+.option input[type=text], .option textarea { font: inherit; min-width: 16rem; }
+button, .button { font: inherit; padding: 0.2rem 0.7rem; border: 1px solid var(--line); border-radius: 4px; background: transparent; color: inherit; cursor: pointer; text-decoration: none; display: inline-block; }
+.command-line { display: flex; gap: 0.5rem; align-items: flex-start; }
+.command-line pre { flex: 1; }
+.log { max-height: 20rem; overflow: auto; }

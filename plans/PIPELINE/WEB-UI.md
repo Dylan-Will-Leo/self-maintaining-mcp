@@ -45,6 +45,7 @@ A page on localhost for people who would rather click than type. It shows each s
 - **Report text is untrusted.** Findings carry model output and text from the server's repo. Every value is HTML-escaped when rendered.
 - **Paths come from the listing.** A request names a server and a file. The UI resolves them inside `--servers` and refuses `..` and absolute paths.
 - **Commands that leave the machine need a confirmation.** `factory` without `--dry-run` pushes and opens a PR, `revise` pushes to one, and `learn` opens a PR on this repo. The page asks the user to type the server or agent name first. `collect-spec` runs in the company's CI and isn't offered.
+- **The page offers each command that takes one `--server`**: `collect`, `adapt`, `replay`, `spec`, `factory`, `revise` and `pr-outcome`. `scorecard` and `learn` work across folders and stay in the CLI for now, though the job API would run `learn` with a confirmation. A report page's "send to factory" and a dead letter's "replay" fill in the same forms; "send to factory" ticks `--dry-run`.
 - **One job per server folder at a time.** `factory` changes the repo's branches and every command writes to the folder. A second job on the same folder gets `409`. Jobs live in memory, the newest 50; the files are the lasting record.
 
 ## Types
@@ -99,7 +100,7 @@ Every route needs the token. Pages return HTML; `/api/*` returns JSON.
 | `GET /servers/<name>/reports/<file>` | One report: summary, every finding with evidence and suggestion, skipped analysers, dead letters, cost |
 | `GET /servers/<name>/runs/<id>` | One code factory run: work items, status, reasons, commits, branch, PR, cost |
 | `GET /api/commands` | `CommandInfo[]` |
-| `POST /api/jobs` | `{ argv: string[] }` → `201 Job`, `400` with the usage text, `409` when the folder has a running job |
+| `POST /api/jobs` | `{ argv: string[], confirm?: string }` → `201 Job`. `400` with the usage text for a bad flag or body, `403` for a CLI-only command, a `--server` outside `--servers` or a missing confirmation, `404` for an unknown command, `409` when the folder has a running job |
 | `GET /api/jobs/<id>` | `Job` |
 | `GET /api/jobs/<id>/events` | Server-sent events: `stderr` lines, `progress` for `factory`, then `done` with the `Job` |
 
@@ -110,7 +111,7 @@ The web UI is epic `epic/web-ui`, branched from `main` after `epic/cli-ui` was m
 1. The `ui` command and its localhost server: token, `Host` and `Origin` checks, the server folder list — [ticket 16](../../tickets/archive/pipeline/ticket-16-ui-command.md). Done.
 2. Report, run and dead letter pages — [ticket 17](../../tickets/archive/pipeline/ticket-17-report-pages.md). Done.
 3. The command registry, shared by `bin.ts`, the web UI and the shell — [ticket 18](../../tickets/archive/pipeline/ticket-18-command-registry.md). Done.
-4. Run commands from the page as jobs — [ticket 19](../../tickets/pipeline/ticket-19-run-commands.md).
+4. Run commands from the page as jobs — [ticket 19](../../tickets/archive/pipeline/ticket-19-run-commands.md). Done.
 5. One summary for the terminal and the page — [ticket 20](../../tickets/pipeline/ticket-20-shared-summaries.md). After `epic/cli-ui` ticket 10.
 6. Live `factory` progress in the page — [ticket 21](../../tickets/pipeline/ticket-21-factory-progress-page.md). After `epic/cli-ui` ticket 11.
 7. Check the web UI end to end on the demo folder, and document it — [ticket 22](../../tickets/pipeline/ticket-22-web-ui-acceptance.md).
@@ -118,4 +119,3 @@ The web UI is epic `epic/web-ui`, branched from `main` after `epic/cli-ui` was m
 ## Open questions
 
 - Cancelling a running command, for the shell and the page together — decide when ticket 12 on `epic/cli-ui` is built.
-- Should the page offer `pr-outcome` and `learn`, which work on runs and agents rather than one server folder? Ticket 19 offers them with a confirmation. Revisit once people use it.

@@ -32,7 +32,16 @@ async function respond(handler: WebHandler, request: IncomingMessage, response: 
     return;
   }
   const result = await handler({ method: request.method ?? 'GET', url: request.url ?? '/', headers: headersOf(request), body });
-  response.writeHead(result.status, result.headers).end(result.body);
+  response.writeHead(result.status, result.headers);
+  if (result.events === undefined) {
+    response.end(result.body);
+    return;
+  }
+  response.write(result.body);
+  const events = result.events[Symbol.asyncIterator]();
+  response.on('close', () => void events.return?.());
+  for (let next = await events.next(); next.done !== true; next = await events.next()) response.write(next.value);
+  response.end();
 }
 
 const isAddressInUse = (error: unknown): boolean => error instanceof Error && 'code' in error && error.code === 'EADDRINUSE';

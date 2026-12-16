@@ -32,7 +32,7 @@ export type RegisteredCommand = {
 export type Registry = Readonly<Record<string, RegisteredCommand>>;
 
 // Everything src/bin.ts builds for the commands, apart from where they write.
-export type RegistryDeps = Omit<CollectSpecDeps & CollectDeps & AdaptDeps & SpecDeps & FactoryDeps & ReviseDeps & ScorecardDeps & PrOutcomeDeps & LearnDeps & UiDeps, 'stdout' | 'stderr'>;
+export type RegistryDeps = Omit<CollectSpecDeps & CollectDeps & AdaptDeps & SpecDeps & FactoryDeps & ReviseDeps & ScorecardDeps & PrOutcomeDeps & LearnDeps & UiDeps, 'stdout' | 'stderr' | 'commands'>;
 
 const infoOf = (name: string, { summary, usage, options, required, confirm, cliOnly }: CommandDescription): CommandInfo => ({
   name,
@@ -47,7 +47,7 @@ const infoOf = (name: string, { summary, usage, options, required, confirm, cliO
 export function createCommands(deps: RegistryDeps): Registry {
   const withIo = ({ stdout, stderr, terminal }: CommandIo) => ({ ...deps, ...terminal, stdout, stderr });
   const entry = (name: string, command: CommandDescription, run: RegisteredCommand['run']): readonly [string, RegisteredCommand] => [name, { info: infoOf(name, command), parses: command.parses, run }];
-  return Object.fromEntries([
+  const commands: Registry = Object.fromEntries([
     entry('collect-spec', collectSpec, (argv, io) => collectSpec(argv, withIo(io))),
     entry('collect', collect, (argv, io) => collect(argv, withIo(io))),
     entry('adapt', adapt, (argv, io) => adapt(argv, withIo(io))),
@@ -58,8 +58,9 @@ export function createCommands(deps: RegistryDeps): Registry {
     entry('scorecard', scorecard, (argv, io) => scorecard(argv, withIo(io))),
     entry('pr-outcome', prOutcome, (argv, io) => prOutcome(argv, withIo(io))),
     entry('learn', learn, (argv, io) => learn(argv, withIo(io))),
-    entry('ui', ui, (argv, io) => ui(argv, withIo(io))),
+    entry('ui', ui, (argv, io) => ui(argv, { ...withIo(io), commands })),
   ]);
+  return commands;
 }
 
 export const infosOf = (commands: Registry): Readonly<Record<string, CommandInfo>> => Object.fromEntries(Object.entries(commands).map(([name, { info }]) => [name, info]));

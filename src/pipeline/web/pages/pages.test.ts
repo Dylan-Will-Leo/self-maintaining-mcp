@@ -26,6 +26,7 @@ describe('renderReportPage', () => {
       "<p><a href="/servers/orders">← orders</a></p><h1>adapt · orders · 2026-09-01 → 2026-09-30</h1>
       <p class="dim">2026-10-01-adapt.json · generated 2026-10-01T00:00:00.000Z</p>
       <p class="summary">2 findings: <span class="urgency-critical">1 critical</span> · <span class="urgency-low">1 low</span> · unpriced · 0 input and 0 output tokens <span class="dim">(5 analysers skipped)</span></p>
+      <p><a class="button" href="/servers/orders?command=factory&amp;report=%2Fservers%2Forders%2Freports%2F2026-10-01-adapt.json&amp;dry-run=1#commands">send to factory</a></p>
       <h2 class="urgency-critical">critical · 1</h2>
       <article class="finding">
       <h3>list_orders changed since the tool snapshot approved 2026-08-15T00:00:00Z</h3>

@@ -1,6 +1,9 @@
-import { join } from 'node:path';
-import { errorReason } from '../../shared/index.js';
-import { type WebHandler, type WebRequest, type WebResponse, htmlResponse, notFound, textResponse } from './http.js';
+import { join, resolve } from 'node:path';
+import { z } from 'zod';
+import { type Clock, errorReason } from '../../shared/index.js';
+import type { Registry } from '../registry.js';
+import { htmlResponse, jsonResponse, notFound, textResponse, type WebHandler, type WebRequest, type WebResponse } from './http.js';
+import { createJobRunner, type JobEvent, type JobRunner } from './jobs.js';
 import { renderHomePage } from './pages/home-page.js';
 import { renderReportPage } from './pages/report-page.js';
 import { renderRunPage } from './pages/run-page.js';
@@ -13,15 +16,24 @@ export type WebServerDeps = ServerFolderDeps & {
   readonly port: number;  // the bound port, for the Host and Origin checks
   readonly token: string;
   readonly staticDir: string;  // web/ at the package root
+  readonly commands: Registry;
+  readonly clock: Clock;
+  readonly newId: () => string;
   readonly stderr: (line: string) => void;
 };
+
+const JobRequestSchema = z.strictObject({ argv: z.array(z.string()).min(1), confirm: z.string().optional() });
 
 const STATIC_FILES: Readonly<Record<string, string>> = { 'app.css': 'text/css; charset=utf-8', 'app.js': 'text/javascript; charset=utf-8' };
 
 type Route = (url: URL, request: WebRequest) => Promise<WebResponse> | undefined;
 
 export function createWebServer(deps: WebServerDeps): WebHandler {
+  const jobs = createJobRunner(deps.commands, { ...deps, serverFolderOf: (path) => serverFolderOf(deps, path) });
   const routes: readonly Route[] = [
+    (url, request) => (request.method === 'GET' && url.pathname === '/api/commands' ? Promise.resolve(jsonResponse(200, Object.values(deps.commands).map(({ info }) => info))) : undefined),
+    (url, request) => (request.method === 'POST' && url.pathname === '/api/jobs' ? startJob(jobs, request) : undefined),
+    (url, request) => (request.method === 'GET' && url.pathname.startsWith('/api/jobs/') ? jobPath(jobs, url.pathname.slice('/api/jobs/'.length)) : undefined),
     (url, request) => (request.method === 'GET' && url.pathname === '/' ? home(deps) : undefined),
     (url, request) => (request.method === 'GET' && url.pathname.startsWith('/static/') ? staticFile(deps, url.pathname.slice('/static/'.length)) : undefined),
     (url, request) => (request.method === 'GET' && url.pathname.startsWith('/servers/') ? serverPath(deps, url) : undefined),
@@ -73,6 +85,42 @@ async function serverPath(deps: WebServerDeps, url: URL): Promise<WebResponse> {
     return run === undefined ? notFound() : htmlResponse(renderRunPage(folder, run));
   }
   return notFound();
+}
+
+async function serverFolderOf(deps: WebServerDeps, path: string): Promise<string | undefined> {
+  return (await serverFolderNames(deps.servers, deps)).find((name) => join(deps.servers, name) === resolve(path));
+}
+
+async function startJob(jobs: JobRunner, request: WebRequest): Promise<WebResponse> {
+  let body: unknown;
+  try {
+    body = JSON.parse(request.body);
+  } catch {
+    body = undefined;
+  }
+  const parsed = JobRequestSchema.safeParse(body);
+  if (!parsed.success) return textResponse(400, 'The body must be JSON: { "argv": ["adapt", "--server", "<dir>"], "confirm"?: "<name>" }');
+  const started = await jobs.start(parsed.data);
+  return 'job' in started ? jsonResponse(201, started.job) : textResponse(started.status, started.message);
+}
+
+const SSE_HEADERS = { 'content-type': 'text/event-stream; charset=utf-8', 'x-accel-buffering': 'no' };
+
+const sse = (event: JobEvent): string => `event: ${event.type}\ndata: ${JSON.stringify(event.type === 'done' ? event.job : event.line)}\n\n`;
+
+async function* asSse(events: AsyncIterable<JobEvent>): AsyncIterable<string> {
+  for await (const event of events) yield sse(event);
+}
+
+function jobPath(jobs: JobRunner, rest: string): Promise<WebResponse> {
+  const [id = '', section, ...more] = rest.split('/');
+  if (more.length > 0) return Promise.resolve(notFound());
+  if (section === undefined) {
+    const job = jobs.get(id);
+    return Promise.resolve(job === undefined ? notFound() : jsonResponse(200, job));
+  }
+  const events = section === 'events' ? jobs.events(id) : undefined;
+  return Promise.resolve(events === undefined ? notFound() : { status: 200, headers: SSE_HEADERS, body: '', events: asSse(events) });
 }
 
 // URL parsing resolves `..` away, so a request for /servers/%2e%2e/x would quietly become /x.
