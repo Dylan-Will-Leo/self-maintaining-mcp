@@ -7,11 +7,14 @@ import type { SpecDelta } from './spec-delta.js';
 
 export type AnalyserDeps = { readonly clock: Clock };
 
-// Every API model finding targets an operation, so a step names no target kind.
+export type Target = RuleFinding['target'];
+
 export type SpecModelStep = {
   readonly prompt: SpecAnalyserPrompt;
-  input(ctx: SpecContext, delta: SpecDelta, ruleFindings: readonly RuleFinding[]): Record<string, string>;
+  input(ctx: SpecContext, delta: SpecDelta, ruleFindings: readonly RuleFinding[], signals: ObservationSignals): Record<string, string>;
   targets(ctx: SpecContext, delta: SpecDelta, ruleFindings: readonly RuleFinding[]): ReadonlySet<string>;  // none means the step makes no model call
+  // The finding target for an allowed name. Without it, a name must be an operation in either spec.
+  target?(name: string, ctx: SpecContext): Target | undefined;
 };
 
 export type SpecAnalyser = {

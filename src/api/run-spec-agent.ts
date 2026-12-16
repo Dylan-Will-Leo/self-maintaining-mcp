@@ -72,7 +72,7 @@ async function runAnalyser(analyser: SpecAnalyser, ctx: SpecContext, delta: Spec
   const ruleFindings = rules.findings.map((f): Finding => ({ ...f, method: 'rules' }));
   if (analyser.modelStep === undefined) return { findings: ruleFindings };
 
-  const run = { analyser, step: analyser.modelStep, ctx, delta, ruleFindings: rules.findings };
+  const run = { analyser, step: analyser.modelStep, ctx, delta, signals, ruleFindings: rules.findings };
   const model = await runSpecModelStep(run, deps.model, deps.settings.model.findingConfidence);
   return 'failure' in model
     ? { findings: ruleFindings, modelFailure: { ...model.failure, promptVersion: analyser.modelStep.prompt.version } }

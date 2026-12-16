@@ -22,6 +22,7 @@ export const SpecSettingsSchema = z
         'deprecation-headers': section({ sunsetWithinDays: z.int().positive(), nearSunsetUrgency: UrgencySchema, urgency: UrgencySchema }),
         'new-operations': section({}),
         'new-fields': section({}),
+        'undocumented-operations': section({ minCalls: z.int().positive() }),
       })
       .readonly(),
     signals: z.strictObject({ trafficWindowHours: z.int().positive().default(168) }).readonly().prefault({}),

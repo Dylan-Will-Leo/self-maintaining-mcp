@@ -109,7 +109,7 @@ Each analyser is one subagent of the orchestrator. Method: `Rules`, `LLM`, or bo
 |---|---|---|---|
 | `new-operations` | Operations added since the spec snapshot. Rules list them in phase 1, the model step suggests a new task-shaped tool or an existing tool to extend, by name, in phase 2 | Rules + LLM | 1 |
 | `new-fields` | New optional parameters, request fields, response fields or request enum values on bound operations that a tool could expose, and removed response enum values a tool should drop. Rules in phase 1, the model step says which are worth exposing on which tool and which to skip in phase 2 | Rules + LLM | 1 |
-| `undocumented-operations` | Gateway traffic or probe results for method and path pairs no spec operation matches: endpoints live before they're documented | Rules + LLM | 2 |
+| `undocumented-operations` | Gateway traffic for method and path pairs no spec operation matches: endpoints live before they're documented. Rules report each `TrafficSignal` with no `operation`, at least `minCalls` calls and one `2xx`, on target `<METHOD> <path>` with `traffic` evidence; only `4xx` is clients guessing. The model step sees each path with its documented neighbours and the tools, and says what it likely does and which tool should cover it once the spec documents it | Rules + LLM | 2 |
 
 ## Urgency
 
@@ -391,12 +391,13 @@ type SpecAnalyser = {
 };
 type SpecModelStep = {
   prompt: SpecAnalyserPrompt;  // src/api/prompts/<analyser>.ts, built by specAnalyserPrompt, snapshots in __snapshots__/
-  input(ctx: SpecContext, delta: SpecDelta, ruleFindings: RuleFinding[]): Record<string, string>;  // one <data> block per key
-  targets(ctx: SpecContext, delta: SpecDelta, ruleFindings: RuleFinding[]): ReadonlySet<string>;  // operation names the model may use. Empty: no model call
+  input(ctx: SpecContext, delta: SpecDelta, ruleFindings: RuleFinding[], signals: ObservationSignals): Record<string, string>;  // one <data> block per key
+  targets(ctx: SpecContext, delta: SpecDelta, ruleFindings: RuleFinding[]): ReadonlySet<string>;  // target names the model may use. Empty: no model call
+  target?(name: string, ctx: SpecContext): Target | undefined;  // an allowed name's finding target. Default: an operation in either spec, else invalid
 };
 ```
 
-Model findings target an operation, carry `method: 'model'` and `settings.model.findingConfidence`. `renamed-operations` runs in `confirm` mode: the model sees each pairing the rules reported, with both operations' summaries, parameters and response fields, and may only confirm one of them. A pairing it doesn't confirm keeps its rule finding. `new-operations` and `new-fields` also run in `confirm` mode: the model sees each addition the rules reported with the tools that could cover it, and its finding adds a judgement next to the rule finding, never in place of it. In every spec model step, a model finding whose target isn't in `targets()`, or whose urgency isn't one its prompt lists, is invalid output. So rename findings stay `critical` or `medium`, and coverage findings stay `low`.
+Model findings target an operation in either spec, unless the step's `target` resolves its names otherwise: `undocumented-operations` targets the paths its rules reported. They carry `method: 'model'` and `settings.model.findingConfidence`. `renamed-operations` runs in `confirm` mode: the model sees each pairing the rules reported, with both operations' summaries, parameters and response fields, and may only confirm one of them. A pairing it doesn't confirm keeps its rule finding. `new-operations` and `new-fields` also run in `confirm` mode: the model sees each addition the rules reported with the tools that could cover it, and its finding adds a judgement next to the rule finding, never in place of it. In every spec model step, a model finding whose target isn't in `targets()`, or whose urgency isn't one its prompt lists, is invalid output. So rename findings stay `critical` or `medium`, and coverage findings stay `low`.
 
 ### Spec settings
 `config/spec.yaml`, parsed by `parseSpecSettings(text)` into `SpecSettings` with `SpecSettingsSchema`.
@@ -476,7 +477,7 @@ Phase 0 builds the collectors, as epic `epic/api-phase-0`. Phase 1 builds the sp
    1. Move every tunable value to `config/spec.yaml` — [ticket](../../tickets/archive/api/ticket-27-spec-settings.md).
    2. Add the model step and confirm renames with it — [ticket](../../tickets/archive/api/ticket-28-spec-model-step.md). Then the coverage model steps — [ticket](../../tickets/archive/api/ticket-29-coverage-model-steps.md).
    3. Build `ObservationSignals` — [ticket](../../tickets/archive/api/ticket-30-observation-signals.md).
-   4. Build the phase 2 analysers — tickets: [`spec-drift`](../../tickets/archive/api/ticket-31-spec-drift-analyser.md), [`deprecation-headers`](../../tickets/archive/api/ticket-32-deprecation-headers-analyser.md), [`undocumented-operations`](../../tickets/api/ticket-33-undocumented-operations-analyser.md), [`changelog-review`](../../tickets/api/ticket-34-changelog-review-analyser.md).
+   4. Build the phase 2 analysers — tickets: [`spec-drift`](../../tickets/archive/api/ticket-31-spec-drift-analyser.md), [`deprecation-headers`](../../tickets/archive/api/ticket-32-deprecation-headers-analyser.md), [`undocumented-operations`](../../tickets/archive/api/ticket-33-undocumented-operations-analyser.md), [`changelog-review`](../../tickets/api/ticket-34-changelog-review-analyser.md).
    5. Check phase 2 end to end — [ticket](../../tickets/api/ticket-35-phase-2-acceptance.md). Done: `phase2SpecAnalysers` runs all twelve analysers, and the analysers tables match what was built.
 
 ## Open questions

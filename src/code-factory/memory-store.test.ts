@@ -115,7 +115,7 @@ describe('createFileMemoryStore', () => {
     });
   });
 
-  it.each(['new-operations', 'new-fields'] as const)('load_apiCoverageWith %s_returnsItsPlaybook', async (analyser) => {
+  it.each(['new-operations', 'new-fields', 'undocumented-operations'] as const)('load_apiCoverageWith %s_returnsItsPlaybook', async (analyser) => {
     const memory = await createFileMemoryStore(MEMORY).load('api-coverage', 'orders', analyser);
 
     expect(memory).toEqual({
