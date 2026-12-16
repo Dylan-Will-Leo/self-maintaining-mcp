@@ -6,7 +6,7 @@ The PIPELINE area wires the other three areas into software someone can run. It 
 
 - Every area entry point runs from one CLI command: `collect`, `collect-spec`, `spec`, `adapt`, `factory`, `revise`, `scorecard`, `pr-outcome` and `learn`.
 - One server folder holds everything we keep about one MCP server, outside its repo. Every command reads it through one loader.
-- `adapt --rules-only` and `spec` run with no network and no model.
+- `adapt --rules-only` and `spec --rules-only` run with no network and no model.
 - `factory --dry-run` commits on a local branch and never pushes or opens a PR.
 - Every command exits `0` on success, `1` when its run fails, and `2` with usage on bad flags.
 
@@ -129,7 +129,7 @@ Reads and validates one server folder and the config files in its repo.
 |---|---|---|---|---|
 | `collect-spec` | One `SpecObservation` from the company's CI. See [API contract](../API/OVERVIEW.md#collect-spec) | `--spec --ref --out` | `--out` | built |
 | `collect` | `runCollectors` over the folder's `api.yaml`. See [API contract](../API/OVERVIEW.md#collect) | `[--gateway-log <file>]` | the observation log | built |
-| `spec` | `runSpecAgent` over `api-snapshot.yaml` and the newest spec observation, by `collectedAt` | `[--changelog <file>] [--settings <file>]` | `reports/<date>-spec.{json,md}` | built |
+| `spec` | `runSpecAgent` over `api-snapshot.yaml` and the newest spec observation, by `collectedAt`, with `config/spec.yaml`. The model and dead letters are built as `adapt` builds them | `[--changelog <file>] [--rules-only] [--settings <file>]` | `reports/<date>-spec.{json,md}` | built |
 | `adapt` | `runAdapt` over the usage log for a window, `--since` inclusive and `--until` exclusive | `[--since <iso>] [--until <iso>] [--rules-only] [--settings <file>]`. `--until` defaults to now, `--since` to `unused-tools` `confidentWindowDays` before it | `reports/<until date>-adapt.{json,md}`, dead letters | built |
 | `replay` | `runAnalyserStep` for the one failed step of an adapt dead letter, over its window. Merges the findings into the report and drops the dead letter. A model dead letter needs the analyser model; a rules one never reads it | `--dead-letter <id> [--settings <file>]`. An unknown id exits `1`, and so does a step that fails again, after writing a new dead letter | `reports/<until date>-adapt-replayed.{json,md}`, built on the replayed report when one exists, else the original. A dead letter if it fails again | built |
 | `factory` | `runCodeFactory` over report files, with every dependency from `createCodeFactoryDeps` in `src/pipeline/deps.ts`. First it reads `runs/<id>.json`, asks GitHub each PR's state, and skips findings already in an open PR (`in-flight`) or in one closed unmerged (`rejected`), listed under `skipped` | `--report <file>... [--dry-run] [--include-rejected] [--max-cost <usd>] [--settings <file>]`. `--dry-run` commits on the local branch, never pushes or opens a PR, and never reads `GITHUB_TOKEN`, so it skips nothing and says so in `skippedNotChecked`. `--include-rejected` works on rejected findings again | `runs/<id>.json`, a branch, a draft PR unless `--dry-run` | built |

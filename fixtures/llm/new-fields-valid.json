@@ -1,0 +1,14 @@
+{
+  "findings": [
+    {
+      "target": "listOrders",
+      "urgency": "low",
+      "title": "Expose `currency` on `list_orders`: it filters the list the way `status` already does.",
+      "evidence": [
+        { "source": "spec", "ref": "/paths/~1orders/get/parameters/query/currency", "detail": "optional query parameter added" },
+        { "source": "config", "ref": "api-bindings.yaml", "detail": "`list_orders` calls `listOrders`" }
+      ],
+      "suggestion": "Add an optional `currency` input to `list_orders`, described next to `status`, and pass it through as the query parameter."
+    }
+  ]
+}

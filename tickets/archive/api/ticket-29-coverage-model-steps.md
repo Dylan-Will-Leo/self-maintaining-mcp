@@ -24,9 +24,9 @@ Each analyser gets a model step. `new-operations` suggests a new task-shaped too
 
 ## Definition of done
 
-- [ ] Tests written first (TDD) with the fake model
-- [ ] `api/v2-added-endpoint` and `api/v2-new-field` each yield their rule finding plus one model finding
-- [ ] Malformed output is dead-lettered and the rule findings stay
-- [ ] `api/v1` makes no model call
-- [ ] Typecheck, lint and the relevant tests pass
-- [ ] API analysers table updated
+- [x] Tests written first (TDD) with the fake model
+- [x] `api/v2-added-endpoint` and `api/v2-new-field` each yield their rule finding plus one model finding
+- [x] Malformed output is dead-lettered and the rule findings stay
+- [x] `api/v1` makes no model call
+- [x] Typecheck, lint and the relevant tests pass
+- [x] API analysers table updated

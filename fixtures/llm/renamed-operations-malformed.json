@@ -1,0 +1,10 @@
+{
+  "findings": [
+    {
+      "target": "listOrders",
+      "urgency": "urgent",
+      "title": "`listOrders` was renamed",
+      "evidence": [{ "source": "spec", "ref": "/paths/~1orders/get/operationId", "detail": "renamed" }]
+    }
+  ]
+}

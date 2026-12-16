@@ -16,7 +16,8 @@ Where each part of self-maintaining-mcp lives. For what the parts do and how the
 | `plans/MCP/IMPROVEMENT-LOOP.md` | The improvement loop: finding feedback in, override PRs out |
 | `plans/MCP/RULE-REVIEW.md` | Rule review: allow-listed sources in, stricter security rules out through the code factory |
 | `fixtures/` | Dummy MCP servers, configs, API specs, usage and gateway logs, reports, LLM responses, repos and memory. See `fixtures/README.md` |
-| `config/adapt.yaml` | Every tunable adapt agent value. *Planned:* `config/spec.yaml` for the spec agent |
+| `config/adapt.yaml` | Every tunable adapt agent value |
+| `config/spec.yaml` | Every tunable spec agent value |
 | `memory/agents/<agent>/` | Code factory agent skills and lessons, loaded at runtime. Not `.claude/skills/` |
 | `templates/github/` | Workflows a company copies into its repos: `collect-spec.yml` |
 | `.claude/` | `CLAUDE.md`, this map, and the project skills in `skills/` for developers' coding assistants |
@@ -31,11 +32,12 @@ Where each part of self-maintaining-mcp lives. For what the parts do and how the
 |---|---|---|
 | `src/bin.ts` | PIPELINE | The CLI entry point and composition root: the only file that reads `process.env` |
 | `src/pipeline/` | PIPELINE | `cli.ts` (`runCli`), `command.ts` (`defineCommand`, `CommandDeps`), `server-folder.ts` (`loadServerFolder`, `serverFolderPaths`), `pipeline-config.ts`, `source-files.ts` (`readSourceFiles`), `folder-files.ts` (report and required-file helpers), `no-model.ts`, `builders.ts` (`agentModels`, `openTraceStore`, `requireGitHubToken`), `deps.ts` (`createCodeFactoryDeps`), `dry-run.ts`, `observations.ts`, `usage-log.ts`, `commands/collect.ts`, `commands/collect-spec.ts`, `commands/adapt.ts`, `commands/spec.ts`, `commands/factory.ts`, `commands/revise.ts`, `commands/scorecard.ts`, `commands/pr-outcome.ts`, `commands/learn.ts`, `earlier-runs.ts` (`readEarlierRuns`, `skipFromEarlierRuns`). *Planned:* `run` |
-| `src/shared/` | shared | `finding.ts`, `merge-findings.ts`, `model-step.ts`, `model.ts`, `agent-config.ts`, `dead-letter.ts`, `redact.ts`, `render-findings.ts`, `run-cost.ts`, `claude-code-model.ts` (`ClaudeCodeChatModel`, `createClaudeRun`) |
+| `src/shared/` | shared | `finding.ts`, `merge-findings.ts`, `model-step.ts`, `analyser-prompt.ts`, `settings-schema.ts`, `model.ts`, `agent-config.ts`, `dead-letter.ts`, `redact.ts`, `render-findings.ts`, `run-cost.ts`, `claude-code-model.ts` (`ClaudeCodeChatModel`, `createClaudeRun`) |
 | `src/mcp/` | MCP | `with-usage.ts` (usage middleware), `run-adapt.ts`, `signals.ts`, `adapt-settings.ts`, `render-report.ts` |
 | `src/mcp/analysers/` | MCP | One file per adapt analyser; `index.ts` builds them by phase |
 | `src/mcp/prompts/` | MCP | One versioned prompt per model step, snapshots in `__snapshots__/` |
-| `src/api/` | API | `run-collectors.ts`, `load-spec.ts`, `spec-delta.ts`, `run-spec-agent.ts`, `render-spec-report.ts`, `tool-bindings.ts` |
+| `src/api/prompts/` | API | One versioned prompt per spec model step, snapshots in `__snapshots__/` |
+| `src/api/` | API | `run-collectors.ts`, `load-spec.ts`, `spec-delta.ts`, `observation-signals.ts`, `run-spec-agent.ts`, `render-spec-report.ts`, `tool-bindings.ts` |
 | `src/api/collectors/` | API | `spec-source`, `sandbox-probe`, `production-probe`, `gateway-logs` |
 | `src/api/analysers/` | API | One file per spec analyser; `index.ts` builds the phase 1 set |
 | `src/code-factory/` | CODE-FACTORY | `run-code-factory.ts`, `code-factory-run.ts` (`CodeFactoryRunSchema`), `intake.ts`, `findings-in-flight.ts` (`findingsToSkip`), `revise-run.ts` (`reviseRun`), `routing.ts`, `work-item-graph.ts`, `workspace.ts`, `tools.ts`, `rerun.ts` |

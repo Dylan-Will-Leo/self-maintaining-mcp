@@ -1,12 +1,14 @@
 import type { BaseMessage } from '@langchain/core/messages';
 import { describe, expect, it } from 'vitest';
 import { createFakeModel, inTurn, unusedModel } from '../../test/fake-model.js';
-import { loadAdaptContextFixture, loadAdaptSettingsFixture } from '../../test/fixtures.js';
+import { loadAdaptContextFixture, loadAdaptSettingsFixture, loadLlmFixture } from '../../test/fixtures.js';
+import { ModelFindingsSchema, unlistedUrgency } from '../shared/index.js';
 import {
   type Analyser,
   analyserPrompt,
   type AnalyserPromptSpec,
   createMemoryDeadLetterSink,
+  defaultAnalysers,
   findingId,
   InvalidAdaptInput,
   type ModelStep,
@@ -40,7 +42,7 @@ const aRuleFinding = (overrides: Partial<RuleFinding> = {}): RuleFinding => ({
 
 const aModelFinding = (overrides: Record<string, unknown> = {}) => ({
   target: 'get_order',
-  urgency: 'medium',
+  urgency: 'low',
   title: 'get_order does not say it needs an order id',
   evidence: [{ source: 'tools', ref: 'get_order', detail: 'orderId has no format' }],
   suggestion: 'Say that orderId looks like ord_123.',
@@ -210,9 +212,10 @@ describe('runAdapt model step', () => {
   });
 
   it('runAdapt_ruleAndModelFindingOnSameTarget_stayTwoFindingsLinkedThroughRelated', async () => {
-    const model = createFakeModel({ 'tool-naming': { findings: [aModelFinding()] } });
+    const model = createFakeModel({ 'tool-naming': { findings: [aModelFinding({ urgency: 'medium' })] } });
+    const analyser = aHybridAnalyser([aRuleFinding()], { modelStep: aModelStep({ prompt: analyserPrompt(aPromptSpec({ urgency: { medium: 'a name that misleads', low: 'any naming problem' } })) }) });
 
-    const report = await runAdapt(await healthyContext(), { settings, analysers: [aHybridAnalyser([aRuleFinding()])], clock, model, deadLetters: createMemoryDeadLetterSink() });
+    const report = await runAdapt(await healthyContext(), { settings, analysers: [analyser], clock, model, deadLetters: createMemoryDeadLetterSink() });
 
     const ruleId = findingId('tool-naming', TARGET, 'rules');
     const modelId = findingId('tool-naming', TARGET, 'model');
@@ -292,6 +295,7 @@ describe('runAdapt model step', () => {
     ['NotAnObject', 'no findings today', /^invalid output: /],
     ['ConfidenceField', { findings: [aModelFinding({ confidence: 0.9 })] }, /^invalid output: .*confidence/],
     ['TargetOutsideTargets', { findings: [aModelFinding({ target: 'cancel_order' })] }, /^invalid output: .*cancel_order/],
+    ['UrgencyTheGivenPromptDoesNotList', { findings: [aModelFinding({ urgency: 'critical' })] }, /^invalid output: urgency critical is not one of the allowed urgencies/],
     [
       'SourceRefToUnknownFile',
       { findings: [aModelFinding({ evidence: [{ source: 'source', ref: 'src/server.ts:3', detail: 'x' }] })] },
@@ -452,5 +456,16 @@ describe('runAdapt model step', () => {
       { analyser: 'tool-overlap', method: 'model', id: deadLetterOf('tool-overlap', 'model'), reason: expect.stringMatching(/^invalid output/) },
     ]);
     expect(report.skipped).toEqual([]);
+  });
+});
+
+describe('model step urgencies', () => {
+  const withModelStep = defaultAnalysers(settings).flatMap((analyser) => (analyser.modelStep === undefined ? [] : [{ name: analyser.name, step: analyser.modelStep }]));
+
+  it.each(withModelStep)('validFixture_$name_usesOnlyUrgenciesItsPromptLists', async ({ name, step }) => {
+    const { findings } = ModelFindingsSchema.parse(await loadLlmFixture(name, 'valid'));
+
+    expect(findings).not.toEqual([]);
+    expect(unlistedUrgency(findings, step.prompt.urgencies)).toBeUndefined();
   });
 });

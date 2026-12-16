@@ -11,6 +11,7 @@ import {
   loadApiFixture,
   loadReportFixture,
   loadSpecReportFixture,
+  loadSpecSettingsFixture,
   readAdaptSettingsDefaults,
   type RepoFixture,
 } from '../../test/fixtures.js';
@@ -101,14 +102,14 @@ describe('createCodeFactoryDeps', () => {
     expect(deps.api).toBeUndefined();
   });
 
-  it('createCodeFactoryDeps_specReport_passesTheNewestSpecObservation', async () => {
+  it('createCodeFactoryDeps_specReport_passesTheNewestSpecObservationAndSpecSettings', async () => {
     const folder = await loadFolder();
     const spec = await loadApiFixture('v2-removed-endpoint');
     await writeFile(join(folder.dir, 'observations.jsonl'), `${JSON.stringify({ kind: 'spec', collector: 'spec-source', collectedAt: '2026-09-30T00:00:00.000Z', origin: 'ci', ref: 'abc', spec })}\n`);
 
     const deps = await createCodeFactoryDeps(folder, { reports: [await loadSpecReportFixture('v2-removed-endpoint')], dryRun: true }, input());
 
-    expect(deps.api).toEqual({ spec });
+    expect(deps.api).toEqual({ spec, settings: await loadSpecSettingsFixture() });
     expect(deps.adapt.events).toEqual([]);
   });
 

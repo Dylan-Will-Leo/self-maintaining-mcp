@@ -99,7 +99,7 @@ function prepare(ctx: AdaptContext, clock: Clock): Prepared {
   return { inWindow: { ...ctx, events }, signals: computeSignals(events), generatedAt: clock().toISOString() };
 }
 
-type FailedStep = Pick<AnalyserDeadLetterInput, 'server' | 'window' | 'generatedAt'>;
+type FailedStep = { readonly server: string; readonly window: AdaptContext['window']; readonly generatedAt: string };
 
 async function writeDeadLetters(outcomes: readonly AnalyserOutcome[], step: FailedStep, deps: AnalyserStepDeps): Promise<ReportDeadLetter[]> {
   const deadLetters = outcomes

@@ -43,10 +43,10 @@ Records version 2 of the API spec, as the company's CI would on each release. Pr
 ### 2. What breaks
 
 ```sh
-node dist/bin.js spec --server $SERVER
+node dist/bin.js spec --server $SERVER --rules-only
 ```
 
-Compares the new spec with the one the server was built against. No model call. Expect one critical finding: `create_refund` doesn't send the newly required `reason`. Show `$SERVER/reports/<date>-spec.md`.
+Compares the new spec with the one the server was built against. `--rules-only` skips the model steps, so no model call. Expect one critical finding: `create_refund` doesn't send the newly required `reason`. Show `$SERVER/reports/<date>-spec.md`.
 
 ### 3. What to fix in the server
 

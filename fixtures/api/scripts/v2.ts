@@ -15,6 +15,7 @@ type Scenario = {
   readonly change: string;
   readonly edit: (doc: Document) => void;
   readonly unbindTool?: string; // the api/v1 binding this scenario drops
+  readonly changelog?: string; // written as changelog.md, for a change the spec doesn't show
 };
 
 // Each scenario is api/v1 with one change, so an analyser test shows exactly one problem.
@@ -113,6 +114,17 @@ const SCENARIOS: Readonly<Record<string, Scenario>> = {
     },
     unbindTool: 'delete_order',
   },
+  'v2-changelog-only': {
+    change: 'Only `info.version` changes. `changelog.md` lowers the `listOrders` rate limit.',
+    edit: () => undefined,
+    changelog: `# Orders API changelog
+
+## 2.0.0
+
+- \`GET /orders\` (\`listOrders\`) is now limited to 10 requests per minute per API key, down from 100. Requests over the limit get \`429 Too Many Requests\` with a \`Retry-After\` header.
+- Fixed a typo in the \`getOrder\` description.
+`,
+  },
 };
 
 // Keeps v1's `[a, b]` style, so a text diff against v1 shows only the change.
@@ -133,7 +145,7 @@ function flow(doc: Document, values: readonly string[]) {
   return node;
 }
 
-async function writeScenario(name: string, { change, edit, unbindTool }: Scenario, spec: string, bindingsYaml: string) {
+async function writeScenario(name: string, { change, edit, unbindTool, changelog }: Scenario, spec: string, bindingsYaml: string) {
   const doc = parseDocument(spec);
   doc.setIn(['info', 'version'], '2.0.0');
   edit(doc);
@@ -142,6 +154,7 @@ async function writeScenario(name: string, { change, edit, unbindTool }: Scenari
   await writeFile(`${dir}openapi.yaml`, doc.toString(FORMAT));
   await writeFile(`${dir}CHANGE.md`, `${change}\n`);
   if (unbindTool !== undefined) await writeFile(`${dir}api-bindings.yaml`, withoutTool(bindingsYaml, unbindTool));
+  if (changelog !== undefined) await writeFile(`${dir}changelog.md`, changelog);
 }
 
 const [spec, bindingsYaml] = await Promise.all([readFile(`${API_DIR}v1/openapi.yaml`, 'utf8'), readFile(`${API_DIR}v1/api-bindings.yaml`, 'utf8')]);

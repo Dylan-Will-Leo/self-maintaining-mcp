@@ -35,6 +35,11 @@
       "method": "rules"
     }
   ],
-  "skipped": [],
+  "skipped": [
+    {
+      "analyser": "changelog-review",
+      "reason": "does not apply"
+    }
+  ],
   "deadLetters": []
 }

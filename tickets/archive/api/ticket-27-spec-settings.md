@@ -24,8 +24,8 @@ Decision: yes. Every tunable spec agent value lives in `config/spec.yaml`, valid
 
 ## Definition of done
 
-- [ ] Tests written first (TDD) and passing: every phase 1 fixture report is unchanged, byte for byte, built from `config/spec.yaml`
-- [ ] An invalid value names the key; `enabled: false` lands in `skipped`
-- [ ] No `CONFIDENCE` constant or threshold option left in `src/api/analysers/`
-- [ ] Typecheck, lint and the relevant tests pass
-- [ ] API plan: open question closed, `config/spec.yaml` contract added; `.claude/CLAUDE.md` layout lists the file
+- [x] Tests written first (TDD) and passing: every phase 1 fixture report is unchanged, byte for byte, built from `config/spec.yaml`
+- [x] An invalid value names the key; `enabled: false` lands in `skipped`
+- [x] No `CONFIDENCE` constant or threshold option left in `src/api/analysers/`
+- [x] Typecheck, lint and the relevant tests pass
+- [x] API plan: open question closed, `config/spec.yaml` contract added; `.claude/CLAUDE.md` layout lists the file

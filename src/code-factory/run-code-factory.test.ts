@@ -19,11 +19,12 @@ import {
   loadConfigFixture,
   loadReportFixture,
   loadSpecReportFixture,
+  loadSpecSettingsFixture,
   loadUsageLogFixture,
   type ReportFixture,
   type SpecReportFixture,
 } from '../../test/fixtures.js';
-import { loadSpec, phase1SpecAnalysers, runSpecAgent } from '../api/index.js';
+import { loadSpec, phase2SpecAnalysers, runSpecAgent } from '../api/index.js';
 import { type AdaptReport, createMemoryDeadLetterSink, defaultAnalysers, type Finding, PermissionFileSchema, runAdapt } from '../mcp/index.js';
 import { DeadLetterSchema, redactSecrets } from '../shared/index.js';
 import { createGitClient } from './git-client.js';
@@ -36,6 +37,8 @@ import type { ToolLister } from './rerun.js';
 import { type CodeFactoryRun, type RunCodeFactoryDeps, runCodeFactory } from './run-code-factory.js';
 import { createSqliteWorkHistory, type PastWorkItem, type WorkHistory } from './work-history.js';
 import { DirtyWorkingTree } from './workspace.js';
+
+const specSettings = await loadSpecSettingsFixture();
 
 const run = promisify(execFile);
 
@@ -70,6 +73,7 @@ const REMOVED_OPERATION_FINDING = '7ccb8548a397ad9c';
 const REQUIRED_FIELD_FINDING = 'f8af040c38773d9f';
 const RENAMED_OPERATION_FINDING = '10074e9e3d80583a';
 const DEPRECATED_OPERATION_FINDING = '495578f9d6e65b24';
+const SPEC_DRIFT_FINDING = '3ba564ea21f9d901';
 const AUTH_CHANGES_FINDING = '5c5ef81f1fb911d9';
 const NEW_OPERATION_FINDING = 'b81ec1cdd94cb852';
 const NEW_FIELD_FINDING = '8e92e210b97a9daf';
@@ -1148,7 +1152,7 @@ describe('runCodeFactory', () => {
       newSpec = await loadApiFixture(name);
       const turns = await Promise.all(Object.entries(responses).map(async ([step, turn]) => [step, inTurn(...(await Promise.all(turn.map(responseOf))))] as const));
       model = createFakeModel(Object.fromEntries(turns));
-      result = await runCodeFactory({ reports: [await loadSpecReportFixture(name)], repo: repo.path, githubRepo: GITHUB_REPO }, depsWith(model, github, { api: { spec: newSpec } }));
+      result = await runCodeFactory({ reports: [await loadSpecReportFixture(name)], repo: repo.path, githubRepo: GITHUB_REPO }, depsWith(model, github, { api: { spec: newSpec, settings: specSettings } }));
     }, TIMEOUT_MS);
 
     afterAll(async () => {
@@ -1197,7 +1201,7 @@ describe('runCodeFactory', () => {
         const spec = await loadSpec(newSpec);
         const report = await runSpecAgent(
           { server: 'orders', before: spec, after: spec, observations: [], bindings: await readApiBindings(checkout), tools: await fixtureToolLister.listTools(checkout) },
-          { analysers: phase1SpecAnalysers(), clock },
+          { settings: specSettings, analysers: phase2SpecAnalysers(specSettings), clock, model: unusedModel(), deadLetters: createMemoryDeadLetterSink() },
         );
 
         expect(report.findings).toEqual([]);
@@ -1232,6 +1236,44 @@ describe('runCodeFactory', () => {
     });
   });
 
+  // The API drifted from an unchanged spec: the fix is in the server, and the snapshot stays where it is.
+  describe('specReport v1-drifted', () => {
+    let repo: Repo;
+    let result: CodeFactoryRun;
+
+    beforeAll(async () => {
+      repo = await aRepoWithRemote('healthy', 'healthy', 'v1');
+      const responses = {
+        'tester-write': ['tester-write-get-order-customer-missing'],
+        'api-compatibility-change': ['api-compatibility-change-get-order-customer-missing'],
+        'reviewer-review': ['reviewer-review-get-order-customer-missing'],
+      } as const;
+      const turns = await Promise.all(Object.entries(responses).map(async ([step, turn]) => [step, inTurn(...(await Promise.all(turn.map(responseOf))))] as const));
+      const model = createFakeModel(Object.fromEntries(turns));
+      const spec = { spec: await loadApiFixture('v1-drifted'), settings: specSettings };
+      result = await runCodeFactory({ reports: [await loadSpecReportFixture('v1-drifted')], repo: repo.path, githubRepo: GITHUB_REPO }, depsWith(model, createFakeGitHub(), { api: spec }));
+    }, TIMEOUT_MS);
+
+    afterAll(async () => {
+      await repo.cleanup();
+    });
+
+    it('runCodeFactory_v1DriftedReport_commitsTheDriftFixAfterEveryCheckAndRerunPasses', () => {
+      const committed = result.outcomes.flatMap((outcome) => (outcome.status === 'committed' ? [outcome] : []));
+
+      expect(committed.flatMap((outcome) => result.workItems.find((w) => w.id === outcome.workItem)?.findings.map((f) => f.id) ?? [])).toEqual([SPEC_DRIFT_FINDING]);
+      expect(committed.map(({ checks, rerun }) => ({ passed: checks.every((check) => check.passed), remaining: rerun.remaining }))).toEqual([{ passed: true, remaining: [] }]);
+    });
+
+    it('runCodeFactory_v1DriftedReport_keepsTheApiSnapshotAndChangesOnlyTheServerItsTestAndToolSnapshot', async () => {
+      const [commit, ...others] = await commitsOf(repo.path);
+
+      expect(result.apiSnapshot).toEqual({ from: '1.0.0', to: '1.0.0', moved: true, open: [] });
+      expect(others).toEqual([]);
+      expect((await changedFiles(repo.path, commit ?? '')).sort()).toEqual(['src/server.ts', 'test/get-order-customer-missing.test.ts', 'tool-snapshot.yaml']);
+    });
+  });
+
   describe('apiCompatibility deadLetteredFinding', () => {
     let repo: Repo;
     let github: FakeGitHub;
@@ -1246,7 +1288,7 @@ describe('runCodeFactory', () => {
       });
       result = await runCodeFactory(
         { reports: [looseSchema, await loadSpecReportFixture('v2-required-field')], repo: repo.path, githubRepo: GITHUB_REPO },
-        depsWith(model, github, { api: { spec: await loadApiFixture('v2-required-field') } }),
+        depsWith(model, github, { api: { spec: await loadApiFixture('v2-required-field'), settings: specSettings } }),
       );
     }, TIMEOUT_MS);
 

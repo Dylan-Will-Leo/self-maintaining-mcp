@@ -131,7 +131,7 @@ describe('renderSpecSummary', () => {
 
         ● critical  removed-operations  Operation \`deleteOrder\` was removed. \`delete_order\` calls it.
 
-        1 finding · 1 critical
+        1 finding · 1 critical   (1 analyser skipped)
         → /demo/orders/reports/2026-10-01-spec.md"
     `);
   });

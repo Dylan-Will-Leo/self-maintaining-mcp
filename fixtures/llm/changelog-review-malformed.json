@@ -1,0 +1,10 @@
+{
+  "findings": [
+    {
+      "target": "listOrders",
+      "urgency": "urgent",
+      "title": "Rate limit lowered",
+      "evidence": [{ "source": "changelog", "ref": "changelog", "detail": "10 requests per minute" }]
+    }
+  ]
+}

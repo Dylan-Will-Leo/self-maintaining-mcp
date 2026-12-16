@@ -65,7 +65,7 @@ SERVER=~/demo/servers/orders
 
 # No model needed for these three
 node dist/bin.js collect-spec --spec fixtures/api/v2-required-field/openapi.yaml --ref demo-v2 --out $SERVER/observations.jsonl
-node dist/bin.js spec --server $SERVER
+node dist/bin.js spec --server $SERVER --rules-only
 node dist/bin.js adapt --server $SERVER --rules-only
 ```
 
@@ -122,7 +122,7 @@ Then run the commands:
 |---|---|---|---|
 | `collect-spec --spec <path> --ref <sha> --out <observations.jsonl>` | Records a version of the API spec, as your API's CI would on each release | no | no |
 | `collect --server <dir> [--gateway-log <file>]` | Probes the API and reads gateway logs. Probe keys come from the env names in `api.yaml` | no | no |
-| `spec --server <dir>` | Reports what changed in the API and which tools it breaks | no | no |
+| `spec --server <dir> [--rules-only]` | Reports what changed in the API and which tools it breaks | unless `--rules-only` | no |
 | `adapt --server <dir> [--rules-only]` | Reports what to fix in the server, from the usage log, tools, config and permissions | unless `--rules-only` | no |
 | `replay --server <dir> --dead-letter <id>` | Reruns one failed analyser step and merges its findings into the report | if the step did | no |
 | `factory --server <dir> --report <file>... [--dry-run]` | Fixes the reports' findings as commits, and opens a draft PR | yes | unless `--dry-run` |

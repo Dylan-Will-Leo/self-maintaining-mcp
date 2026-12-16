@@ -1,0 +1,64 @@
+# Spec agent settings: every tunable value of every API analyser, the model and the report.
+# Owned by whoever runs the spec agent. Never edited by the code factory or a model.
+#
+# No server override: API findings are compatibility findings, and loosening one per server
+# hides a breaking change. Phase 1 urgencies stay in code, since the API plan's urgency table
+# fixes each one. Phase 2 analysers read theirs from here.
+
+analysers:
+  removed-operations:
+    confidence: 1
+  breaking-requests:
+    confidence: 1
+  breaking-responses:
+    confidence: 1
+  auth-changes:
+    confidence: 1
+    serverConfidence: 0.7        # the spec doesn't say which server URL the MCP server calls
+  deprecated-operations:
+    sunsetWithinDays: 30         # a bound operation with a nearer sunset is high
+    confidence: 1
+  renamed-operations:
+    confidence: 1                # an operationId rename or a move matched by operationId
+    candidateConfidence: 0.6     # a removed operation paired with an added one by method and path shape
+  spec-drift:
+    boundUrgency: high           # a documented field missing, a changed type or an undocumented status on a bound operation
+    unboundUrgency: medium       # the same on an operation no tool calls
+    extraFieldUrgency: low       # only fields the schema doesn't list: they break nothing
+    confidence: 1
+  deprecation-headers:
+    sunsetWithinDays: 30         # as deprecated-operations
+    nearSunsetUrgency: high      # a Sunset header within sunsetWithinDays, or passed, on a bound operation
+    urgency: medium              # any other Deprecation or Sunset header the spec doesn't show
+    confidence: 1
+  changelog-review:
+    changelogChars: 20000        # the changelog is cut to this length before the model sees it
+    confidence: 1                # model-only: its findings carry model.findingConfidence
+  new-operations:
+    confidence: 1
+  new-fields:
+    confidence: 1
+  undocumented-operations:
+    minCalls: 20                 # fewer calls to a path no operation matches is noise
+    confidence: 1
+
+signals:                         # ObservationSignals: probes and traffic compared with the newest spec
+  trafficWindowHours: 168        # gateway traffic is summed over the hours before the run
+
+model:
+  timeoutMs: 30000
+  maxRetries: 2
+  maxTokens: 1000
+  temperature: 0
+  findingConfidence: 0.7         # model findings rank below rule findings at the same urgency
+
+report:
+  deadLetterOutputChars: 4000
+  redaction:                     # applied to model output before it is stored in a dead letter, as adapt.yaml secret-exposure
+    minSecretLength: 16
+    secretNames: [key, secret, token, password]
+    keyShapes:
+      - { prefix: sk_live_, label: an sk_live_ key }
+      - { prefix: sk-, label: an sk- key }
+      - { prefix: ghp_, label: a ghp_ key }
+      - { prefix: AKIA, label: an AKIA key }

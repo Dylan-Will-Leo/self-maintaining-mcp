@@ -30,7 +30,7 @@ export type SpecDelta = {
 
 type Pair = { readonly before: Operation; readonly after: Operation };
 
-const byText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+export const byText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
 // Operations match by operationId first, then the rest by operation key.
 function matchOperations(before: ApiSpec, after: ApiSpec) {
@@ -102,7 +102,7 @@ function securityChanges(before: ApiSpec, after: ApiSpec, pair: Pair): FieldChan
   ];
 }
 
-const isDeprecated = (spec: ApiSpec, operation: Operation) => rawOperation(spec, operation)['deprecated'] === true;
+export const isDeprecated = (spec: ApiSpec, operation: Operation) => rawOperation(spec, operation)['deprecated'] === true;
 
 const serverUrls = (spec: ApiSpec): readonly string[] =>
   ((spec.document as Raw)['servers'] as readonly unknown[] | undefined)?.flatMap((s) => (isRecord(s) && typeof s['url'] === 'string' ? [s['url']] : [])) ?? [];

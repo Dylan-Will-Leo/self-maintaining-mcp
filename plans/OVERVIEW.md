@@ -47,8 +47,8 @@ The next six epics. Each runs as in `## Git` in `.claude/CLAUDE.md`. PIPELINE ph
 |---|---|---|
 | `epic/pipeline-phase-0` | The CLI: `adapt`, `spec`, `factory`, `pr-outcome`, `learn` over a server folder, and a demo rehearsed with real models | [`tickets/pipeline/`](../tickets/pipeline/) 01 to 08 |
 | `epic/code-factory-phase-3` | Runs on real repos, cost per run, worked examples, skill edits and server memory from the learning loop | [`tickets/archive/code-factory/`](../tickets/archive/code-factory/) 18 to 24 |
-| `epic/api-phase-2` | `config/spec.yaml`, model steps, observation signals, `spec-drift`, `deprecation-headers`, `undocumented-operations`, `changelog-review` | [`tickets/api/`](../tickets/api/) 27 to 35 |
-| `epic/adapt-phase-5` | Session auth, `tool-shadowing`, cost, dead letter replay, rule provenance, improvement loop and rule review plans, MCP spec watch | [`tickets/mcp/`](../tickets/mcp/) 43 to 50 |
+| `epic/api-phase-2` | `config/spec.yaml`, model steps, observation signals, `spec-drift`, `deprecation-headers`, `undocumented-operations`, `changelog-review` | [`tickets/archive/api/`](../tickets/archive/api/) 27 to 35 |
+| `epic/adapt-phase-5` | Session auth, `tool-shadowing`, cost, dead letter replay, rule provenance, improvement loop and rule review plans, MCP spec watch, model step urgency check | [`tickets/mcp/`](../tickets/mcp/) 43 to 50, and 65 |
 | `epic/open-source` | Done: what the repo needed before going public. See [`OPEN-SOURCE.md`](OPEN-SOURCE.md) | [`tickets/archive/open-source/`](../tickets/archive/open-source/) 01 to 08 |
 | `epic/cli-ui` | Terminal summaries, live `factory` progress, an interactive shell with its own banner, and a recorded demo for the README. See [`CLI-UI.md`](PIPELINE/CLI-UI.md) | [`tickets/archive/pipeline/`](../tickets/archive/pipeline/) 10 to 15 |
 
@@ -75,6 +75,7 @@ The next six epics. Each runs as in `## Git` in `.claude/CLAUDE.md`. PIPELINE ph
 | Urgency | How soon a finding should be acted on: `critical`, `high`, `medium` or `low` |
 | Adapt report | The output of one adapt run: all findings for one server and time window |
 | Adapt settings | `config/adapt.yaml`: every tunable value of the adapt agent, such as analyser thresholds and urgencies, with a server's `adapt.yaml` override merged on top. `AdaptSettings` |
+| Spec settings | `config/spec.yaml`: every tunable value of the spec agent, such as analyser thresholds and confidences. No server override. `SpecSettings` |
 | Rug pull | A tool whose definition changes after users approved it |
 | API spec | An OpenAPI 3.0 or 3.1 document describing an API an MCP server wraps. `ApiSpec` |
 | Spec snapshot | `api-snapshot.yaml`: the last API spec an MCP server was updated against |
@@ -82,6 +83,7 @@ The next six epics. Each runs as in `## Git` in `.claude/CLAUDE.md`. PIPELINE ph
 | Tool binding | One entry in `api-bindings.yaml`: an MCP tool and the operations it calls |
 | Spec agent | The agent that compares the newest observations of an API with the spec snapshot and reports findings. An orchestrator plus analysers. `runSpecAgent` in code |
 | Spec delta | The differences between two API specs, computed once and shared by all spec agent analysers |
+| Observation signals | The newest probe and traffic observations compared with the newest API spec, computed once and shared by all spec agent analysers. `ObservationSignals` |
 | Spec report | The output of one spec agent run: all findings for one MCP server |
 | Dead letter | A failed rules or model step of one analyser, kept with its reason, and for a model step its attempts and redacted output, so it can be inspected and rerun. In the code factory, a failed work item, with the agent and step that failed. `DeadLetter`, written to a `DeadLetterSink` |
 | Code factory | The team of agents that turns adapt reports and spec reports into one reviewed PR on an MCP server's repo: specialists, tester and reviewer, run by the orchestrator. `runCodeFactory` in code |

@@ -243,17 +243,19 @@ type DeadLetter = {
   generatedAt: string;
   reason: string;             // the rules error, zod or reference error, or the model call error
 } & (
-  | { method: 'rules'; analyser: string; window: { from: string; to: string } }  // rules or appliesTo threw, or returned an invalid finding. analyser is an AnalyserName in MCP dead letters
-  | {
+  | ({ method: 'rules'; analyser: string } & StepScope)  // rules or appliesTo threw, or returned an invalid finding. analyser is an AnalyserName in MCP dead letters
+  | ({
       method: 'model';
       analyser: string;
-      window: { from: string; to: string };
       attempts: number;       // model calls made: 0 if the step failed before calling, 1, or 2 with the repair call
       promptVersion: number;  // version of the analyser prompt that failed
       output?: string;        // raw model output, redacted, at most report.deadLetterOutputChars characters. None when the call threw
-    }
+    } & StepScope)
   | { method: 'work-item'; agent: string; step: string; workItem: string }  // a failed code factory work item, see CODE-FACTORY. reason is redacted and cut like output
 );
+type StepScope =
+  | { window: { from: string; to: string } }   // an adapt step: the usage log window
+  | { spec: { before: string; after: string } }; // a spec agent step: info.version of each spec
 ```
 
 Example finding, as rendered in the Markdown report:
@@ -316,7 +318,7 @@ type Analyser = {
   modelStep?: ModelStep;      // hybrid analysers only. runAdapt runs it, never the analyser
 };
 type ModelStep = {
-  prompt: AnalyserPrompt;                  // src/mcp/prompts/<analyser>.ts, built by analyserPrompt from a spec: role, task, what to look for and not flag, urgencies, data blocks. Its mode is 'hybrid' or 'model-only', and its version goes on dead letters
+  prompt: AnalyserPrompt;                  // src/mcp/prompts/<analyser>.ts, built by analyserPrompt over the shared buildAnalyserPrompt in src/shared/analyser-prompt.ts: role, task, what to look for and not flag, urgencies, data blocks. Its mode is 'hybrid', 'confirm' or 'model-only', and its version goes on dead letters
   targetKind: Finding['target']['kind'];
   input(ctx: AdaptContext, signals: Signals, ruleFindings: RuleFinding[]): Record<string, string>;  // one <data> block per key
   targets(ctx: AdaptContext, signals: Signals): ReadonlySet<string>;  // target names the model may use
@@ -326,7 +328,8 @@ type ModelStep = {
 
 - The model step runs whenever the analyser applies, whatever the rules found, even if the rules throw.
 - The model answers through `withStructuredOutput(ModelFindingsSchema, { name: <analyser> })`: `{ findings: { target, urgency, title, evidence, suggestion }[] }`. The model gives no confidence.
-- Invalid output is a schema error, a target not in `targets()`, or a `source` ref that isn't a file, or a line in a file, in `ctx.source`.
+- Invalid output is a schema error, a target not in `targets()`, a `source` ref that isn't a file, or a line in a file, in `ctx.source`, or an urgency the prompt doesn't list (`AnalyserPrompt.urgencies`, checked by the shared `unlistedUrgency`, as in `API`).
+- A security analyser's override can raise its rule urgencies in `config/adapt.yaml`, but not the urgencies its prompt lists. Its model findings stay at the prompt's urgencies.
 
 ### `renderReport`
 Renders an adapt report as Markdown: `## Settings overrides` first when there are any, then findings grouped by urgency, then `## Skipped` and `## Dead letters` when there are any. Each dead letter shows its method and id, and says whether rule or model findings are missing.
@@ -396,7 +399,7 @@ Phase 0 unblocks everything and runs first, as epic `epic/adapt-fixtures`. Withi
 9. Write demo LLM fixtures and build phase 3 analysers, as epic `epic/adapt-phase-3` — a failed model step is dead-lettered and its rule findings stay, non-security analysers never receive `source`, and `healthy` yields zero findings. Tickets: [model factory](../../tickets/archive/mcp/ticket-22-model-factory.md), [model step](../../tickets/archive/mcp/ticket-23-model-step.md), [dead letter queue](../../tickets/archive/mcp/ticket-24-dead-letter-queue.md), [`tool-naming`](../../tickets/archive/mcp/ticket-25-tool-naming-analyser.md), [`tool-overlap`](../../tickets/archive/mcp/ticket-26-tool-overlap-analyser.md), [`overused-tools` and `tool-confusion` model steps](../../tickets/archive/mcp/ticket-27-overused-tools-and-tool-confusion-model-steps.md), [`chaining-patterns`](../../tickets/archive/mcp/ticket-28-chaining-patterns-analyser.md), [`missing-tools`](../../tickets/archive/mcp/ticket-29-missing-tools-analyser.md), [`prompt-injection`](../../tickets/archive/mcp/ticket-30-prompt-injection-analyser.md), [`usage-anomaly`](../../tickets/archive/mcp/ticket-31-usage-anomaly-analyser.md), [`input-injection`](../../tickets/archive/mcp/ticket-32-input-injection-analyser.md), [acceptance](../../tickets/archive/mcp/ticket-33-phase-3-acceptance.md).
 10. Build `mcp-oauth`, as epic `epic/adapt-phase-4` — `config/oauth-healthy` yields zero findings, and `api-keys` and `mcp-oauth` each run only on their own kind of auth. Tickets: [OAuth server config](../../tickets/archive/mcp/ticket-37-oauth-server-config.md), [`mcp-oauth`](../../tickets/archive/mcp/ticket-38-mcp-oauth-analyser.md), [acceptance](../../tickets/archive/mcp/ticket-39-phase-4-acceptance.md).
 11. Close the phase 2 and 3 gaps that need more on `UsageEvent`, on the same epic — no finding on any existing log fixture changes. Tickets: [tool output injection flags](../../tickets/archive/mcp/ticket-40-tool-output-injection-flags.md), [shared API keys](../../tickets/archive/mcp/ticket-41-shared-api-keys.md).
-12. Phase 5, as epic `epic/adapt-phase-5`: the seven items deferred from phase 4. **The MCP area isn't finished until all seven are built or dropped.** Each ticket states its decision; a person confirms it before the ticket starts.
+12. Phase 5, as epic `epic/adapt-phase-5`: the seven items deferred from phase 4, plus the model step urgency check. **The MCP area isn't finished until all eight are built or dropped.** Each ticket states its decision; a person confirms it before the ticket starts.
     1. Session ID used as authentication: a `server.yaml` field, `http.sessionAuth`, checked by `transport-exposure`. Done — [ticket](../../tickets/archive/mcp/ticket-43-session-id-auth.md).
     2. `tool-shadowing`: built from an optional `neighbours.yaml` in the server folder. Done — [ticket](../../tickets/archive/mcp/ticket-44-tool-shadowing-analyser.md).
     3. Per-run cost reporting: a `cost` block on `AdaptReport`. Done — [ticket](../../tickets/archive/mcp/ticket-45-cost-reporting.md).
@@ -404,5 +407,6 @@ Phase 0 unblocks everything and runs first, as epic `epic/adapt-fixtures`. Withi
     5. Rule provenance: a `provenance` block in each `config/adapt.yaml` section. Done — [ticket](../../tickets/archive/mcp/ticket-47-rule-provenance.md).
     6. Improvement loop: `MCP` owns it, PIPELINE schedules it; finding feedback and dead letters in, proposed overrides as a PR out. Planned in [IMPROVEMENT-LOOP.md](IMPROVEMENT-LOOP.md), awaiting a person's review ([ticket](../../tickets/mcp/ticket-48-improvement-loop-plan.md)). Build tickets: [finding feedback](../../tickets/mcp/ticket-51-finding-feedback.md), [ignored findings](../../tickets/mcp/ticket-52-ignored-findings.md), [`runImprovementLoop`](../../tickets/mcp/ticket-53-run-improvement-loop.md), [`improve` command](../../tickets/mcp/ticket-54-improve-command.md).
     7. Rule review: planned in [RULE-REVIEW.md](RULE-REVIEW.md), awaiting a person's review ([ticket](../../tickets/mcp/ticket-49-rule-review-plan.md)). Provenance and the deterministic MCP spec watch are done — [ticket](../../tickets/archive/mcp/ticket-50-mcp-spec-watch.md). Build tickets: [`collectRuleSources`](../../tickets/mcp/ticket-55-rule-sources-collector.md), [`runRuleReview`](../../tickets/mcp/ticket-56-run-rule-review.md), [code factory route](../../tickets/mcp/ticket-57-code-factory-rule-review-report.md), [`rules` command](../../tickets/mcp/ticket-58-rules-command.md).
+    8. Model step urgency check: reject a model urgency the prompt doesn't list, as `API` does. Done — [ticket](../../tickets/archive/mcp/ticket-65-model-step-urgencies.md).
     - Acceptance: `healthy` stays at zero findings, and every item above is built or dropped — [ticket](../../tickets/mcp/ticket-59-phase-5-acceptance.md).
 13. Phase 6, as epic `epic/adapt-phase-6`: MCP spec 2026-07-28. Every analyser that cites the spec is checked against it, and none flags what it allows. Planned in [SPEC-2026-07-28.md](SPEC-2026-07-28.md), tickets 60 to 64. Tickets 60, 61, 62 and 64 done. Ticket 63 waits for an SDK release that speaks 2026-07-28.
