@@ -114,7 +114,7 @@ process.exitCode = argv.length === 0 && inTerminal
         collect: (args) => collect(args, { ...deps, fetch, env: process.env, createSink: createJsonlObservationSink }),
         adapt: (args) => adapt(args, adaptDeps),
         replay: (args) => replay(args, adaptDeps),
-        spec: (args) => spec(args, { ...deps, createToolLister }),
+        spec: (args) => spec(args, adaptDeps),
         factory: (args) => factory(args, { ...deps, ...agentDeps, glob: globFiles, memoryDir: MEMORY_DIR, createToolLister }),
         revise: (args) => revise(args, { ...deps, ...agentDeps, glob: globFiles, memoryDir: MEMORY_DIR, createToolLister }),
         scorecard: (args) => scorecard(args, { ...deps, ...agentDeps }),

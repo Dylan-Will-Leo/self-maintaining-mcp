@@ -1,6 +1,6 @@
 # `spec-drift` analyser
 
-Branch: `feature/api-phase-2--spec-drift`, from `epic/api-phase-2`. Phase 2, ticket 31. Depends on [observation signals](ticket-30-observation-signals.md).
+Branch: `feature/api-phase-2--spec-drift`, from `epic/api-phase-2`. Phase 2, ticket 31. Depends on [observation signals](../archive/api/ticket-30-observation-signals.md).
 
 ## What is the problem we are trying to solve?
 
@@ -31,8 +31,8 @@ A rules analyser reports each probe response whose status or shape the newest sp
 
 ## Definition of done
 
-- [ ] Tests written first (TDD)
-- [ ] `api/v1-drifted` yields exactly one `high` finding on `getOrder` naming `get_order` and `customer`
-- [ ] `api/v1` with its recorded responses yields none; an unreachable probe yields none
-- [ ] Typecheck, lint and the relevant tests pass
-- [ ] API analysers table updated
+- [x] Tests written first (TDD)
+- [x] `api/v1-drifted` yields exactly one `high` finding on `getOrder` naming `get_order` and `customer`
+- [x] `api/v1` with its recorded responses yields none; an unreachable probe yields none
+- [x] Typecheck, lint and the relevant tests pass
+- [x] API analysers table updated

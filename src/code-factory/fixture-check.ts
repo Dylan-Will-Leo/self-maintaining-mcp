@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { BaseChatModel } from '@langchain/core/language_models/chat_models';
+import { parseSpecSettings } from '../api/index.js';
 import { type AdaptSettings, parseUsageLog } from '../mcp/index.js';
 import { type Clock, createMemoryDeadLetterSink, type ModelPrice, type SecretRules } from '../shared/index.js';
 import { createGitClient, type GitClient, type Run } from './git-client.js';
@@ -10,7 +11,7 @@ import type { FixtureCheck, FixtureResult } from './learning-loop.js';
 import type { MemoryAgent, MemoryStore } from './memory-store.js';
 import { createProcessToolLister } from './process-tool-lister.js';
 import { createRepoFixture, type RepoFixtureInput } from './repo-fixture.js';
-import type { ToolLister } from './rerun.js';
+import type { ApiRerunDeps, ToolLister } from './rerun.js';
 import { runCodeFactory } from './run-code-factory.js';
 import { createMemoryTraceSink } from './trace.js';
 
@@ -70,10 +71,10 @@ type CaseDeps = FixtureCheckDeps & {
 };
 
 async function runCase(c: FixtureCase, report: unknown, memory: MemoryStore, deps: CaseDeps): Promise<FixtureResult> {
-  const [repo, events, spec] = await Promise.all([
+  const [repo, events, api] = await Promise.all([
     createRepoFixture(c.repo, deps),
     readFile(deps.fixture('logs', `${c.logs}.jsonl`), 'utf8').then(parseUsageLog),
-    c.spec === undefined ? undefined : readFile(deps.fixture('api', c.spec, 'openapi.yaml'), 'utf8'),
+    c.spec === undefined ? undefined : readApiRerunDeps(c.spec, deps),
   ]);
   try {
     const run = await runCodeFactory(
@@ -88,7 +89,7 @@ async function runCase(c: FixtureCase, report: unknown, memory: MemoryStore, dep
         memory,
         tools: deps.tools,
         adapt: { ...deps.adapt, events },
-        ...(spec === undefined ? {} : { api: { spec } }),
+        ...(api === undefined ? {} : { api }),
         clock: deps.clock,
         deadLetters: createMemoryDeadLetterSink(),
         traces: createMemoryTraceSink(),
@@ -99,4 +100,9 @@ async function runCase(c: FixtureCase, report: unknown, memory: MemoryStore, dep
   } finally {
     await repo.cleanup();
   }
+}
+
+async function readApiRerunDeps(spec: string, deps: CaseDeps): Promise<ApiRerunDeps> {
+  const [text, settings] = await Promise.all([readFile(deps.fixture('api', spec, 'openapi.yaml'), 'utf8'), readFile(join(deps.root, 'config', 'spec.yaml'), 'utf8')]);
+  return { spec: text, settings: parseSpecSettings(settings) };
 }

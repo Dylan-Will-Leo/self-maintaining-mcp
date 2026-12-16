@@ -16,7 +16,7 @@ const sameParameter = (a: Raw, b: Raw) => a['in'] === b['in'] && a['name'] === b
 const flag = (value: unknown) => (value === true ? 'true' : 'false');
 
 // Path-level parameters, with the operation's own overriding them by `in` and `name`.
-function parametersOf({ spec, operation }: Side): readonly Raw[] {
+export function parametersOf({ spec, operation }: Side): readonly Raw[] {
   const own = recordsOf(rawOperation(spec, operation)['parameters']);
   const inherited = recordsOf(rawPathItem(spec, operation)['parameters']).filter((p) => !own.some((o) => sameParameter(o, p)));
   return [...inherited, ...own];

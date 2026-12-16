@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { describe, expect, it } from 'vitest';
 import {
   loadReportFixture,
@@ -6,6 +7,7 @@ import {
   runAdaptOnReportFixture,
   runSpecAgentOnReportFixture,
   SPEC_REPORT_FIXTURES,
+  specReportFixturePath,
 } from './fixtures.js';
 
 describe('report fixtures', () => {
@@ -34,5 +36,12 @@ describe('report fixtures', () => {
 
   it.each(SPEC_REPORT_FIXTURES)('loadSpecReportFixture_%s_equalsFreshRunSpecAgent', async (name) => {
     expect(await loadSpecReportFixture(name)).toEqual(await runSpecAgentOnReportFixture(name));
+  });
+
+  // The recorder writes this exact text, so a settings change that alters any finding shows here.
+  it.each(SPEC_REPORT_FIXTURES)('specReportFixture_%s_isByteForByteAFreshRunFromSpecYaml', async (name) => {
+    const recorded = await readFile(specReportFixturePath(name), 'utf8');
+
+    expect(recorded).toBe(`${JSON.stringify(await runSpecAgentOnReportFixture(name), null, 2)}\n`);
   });
 });

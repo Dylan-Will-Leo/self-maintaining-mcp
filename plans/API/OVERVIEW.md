@@ -49,11 +49,15 @@ The API area watches the APIs our MCP servers wrap. The company hiring us owns t
 - Collectors run on a schedule or, for the spec collector, from the company's CI on every API change. Each collector is enabled per server in `api.yaml` and fails alone: one broken collector never stops the others.
 - `before` is the spec snapshot: `api-snapshot.yaml` next to `server.yaml`, the last spec the MCP server was updated against. `after` is the newest spec observation.
 - The orchestrator loads and validates all inputs into one `SpecContext`, then computes the shared `SpecDelta` (spec against spec) and `ObservationSignals` (probes and traffic against the newest spec). Analysers read both and never re-diff the specs or re-scan the observation log. They play the role `Signals` plays in `MCP`.
-- If the spec delta is empty and no observation disagrees with the newest spec, the orchestrator returns an empty spec report without running any analyser.
+- If the spec delta is empty, no observation signal disagrees with the newest spec and no changelog is given, the orchestrator returns an empty spec report without running any analyser. A changelog alone can announce a break, so it always runs them. A signal disagrees when a probe shows a status the spec doesn't list, a shape change, or `Deprecation` or `Sunset` headers on an operation the spec doesn't mark deprecated, or when traffic matches no operation.
+- **Observation signals** keep only the newest probe per operation and collector. A `304` or status `0` keeps the previous probe's status and shape; a `304` still gives the new headers. A probe of an operation the newest spec lacks gives no signal: the spec delta covers it. Traffic is summed over the last `signals.trafficWindowHours` before the run.
+- Probe shapes are compared with the documented response schema, by status (exact, then range such as `4XX`, then `default`) and JSON media type, using the spec delta's `FieldChange` locations. A missing field counts only when the schema requires it; an undocumented field is `added` unless `additionalProperties` allows it. `oneOf` and `anyOf` with no `type` of their own aren't checked.
+- **`ResponseShape` has no unions.** Array items whose types conflict keep the first item's shape, so `shape` gets no change for them. Revisit if `spec-drift` misses real drift.
 - **Operations are matched by `operationId` first**, then the rest by operation key (method and path), so an operation renamed in place is matched, not removed and added. Path parameter names are ignored: `GET /orders/{id}` matches `GET /orders/{orderId}`.
 - **Direction decides what breaks.** Narrowing what the API accepts (a new required parameter, a removed request enum value) or what it returns (a removed response field) is breaking. Widening is not.
 - **Response enums are the exception.** An added response enum value is breaking: MCP servers mirror enums in their own schemas (`ORDER_STATUSES` in `mcp/healthy`), so a value they don't know fails validation. A removed response enum value is not breaking, but the server's enum and tool descriptions should drop it.
 - Each finding on an operation names the tools bound to it in its evidence. A breaking change on an unbound operation is still reported, at lower urgency.
+- **Every tunable value lives in [`config/spec.yaml`](../../config/spec.yaml)**: each analyser's thresholds and confidences, plus the model and report limits. See [Spec settings](#spec-settings).
 - Orchestration works as in `MCP`: `appliesTo` and `skipped`, hybrid analysers running rules and a model step as separate processes, model output validated with one repair call and dead-lettered on failure, and deterministic merge. See [MCP design](../MCP/OVERVIEW.md#design).
 
 ## Collectors
@@ -75,7 +79,7 @@ The API area watches the APIs our MCP servers wrap. The company hiring us owns t
 Both areas emit the same findings, so the finding types and the orchestration parts that don't depend on the inputs live in `src/shared/`, imported through `src/shared/index.ts`:
 
 - `Finding`, `Evidence`, `Urgency`, `FindingCategory` and their schemas, `findingId`, canonical JSON, `Clock`, `TimestampSchema` and the redaction rules.
-- The model step's call and repair loop, `requestModelFindings`, and the dead letter queue. Each area builds the prompt and checks its own allowed targets.
+- The model step's call and repair loop, `requestModelFindings`, the prompt builder `buildAnalyserPrompt`, and the dead letter queue. Each area words its own data and output rules, and checks its own allowed targets. **Only `API` checks that a model finding's urgency is one its prompt lists** (`AnalyserPrompt.urgencies`); whether `MCP` does too is decided in [ticket 65](../../tickets/mcp/ticket-65-model-step-urgencies.md).
 - The model factory, `createModel` and `AgentConfig`.
 - `mergeFindings`: merge by id, relate findings on the same target, sort by urgency, confidence and id. `runAdapt` and `runSpecAgent` both call it.
 
@@ -95,17 +99,17 @@ Each analyser is one subagent of the orchestrator. Method: `Rules`, `LLM`, or bo
 | `auth-changes` | Security requirements or schemes changed on an operation, or `servers` URLs removed | Rules | 1 |
 | `deprecated-operations` | Operations newly marked `deprecated`, with any sunset date from `x-sunset` | Rules | 1 |
 | `renamed-operations` | A matched operation whose `operationId` changed, a matched operation that moved to a new method or path with its `operationId` kept, and a removed and an added operation that are the same operation renamed. Rules pair candidates by method and path shape in phase 1, the model step confirms and words the suggestion in phase 2 | Rules + LLM | 1 |
-| `spec-drift` | Probe responses whose status or shape the newest spec doesn't describe: missing fields, extra fields, changed types, undocumented statuses | Rules | 2 |
-| `deprecation-headers` | `Deprecation` or `Sunset` headers on probe responses for operations the spec doesn't mark deprecated | Rules | 2 |
-| `changelog-review` | Applies only when a changelog is given. Breaking behaviour the spec doesn't show: new rate limits, changed defaults, changed meaning of a field | LLM | 2 |
+| `spec-drift` | Probe responses whose status or shape the newest spec doesn't describe: missing fields, extra fields, changed types, undocumented statuses. One finding per operation from `ProbeSignal`s, every drifted field as `probe` evidence. A missing field, changed type or undocumented status is `boundUrgency` or `unboundUrgency`; only extra fields is `extraFieldUrgency`. An unreachable probe is never drift | Rules | 2 |
+| `deprecation-headers` | `Deprecation` or `Sunset` headers on probe responses for operations the spec doesn't mark deprecated. One finding per operation from `ProbeSignal`s, each header as `probe` evidence with its date. `Sunset` is an HTTP date (RFC 8594), `Deprecation` an HTTP date or `@<epoch>` (RFC 9745); an unparseable header is reported without a date. A sunset within `sunsetWithinDays`, or passed, on a bound operation is `nearSunsetUrgency`, anything else `urgency`. An operation the spec marks deprecated is left to `deprecated-operations` | Rules | 2 |
+| `changelog-review` | Applies only when a changelog is given. Breaking behaviour the spec doesn't show: new rate limits, changed defaults, changed meaning of a field. Model-only: the model reads the changelog, cut to `changelogChars`, as one data block, with the spec delta and the bound operations. It targets an operation in the new spec, or the server for a change to the whole API. `high` on a bound operation or the whole API, `medium` otherwise | LLM | 2 |
 
 ### Coverage
 
 | Analyser | Looks for | Method | Phase |
 |---|---|---|---|
-| `new-operations` | Operations added since the spec snapshot. Rules list them in phase 1, the model step suggests a new task-shaped tool or an existing tool to extend in phase 2 | Rules + LLM | 1 |
-| `new-fields` | New optional parameters, request fields, response fields or request enum values on bound operations that a tool could expose, and removed response enum values a tool should drop. Rules in phase 1, the model step judges which are worth exposing in phase 2 | Rules + LLM | 1 |
-| `undocumented-operations` | Gateway traffic or probe results for method and path pairs no spec operation matches: endpoints live before they're documented | Rules + LLM | 2 |
+| `new-operations` | Operations added since the spec snapshot. Rules list them in phase 1, the model step suggests a new task-shaped tool or an existing tool to extend, by name, in phase 2 | Rules + LLM | 1 |
+| `new-fields` | New optional parameters, request fields, response fields or request enum values on bound operations that a tool could expose, and removed response enum values a tool should drop. Rules in phase 1, the model step says which are worth exposing on which tool and which to skip in phase 2 | Rules + LLM | 1 |
+| `undocumented-operations` | Gateway traffic for method and path pairs no spec operation matches: endpoints live before they're documented. Rules report each `TrafficSignal` with no `operation`, at least `minCalls` calls and one `2xx`, on target `<METHOD> <path>` with `traffic` evidence; only `4xx` is clients guessing. The model step sees each path with its documented neighbours and the tools, and says what it likely does and which tool should cover it once the spec documents it | Rules + LLM | 2 |
 
 ## Urgency
 
@@ -244,11 +248,39 @@ type SpecReport = {
   spec: { title: string; before: string; after: string }; // info.version of each spec
   findings: Finding[];        // shared type
   skipped: { analyser: ApiAnalyserName; reason: string }[];
-  deadLetters: { analyser: ApiAnalyserName; method: 'rules' | 'model'; id: string; reason: string }[]; // empty until phase 2, as in AdaptReport
+  deadLetters: { analyser: ApiAnalyserName; method: 'model'; id: string; reason: string }[]; // failed model steps, sorted by analyser. A failed rules step lands in skipped
 };
+
+type SpecSettings = {         // config/spec.yaml, parsed by parseSpecSettings
+  analysers: Record<ApiAnalyserName, { enabled: boolean; confidence: number } & Record<string, number | Urgency>>; // each section's own thresholds and phase 2 urgencies
+  model: AdaptSettings['model'];
+  signals: { trafficWindowHours: number }; // default 168
+  report: { deadLetterOutputChars: number; redaction: SecretRules }; // redaction: the secret-exposure rules applied to dead letter output
+};
+
+type ProbeSignal = {
+  operation: string;          // operationId, else operation key, as probed
+  collector: 'sandbox-probe' | 'production-probe';
+  lastSeen: string;           // the newest answered probe
+  status: number;             // a 304 keeps the previous status
+  documentedStatus: boolean;  // the newest spec lists the status
+  shape: FieldChange[];       // against the documented response schema; empty when it matches
+  deprecation?: string;       // headers of the newest answered probe
+  sunset?: string;
+};
+type TrafficSignal = {
+  method: HttpMethod;
+  path: string;
+  operation?: string;         // matched against the newest spec; unset when none matches
+  count: number;
+  statuses: Record<string, number>;
+  firstSeen: string;          // hours, within signals.trafficWindowHours
+  lastSeen: string;
+};
+type ObservationSignals = { probes: ProbeSignal[]; traffic: TrafficSignal[] }; // probes sorted by operation and collector, traffic by path and method
 ```
 
-`ObservationSignals` is defined with the first phase 2 analyser.
+`computeObservationSignals(ctx, { now, trafficWindowHours })` builds them, and `signalsDisagree(signals, spec)` says whether any disagrees with the spec.
 
 Example finding, as rendered in the Markdown report:
 
@@ -341,22 +373,45 @@ Runs the enabled analysers over one spec context and returns the merged spec rep
 
 | | |
 |---|---|
-| Input | `(ctx: SpecContext, deps: { analysers: SpecAnalyser[]; clock: Clock })`. `model: BaseChatModel` joins `deps` in phase 2, with the first analyser that calls a model |
+| Input | `(ctx: SpecContext, deps: { settings: SpecSettings; analysers: SpecAnalyser[]; clock: Clock; model: BaseChatModel; deadLetters: DeadLetterSink })` |
 | Output | `Promise<SpecReport>` |
-| Errors | `InvalidBindings` — a binding names an operation that isn't in `before`, or a tool that isn't in `tools`. An analyser that throws, doesn't apply or returns an invalid finding lands in `skipped` and never fails the run |
-| Side effects | None in phase 1. From phase 2: LLM call — model from `config.models.analyser`, via OpenRouter, only for analysers with an LLM step |
+| Errors | `InvalidBindings` — a binding names an operation that isn't in `before`, or a tool that isn't in `tools`. An analyser with `enabled: false` lands in `skipped` with `disabled in spec.yaml`, without running. One that throws, doesn't apply or returns an invalid finding lands in `skipped` with the reason, and its model step doesn't run. A model step whose output is still invalid after one repair call, names a target outside its allowed targets or in neither spec, or whose call throws, becomes a `model` dead letter, and the analyser's rule findings stay. None of these fail the run. A `DeadLetterSink` that throws fails the run |
+| Side effects | One LLM call per analyser whose model step has targets, plus at most one repair call — model built by `createModel(config, 'analyser', settings.model)` from `config.models.analyser`, via OpenRouter. Writes one dead letter per failed model step to `deadLetters`, scoped by `spec: { before, after }` |
 
 ### `SpecAnalyser`
-The interface every API analyser implements. Adding an analyser means adding one file under `src/api/analysers/` and its fixtures.
+The interface every API analyser implements. Adding an analyser means adding one file under `src/api/analysers/`, its section in `config/spec.yaml` and its fixtures.
 
 ```ts
 type SpecAnalyser = {
   name: ApiAnalyserName;
   category: 'compatibility' | 'coverage';
   appliesTo(ctx: SpecContext): boolean;
-  analyse(ctx: SpecContext, delta: SpecDelta, deps: AnalyserDeps): Promise<Finding[]>;
+  analyse(ctx: SpecContext, delta: SpecDelta, signals: ObservationSignals, deps: AnalyserDeps): Promise<Finding[]>;
+  modelStep?: SpecModelStep;  // hybrid analysers only. runSpecAgent runs it, never the analyser
+};
+type SpecModelStep = {
+  prompt: SpecAnalyserPrompt;  // src/api/prompts/<analyser>.ts, built by specAnalyserPrompt, snapshots in __snapshots__/
+  input(ctx: SpecContext, delta: SpecDelta, ruleFindings: RuleFinding[], signals: ObservationSignals): Record<string, string>;  // one <data> block per key
+  targets(ctx: SpecContext, delta: SpecDelta, ruleFindings: RuleFinding[]): ReadonlySet<string>;  // target names the model may use. Empty: no model call
+  target?(name: string, ctx: SpecContext): Target | undefined;  // an allowed name's finding target. Default: an operation in either spec, else invalid
 };
 ```
+
+Model findings target an operation in either spec, unless the step's `target` resolves its names otherwise: `undocumented-operations` targets the paths its rules reported. They carry `method: 'model'` and `settings.model.findingConfidence`. `renamed-operations` runs in `confirm` mode: the model sees each pairing the rules reported, with both operations' summaries, parameters and response fields, and may only confirm one of them. A pairing it doesn't confirm keeps its rule finding. `new-operations` and `new-fields` also run in `confirm` mode: the model sees each addition the rules reported with the tools that could cover it, and its finding adds a judgement next to the rule finding, never in place of it. In every spec model step, a model finding whose target isn't in `targets()`, or whose urgency isn't one its prompt lists, is invalid output. So rename findings stay `critical` or `medium`, and coverage findings stay `low`.
+
+### Spec settings
+`config/spec.yaml`, parsed by `parseSpecSettings(text)` into `SpecSettings` with `SpecSettingsSchema`.
+
+| | |
+|---|---|
+| Input | YAML text of `config/spec.yaml`. An entry point reads the file |
+| Output | `SpecSettings`: `analysers`, one section per analyser with `enabled` (default `true`), `confidence` and its thresholds; `signals.trafficWindowHours` (default 168); `model`, with the same limits as `AdaptSettings` `model`; `report.deadLetterOutputChars` and `report.redaction`, the same keys as `secret-exposure` in `adapt.yaml` |
+| Errors | `InvalidApiInput` — invalid YAML, or a missing, unknown or out-of-bounds key, named by its path |
+| Side effects | None |
+
+- `phase1SpecAnalysers(settings)` and `phase2SpecAnalysers(settings)` build each analyser from its section. `phase2SpecAnalysers` adds `spec-drift`, `deprecation-headers`, `undocumented-operations` and `changelog-review` to the eight phase 1 analysers; the `spec` command and the code factory's rerun use it.
+- **No server override.** API findings are compatibility findings: loosening one per server hides a breaking change. Overrides wait for a company that needs one.
+- Phase 1 urgencies stay in code: the [urgency table](#urgency) fixes each one. A phase 2 rule whose urgency is a choice gets an urgency key, such as `spec-drift`'s `boundUrgency`, `unboundUrgency` and `extraFieldUrgency`, or `deprecation-headers`' `nearSunsetUrgency` and `urgency`.
 
 ### `renderSpecReport`
 Renders a spec report as Markdown, in the same format as [`renderReport`](../MCP/OVERVIEW.md#renderreport): `# Spec report: <server>`, a summary line (`<title> <before> → <after> · generated <generatedAt> · <n> findings (<counts>)`), findings grouped by urgency or `No findings.`, then `## Skipped` and `## Dead letters` when there are any. Both renderers share `src/shared/render-findings.ts`.
@@ -378,6 +433,7 @@ fixtures/
                                  #   openapi.yaml, api-bindings.yaml for mcp/healthy, api.yaml,
                                  #   responses/<operationId>.json: recorded sandbox responses
   api/v1-drifted/                # same spec, but recorded getOrder responses lack customer
+  api/v1-deprecation-header/     # same spec, but recorded listOrders responses carry Deprecation and Sunset headers
   api/v2-removed-endpoint/       # deleteOrder removed
   api/v2-required-field/         # createRefund body requires reason
   api/v2-removed-response-field/ # customer removed from getOrder 200
@@ -418,18 +474,16 @@ Phase 0 builds the collectors, as epic `epic/api-phase-0`. Phase 1 builds the sp
    5. Build the phase 1 analysers — tickets: [`removed-operations`](../../tickets/archive/api/ticket-17-removed-operations-analyser.md), [`breaking-requests`](../../tickets/archive/api/ticket-18-breaking-requests-analyser.md), [`breaking-responses`](../../tickets/archive/api/ticket-19-breaking-responses-analyser.md), [`auth-changes`](../../tickets/archive/api/ticket-20-auth-changes-analyser.md), [`deprecated-operations`](../../tickets/archive/api/ticket-21-deprecated-operations-analyser.md), [`renamed-operations`](../../tickets/archive/api/ticket-22-renamed-operations-analyser.md), [`new-operations` and `new-fields`](../../tickets/archive/api/ticket-23-coverage-analysers.md), [moved operations](../../tickets/archive/api/ticket-25-moved-operations.md), [`new-fields` wording](../../tickets/archive/api/ticket-26-new-fields-wording.md).
    6. Check phase 1 end to end — [ticket](../../tickets/archive/api/ticket-24-phase-1-acceptance.md). Done: `phase1SpecAnalysers` runs the eight phase 1 analysers, and the analysers tables match what was built.
 7. Phase 2, as epic `epic/api-phase-2`: add `ObservationSignals`, the observation analysers, `changelog-review` and the model steps, reusing the shared model step — `api/v1` with `gateway/healthy` yields zero findings, and a failed model step is dead-lettered and its rule findings stay:
-   1. Move every tunable value to `config/spec.yaml` — [ticket](../../tickets/api/ticket-27-spec-settings.md).
-   2. Add the model step and confirm renames with it — [ticket](../../tickets/api/ticket-28-spec-model-step.md). Then the coverage model steps — [ticket](../../tickets/api/ticket-29-coverage-model-steps.md).
-   3. Build `ObservationSignals` — [ticket](../../tickets/api/ticket-30-observation-signals.md).
-   4. Build the phase 2 analysers — tickets: [`spec-drift`](../../tickets/api/ticket-31-spec-drift-analyser.md), [`deprecation-headers`](../../tickets/api/ticket-32-deprecation-headers-analyser.md), [`undocumented-operations`](../../tickets/api/ticket-33-undocumented-operations-analyser.md), [`changelog-review`](../../tickets/api/ticket-34-changelog-review-analyser.md).
-   5. Check phase 2 end to end — [ticket](../../tickets/api/ticket-35-phase-2-acceptance.md). Done: `phase2SpecAnalysers` runs all twelve analysers, and the analysers tables match what was built.
+   1. Move every tunable value to `config/spec.yaml` — [ticket](../../tickets/archive/api/ticket-27-spec-settings.md).
+   2. Add the model step and confirm renames with it — [ticket](../../tickets/archive/api/ticket-28-spec-model-step.md). Then the coverage model steps — [ticket](../../tickets/archive/api/ticket-29-coverage-model-steps.md).
+   3. Build `ObservationSignals` — [ticket](../../tickets/archive/api/ticket-30-observation-signals.md).
+   4. Build the phase 2 analysers — tickets: [`spec-drift`](../../tickets/archive/api/ticket-31-spec-drift-analyser.md), [`deprecation-headers`](../../tickets/archive/api/ticket-32-deprecation-headers-analyser.md), [`undocumented-operations`](../../tickets/archive/api/ticket-33-undocumented-operations-analyser.md), [`changelog-review`](../../tickets/archive/api/ticket-34-changelog-review-analyser.md).
+   5. Check phase 2 end to end — [ticket](../../tickets/archive/api/ticket-35-phase-2-acceptance.md). Done: `phase2SpecAnalysers` runs all twelve analysers, `src/api/phase-2.e2e.test.ts` checks them together, the code factory fixes a `spec-drift` finding, and the analysers tables match what was built.
 
 ## Open questions
 
 - Should `breaking-responses` report a response field that's no longer required? Tools reading it may get nothing, but the plan only counts removals and type changes. — decide with the first company spec that does it.
-- Phase 1 thresholds (`sunsetWithinDays`, confidences) are analyser options with defaults. Do they move to a central settings file, as `config/adapt.yaml` does for `MCP`? — proposed yes, without server overrides, in [ticket 27](../../tickets/api/ticket-27-spec-settings.md).
 - `templates/github/collect-spec.yml` runs `npx self-maintaining-mcp`, which needs the package published. Publish to npm, or ship a GitHub Action? — see [PIPELINE open questions](../PIPELINE/OVERVIEW.md#open-questions).
-- Should `ResponseShape` model unions? Array items whose types conflict, such as a string and an object, keep the first item's shape. — proposed no, in [ticket 30](../../tickets/api/ticket-30-observation-signals.md).
 - Objects used as maps, whose keys are ids or customer data, put those keys in the shape. Should `shapeOf` collapse id-like keys, as `gateway-logs` does for paths? — decide before the first company's sandbox probe.
 - How do observations from the company's CI and gateway reach us: a file in their artifact store, a push to an endpoint we host, or a shared bucket? Phase 0 writes to a local file. — decide with the first company.
 - Which gateways do we support first? `GatewayFieldMap` covers any JSONL log; Kong, AWS API Gateway and nginx JSON formats get presets once a company uses them. — decide with the first company.

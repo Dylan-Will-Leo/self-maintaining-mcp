@@ -7,6 +7,7 @@ import { serverFolderPaths } from './server-folder.js';
 
 // From the package root, so the CLI finds its defaults from any working directory: ../../ from src/pipeline/ and dist/pipeline/.
 export const DEFAULT_SETTINGS_PATH = fileURLToPath(new URL('../../config/adapt.yaml', import.meta.url));
+export const DEFAULT_SPEC_SETTINGS_PATH = fileURLToPath(new URL('../../config/spec.yaml', import.meta.url));
 
 export const isMissing = (error: unknown): boolean => error instanceof Error && 'code' in error && error.code === 'ENOENT';
 

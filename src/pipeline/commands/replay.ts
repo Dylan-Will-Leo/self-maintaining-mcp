@@ -23,7 +23,8 @@ import { type AdaptDeps, analyserPrice, loadAdaptContext } from './adapt.js';
 
 const USAGE = 'Usage: self-maintaining-mcp replay --server <dir> --dead-letter <id> [--settings <adapt.yaml>]';
 
-type AnalyserDeadLetter = Exclude<DeadLetter, { method: 'work-item' }>;
+// An adapt step's dead letter: a spec step's covers two spec versions, not a usage log window.
+type AnalyserDeadLetter = Extract<DeadLetter, { readonly window: unknown }>;
 
 export const replay = defineCommand({
   usage: USAGE,
@@ -67,7 +68,7 @@ async function findDeadLetter(path: string, id: string, deps: CommandDeps): Prom
     const parsed = DeadLetterSchema.safeParse(parseJson(line));
     if (!parsed.success) throw new InvalidServerFolder(path, `line ${i + 1}: ${z.prettifyError(parsed.error)}`, { cause: parsed.error });
     const deadLetter = parsed.data;
-    if (deadLetter.id === id && deadLetter.method !== 'work-item') return deadLetter;
+    if (deadLetter.id === id && 'window' in deadLetter) return deadLetter;
   }
   throw new InvalidServerFolder(path, `has no adapt dead letter with id ${id}`);
 }

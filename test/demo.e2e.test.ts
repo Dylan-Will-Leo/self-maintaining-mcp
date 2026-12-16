@@ -75,7 +75,7 @@ describe('the demo, with the fake model', () => {
     expect(await collectSpec(['--spec', spec2, '--ref', 'demo-v2', '--out', join(demo.server, 'observations.jsonl')], { ...recorded.deps, createSink: createJsonlObservationSink })).toBe(0);
 
     const { deps, output } = commandDeps();
-    const exitCode = await spec(['--server', demo.server], { ...deps, createToolLister });
+    const exitCode = await spec(['--server', demo.server, '--rules-only'], { ...deps, env: {}, createToolLister, createModel: () => unusedModel(), createDeadLetterSink: createJsonlDeadLetterSink });
 
     expect(output.stderr).toEqual([]);
     expect(exitCode).toBe(0);

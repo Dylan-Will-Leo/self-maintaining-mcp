@@ -1,0 +1,55 @@
+{
+  "server": "orders",
+  "generatedAt": "2026-10-01T00:00:00.000Z",
+  "spec": {
+    "title": "Orders API",
+    "before": "1.0.0",
+    "after": "1.0.0"
+  },
+  "findings": [
+    {
+      "id": "3ba564ea21f9d901",
+      "analyser": "spec-drift",
+      "category": "compatibility",
+      "urgency": "high",
+      "confidence": 1,
+      "target": {
+        "kind": "operation",
+        "name": "getOrder"
+      },
+      "title": "`getOrder` responses don't match the spec: `customer` is missing. `create_refund`, `get_order` call it.",
+      "evidence": [
+        {
+          "source": "probe",
+          "ref": "production-probe getOrder 2026-10-26T00:00:00.000Z",
+          "detail": "`customer` missing, documented as `string`"
+        },
+        {
+          "source": "probe",
+          "ref": "sandbox-probe getOrder 2026-10-26T00:00:00.000Z",
+          "detail": "`customer` missing, documented as `string`"
+        },
+        {
+          "source": "config",
+          "ref": "api-bindings.yaml",
+          "detail": "`create_refund` calls `getOrder`"
+        },
+        {
+          "source": "config",
+          "ref": "api-bindings.yaml",
+          "detail": "`get_order` calls `getOrder`"
+        }
+      ],
+      "suggestion": "Fix the spec or the API so they agree. Until then, make `create_refund`, `get_order` tolerate a missing `customer`.",
+      "related": [],
+      "method": "rules"
+    }
+  ],
+  "skipped": [
+    {
+      "analyser": "changelog-review",
+      "reason": "does not apply"
+    }
+  ],
+  "deadLetters": []
+}

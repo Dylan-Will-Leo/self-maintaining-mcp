@@ -1,3 +1,4 @@
+import { parseSpecSettings } from '../api/index.js';
 import {
   type CodeFactoryReport,
   createFileMemoryStore,
@@ -12,6 +13,7 @@ import { type AdaptReport, createJsonlDeadLetterSink, type UsageEvent } from '..
 import { type AgentConfig, type Clock, loadAgentConfig, type SecretRules } from '../shared/index.js';
 import { agentModels, type EmbeddingsFactory, type GitHubClientFactory, type ModelFactory, openTraceStore, requireGitHubToken } from './builders.js';
 import type { CommandDeps } from './command.js';
+import { DEFAULT_SPEC_SETTINGS_PATH, readRequired } from './folder-files.js';
 import { dryRunGit, dryRunGitHub } from './dry-run.js';
 import { newestSpecObservation, readObservations } from './observations.js';
 import { type ServerFolder, serverFolderPaths } from './server-folder.js';
@@ -65,7 +67,7 @@ export async function createCodeFactoryDeps(folder: ServerFolder, options: CodeF
     memory: createFileMemoryStore(deps.memoryDir),
     tools: deps.createToolLister(folder.pipeline.tools.command, rules),
     adapt: { settings: folder.settings, model: deps.createModel(config, 'analyser', folder.settings.model), events: await adaptEvents(folder, options, deps) },
-    ...(spec === undefined ? {} : { api: { spec } }),
+    ...(spec === undefined ? {} : { api: { spec, settings: parseSpecSettings(await readRequired(DEFAULT_SPEC_SETTINGS_PATH, deps.readFile)) } }),
     clock: deps.clock,
     deadLetters: createJsonlDeadLetterSink(paths.deadLetters),
     traces,

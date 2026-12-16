@@ -23,16 +23,21 @@ import {
   type ToolLister,
   type Trace,
 } from '../src/code-factory/index.js';
-import { createFakeModel } from './fake-model.js';
+import { collectFixtureObservations } from './fake-api.js';
+import { createFakeModel, type FakeModel } from './fake-model.js';
 import {
+  type ApiAnalyserName,
   type ApiSourceConfig,
   ApiSourceConfigSchema,
   loadSpec,
   parseApiInput,
-  phase1SpecAnalysers,
+  parseSpecSettings,
+  phase2SpecAnalysers,
   runSpecAgent,
+  type SpecContext,
   type SpecReport,
   SpecReportSchema,
+  type SpecSettings,
   type ToolBindings,
   ToolBindingsSchema,
 } from '../src/api/index.js';
@@ -62,6 +67,7 @@ import {
 
 const FIXTURES_DIR = fileURLToPath(new URL('../fixtures/', import.meta.url));
 const ADAPT_SETTINGS_PATH = fileURLToPath(new URL('../config/adapt.yaml', import.meta.url));
+const SPEC_SETTINGS_PATH = fileURLToPath(new URL('../config/spec.yaml', import.meta.url));
 
 const fixturePath = (relativePath: string) => `${FIXTURES_DIR}${relativePath}`;
 
@@ -89,6 +95,15 @@ export const loadNeighboursFixture = (name: string): Promise<Neighbours> => load
 
 export const readAdaptSettingsDefaults = (): Promise<string> => readFile(ADAPT_SETTINGS_PATH, 'utf8');
 
+export const readSpecSettingsDefaults = (): Promise<string> => readFile(SPEC_SETTINGS_PATH, 'utf8');
+
+let specSettings: Promise<SpecSettings> | undefined;
+
+export function loadSpecSettingsFixture(): Promise<SpecSettings> {
+  specSettings ??= readSpecSettingsDefaults().then(parseSpecSettings);
+  return specSettings;
+}
+
 let adaptSettings: Promise<AdaptSettings> | undefined;
 
 export function loadAdaptSettingsFixture(): Promise<AdaptSettings> {
@@ -99,6 +114,8 @@ export function loadAdaptSettingsFixture(): Promise<AdaptSettings> {
 export async function loadUsageLogFixture(name: string): Promise<UsageEvent[]> {
   return parseUsageLog(await readFile(fixturePath(`logs/${name}.jsonl`), 'utf8'));
 }
+
+export const loadChangelogFixture = (name: string): Promise<string> => readFile(fixturePath(`api/${name}/changelog.md`), 'utf8');
 
 export async function loadSourceConfigFixture(name: string): Promise<ApiSourceConfig> {
   const relativePath = `api/${name}/api.yaml`;
@@ -129,7 +146,7 @@ export const MEMORY_FIXTURE_ROOT = fixturePath('memory');
 
 export type LlmFixtureKind = 'valid' | 'malformed';
 
-export async function loadLlmFixture(analyser: AnalyserName, kind: LlmFixtureKind): Promise<unknown> {
+export async function loadLlmFixture(analyser: AnalyserName | ApiAnalyserName, kind: LlmFixtureKind): Promise<unknown> {
   return JSON.parse(await readFile(fixturePath(`llm/${analyser}-${kind}.json`), 'utf8'));
 }
 
@@ -207,6 +224,9 @@ export const AGENT_LLM_FIXTURES = [
   'tester-write-list-orders-deprecated',
   'api-compatibility-change-list-orders-deprecated',
   'reviewer-review-list-orders-deprecated',
+  'tester-write-get-order-customer-missing',
+  'api-compatibility-change-get-order-customer-missing',
+  'reviewer-review-get-order-customer-missing',
   'tester-write-get-order-oauth',
   'api-compatibility-change-api-snapshot',
   'tester-write-cancel-order',
@@ -401,8 +421,10 @@ export async function loadReportFixture(name: ReportFixture): Promise<AdaptRepor
   return parseAdaptInput(AdaptReportSchema, JSON.parse(await readFile(reportFixturePath(name), 'utf8')), `reports/${name}.json`);
 }
 
-// One spec report per api/v2-* fixture, each against api/v1 with the mcp/healthy tools.
+// One spec report per api/v2-* fixture and api/v1-drifted, each against api/v1 with the mcp/healthy tools.
 export const SPEC_REPORT_FIXTURES = [
+  'v1-drifted',
+  'v2-changelog-only',
   'v2-added-endpoint',
   'v2-auth-changed',
   'v2-changed-type',
@@ -420,13 +442,27 @@ export type SpecReportFixture = (typeof SPEC_REPORT_FIXTURES)[number];
 
 export const specReportFixturePath = (name: SpecReportFixture): string => fixturePath(`reports/api-${name}.json`);
 
+// What a phase 2 fixture shows beyond its spec: the probes that saw the drift, or the changelog and the model's answer to it.
+async function phase2Inputs(name: SpecReportFixture): Promise<{ readonly observations: SpecContext['observations']; readonly changelog?: string; readonly model: FakeModel }> {
+  if (name === 'v1-drifted') return { observations: await collectFixtureObservations(name), model: createFakeModel() };
+  if (name === 'v2-changelog-only') {
+    return { observations: [], changelog: await loadChangelogFixture(name), model: createFakeModel({ 'changelog-review': await loadLlmFixture('changelog-review', 'valid') }) };
+  }
+  return { observations: [], model: createFakeModel() };
+}
+
 export async function runSpecAgentOnReportFixture(name: SpecReportFixture): Promise<SpecReport> {
-  const [before, after, bindings] = await Promise.all([
+  const [before, after, bindings, { model, ...inputs }] = await Promise.all([
     loadApiFixture('v1').then(loadSpec),
     loadApiFixture(name).then(loadSpec),
     loadBindingsFixture(name === 'v2-unbound-change' ? name : 'v1'),
+    phase2Inputs(name),
   ]);
-  return runSpecAgent({ server: 'orders', before, after, observations: [], bindings, tools: healthyTools.tools }, { analysers: phase1SpecAnalysers(), clock: REPORT_CLOCK });
+  const settings = await loadSpecSettingsFixture();
+  return runSpecAgent(
+    { server: 'orders', before, after, bindings, tools: healthyTools.tools, ...inputs },
+    { settings, analysers: phase2SpecAnalysers(settings), clock: REPORT_CLOCK, model, deadLetters: createMemoryDeadLetterSink() },
+  );
 }
 
 export async function loadSpecReportFixture(name: SpecReportFixture): Promise<SpecReport> {

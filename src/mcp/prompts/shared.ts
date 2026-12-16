@@ -1,8 +1,12 @@
-import { ChatPromptTemplate } from '@langchain/core/prompts';
-import { DATA_RULES, type Urgency } from '../../shared/index.js';
+import {
+  type AnalyserPrompt as SharedAnalyserPrompt,
+  type AnalyserPromptSpec as SharedAnalyserPromptSpec,
+  buildAnalyserPrompt,
+  DATA_RULES,
+} from '../../shared/index.js';
 import type { AnalyserName } from '../finding.js';
 
-export const RULE_FINDINGS_KEY = 'rule_findings';
+export { type AnalyserPromptMode, RULE_FINDINGS_KEY } from '../../shared/index.js';
 
 export const OUTPUT_RULES = `Report each finding with:
 - target: one of the allowed targets
@@ -13,68 +17,7 @@ export const OUTPUT_RULES = `Report each finding with:
 
 Return no findings rather than guess.`;
 
-const RULE_FINDINGS_INTRO = `An automated rule check has already run. The ${RULE_FINDINGS_KEY} block lists what it found. Don't repeat those findings. Add only findings they miss.`;
+export type AnalyserPromptSpec = SharedAnalyserPromptSpec<AnalyserName>;
+export type AnalyserPrompt = SharedAnalyserPrompt<AnalyserName>;
 
-const URGENCIES: readonly Urgency[] = ['critical', 'high', 'medium', 'low'];
-
-export type AnalyserPromptMode = 'hybrid' | 'model-only';
-
-export type AnalyserPromptSpec = {
-  readonly analyser: AnalyserName;
-  readonly version: number;
-  readonly mode: AnalyserPromptMode;
-  readonly role: string;
-  readonly task: string;
-  readonly lookFor: readonly string[];
-  readonly dontFlag: readonly string[];
-  readonly urgency: Readonly<Partial<Record<Urgency, string>>>;
-  readonly targets: string;
-  readonly data: Readonly<Record<string, string>>;
-  readonly evidence?: string;
-};
-
-export type AnalyserPrompt = {
-  readonly analyser: AnalyserName;
-  readonly version: number;
-  readonly mode: AnalyserPromptMode;
-  readonly data: Readonly<Record<string, string>>;
-  readonly template: ChatPromptTemplate;
-};
-
-const bullets = (lines: readonly string[]): string => lines.map((line) => `- ${line}`).join('\n');
-
-const dataBlock = (key: string): string => `<data name="${key}">\n{${key}}\n</data>`;
-
-// The shared rules are added here, not in the specs, so no analyser prompt can leave them out.
-export function analyserPrompt(spec: AnalyserPromptSpec): AnalyserPrompt {
-  const isHybrid = spec.mode === 'hybrid';
-  const urgency = URGENCIES.flatMap((level) => {
-    const when = spec.urgency[level];
-    return when === undefined ? [] : [`${level}: ${when}`];
-  });
-  const data = Object.entries(spec.data).map(([key, line]) => `${key}: ${line}`);
-  const system = [
-    spec.role,
-    ...(isHybrid ? [RULE_FINDINGS_INTRO] : []),
-    `Task: ${spec.task}`,
-    `Look for:\n${bullets(spec.lookFor)}`,
-    `Don't flag:\n${bullets(spec.dontFlag)}`,
-    `Urgency, use only these:\n${bullets(urgency)}`,
-    `Allowed targets: ${spec.targets}.`,
-    `Data blocks:\n${bullets(isHybrid ? [...data, `${RULE_FINDINGS_KEY}: what the rule check already found`] : data)}`,
-    DATA_RULES,
-    OUTPUT_RULES,
-    ...(spec.evidence === undefined ? [] : [`Evidence: ${spec.evidence}`]),
-  ];
-  const keys = isHybrid ? [...Object.keys(spec.data), RULE_FINDINGS_KEY] : Object.keys(spec.data);
-  return {
-    analyser: spec.analyser,
-    version: spec.version,
-    mode: spec.mode,
-    data: spec.data,
-    template: ChatPromptTemplate.fromMessages([
-      ['system', system.join('\n\n')],
-      ['human', keys.map(dataBlock).join('\n\n')],
-    ]),
-  };
-}
+export const analyserPrompt = (spec: AnalyserPromptSpec): AnalyserPrompt => buildAnalyserPrompt(spec, { dataRules: DATA_RULES, outputRules: OUTPUT_RULES });

@@ -11,10 +11,13 @@ import {
 } from '../../../test/fixtures.js';
 import { type Observation, type SpecReport, SpecReportSchema } from '../../api/index.js';
 import type { ToolLister } from '../../code-factory/index.js';
+import { createFakeModel } from '../../../test/fake-model.js';
+import { createMemoryDeadLetterSink } from '../../shared/index.js';
 import { spec, type SpecDeps } from './spec.js';
 import { A_TERMINAL, NO_TERMINAL } from '../../../test/terminal.js';
 
 const CLOCK = new Date('2026-10-01T00:00:00.000Z');
+const MODEL_ENV = { OPENROUTER_API_KEY: 'fake-openrouter-key', ADAPT_MODEL_ANALYSER: 'fake/analyser' };
 
 type Summary = {
   readonly reports: { readonly json: string; readonly markdown: string };
@@ -49,7 +52,7 @@ describe('spec', () => {
     return server.path;
   }
 
-  function deps(toolLister: ToolLister = fixtureToolLister, terminal = NO_TERMINAL): SpecDeps {
+  function deps(toolLister: ToolLister = fixtureToolLister, terminal = NO_TERMINAL, env: Record<string, string> = MODEL_ENV): SpecDeps {
     stdout = [];
     stderr = [];
     return {
@@ -62,7 +65,10 @@ describe('spec', () => {
       },
       stdout: (line) => stdout.push(line),
       stderr: (line) => stderr.push(line),
+      env,
       createToolLister: () => toolLister,
+      createModel: () => createFakeModel(),
+      createDeadLetterSink: () => createMemoryDeadLetterSink(),
     };
   }
 
@@ -97,6 +103,31 @@ describe('spec', () => {
     expect({ ...report, generatedAt: expected.generatedAt }).toEqual(expected);
     expect(summary().spec).toEqual(report.spec);
     expect(Object.values(summary().findings).reduce((a, b) => a + b, 0)).toBe(report.findings.length);
+  });
+
+  it('spec_rulesOnlyWithoutModelConfig_writesTheSameReport', async () => {
+    const dir = await setUp([
+      await specObservation('v2-removed-endpoint', '2026-09-30T00:00:00.000Z'),
+      await specObservation('v1', '2026-09-01T00:00:00.000Z'),
+    ]);
+
+    const exitCode = await spec(['--server', dir, '--rules-only'], deps(fixtureToolLister, NO_TERMINAL, {}));
+
+    expect(stderr).toEqual([]);
+    expect(exitCode).toBe(0);
+    const report = await readReport(summary().reports.json);
+    const expected = await loadSpecReportFixture('v2-removed-endpoint');
+    expect({ ...report, generatedAt: expected.generatedAt }).toEqual(expected);
+  });
+
+  it('spec_noModelConfig_exits1NamingTheVariable', async () => {
+    const dir = await setUp([await specObservation('v1', '2026-09-30T00:00:00.000Z')]);
+
+    const exitCode = await spec(['--server', dir], deps(fixtureToolLister, NO_TERMINAL, {}));
+
+    expect(exitCode).toBe(1);
+    expect(stderr.join('\n')).toContain('OPENROUTER_API_KEY');
+    expect(stdout).toEqual([]);
   });
 
   it('spec_noSpecObservation_exits1NamingTheLog', async () => {

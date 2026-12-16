@@ -1,0 +1,14 @@
+{
+  "findings": [
+    {
+      "target": "cancelOrder",
+      "urgency": "low",
+      "title": "`cancelOrder` is a new task: add a `cancel_order` tool rather than extend `get_order`.",
+      "evidence": [
+        { "source": "spec", "ref": "/paths/~1orders~1{orderId}~1cancel/post", "detail": "POST /orders/{orderId}/cancel: Cancel an open order, takes path orderId, returns the order" },
+        { "source": "config", "ref": "api-bindings.yaml", "detail": "no tool calls a write operation on one order besides `create_refund`" }
+      ],
+      "suggestion": "Add a `cancel_order` tool that takes `orderId` and returns the cancelled order's status. Mark it destructive, since cancelling can't be undone."
+    }
+  ]
+}

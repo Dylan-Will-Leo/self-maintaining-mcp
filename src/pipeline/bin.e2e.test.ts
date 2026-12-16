@@ -83,7 +83,7 @@ describe('the built binary', () => {
   }, TIMEOUT_MS);
 
   it('bin_specOnV1Observation_exits0WithZeroFindings', async () => {
-    const { code, stdout, stderr } = await bin('spec', '--server', server);
+    const { code, stdout, stderr } = await bin('spec', '--server', server, '--rules-only');
 
     expect(stderr).toBe('');
     expect(code).toBe(0);

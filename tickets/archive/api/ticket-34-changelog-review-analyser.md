@@ -23,12 +23,14 @@ A model-only analyser that applies only when a changelog is given. It reads the 
 - The model must not re-report what the spec delta already shows; findings that duplicate a rule finding's target and topic are dropped by `mergeFindings` relating them, not by the model.
 - New fixture `api/v2-changelog-only/`: `v1` with only `info.version` bumped and a `changelog.md` lowering the rate limit on `listOrders`. Add it to `fixtures/api/scripts/v2.ts`. Plus `llm/changelog-review-{valid,malformed}.json`.
 - Routes to `api-compatibility`, already in `ROUTES`. PIPELINE `spec --changelog` passes the file.
+- `runSpecAgent` runs the analysers whenever a changelog is given, even with an empty spec delta: `v2-changelog-only` has one.
+- The prompt may cite the changelog as evidence, so it gets `CHANGELOG_OUTPUT_RULES`; the other spec prompts keep `SPEC_OUTPUT_RULES`, unchanged.
 
 ## Definition of done
 
-- [ ] Tests written first (TDD) with the fake model
-- [ ] `api/v2-changelog-only` yields one `high` finding on `listOrders`
-- [ ] No changelog: the analyser is skipped with `does not apply` and makes no model call
-- [ ] Malformed output is dead-lettered; an instruction inside the changelog doesn't change the prompt's instructions
-- [ ] Typecheck, lint and the relevant tests pass
-- [ ] API analysers table and fixtures list updated
+- [x] Tests written first (TDD) with the fake model
+- [x] `api/v2-changelog-only` yields one `high` finding on `listOrders`
+- [x] No changelog: the analyser is skipped with `does not apply` and makes no model call
+- [x] Malformed output is dead-lettered; an instruction inside the changelog doesn't change the prompt's instructions
+- [x] Typecheck, lint and the relevant tests pass
+- [x] API analysers table and fixtures list updated

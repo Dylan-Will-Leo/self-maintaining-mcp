@@ -3,8 +3,17 @@ import { readdir, readFile } from 'node:fs/promises';
 import { basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
-import { type ApiSpec, loadSpec, type Operation } from '../src/api/index.js';
-import { loadApiFixture } from './fixtures.js';
+import {
+  type ApiSpec,
+  type CollectorName,
+  createMemoryObservationSink,
+  loadSpec,
+  type Observation,
+  type Operation,
+  phase0Collectors,
+  runCollectors,
+} from '../src/api/index.js';
+import { loadApiFixture, loadGatewayLogFixture, loadSourceConfigFixture } from './fixtures.js';
 
 export const FAKE_PROBE_KEY = 'fake-probe-key';
 
@@ -152,4 +161,32 @@ export async function createFakeApi(fixture: string, options: FakeApiOptions = {
     await Promise.all(files.map(async (file) => [basename(file, '.json'), await readFile(`${dir}${file}`, 'utf8')] as const)),
   );
   return fakeApiFrom({ spec: await loadSpec(specText), specText, responses }, options);
+}
+
+export type FixtureObservationsOptions = {
+  readonly gateway?: string;                                    // a fixtures/gateway log, read by gateway-logs
+  readonly collectors?: readonly CollectorName[];               // default: every phase 0 collector
+  readonly runs?: number;                                       // a second run spends conditional requests: 304s
+};
+
+export const FIXTURE_COLLECTED_AT = new Date('2026-10-26T00:00:00.000Z');
+
+// Runs the phase 0 collectors against the fake API; FIXTURE_COLLECTED_AT is their clock.
+export async function collectFixtureObservations(fixture: string, { gateway, collectors, runs = 1 }: FixtureObservationsOptions = {}): Promise<Observation[]> {
+  const api = await createFakeApi(fixture);
+  const sink = createMemoryObservationSink();
+  const readGatewayLog = gateway === undefined ? undefined : () => loadGatewayLogFixture(gateway);
+  const source = await loadSourceConfigFixture(fixture);
+  const chosen = phase0Collectors(readGatewayLog === undefined ? {} : { readGatewayLog }).filter((c) => collectors?.includes(c.name) ?? true);
+  for (let run = 0; run < runs; run++) {
+    await runCollectors(source, {
+      collectors: chosen,
+      sink,
+      clock: () => FIXTURE_COLLECTED_AT,
+      fetch: api.fetch,
+      probeKeys: new Map([['ORDERS_SANDBOX_PROBE_KEY', FAKE_PROBE_KEY], ['ORDERS_PROBE_KEY', FAKE_PROBE_KEY]]),
+      observations: [...sink.observations],
+    });
+  }
+  return [...sink.observations];
 }

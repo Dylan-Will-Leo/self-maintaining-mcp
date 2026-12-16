@@ -1,0 +1,6 @@
+{
+  "verdict": "approve",
+  "comments": [
+    "get_order no longer promises a customer the API stopped returning on some orders: Order.customer is optional and the description says so. The API's owner should fix the spec or the API."
+  ]
+}

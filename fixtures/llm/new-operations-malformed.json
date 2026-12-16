@@ -1,0 +1,10 @@
+{
+  "findings": [
+    {
+      "target": "cancelOrder",
+      "urgency": "someday",
+      "title": "Add a tool for `cancelOrder`",
+      "evidence": [{ "source": "spec", "ref": "/paths/~1orders~1{orderId}~1cancel/post", "detail": "added" }]
+    }
+  ]
+}

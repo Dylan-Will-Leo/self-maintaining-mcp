@@ -1,15 +1,24 @@
 import { isDeepStrictEqual } from 'node:util';
 import { parse } from 'yaml';
 import { z } from 'zod';
-import { canonicalJson, type Clock, errorReason, type Urgency, UrgencySchema } from '../shared/index.js';
+import {
+  canonicalJson,
+  type Clock,
+  DeadLetterOutputCharsSchema,
+  errorReason,
+  ModelSectionSchema,
+  LabelSchema,
+  RateSchema,
+  SECRET_RULES_SHAPE,
+  type Urgency,
+  UrgencySchema,
+} from '../shared/index.js';
 import { InvalidAdaptInput, parseAdaptInput } from './invalid-adapt-input.js';
 
-const rate = z.number().min(0).max(1);
 const count = z.int().positive();
 const positive = z.number().positive();
 
-// Labels are quoted in finding evidence, which PIPELINE's model reads, so they stay short plain text.
-const label = z.string().regex(/^[A-Za-z0-9 _.,'()-]{1,40}$/, 'must be 1 to 40 letters, digits, spaces or _.,\'()-');
+const label = LabelSchema;
 
 const compiles = (pattern: string, flags: string | undefined): boolean => {
   try {
@@ -55,35 +64,35 @@ export const AdaptSettingsSchema = z
           minWindowDays: positive,
           confidentWindowDays: positive,
           urgency: UrgencySchema,
-          confidence: rate,
-          shortWindowConfidence: rate,
+          confidence: RateSchema,
+          shortWindowConfidence: RateSchema,
         }),
-        'overused-tools': section({ minCalls: count, share: rate, repeatRate: rate, urgency: UrgencySchema, confidence: rate }),
+        'overused-tools': section({ minCalls: count, share: RateSchema, repeatRate: RateSchema, urgency: UrgencySchema, confidence: RateSchema }),
         'tool-naming': section({}),
         'tool-schema': section({
           readVerbs: z.array(z.string().regex(/^[A-Za-z0-9_-]{1,40}$/)).readonly(),
           maxRefDepth: count,
           urgency: UrgencySchema,
-          confidence: rate,
+          confidence: RateSchema,
         }),
         'tool-overlap': section({}),
-        'tool-shadowing': section({ maxDistance: count, minLength: count, equalUrgency: UrgencySchema, nearUrgency: UrgencySchema, confidence: rate }),
+        'tool-shadowing': section({ maxDistance: count, minLength: count, equalUrgency: UrgencySchema, nearUrgency: UrgencySchema, confidence: RateSchema }),
         'tool-confusion': section({
           minSessions: count,
-          confusedRate: rate,
-          highToolErrorRate: rate,
+          confusedRate: RateSchema,
+          highToolErrorRate: RateSchema,
           urgency: UrgencySchema,
           highToolErrorUrgency: UrgencySchema,
-          confidence: rate,
+          confidence: RateSchema,
         }),
         'tool-performance': section({
           minCalls: count,
           p95Ms: positive,
-          failureRate: rate,
-          highFailureRate: rate,
+          failureRate: RateSchema,
+          highFailureRate: RateSchema,
           urgency: UrgencySchema,
           highFailureUrgency: UrgencySchema,
-          confidence: rate,
+          confidence: RateSchema,
         }),
         'context-footprint': section({
           maxToolBytes: count,
@@ -91,27 +100,27 @@ export const AdaptSettingsSchema = z
           maxOutputBytes: count,
           minCalls: count,
           urgency: UrgencySchema,
-          confidence: rate,
+          confidence: RateSchema,
         }),
-        'chaining-patterns': section({ chainRate: rate, minSessions: count, minModelSessions: count, urgency: UrgencySchema, confidence: rate }),
+        'chaining-patterns': section({ chainRate: RateSchema, minSessions: count, minModelSessions: count, urgency: UrgencySchema, confidence: RateSchema }),
         'missing-tools': section({}),
-        'expired-permissions': section({ urgency: UrgencySchema, confidence: rate }),
-        'dangerous-permissions': section({ wildcardUrgency: UrgencySchema, onlyReadsUrgency: UrgencySchema, confidence: rate }),
+        'expired-permissions': section({ urgency: UrgencySchema, confidence: RateSchema }),
+        'dangerous-permissions': section({ wildcardUrgency: UrgencySchema, onlyReadsUrgency: UrgencySchema, confidence: RateSchema }),
         'unused-permissions': section({
           minWindowDays: positive,
           unusedUrgency: UrgencySchema,
-          unusedConfidence: rate,
+          unusedConfidence: RateSchema,
           missingToolUrgency: UrgencySchema,
-          missingToolConfidence: rate,
+          missingToolConfidence: RateSchema,
         }),
-        'middleware-audit': section({ noGrantUrgency: UrgencySchema, noRateLimitUrgency: UrgencySchema, confidence: rate }),
+        'middleware-audit': section({ noGrantUrgency: UrgencySchema, noRateLimitUrgency: UrgencySchema, confidence: RateSchema }),
         'api-keys': section({
           maxKeyAgeDays: count,
           keysInQueryUrgency: UrgencySchema,
           keyAgeUrgency: UrgencySchema,
           minClients: count,
           sharedKeyUrgency: UrgencySchema,
-          confidence: rate,
+          confidence: RateSchema,
         }),
         'mcp-oauth': section({
           maxAccessTokenTtlSeconds: count,
@@ -123,43 +132,31 @@ export const AdaptSettingsSchema = z
           metadataUrgency: UrgencySchema,
           issuerUrgency: UrgencySchema,
           registrationUrgency: UrgencySchema,
-          confidence: rate,
+          confidence: RateSchema,
         }),
-        'rug-pull': section({ newToolUrgency: UrgencySchema, changedToolUrgency: UrgencySchema, confidence: rate }),
+        'rug-pull': section({ newToolUrgency: UrgencySchema, changedToolUrgency: UrgencySchema, confidence: RateSchema }),
         'prompt-injection': section({
           rules: z.array(InjectionRuleSchema).readonly().refine(uniqueIds, 'rule ids must be unique'),
           urgency: UrgencySchema,
-          confidence: rate,
+          confidence: RateSchema,
         }),
         'transport-exposure': section({
           allInterfaces: z.array(z.string().regex(/^[0-9A-Fa-f:.]{2,45}$/, 'must be an IP address')).readonly(),
           urgency: UrgencySchema,
           sessionAuthUrgency: UrgencySchema,
-          confidence: rate,
+          confidence: RateSchema,
         }),
         'secret-exposure': section({
-          minSecretLength: count,
-          secretNames: z.array(z.string().regex(/^[A-Za-z]{2,20}$/, 'must be 2 to 20 letters')).readonly(),
-          keyShapes: z
-            .array(z.strictObject({ prefix: z.string().regex(/^[A-Za-z0-9_-]{2,20}$/, 'must be 2 to 20 letters, digits, _ or -'), label }).readonly())
-            .readonly(),
+          ...SECRET_RULES_SHAPE,
           urgency: UrgencySchema,
-          confidence: rate,
+          confidence: RateSchema,
         }),
-        'usage-anomaly': section({ spikeFactor: positive, minSpikeCalls: count, urgency: UrgencySchema, confidence: rate }),
-        'input-injection': section({ sinks: z.array(PatternRuleSchema).readonly(), urgency: UrgencySchema, confidence: rate }),
+        'usage-anomaly': section({ spikeFactor: positive, minSpikeCalls: count, urgency: UrgencySchema, confidence: RateSchema }),
+        'input-injection': section({ sinks: z.array(PatternRuleSchema).readonly(), urgency: UrgencySchema, confidence: RateSchema }),
       })
       .readonly(),
-    model: z
-      .strictObject({
-        timeoutMs: count.max(300_000),
-        maxRetries: z.int().nonnegative().max(5),
-        maxTokens: count.max(16_000),
-        temperature: z.number().min(0).max(1),
-        findingConfidence: rate,
-      })
-      .readonly(),
-    report: z.strictObject({ deadLetterOutputChars: count.max(20_000), quotedSpanChars: count.max(200) }).readonly(),
+    model: ModelSectionSchema,
+    report: z.strictObject({ deadLetterOutputChars: DeadLetterOutputCharsSchema, quotedSpanChars: count.max(200) }).readonly(),
   })
   .readonly();
 
