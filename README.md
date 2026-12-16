@@ -92,6 +92,10 @@ Or run the same commands from the interactive shell. With no command, in a termi
 
 In the shell, `--server` defaults to the folder set with `/server`, `--report latest` picks the newest reports, and Tab completes commands, flags and paths. `/help` lists everything.
 
+Or open the web UI on the same folders with `node dist/bin.js ui --servers ~/demo/servers`, and open the URL it prints. It shows each server folder's reports, runs and dead letters, and runs the same commands from a form, with the CLI line for each.
+
+![The web UI's report page for adapt --rules-only on the demo: totals by urgency, then each finding with its evidence and suggestion](docs/images/web-ui-report.png)
+
 `--dry-run` commits on a local branch and never pushes or opens a PR. [`DEMO.md`](plans/PIPELINE/DEMO.md) has the full script, what to expect at each step, and what to do when a step fails.
 
 ## Use it on your own server

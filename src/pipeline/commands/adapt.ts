@@ -35,6 +35,7 @@ export type AdaptDeps = CommandDeps &
 type Window = AdaptContext['window'];
 
 export const adapt = defineCommand({
+  summary: 'Find problems in the MCP server from its usage log, tools, config and source',
   usage: USAGE,
   options: { server: { type: 'string' }, since: { type: 'string' }, until: { type: 'string' }, 'rules-only': { type: 'boolean' }, settings: { type: 'string' } },
   required: ['server'],

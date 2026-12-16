@@ -31,18 +31,21 @@ A page on localhost for people who would rather click than type. It shows each s
 - **The page runs commands only through the registry, as argv.** A form builds `['adapt', '--server', dir, '--rules-only']` and runs it through the registry, catching the command's stdout and stderr. No route calls `runAdapt` or `runCodeFactory` directly. `test/area-boundaries.test.ts` makes `src/pipeline/web/` import only `src/pipeline/` modules and the report schemas.
 - **Forms come from the command's options.** A string option is a text box, a boolean a checkbox, and a repeated one a list. `--server` is filled in from the page. The registry's parser checks the argv, so a bad form value gets the same usage error the CLI gives.
 - **Files are the API.** Pages read `reports/*.json`, `runs/*.json` and `dead-letters.jsonl` through the existing schemas: `AdaptReportSchema`, `SpecReportSchema`, `DeadLetterSchema` and `parseReport`. A report written by the CLI shows up on the next page load, and one written from the page shows up in `ls`.
-- **Shared summaries.** The terminal and the page render the same `FindingsSummary` view model from `src/pipeline/ui/` ([ticket 10](../../tickets/archive/pipeline/ticket-10-terminal-summaries.md) on `epic/cli-ui`). Building the model is a pure function of the report. One renderer writes ANSI text, the other HTML.
-- **`factory` progress comes from the same progress model** as the terminal's (`applyTrace`, [ticket 11](../../tickets/archive/pipeline/ticket-11-factory-progress.md) on `epic/cli-ui`). It goes to the browser as server-sent events.
-- **Pages are built on the server, as HTML from pure functions** (`renderServerPage(view) → string`), the way the terminal summaries are built. One small script adds forms and live updates. No framework and no build step; `node:http` serves it all.
+- **Shared summaries.** The terminal and the page render the same `FindingsSummary` view model, built once by `adaptSummary` and `specSummary` in `src/pipeline/ui/`: the one place a summary's order, totals and cost are decided. `renderFindingsSummary` writes ANSI text and `renderFindingsSummaryHtml` HTML. The page shows every finding below the summary; the terminal shows 10. A report doesn't record `--rules-only`, so the page treats one with no model call as rules only, as the terminal showed it.
+- **`factory` progress comes from the same progress model** as the terminal's (`applyTrace`, [ticket 11](../../tickets/archive/pipeline/ticket-11-factory-progress.md) on `epic/cli-ui`). A job passes `progress` in its `CommandIo`; `factory` reports each state through `trackProgress` in `src/pipeline/ui/progress-tracker.ts`. The job runner sends at most one `progress` event each 100 ms, as the terminal redraws, and always the newest before `done`. Each event carries the state and `renderFactoryProgressHtml(state)`. A page opened partway gets the newest state first.
+- **Pages are built on the server, as HTML from pure functions** (`renderServerPage(view) → string`), the way the terminal summaries are built. One small script adds forms and live updates. No framework and no build step; `node:http` serves it all. Chosen over a React app built with Vite: it adds no dependency and tests like the terminal renderers. Revisit if the page needs much more client state.
+- **Every value is escaped by construction.** Pages are written with the `html` tagged template in `src/pipeline/web/pages/html.ts`, which escapes each value it is given.
 - **Local only:**
   - It binds `127.0.0.1` and has no flag to change that.
   - Each start makes a random token, printed in the URL, and keeps it in an `HttpOnly`, `SameSite=Strict` cookie. Every request needs it.
-  - It refuses a `Host` other than `127.0.0.1:<port>` or `localhost:<port>`, against DNS rebinding, and a `POST` from another `Origin`.
+  - It refuses a `Host` other than `127.0.0.1:<port>` or `localhost:<port>`, against DNS rebinding, and a `POST` from another `Origin` or with none.
+  - It refuses a URL with a `.` or `..` segment, encoded or not, before parsing it, so `/servers/%2e%2e/` can't resolve to another path.
   - No CORS headers. A `Content-Security-Policy` of `default-src 'self'`.
 - **The page never sees a secret.** It shows the model provider and model names, never a key, token or other environment value.
 - **Report text is untrusted.** Findings carry model output and text from the server's repo. Every value is HTML-escaped when rendered.
 - **Paths come from the listing.** A request names a server and a file. The UI resolves them inside `--servers` and refuses `..` and absolute paths.
-- **Commands that leave the machine need a confirmation.** `factory` without `--dry-run` pushes and opens a PR, and `learn` opens a PR on this repo. The page asks the user to type the server or agent name first. `collect-spec` runs in the company's CI and isn't offered.
+- **Commands that leave the machine need a confirmation.** `factory` without `--dry-run` pushes and opens a PR, `revise` pushes to one, and `learn` opens a PR on this repo. The page asks the user to type the server or agent name first. `collect-spec` runs in the company's CI and isn't offered.
+- **The page offers each command that takes one `--server`**: `collect`, `adapt`, `replay`, `spec`, `factory`, `revise` and `pr-outcome`. `scorecard` and `learn` work across folders and stay in the CLI for now, though the job API would run `learn` with a confirmation. A report page's "send to factory" and a dead letter's "replay" fill in the same forms; "send to factory" ticks `--dry-run`.
 - **One job per server folder at a time.** `factory` changes the repo's branches and every command writes to the folder. A second job on the same folder gets `409`. Jobs live in memory, the newest 50; the files are the lasting record.
 
 ## Types
@@ -55,11 +58,12 @@ type CommandInfo = {             // from a command's defineCommand spec
   options: Record<string, { type: 'string' | 'boolean'; multiple?: boolean }>;
   required: string[];
   confirm?: 'always' | { unless: string };  // pushes or opens a PR: the page confirms first. factory: { unless: 'dry-run' }
+  cliOnly?: true;                // collect-spec and ui
 };
 
-type CommandIo = { stdout: (line: string) => void; stderr: (line: string) => void };
+type CommandIo = { stdout: (line: string) => void; stderr: (line: string) => void; terminal?: TerminalSettings; progress?: (state: FactoryProgress) => void };
 
-type RegisteredCommand = { info: CommandInfo; run: (argv: readonly string[], io: CommandIo) => Promise<number> };
+type RegisteredCommand = { info: CommandInfo; parses: (argv: readonly string[]) => boolean; run: (argv: readonly string[], io: CommandIo) => Promise<number> };
 
 type Job = {
   id: string;
@@ -96,24 +100,22 @@ Every route needs the token. Pages return HTML; `/api/*` returns JSON.
 | `GET /servers/<name>/reports/<file>` | One report: summary, every finding with evidence and suggestion, skipped analysers, dead letters, cost |
 | `GET /servers/<name>/runs/<id>` | One code factory run: work items, status, reasons, commits, branch, PR, cost |
 | `GET /api/commands` | `CommandInfo[]` |
-| `POST /api/jobs` | `{ argv: string[] }` → `201 Job`, `400` with the usage text, `409` when the folder has a running job |
+| `POST /api/jobs` | `{ argv: string[], confirm?: string }` → `201 Job`. `400` with the usage text for a bad flag or body, `403` for a CLI-only command, a `--server` outside `--servers` or a missing confirmation, `404` for an unknown command, `409` when the folder has a running job |
 | `GET /api/jobs/<id>` | `Job` |
 | `GET /api/jobs/<id>/events` | Server-sent events: `stderr` lines, `progress` for `factory`, then `done` with the `Job` |
 
 ## Steps
 
-The web UI is epic `epic/web-ui`, branched from `main`. Steps 1 and 2 can start now. Steps 3 to 6 change the same files as `epic/cli-ui` or build on it, so they start once that epic is merged into `main`, and `main` is merged into `epic/web-ui`.
+The web UI is epic `epic/web-ui`, branched from `main` after `epic/cli-ui` was merged into it.
 
-1. The `ui` command and its localhost server: token, `Host` and `Origin` checks, the server folder list — [ticket 16](../../tickets/pipeline/ticket-16-ui-command.md).
-2. Report, run and dead letter pages — [ticket 17](../../tickets/pipeline/ticket-17-report-pages.md).
-3. The command registry, shared by `bin.ts`, the web UI and the shell — [ticket 18](../../tickets/pipeline/ticket-18-command-registry.md). After `epic/cli-ui` ticket 15.
-4. Run commands from the page as jobs — [ticket 19](../../tickets/pipeline/ticket-19-run-commands.md).
-5. One summary for the terminal and the page — [ticket 20](../../tickets/pipeline/ticket-20-shared-summaries.md). After `epic/cli-ui` ticket 10.
-6. Live `factory` progress in the page — [ticket 21](../../tickets/pipeline/ticket-21-factory-progress-page.md). After `epic/cli-ui` ticket 11.
-7. Check the web UI end to end on the demo folder, and document it — [ticket 22](../../tickets/pipeline/ticket-22-web-ui-acceptance.md).
+1. The `ui` command and its localhost server: token, `Host` and `Origin` checks, the server folder list — [ticket 16](../../tickets/archive/pipeline/ticket-16-ui-command.md). Done.
+2. Report, run and dead letter pages — [ticket 17](../../tickets/archive/pipeline/ticket-17-report-pages.md). Done.
+3. The command registry, shared by `bin.ts`, the web UI and the shell — [ticket 18](../../tickets/archive/pipeline/ticket-18-command-registry.md). Done.
+4. Run commands from the page as jobs — [ticket 19](../../tickets/archive/pipeline/ticket-19-run-commands.md). Done.
+5. One summary for the terminal and the page — [ticket 20](../../tickets/archive/pipeline/ticket-20-shared-summaries.md). Done.
+6. Live `factory` progress in the page — [ticket 21](../../tickets/archive/pipeline/ticket-21-factory-progress-page.md). Done.
+7. Check the web UI end to end on the demo folder, and document it — [ticket 22](../../tickets/archive/pipeline/ticket-22-web-ui-acceptance.md). Done: `src/pipeline/web.e2e.test.ts`, a web UI step in `DEMO.md`, and the README's screenshot.
 
 ## Open questions
 
-- Pages built on the server with one small script, or a React app built with Vite? The first adds no dependency and tests like the terminal renderers. The second suits a richer page later. Decide in review of this plan; ticket 16 builds whichever is agreed.
 - Cancelling a running command, for the shell and the page together — decide when ticket 12 on `epic/cli-ui` is built.
-- Should the page offer `pr-outcome` and `learn`, which work on runs and agents rather than one server folder? Ticket 19 offers them with a confirmation. Revisit once people use it.

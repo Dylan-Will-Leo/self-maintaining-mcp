@@ -69,6 +69,7 @@ Use the project skill for the task instead of improvising. Each skill holds the 
 | Regenerate log fixtures | `npm run fixtures:logs` |
 | Regenerate report fixtures | `npm run fixtures:reports` |
 | Build the demo | `npm run demo:setup -- --out <dir>`, then [`plans/PIPELINE/DEMO.md`](../plans/PIPELINE/DEMO.md) |
+| Open the web UI on server folders | `npm run build && node dist/bin.js ui --servers <dir>`, see [`plans/PIPELINE/WEB-UI.md`](../plans/PIPELINE/WEB-UI.md) |
 | Record the demo GIF (vhs, model calls) | `npm run demo:record`, see [`plans/PIPELINE/DEMO.md`](../plans/PIPELINE/DEMO.md#recording-the-demo-gif) |
 | Edit a raw recording into the GIF and clips (ffmpeg, uv) | `scripts/demo-edit/edit.sh <raw.mp4>`, see [`plans/PIPELINE/DEMO.md`](../plans/PIPELINE/DEMO.md#editing-the-recording) |
 | List analyser rules not reviewed in 180 days | `npm run rules:stale` |

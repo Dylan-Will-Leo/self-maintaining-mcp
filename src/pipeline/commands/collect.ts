@@ -71,6 +71,7 @@ function probeKeysFrom(config: ApiSourceConfig, env: CollectDeps['env']): Readon
 }
 
 export const collect = defineCommand({
+  summary: 'Collect observations of the API: spec, probes and gateway logs',
   usage: USAGE,
   options: { server: { type: 'string' }, 'gateway-log': { type: 'string' } },
   required: ['server'],

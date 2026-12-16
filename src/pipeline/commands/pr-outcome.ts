@@ -20,6 +20,7 @@ export type PrOutcomeDeps = CommandDeps & Pick<EarlierRunDeps, 'glob'> & {
 };
 
 export const prOutcome = defineCommand({
+  summary: 'Record what happened to a code factory pull request once it is merged or closed',
   usage: USAGE,
   options: { server: { type: 'string' }, run: { type: 'string' }, settings: { type: 'string' } },
   required: ['server', 'run'],

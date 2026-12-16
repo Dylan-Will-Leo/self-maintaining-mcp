@@ -25,4 +25,11 @@ export default defineConfig(
     files: ['**/*.js'],
     ...tseslint.configs.disableTypeChecked,
   },
+  {
+    // The web UI's script runs in the browser.
+    files: ['web/**/*.js'],
+    languageOptions: {
+      globals: { window: 'readonly', document: 'readonly', fetch: 'readonly', URLSearchParams: 'readonly', CSS: 'readonly', navigator: 'readonly', EventSource: 'readonly' },
+    },
+  },
 );

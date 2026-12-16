@@ -3,9 +3,9 @@ import { describe, expect, it } from 'vitest';
 import { loadReportFixture, loadSpecReportFixture } from '../../../test/fixtures.js';
 import type { RunCollectorsSummary } from '../../api/index.js';
 import type { AdaptReport } from '../../mcp/index.js';
-import { renderAdaptSummary } from './adapt-summary.js';
+import { adaptSummary, renderAdaptSummary } from './adapt-summary.js';
 import { renderCollectSummary } from './collect-summary.js';
-import { renderSpecSummary } from './spec-summary.js';
+import { renderSpecSummary, specSummary } from './spec-summary.js';
 import { colourEnabled, terminalColumns } from './terminal.js';
 
 const PLAIN = { colour: false, width: 100 };
@@ -28,6 +28,50 @@ const aCollectSummary = (): RunCollectorsSummary => ({
   collected: { 'spec-source': 1, 'sandbox-probe': 3, 'production-probe': 0, 'gateway-logs': 0 },
   skipped: [{ collector: 'sandbox-probe', subject: 'GET /orders/{orderId}', reason: 'no example' }],
   failed: [{ collector: 'gateway-logs', reason: 'access.jsonl line 3 is not JSON' }],
+});
+
+describe('adaptSummary', () => {
+  it('adaptSummary_unpricedModelRun_saysUnpricedAndOrdersFindingsMostUrgentFirst', async () => {
+    const report = await loadReportFixture('loose-schema');
+
+    const summary = adaptSummary({ ...report, findings: report.findings.toReversed() }, { command: 'adapt', rulesOnly: false, reportPath: REPORT_PATH });
+
+    expect(summary).toEqual({
+      header: { command: 'adapt', parts: ['orders', '2026-09-01 → 2026-09-30'] },
+      findings: report.findings,
+      counts: [{ urgency: 'critical', count: 1 }, { urgency: 'low', count: 1 }],
+      deadLetters: [],
+      skipped: 5,
+      cost: 'unpriced',
+      reportPath: REPORT_PATH,
+    });
+  });
+
+  it('adaptSummary_rulesOnly_notesItAndShowsNoCost', async () => {
+    const summary = adaptSummary(await loadReportFixture('loose-schema'), { command: 'adapt', rulesOnly: true, reportPath: REPORT_PATH });
+
+    expect(summary.header.note).toBe('rules only');
+    expect(summary.cost).toBeUndefined();
+  });
+
+  it('adaptSummary_pricedRun_formatsTheCostToFourPlaces', async () => {
+    const report = await loadReportFixture('loose-schema');
+    const priced = { ...report, cost: { totalUsd: 0.00612, inputTokens: 1200, outputTokens: 300, calls: 2, byAnalyser: {} } };
+
+    expect(adaptSummary(priced, { command: 'replay', rulesOnly: false, reportPath: REPORT_PATH }).cost).toBe('$0.0061');
+  });
+});
+
+describe('specSummary', () => {
+  it('specSummary_removedEndpoint_namesTheSpecVersionsAndCountsByUrgency', async () => {
+    const summary = specSummary(await loadSpecReportFixture('v2-removed-endpoint'), { reportPath: REPORT_PATH });
+
+    expect({ header: summary.header, counts: summary.counts, cost: summary.cost }).toEqual({
+      header: { command: 'spec', parts: ['orders', 'Orders API 1.0.0 → 2.0.0'] },
+      counts: [{ urgency: 'critical', count: 1 }],
+      cost: undefined,
+    });
+  });
 });
 
 describe('renderAdaptSummary', () => {
