@@ -85,10 +85,15 @@ function follow(panel, job, folder) {
   const status = el('p', { class: 'dim' }, 'running…');
   const copy = el('button', { type: 'button', class: 'copy' }, 'copy');
   copy.addEventListener('click', () => void navigator.clipboard.writeText(job.commandLine).then(() => (copy.textContent = 'copied')));
-  panel.replaceChildren(el('h2', {}, 'Job'), el('div', { class: 'command-line' }, el('pre', { class: 'command' }, el('code', {}, `$ ${job.commandLine}`)), copy), log, status);
+  const progress = el('div', { class: 'progress' });
+  panel.replaceChildren(el('h2', {}, 'Job'), el('div', { class: 'command-line' }, el('pre', { class: 'command' }, el('code', {}, `$ ${job.commandLine}`)), copy), progress, log, status);
   panel.hidden = false;
   const events = new EventSource(`/api/jobs/${encodeURIComponent(job.id)}/events`);
   events.addEventListener('stderr', (event) => log.append(`${JSON.parse(event.data)}\n`));
+  events.addEventListener('progress', (event) => {
+    // Built by renderFactoryProgressHtml on the server, which escapes every value.
+    progress.innerHTML = JSON.parse(event.data).html;
+  });
   events.addEventListener('done', (event) => {
     events.close();
     const done = JSON.parse(event.data);

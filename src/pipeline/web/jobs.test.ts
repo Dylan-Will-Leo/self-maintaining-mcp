@@ -5,7 +5,9 @@ import { promisify } from 'node:util';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createFakeEmbeddings } from '../../../test/fake-embeddings.js';
 import { createFakeModel } from '../../../test/fake-model.js';
-import { createRepoFixture, createServersFixture, loadAgentLlmFixture, type RepoFixture, reportFixturePath } from '../../../test/fixtures.js';
+import { createRepoFixture, createServersFixture, loadAgentLlmFixture, loadFactoryRunFixture, type RepoFixture, reportFixturePath } from '../../../test/fixtures.js';
+import { parseTraceLog } from '../../code-factory/index.js';
+import { applyTrace, type FactoryProgress, startFactoryProgress } from '../ui/factory-progress.js';
 import { aRegistryDeps } from '../../../test/registry-deps.js';
 import { DEFAULT_SETTINGS_PATH } from '../folder-files.js';
 import { STATIC_DIR } from '../commands/ui.js';
@@ -29,6 +31,12 @@ const MODEL_ENV = {
   ADAPT_MODEL_TESTER: 'fake/tester',
   ADAPT_MODEL_REVIEWER: 'fake/reviewer',
   ADAPT_MODEL_PRICES: JSON.stringify({ 'fake/coder': { input: 1, output: 1 }, 'fake/tester': { input: 1, output: 1 }, 'fake/reviewer': { input: 1, output: 1 } }),
+};
+
+// One second later on each call, so no progress event is held back by the throttle.
+const aTickingClock = (): (() => Date) => {
+  let ms = Date.parse('2026-10-01T09:30:00.000Z');
+  return () => new Date((ms += 1000));
 };
 
 type Sent = { readonly event: string; readonly data: unknown };
@@ -62,7 +70,7 @@ describe('web UI jobs', () => {
     await Promise.all(cleanups.map((fixture) => fixture.cleanup()));
   });
 
-  async function aHandler(commands: Registry): Promise<WebHandler> {
+  async function aHandler(commands: Registry, clock: () => Date = () => new Date('2026-10-01T09:30:00.000Z')): Promise<WebHandler> {
     uiStderr = [];
     return createWebServer({
       servers,
@@ -73,7 +81,7 @@ describe('web UI jobs', () => {
       readFile: (path) => readFile(path, 'utf8'),
       listFiles,
       commands,
-      clock: () => new Date('2026-10-01T09:30:00.000Z'),
+      clock,
       newId: () => `job-${(ids += 1)}`,
       stderr: (line) => uiStderr.push(line),
     });
@@ -146,7 +154,7 @@ describe('web UI jobs', () => {
   });
 
   it(
-    'job_factoryDryRun_runsWithNoConfirmationOnTheFakeModel',
+    'job_factoryDryRun_runsWithNoConfirmationAndSendsTheProgressStatesTheTerminalDraws',
     async () => {
       const model = createFakeModel({
         'tester-write': await loadAgentLlmFixture('tester-write'),
@@ -156,14 +164,57 @@ describe('web UI jobs', () => {
       const commands = createCommands(
         aRegistryDeps({ env: MODEL_ENV, run: promisify(execFile), createModel: (_config, role) => (role === 'analyser' ? createFakeModel() : model), createEmbeddings: () => createFakeEmbeddings() }),
       );
-      const handler = await aHandler(commands);
+      const handler = await aHandler(commands, aTickingClock());
+      const folder = join(servers, 'loose-schema');
+      const started = await post(handler, { argv: ['factory', '--server', folder, '--report', reportFixturePath('loose-schema'), '--dry-run'] });
 
-      const job = await finished(handler, await post(handler, { argv: ['factory', '--server', join(servers, 'loose-schema'), '--report', reportFixturePath('loose-schema'), '--dry-run'] }));
+      const events = await eventsOf(await get(handler, `/api/jobs/${(JSON.parse(started.body) as Job).id}/events`));
 
+      const job = events.at(-1)?.data as Job;
       expect(job).toMatchObject({ status: 'done', exitCode: 0, result: { branch: 'code-factory/orders-2026-10-01', outcomes: [{ status: 'committed' }] } });
+      const states = events.filter(({ event }) => event === 'progress').map(({ data }) => (data as { readonly state: FactoryProgress }).state);
+      const [first] = states;
+      if (first === undefined) throw new Error('no progress event');
+      const traces = parseTraceLog(await readFile(join(folder, 'traces.jsonl'), 'utf8'));
+      const expected = traces.reduce<FactoryProgress[]>((all, trace) => [...all, applyTrace(all.at(-1) ?? first, trace)], [first]);
+      expect(states.slice(0, -1)).toEqual(expected);
+      expect(states.at(-1)?.end).toMatchObject({ branch: 'code-factory/orders-2026-10-01' });
+      expect(events.find(({ event }) => event === 'progress')?.data).toMatchObject({ html: expect.stringContaining('<h3>factory · orders · 1 work item · dry run</h3>') as unknown });
     },
     TIMEOUT_MS,
   );
+
+  it('events_pageOpenedPartway_getsTheLatestProgressFirstThenLiveEvents', async () => {
+    const adapt = createCommands(aRegistryDeps()).adapt;
+    if (adapt === undefined) throw new Error('no adapt command');
+    const { run } = await loadFactoryRunFixture('loose-schema');
+    const start = startFactoryProgress({ server: 'orders', workItems: run.workItems, dryRun: true });
+    const later = { ...start, dryRun: false };
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const handler = await aHandler({
+      adapt: {
+        ...adapt,
+        run: async (_argv, io) => {
+          io.progress?.(start);
+          io.progress?.(later);
+          await gate;
+          io.stderr('finished');
+          return 0;
+        },
+      },
+    });
+    const started = await post(handler, { argv: ['adapt', '--server', join(servers, 'orders')] });
+
+    const response = await get(handler, `/api/jobs/${(JSON.parse(started.body) as Job).id}/events`);
+    release();
+    const events = await eventsOf(response);
+
+    expect(events.map(({ event }) => event)).toEqual(['progress', 'stderr', 'done']);
+    expect(events[0]?.data).toMatchObject({ state: later });
+  });
 
   it('job_commandThatThrows_endsWithItsMessageAndKeepsTheStackOffThePage', async () => {
     const adapt = createCommands(aRegistryDeps()).adapt;

@@ -4,6 +4,7 @@ import { type Clock, errorReason } from '../../shared/index.js';
 import type { Registry } from '../registry.js';
 import { htmlResponse, jsonResponse, notFound, textResponse, type WebHandler, type WebRequest, type WebResponse } from './http.js';
 import { createJobRunner, type JobEvent, type JobRunner } from './jobs.js';
+import { renderFactoryProgressHtml } from './pages/factory-progress-html.js';
 import { renderHomePage } from './pages/home-page.js';
 import { renderReportPage } from './pages/report-page.js';
 import { renderRunPage } from './pages/run-page.js';
@@ -106,7 +107,18 @@ async function startJob(jobs: JobRunner, request: WebRequest): Promise<WebRespon
 
 const SSE_HEADERS = { 'content-type': 'text/event-stream; charset=utf-8', 'x-accel-buffering': 'no' };
 
-const sse = (event: JobEvent): string => `event: ${event.type}\ndata: ${JSON.stringify(event.type === 'done' ? event.job : event.line)}\n\n`;
+function dataOf(event: JobEvent): unknown {
+  switch (event.type) {
+    case 'stderr':
+      return event.line;
+    case 'progress':
+      return { state: event.state, html: renderFactoryProgressHtml(event.state).html };
+    case 'done':
+      return event.job;
+  }
+}
+
+const sse = (event: JobEvent): string => `event: ${event.type}\ndata: ${JSON.stringify(dataOf(event))}\n\n`;
 
 async function* asSse(events: AsyncIterable<JobEvent>): AsyncIterable<string> {
   for await (const event of events) yield sse(event);

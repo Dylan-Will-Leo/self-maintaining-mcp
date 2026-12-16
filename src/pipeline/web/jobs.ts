@@ -2,6 +2,8 @@ import { parseArgs } from 'node:util';
 import type { Clock } from '../../shared/index.js';
 import { errorReason } from '../../shared/index.js';
 import type { CommandInfo, Registry, TerminalSettings } from '../registry.js';
+import type { FactoryProgress } from '../ui/factory-progress.js';
+import { DEFAULT_REDRAW_INTERVAL_MS } from '../ui/live-view.js';
 import { commandLine } from './command-line.js';
 import { createEventQueue } from './event-queue.js';
 
@@ -18,7 +20,10 @@ export type Job = {
   readonly endedAt?: string;
 };
 
-export type JobEvent = { readonly type: 'stderr'; readonly line: string } | { readonly type: 'done'; readonly job: Job };
+export type JobEvent =
+  | { readonly type: 'stderr'; readonly line: string }
+  | { readonly type: 'progress'; readonly state: FactoryProgress }
+  | { readonly type: 'done'; readonly job: Job };
 
 export type StartRequest = { readonly argv: readonly string[]; readonly confirm?: string | undefined };
 
@@ -66,7 +71,14 @@ function parseResult(stdout: readonly string[]): unknown {
   }
 }
 
-type Entry = { job: Job; readonly servers: readonly string[]; readonly listeners: Set<(event: JobEvent) => void>; readonly done: Promise<Job> };
+// progress is the newest state; sentAt is when one was last sent, and whether the newest was.
+type Entry = {
+  job: Job;
+  readonly servers: readonly string[];
+  readonly listeners: Set<(event: JobEvent) => void>;
+  readonly done: Promise<Job>;
+  progress?: { readonly state: FactoryProgress; readonly sent: boolean; readonly sentAt?: number };
+};
 
 export function createJobRunner(commands: Registry, deps: JobRunnerDeps): JobRunner {
   const jobs = new Map<string, Entry>();
@@ -100,6 +112,15 @@ export function createJobRunner(commands: Registry, deps: JobRunnerDeps): JobRun
     return { servers: named };
   }
 
+  // At most one progress event each DEFAULT_REDRAW_INTERVAL_MS, as the terminal redraws. The newest is always sent before done.
+  const progress = (entry: Entry, state: FactoryProgress): void => {
+    const now = deps.clock().getTime();
+    const sentAt = entry.progress?.sentAt;
+    const send = sentAt === undefined || now - sentAt >= DEFAULT_REDRAW_INTERVAL_MS;
+    entry.progress = send ? { state, sent: true, sentAt: now } : { state, sent: false, sentAt };
+    if (send) emit(entry, { type: 'progress', state });
+  };
+
   async function run(entry: Entry, args: readonly string[], name: string): Promise<Job> {
     const stdout: string[] = [];
     const stderr = (line: string): void => {
@@ -108,12 +129,14 @@ export function createJobRunner(commands: Registry, deps: JobRunnerDeps): JobRun
     };
     let exitCode: number;
     try {
-      exitCode = await (commands[name]?.run(args, { stdout: (line) => stdout.push(line), stderr, terminal: NO_TERMINAL }) ?? Promise.resolve(1));
+      const io = { stdout: (line: string) => stdout.push(line), stderr, terminal: NO_TERMINAL, progress: (state: FactoryProgress) => { progress(entry, state); } };
+      exitCode = await (commands[name]?.run(args, io) ?? Promise.resolve(1));
     } catch (error) {
       deps.stderr(error instanceof Error && error.stack !== undefined ? error.stack : errorReason(error));
       stderr(errorReason(error));
       exitCode = 1;
     }
+    if (entry.progress?.sent === false) emit(entry, { type: 'progress', state: entry.progress.state });
     const result = parseResult(stdout);
     entry.job = { ...entry.job, status: 'done', exitCode, ...(result === undefined ? {} : { result }), endedAt: deps.clock().toISOString() };
     emit(entry, { type: 'done', job: entry.job });
@@ -148,12 +171,16 @@ export function createJobRunner(commands: Registry, deps: JobRunnerDeps): JobRun
     events: (id) => {
       const entry = jobs.get(id);
       if (entry === undefined) return undefined;
+      let seen = entry.progress?.state;  // sent below as the latest, so the flush before done needn't send it again
       const listener = (event: JobEvent): void => {
+        if (event.type === 'progress' && event.state === seen) return;
+        if (event.type === 'progress') seen = event.state;
         queue.push(event);
         if (event.type === 'done') queue.end();
       };
       const queue = createEventQueue<JobEvent>(() => entry.listeners.delete(listener));
       for (const line of entry.job.stderr) queue.push({ type: 'stderr', line });
+      if (entry.progress !== undefined) queue.push({ type: 'progress', state: entry.progress.state });
       if (entry.job.status === 'done') {
         queue.push({ type: 'done', job: entry.job });
         queue.end();
