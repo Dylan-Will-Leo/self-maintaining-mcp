@@ -33,11 +33,13 @@ A page on localhost for people who would rather click than type. It shows each s
 - **Files are the API.** Pages read `reports/*.json`, `runs/*.json` and `dead-letters.jsonl` through the existing schemas: `AdaptReportSchema`, `SpecReportSchema`, `DeadLetterSchema` and `parseReport`. A report written by the CLI shows up on the next page load, and one written from the page shows up in `ls`.
 - **Shared summaries.** The terminal and the page render the same `FindingsSummary` view model from `src/pipeline/ui/` ([ticket 10](../../tickets/archive/pipeline/ticket-10-terminal-summaries.md) on `epic/cli-ui`). Building the model is a pure function of the report. One renderer writes ANSI text, the other HTML.
 - **`factory` progress comes from the same progress model** as the terminal's (`applyTrace`, [ticket 11](../../tickets/archive/pipeline/ticket-11-factory-progress.md) on `epic/cli-ui`). It goes to the browser as server-sent events.
-- **Pages are built on the server, as HTML from pure functions** (`renderServerPage(view) → string`), the way the terminal summaries are built. One small script adds forms and live updates. No framework and no build step; `node:http` serves it all.
+- **Pages are built on the server, as HTML from pure functions** (`renderServerPage(view) → string`), the way the terminal summaries are built. One small script adds forms and live updates. No framework and no build step; `node:http` serves it all. Chosen over a React app built with Vite: it adds no dependency and tests like the terminal renderers. Revisit if the page needs much more client state.
+- **Every value is escaped by construction.** Pages are written with the `html` tagged template in `src/pipeline/web/pages/html.ts`, which escapes each value it is given.
 - **Local only:**
   - It binds `127.0.0.1` and has no flag to change that.
   - Each start makes a random token, printed in the URL, and keeps it in an `HttpOnly`, `SameSite=Strict` cookie. Every request needs it.
-  - It refuses a `Host` other than `127.0.0.1:<port>` or `localhost:<port>`, against DNS rebinding, and a `POST` from another `Origin`.
+  - It refuses a `Host` other than `127.0.0.1:<port>` or `localhost:<port>`, against DNS rebinding, and a `POST` from another `Origin` or with none.
+  - It refuses a URL with a `.` or `..` segment, encoded or not, before parsing it, so `/servers/%2e%2e/` can't resolve to another path.
   - No CORS headers. A `Content-Security-Policy` of `default-src 'self'`.
 - **The page never sees a secret.** It shows the model provider and model names, never a key, token or other environment value.
 - **Report text is untrusted.** Findings carry model output and text from the server's repo. Every value is HTML-escaped when rendered.
@@ -102,9 +104,9 @@ Every route needs the token. Pages return HTML; `/api/*` returns JSON.
 
 ## Steps
 
-The web UI is epic `epic/web-ui`, branched from `main`. Steps 1 and 2 can start now. Steps 3 to 6 change the same files as `epic/cli-ui` or build on it, so they start once that epic is merged into `main`, and `main` is merged into `epic/web-ui`.
+The web UI is epic `epic/web-ui`, branched from `main` after `epic/cli-ui` was merged into it.
 
-1. The `ui` command and its localhost server: token, `Host` and `Origin` checks, the server folder list — [ticket 16](../../tickets/pipeline/ticket-16-ui-command.md).
+1. The `ui` command and its localhost server: token, `Host` and `Origin` checks, the server folder list — [ticket 16](../../tickets/archive/pipeline/ticket-16-ui-command.md). Done.
 2. Report, run and dead letter pages — [ticket 17](../../tickets/pipeline/ticket-17-report-pages.md).
 3. The command registry, shared by `bin.ts`, the web UI and the shell — [ticket 18](../../tickets/pipeline/ticket-18-command-registry.md). After `epic/cli-ui` ticket 15.
 4. Run commands from the page as jobs — [ticket 19](../../tickets/pipeline/ticket-19-run-commands.md).
@@ -114,6 +116,5 @@ The web UI is epic `epic/web-ui`, branched from `main`. Steps 1 and 2 can start 
 
 ## Open questions
 
-- Pages built on the server with one small script, or a React app built with Vite? The first adds no dependency and tests like the terminal renderers. The second suits a richer page later. Decide in review of this plan; ticket 16 builds whichever is agreed.
 - Cancelling a running command, for the shell and the page together — decide when ticket 12 on `epic/cli-ui` is built.
 - Should the page offer `pr-outcome` and `learn`, which work on runs and agents rather than one server folder? Ticket 19 offers them with a confirmation. Revisit once people use it.

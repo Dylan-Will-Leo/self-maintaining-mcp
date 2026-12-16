@@ -1,6 +1,6 @@
 # Report, run and dead letter pages
 
-Branch: `feature/web-ui--report-pages`, from `epic/web-ui`. Step 2 of the [web UI plan](../../plans/PIPELINE/WEB-UI.md). Depends on [the `ui` command](ticket-16-ui-command.md).
+Branch: `feature/web-ui--report-pages`, from `epic/web-ui`. Step 2 of the [web UI plan](../../plans/PIPELINE/WEB-UI.md). Depends on [the `ui` command](../archive/pipeline/ticket-16-ui-command.md).
 
 ## What is the problem we are trying to solve?
 

@@ -20,3 +20,6 @@ export { createChildRunner } from './shell/child-runner.js';
 export { listDirectory } from './shell/list-directory.js';
 export { runShell, type ShellDeps } from './shell/shell.js';
 export { bannerModels } from './ui/banner.js';
+export { ui, type UiDeps } from './commands/ui.js';
+export { createNodeListen } from './web/node-listen.js';
+export { listFiles } from './web/list-files.js';

@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { execFile, spawn } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
 import { mkdir, readFile, realpath, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname } from 'node:path';
@@ -20,10 +21,12 @@ import {
   colourEnabled,
   type CommandDeps,
   createChildRunner,
+  createNodeListen,
   factory,
   globFiles,
   learn,
   listDirectory,
+  listFiles,
   prOutcome,
   replay,
   revise,
@@ -32,6 +35,7 @@ import {
   scorecard,
   spec,
   terminalColumns,
+  ui,
 } from './pipeline/index.js';
 
 const MEMORY_DIR = fileURLToPath(new URL('../memory', import.meta.url));
@@ -72,7 +76,7 @@ const agentDeps = {
 
 const adaptDeps = { ...deps, env: process.env, glob: globFiles, realpath, createToolLister, createModel, createDeadLetterSink: createJsonlDeadLetterSink };
 
-const commands = { 'collect-spec': collectSpec, collect, adapt, replay, spec, factory, revise, scorecard, 'pr-outcome': prOutcome, learn };
+const commands = { 'collect-spec': collectSpec, collect, adapt, replay, spec, factory, revise, scorecard, 'pr-outcome': prOutcome, learn, ui };
 
 const inTerminal = (process.stdin.isTTY as boolean | undefined) === true && stdoutIsTty;
 
@@ -120,6 +124,7 @@ process.exitCode = argv.length === 0 && inTerminal
         scorecard: (args) => scorecard(args, { ...deps, ...agentDeps }),
         'pr-outcome': (args) => prOutcome(args, { ...deps, ...agentDeps, glob: globFiles }),
         learn: (args) => learn(args, { ...deps, ...agentDeps, createFixtureCheck }),
+        ui: (args) => ui(args, { ...deps, listFiles, listen: createNodeListen(process), token: randomBytes(32).toString('hex') }),
       },
       stderr: deps.stderr,
     });

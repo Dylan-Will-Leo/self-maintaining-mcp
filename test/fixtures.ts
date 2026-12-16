@@ -63,7 +63,7 @@ import {
 const FIXTURES_DIR = fileURLToPath(new URL('../fixtures/', import.meta.url));
 const ADAPT_SETTINGS_PATH = fileURLToPath(new URL('../config/adapt.yaml', import.meta.url));
 
-const fixturePath = (relativePath: string) => `${FIXTURES_DIR}${relativePath}`;
+export const fixturePath = (relativePath: string) => `${FIXTURES_DIR}${relativePath}`;
 
 async function loadYaml<S extends z.ZodType>(schema: S, relativePath: string): Promise<z.output<S>> {
   const text = await readFile(fixturePath(relativePath), 'utf8');
@@ -460,16 +460,33 @@ export async function createMemoryRepoFixture(files: Readonly<Record<string, str
 }
 
 // Copies fixtures/servers/<name> to a temp dir, points its pipeline.yaml at repo and adds logs/healthy as usage.jsonl.
+async function copyServerFolder(name: string, repo: string, path: string): Promise<void> {
+  await cp(fixturePath(`servers/${name}`), path, { recursive: true });
+  const pipelinePath = join(path, 'pipeline.yaml');
+  const pipeline = parseDocument(await readFile(pipelinePath, 'utf8'));
+  pipeline.set('repo', repo);
+  await writeFile(pipelinePath, pipeline.toString(), 'utf8');
+  await cp(fixturePath('logs/healthy.jsonl'), join(path, 'usage.jsonl'));
+}
+
 export async function createServerFolderFixture(name: string, repo: string): Promise<RepoFixture> {
   const path = await mkdtemp(join(tmpdir(), 'server-folder-'));
   const cleanup = () => removeFixtureDir(path);
   try {
-    await cp(fixturePath(`servers/${name}`), path, { recursive: true });
-    const pipelinePath = join(path, 'pipeline.yaml');
-    const pipeline = parseDocument(await readFile(pipelinePath, 'utf8'));
-    pipeline.set('repo', repo);
-    await writeFile(pipelinePath, pipeline.toString(), 'utf8');
-    await cp(fixturePath('logs/healthy.jsonl'), join(path, 'usage.jsonl'));
+    await copyServerFolder(name, repo, path);
+    return { path, cleanup };
+  } catch (error) {
+    await cleanup();
+    throw error;
+  }
+}
+
+/** A folder of server folders, as `ui --servers` takes: `<folder name>: <fixtures/servers name>`, each pointed at `repo`. */
+export async function createServersFixture(folders: Readonly<Record<string, string>>, repo: string): Promise<RepoFixture> {
+  const path = await mkdtemp(join(tmpdir(), 'servers-'));
+  const cleanup = () => removeFixtureDir(path);
+  try {
+    await Promise.all(Object.entries(folders).map(([folder, name]) => copyServerFolder(name, repo, join(path, folder))));
     return { path, cleanup };
   } catch (error) {
     await cleanup();
