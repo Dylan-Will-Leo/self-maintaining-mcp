@@ -44,7 +44,7 @@ A page on localhost for people who would rather click than type. It shows each s
 - **The page never sees a secret.** It shows the model provider and model names, never a key, token or other environment value.
 - **Report text is untrusted.** Findings carry model output and text from the server's repo. Every value is HTML-escaped when rendered.
 - **Paths come from the listing.** A request names a server and a file. The UI resolves them inside `--servers` and refuses `..` and absolute paths.
-- **Commands that leave the machine need a confirmation.** `factory` without `--dry-run` pushes and opens a PR, and `learn` opens a PR on this repo. The page asks the user to type the server or agent name first. `collect-spec` runs in the company's CI and isn't offered.
+- **Commands that leave the machine need a confirmation.** `factory` without `--dry-run` pushes and opens a PR, `revise` pushes to one, and `learn` opens a PR on this repo. The page asks the user to type the server or agent name first. `collect-spec` runs in the company's CI and isn't offered.
 - **One job per server folder at a time.** `factory` changes the repo's branches and every command writes to the folder. A second job on the same folder gets `409`. Jobs live in memory, the newest 50; the files are the lasting record.
 
 ## Types
@@ -57,11 +57,12 @@ type CommandInfo = {             // from a command's defineCommand spec
   options: Record<string, { type: 'string' | 'boolean'; multiple?: boolean }>;
   required: string[];
   confirm?: 'always' | { unless: string };  // pushes or opens a PR: the page confirms first. factory: { unless: 'dry-run' }
+  cliOnly?: true;                // collect-spec and ui
 };
 
-type CommandIo = { stdout: (line: string) => void; stderr: (line: string) => void };
+type CommandIo = { stdout: (line: string) => void; stderr: (line: string) => void; terminal?: TerminalSettings };
 
-type RegisteredCommand = { info: CommandInfo; run: (argv: readonly string[], io: CommandIo) => Promise<number> };
+type RegisteredCommand = { info: CommandInfo; parses: (argv: readonly string[]) => boolean; run: (argv: readonly string[], io: CommandIo) => Promise<number> };
 
 type Job = {
   id: string;
@@ -108,7 +109,7 @@ The web UI is epic `epic/web-ui`, branched from `main` after `epic/cli-ui` was m
 
 1. The `ui` command and its localhost server: token, `Host` and `Origin` checks, the server folder list — [ticket 16](../../tickets/archive/pipeline/ticket-16-ui-command.md). Done.
 2. Report, run and dead letter pages — [ticket 17](../../tickets/archive/pipeline/ticket-17-report-pages.md). Done.
-3. The command registry, shared by `bin.ts`, the web UI and the shell — [ticket 18](../../tickets/pipeline/ticket-18-command-registry.md). After `epic/cli-ui` ticket 15.
+3. The command registry, shared by `bin.ts`, the web UI and the shell — [ticket 18](../../tickets/archive/pipeline/ticket-18-command-registry.md). Done.
 4. Run commands from the page as jobs — [ticket 19](../../tickets/pipeline/ticket-19-run-commands.md).
 5. One summary for the terminal and the page — [ticket 20](../../tickets/pipeline/ticket-20-shared-summaries.md). After `epic/cli-ui` ticket 10.
 6. Live `factory` progress in the page — [ticket 21](../../tickets/pipeline/ticket-21-factory-progress-page.md). After `epic/cli-ui` ticket 11.

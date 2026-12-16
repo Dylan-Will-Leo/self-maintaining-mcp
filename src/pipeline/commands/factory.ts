@@ -16,6 +16,8 @@ const DRY_RUN_SKIPS_NOTHING = "a dry run reads no GitHub token, so it doesn't ch
 export type FactoryDeps = CommandDeps & CodeFactoryDepsInput & EarlierRunDeps;
 
 export const factory = defineCommand({
+  summary: 'Fix findings from reports as commits on a new branch, then open a pull request',
+  confirm: { unless: 'dry-run' },
   usage: USAGE,
   options: {
     server: { type: 'string' },

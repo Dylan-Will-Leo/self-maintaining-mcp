@@ -1,7 +1,8 @@
 export { InvalidServerFolder } from './invalid-server-folder.js';
 export { type PipelineConfig, PipelineConfigSchema } from './pipeline-config.js';
 export { type LoadServerFolderDeps, loadServerFolder, type ServerFolder, serverFolderPaths } from './server-folder.js';
-export { type Command, type CliDeps, runCli } from './cli.js';
+export { type CliDeps, runCli } from './cli.js';
+export { type CommandInfo, type CommandIo, createCommands, infosOf, type RegisteredCommand, type Registry, type RegistryDeps, type TerminalSettings } from './registry.js';
 export { collect, type CollectDeps } from './commands/collect.js';
 export { collectSpec, type CollectSpecDeps } from './commands/collect-spec.js';
 export { adapt, type AdaptDeps } from './commands/adapt.js';
@@ -13,7 +14,7 @@ export { revise, type ReviseDeps } from './commands/revise.js';
 export { scorecard, type ScorecardDeps } from './commands/scorecard.js';
 export { learn, type LearnDeps } from './commands/learn.js';
 export { globFiles } from './source-files.js';
-export { type CommandDeps, type CommandSpec, type CommandValues, type DefinedCommand, defineCommand, EXIT } from './command.js';
+export { type CommandDeps, type CommandDescription, type CommandSpec, type CommandValues, type Confirm, type DefinedCommand, defineCommand, EXIT } from './command.js';
 export { colourEnabled, type TerminalDeps, terminalColumns } from './ui/terminal.js';
 export { catalogOf, type CommandCatalog } from './shell/catalog.js';
 export { createChildRunner } from './shell/child-runner.js';

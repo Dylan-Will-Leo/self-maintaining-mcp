@@ -1,6 +1,6 @@
 # Run commands from the page as jobs
 
-Branch: `feature/web-ui--run-commands`, from `epic/web-ui`. Step 4 of the [web UI plan](../../plans/PIPELINE/WEB-UI.md). Depends on [the command registry](ticket-18-command-registry.md) and [the report pages](../archive/pipeline/ticket-17-report-pages.md).
+Branch: `feature/web-ui--run-commands`, from `epic/web-ui`. Step 4 of the [web UI plan](../../plans/PIPELINE/WEB-UI.md). Depends on [the command registry](../archive/pipeline/ticket-18-command-registry.md) and [the report pages](../archive/pipeline/ticket-17-report-pages.md).
 
 ## What is the problem we are trying to solve?
 

@@ -29,15 +29,31 @@ const JSON_OPTION = { json: { type: 'boolean' } } as const;
 
 export type RunValues<O extends OptionSpecs, R extends keyof O & string> = CommandValues<O, R> & { readonly json: boolean };
 
+// A command that pushes or opens a pull request: the web UI asks the user to confirm first, unless the named flag is set.
+export type Confirm = 'always' | { readonly unless: string };
+
 export type CommandSpec<O extends OptionSpecs, R extends keyof O & string, D> = {
+  readonly summary: string;  // one line, for the CLI's usage, the shell's /help and the web UI
   readonly usage: string;
   readonly options: O;
   readonly required?: readonly R[];
+  readonly confirm?: Confirm;
+  readonly cliOnly?: true;  // never run from the web UI, such as collect-spec, which runs in the company's CI
   readonly run: (values: RunValues<O, R>, deps: D) => Promise<number>;
 };
 
-// The usage and options ride along, so the shell can list and complete a command without running it.
-export type DefinedCommand<D> = ((argv: readonly string[], deps: D) => Promise<number>) & { readonly usage: string; readonly options: OptionSpecs };
+// What a command says about itself, so the shell and the web UI can list, complete and draw it without running it.
+export type CommandDescription = {
+  readonly summary: string;
+  readonly usage: string;
+  readonly options: OptionSpecs;
+  readonly required: readonly string[];
+  readonly confirm?: Confirm;
+  readonly cliOnly?: true;
+  readonly parses: (argv: readonly string[]) => boolean;  // the flags pass the parser that run uses
+};
+
+export type DefinedCommand<D> = ((argv: readonly string[], deps: D) => Promise<number>) & CommandDescription;
 
 // Errors a user can fix from the message alone. Anything else is a bug and keeps its stack.
 const KNOWN_ERRORS = [InvalidServerFolder, InvalidSpec, InvalidBindings, InvalidReport, InvalidAdaptInput, InvalidAgentConfig, ToolListFailed,
@@ -64,7 +80,15 @@ export function defineCommand<O extends OptionSpecs, R extends keyof O & string 
       return EXIT.failed;
     }
   };
-  return Object.assign(run, { usage: spec.usage, options: { ...spec.options, ...JSON_OPTION } });
+  return Object.assign(run, {
+    summary: spec.summary,
+    usage: spec.usage,
+    options: { ...spec.options, ...JSON_OPTION },
+    required: spec.required ?? [],
+    ...(spec.confirm === undefined ? {} : { confirm: spec.confirm }),
+    ...(spec.cliOnly === undefined ? {} : { cliOnly: spec.cliOnly }),
+    parses: (argv: readonly string[]) => parseValues(spec, argv) !== undefined,
+  });
 }
 
 function parseValues<O extends OptionSpecs, R extends keyof O & string, D>(spec: CommandSpec<O, R, D>, argv: readonly string[]): RunValues<O, R> | undefined {

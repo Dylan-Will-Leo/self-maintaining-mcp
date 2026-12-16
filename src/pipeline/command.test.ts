@@ -10,6 +10,7 @@ const USAGE = 'Usage: self-maintaining-mcp demo --server <dir> [--since <iso>] [
 
 function demo(run: (values: Readonly<Record<string, unknown>>, deps: Deps) => Promise<number> = () => Promise.resolve(0)) {
   return defineCommand({
+    summary: 'A test command',
     usage: USAGE,
     options: { server: { type: 'string' }, since: { type: 'string' }, 'dry-run': { type: 'boolean' }, report: { type: 'string', multiple: true } },
     required: ['server'],
