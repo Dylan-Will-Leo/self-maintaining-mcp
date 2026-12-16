@@ -69,6 +69,14 @@ One work item per fix. For each, a tester writes a failing test, a specialist ch
 
 Point `githubRepo` in `pipeline.yaml` at a throwaway GitHub repo you own, add it as the demo repo's `origin`, set `GITHUB_TOKEN`, and run step 4 without `--dry-run`.
 
+### 6. Optional: the web UI
+
+```sh
+node dist/bin.js ui --servers ~/demo/servers
+```
+
+Open the URL it prints: it holds a token for this run only, and nothing outside the machine can reach it. The first page lists the `orders` folder with its newest `spec` and `adapt` reports. Open the `adapt` report for the same findings as step 3, with their evidence and suggestions. On the folder's page, open `adapt`, tick `--rules-only` and run it: the page shows the CLI line it runs, then a link to the report. "send to factory" on a report fills in step 4's command as a dry run; the page asks you to type `orders` before anything that pushes. Ctrl-C stops it.
+
 ## When a step dead-letters
 
 A dead letter is a model call whose output failed validation, or a work item that failed a step. The run carries on without it.
@@ -150,3 +158,5 @@ ffmpeg -i last.png -vf "crop=2560:450:0:918,pad=iw:ih+128:0:64:color=0x1d1d2d" d
 ```
 
 The crop offsets are for the 2026-12-13 take: `spec` 820 px from y 50, `adapt` 376 px from y 532, `factory` 450 px from y 918. Retake the stills with the GIF.
+
+`docs/images/web-ui-report.png` is the web UI's `adapt` report page from step 6, after steps 1 to 3 with `--rules-only`: a 1200 by 677 viewport at 2x, taken with Playwright's screenshot. Retake it when the page's look changes.

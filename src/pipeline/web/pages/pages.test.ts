@@ -23,7 +23,7 @@ const adaptReport = async (name: string): Promise<ReportFile> => ({ file: '2026-
 describe('renderReportPage', () => {
   it('renderReportPage_adaptReport_groupsFindingsByUrgencyWithEvidenceAndSuggestion', async () => {
     expect(mainOf(renderReportPage(aFolder(), await adaptReport('loose-schema')))).toMatchInlineSnapshot(`
-      "<p><a href="/servers/orders">← orders</a></p><h1><span class="command">adapt</span> · orders · 2026-09-01 → 2026-09-30</h1>
+      "<p><a href="/servers/orders">← orders</a></p><h1><span class="command-name">adapt</span> · orders · 2026-09-01 → 2026-09-30</h1>
       <p class="totals"><strong>2 findings</strong> · <span class="urgency-critical">1 critical</span> · <span class="urgency-low">1 low</span> · <span class="cost">unpriced</span>   <span class="dim">(5 analysers skipped)</span></p>
       <p class="dim">→ /servers/orders/reports/2026-10-01-adapt.json</p>
       <p class="dim">generated 2026-10-01T00:00:00.000Z</p>
@@ -60,7 +60,7 @@ describe('renderReportPage', () => {
 
     const main = mainOf(renderReportPage(aFolder(), { file: '2026-10-01-spec.json', kind: 'spec', report }));
 
-    expect(main).toContain(`<h1><span class="command">spec</span> · orders · ${report.spec.title} 1.0.0 → 2.0.0</h1>`);
+    expect(main).toContain(`<h1><span class="command-name">spec</span> · orders · ${report.spec.title} 1.0.0 → 2.0.0</h1>`);
     expect(main).toContain('<h2 class="urgency-critical">critical · 1</h2>');
   });
 

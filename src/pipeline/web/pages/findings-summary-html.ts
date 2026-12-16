@@ -15,7 +15,7 @@ export function renderFindingsSummaryHtml(summary: FindingsSummary): Html {
     ...(summary.cost === undefined ? [] : [html`<span class="cost">${summary.cost}</span>`]),
   ];
   const skipped = summary.skipped === 0 ? '' : html`   <span class="dim">(${plural(summary.skipped, 'analyser')} skipped)</span>`;
-  return html`<h1><span class="command">${header.command}</span>${header.parts.map((part) => html` · ${part}`)}${header.note === undefined ? '' : html` · <span class="note">${header.note}</span>`}</h1>
+  return html`<h1><span class="command-name">${header.command}</span>${header.parts.map((part) => html` · ${part}`)}${header.note === undefined ? '' : html` · <span class="note">${header.note}</span>`}</h1>
 <p class="totals">${separated(totals)}${skipped}</p>
 <p class="dim">→ ${summary.reportPath}</p>`;
 }
