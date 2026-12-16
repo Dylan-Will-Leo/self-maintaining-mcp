@@ -5,9 +5,9 @@ import { cutToWidth, type Palette, paletteFor, plural, renderHeader, renderRepor
 const INDENT = '  ';
 const GAP = '  ';
 const REASON_PREFIX = '    ↳ ';
-const SHORT_SHA = 7;
+export const SHORT_SHA = 7;
 
-const SYMBOLS: Readonly<Record<Mark, string>> = { passed: '✓', failed: '✗', 'needs-person': '?', running: '◌' };
+export const SYMBOLS: Readonly<Record<Mark, string>> = { passed: '✓', failed: '✗', 'needs-person': '?', running: '◌' };
 
 function renderMark(mark: Mark, palette: Palette): string {
   const colour = { passed: palette.green, failed: palette.red, 'needs-person': palette.yellow, running: palette.cyan }[mark];
@@ -20,7 +20,7 @@ function renderSteps({ steps }: WorkItemProgress, palette: Palette): string {
   return [...step('tester', one(steps.tester)), ...step('specialist', one(steps.specialist)), ...step('checks', one(steps.checks)), ...step('review', steps.review)].join(GAP);
 }
 
-const STATUS_TEXT: Readonly<Record<WorkItemStatus, string>> = {
+export const STATUS_TEXT: Readonly<Record<WorkItemStatus, string>> = {
   waiting: 'waiting',
   running: 'running',
   committed: 'committed',
@@ -51,7 +51,7 @@ function renderWorkItems(items: readonly WorkItemProgress[], options: TerminalOp
   });
 }
 
-const count = (items: readonly WorkItemProgress[], status: WorkItemStatus): number => items.filter((item) => item.status === status).length;
+export const count = (items: readonly WorkItemProgress[], status: WorkItemStatus): number => items.filter((item) => item.status === status).length;
 
 function renderEnd(items: readonly WorkItemProgress[], end: FactoryEnd, palette: Palette): string[] {
   const [failed, notAttempted] = [count(items, 'failed'), count(items, 'not-attempted')];

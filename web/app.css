@@ -34,3 +34,10 @@ button, .button { font: inherit; padding: 0.2rem 0.7rem; border: 1px solid var(-
 .command-line { display: flex; gap: 0.5rem; align-items: flex-start; }
 .command-line pre { flex: 1; }
 .log { max-height: 20rem; overflow: auto; }
+.factory-progress td { border-bottom: none; padding: 0.15rem 1rem 0.15rem 0; }
+.factory-progress .reason { color: var(--medium); padding-left: 1.2rem; }
+.mark-passed, .status-committed { color: var(--ok); }
+.mark-failed, .status-failed { color: var(--critical); }
+.mark-needs-person, .status-needs-person, .status-not-attempted { color: var(--medium); }
+.mark-running, .status-running { color: var(--low); }
+.status-waiting { color: var(--dim); }

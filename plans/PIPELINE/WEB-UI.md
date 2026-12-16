@@ -32,7 +32,7 @@ A page on localhost for people who would rather click than type. It shows each s
 - **Forms come from the command's options.** A string option is a text box, a boolean a checkbox, and a repeated one a list. `--server` is filled in from the page. The registry's parser checks the argv, so a bad form value gets the same usage error the CLI gives.
 - **Files are the API.** Pages read `reports/*.json`, `runs/*.json` and `dead-letters.jsonl` through the existing schemas: `AdaptReportSchema`, `SpecReportSchema`, `DeadLetterSchema` and `parseReport`. A report written by the CLI shows up on the next page load, and one written from the page shows up in `ls`.
 - **Shared summaries.** The terminal and the page render the same `FindingsSummary` view model, built once by `adaptSummary` and `specSummary` in `src/pipeline/ui/`: the one place a summary's order, totals and cost are decided. `renderFindingsSummary` writes ANSI text and `renderFindingsSummaryHtml` HTML. The page shows every finding below the summary; the terminal shows 10. A report doesn't record `--rules-only`, so the page treats one with no model call as rules only, as the terminal showed it.
-- **`factory` progress comes from the same progress model** as the terminal's (`applyTrace`, [ticket 11](../../tickets/archive/pipeline/ticket-11-factory-progress.md) on `epic/cli-ui`). It goes to the browser as server-sent events.
+- **`factory` progress comes from the same progress model** as the terminal's (`applyTrace`, [ticket 11](../../tickets/archive/pipeline/ticket-11-factory-progress.md) on `epic/cli-ui`). A job passes `progress` in its `CommandIo`; `factory` reports each state through `trackProgress` in `src/pipeline/ui/progress-tracker.ts`. The job runner sends at most one `progress` event each 100 ms, as the terminal redraws, and always the newest before `done`. Each event carries the state and `renderFactoryProgressHtml(state)`. A page opened partway gets the newest state first.
 - **Pages are built on the server, as HTML from pure functions** (`renderServerPage(view) → string`), the way the terminal summaries are built. One small script adds forms and live updates. No framework and no build step; `node:http` serves it all. Chosen over a React app built with Vite: it adds no dependency and tests like the terminal renderers. Revisit if the page needs much more client state.
 - **Every value is escaped by construction.** Pages are written with the `html` tagged template in `src/pipeline/web/pages/html.ts`, which escapes each value it is given.
 - **Local only:**
@@ -61,7 +61,7 @@ type CommandInfo = {             // from a command's defineCommand spec
   cliOnly?: true;                // collect-spec and ui
 };
 
-type CommandIo = { stdout: (line: string) => void; stderr: (line: string) => void; terminal?: TerminalSettings };
+type CommandIo = { stdout: (line: string) => void; stderr: (line: string) => void; terminal?: TerminalSettings; progress?: (state: FactoryProgress) => void };
 
 type RegisteredCommand = { info: CommandInfo; parses: (argv: readonly string[]) => boolean; run: (argv: readonly string[], io: CommandIo) => Promise<number> };
 
@@ -113,7 +113,7 @@ The web UI is epic `epic/web-ui`, branched from `main` after `epic/cli-ui` was m
 3. The command registry, shared by `bin.ts`, the web UI and the shell — [ticket 18](../../tickets/archive/pipeline/ticket-18-command-registry.md). Done.
 4. Run commands from the page as jobs — [ticket 19](../../tickets/archive/pipeline/ticket-19-run-commands.md). Done.
 5. One summary for the terminal and the page — [ticket 20](../../tickets/archive/pipeline/ticket-20-shared-summaries.md). Done.
-6. Live `factory` progress in the page — [ticket 21](../../tickets/pipeline/ticket-21-factory-progress-page.md). After `epic/cli-ui` ticket 11.
+6. Live `factory` progress in the page — [ticket 21](../../tickets/archive/pipeline/ticket-21-factory-progress-page.md). Done.
 7. Check the web UI end to end on the demo folder, and document it — [ticket 22](../../tickets/pipeline/ticket-22-web-ui-acceptance.md).
 
 ## Open questions

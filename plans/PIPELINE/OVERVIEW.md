@@ -111,6 +111,7 @@ type CommandIo = {              // where one run of a command writes
   stdout: (line: string) => void;
   stderr: (line: string) => void;
   terminal?: TerminalSettings;  // a web UI job passes one with no terminal; the registry's own otherwise
+  progress?: (state: FactoryProgress) => void;  // factory reports each progress state, for a web UI job
 };
 
 type CommandInfo = {             // from a command's defineCommand spec

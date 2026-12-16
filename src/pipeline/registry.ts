@@ -10,6 +10,7 @@ import { revise, type ReviseDeps } from './commands/revise.js';
 import { scorecard, type ScorecardDeps } from './commands/scorecard.js';
 import { spec, type SpecDeps } from './commands/spec.js';
 import { ui, type UiDeps } from './commands/ui.js';
+import type { FactoryProgress } from './ui/factory-progress.js';
 import type { TerminalDeps } from './ui/terminal.js';
 
 export type TerminalSettings = Omit<TerminalDeps, 'stderr'>;
@@ -19,6 +20,7 @@ export type CommandIo = {
   readonly stdout: (line: string) => void;
   readonly stderr: (line: string) => void;
   readonly terminal?: TerminalSettings;  // the registry's own when absent
+  readonly progress?: (state: FactoryProgress) => void;  // factory's progress, for a web UI job
 };
 
 export type CommandInfo = Omit<CommandDescription, 'parses'> & { readonly name: string };
@@ -32,7 +34,7 @@ export type RegisteredCommand = {
 export type Registry = Readonly<Record<string, RegisteredCommand>>;
 
 // Everything src/bin.ts builds for the commands, apart from where they write.
-export type RegistryDeps = Omit<CollectSpecDeps & CollectDeps & AdaptDeps & SpecDeps & FactoryDeps & ReviseDeps & ScorecardDeps & PrOutcomeDeps & LearnDeps & UiDeps, 'stdout' | 'stderr' | 'commands'>;
+export type RegistryDeps = Omit<CollectSpecDeps & CollectDeps & AdaptDeps & SpecDeps & FactoryDeps & ReviseDeps & ScorecardDeps & PrOutcomeDeps & LearnDeps & UiDeps, 'stdout' | 'stderr' | 'commands' | 'progress'>;
 
 const infoOf = (name: string, { summary, usage, options, required, confirm, cliOnly }: CommandDescription): CommandInfo => ({
   name,
@@ -45,7 +47,7 @@ const infoOf = (name: string, { summary, usage, options, required, confirm, cliO
 });
 
 export function createCommands(deps: RegistryDeps): Registry {
-  const withIo = ({ stdout, stderr, terminal }: CommandIo) => ({ ...deps, ...terminal, stdout, stderr });
+  const withIo = ({ stdout, stderr, terminal, progress }: CommandIo) => ({ ...deps, ...terminal, stdout, stderr, ...(progress === undefined ? {} : { progress }) });
   const entry = (name: string, command: CommandDescription, run: RegisteredCommand['run']): readonly [string, RegisteredCommand] => [name, { info: infoOf(name, command), parses: command.parses, run }];
   const commands: Registry = Object.fromEntries([
     entry('collect-spec', collectSpec, (argv, io) => collectSpec(argv, withIo(io))),
