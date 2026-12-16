@@ -114,7 +114,7 @@ The web UI is epic `epic/web-ui`, branched from `main` after `epic/cli-ui` was m
 4. Run commands from the page as jobs — [ticket 19](../../tickets/archive/pipeline/ticket-19-run-commands.md). Done.
 5. One summary for the terminal and the page — [ticket 20](../../tickets/archive/pipeline/ticket-20-shared-summaries.md). Done.
 6. Live `factory` progress in the page — [ticket 21](../../tickets/archive/pipeline/ticket-21-factory-progress-page.md). Done.
-7. Check the web UI end to end on the demo folder, and document it — [ticket 22](../../tickets/pipeline/ticket-22-web-ui-acceptance.md). Built: `src/pipeline/web.e2e.test.ts`, a web UI step in `DEMO.md`, and the README's screenshot. Done once the epic PR's CI passes it on Ubuntu, Windows and macOS.
+7. Check the web UI end to end on the demo folder, and document it — [ticket 22](../../tickets/archive/pipeline/ticket-22-web-ui-acceptance.md). Done: `src/pipeline/web.e2e.test.ts`, a web UI step in `DEMO.md`, and the README's screenshot.
 
 ## Open questions
 
