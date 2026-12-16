@@ -1,3 +1,4 @@
+import { join } from 'node:path';
 import type { AdaptCost } from '../../../mcp/index.js';
 import type { ReportFile, ServerFolderView } from '../server-folders.js';
 import { type Html, html, page } from './html.js';
@@ -30,6 +31,10 @@ ${deadLetters.length === 0 ? '' : html`<h2>Dead letters</h2>
   )}</tbody></table>`}`;
 }
 
+// Fills the server folder page's factory form, as a dry run: the person unticks it to push.
+const factoryHref = (folder: ServerFolderView, file: string): string =>
+  `${serverHref(folder.name)}?${new URLSearchParams({ command: 'factory', report: join(folder.dir, 'reports', file), 'dry-run': '1' }).toString()}#commands`;
+
 export function renderReportPage(folder: ServerFolderView, file: ReportFile): string {
   const back = html`<p><a href="${serverHref(folder.name)}">← ${folder.name}</a></p>`;
   if ('error' in file) return page(file.file, html`${back}${errorBlock(file.file, file.error)}`);
@@ -38,6 +43,7 @@ export function renderReportPage(folder: ServerFolderView, file: ReportFile): st
     html`${back}<h1>${heading(file)}</h1>
 <p class="dim">${file.file} · generated ${file.report.generatedAt}</p>
 ${summary(file)}
+${file.report.findings.length === 0 ? '' : html`<p><a class="button" href="${factoryHref(folder, file.file)}">send to factory</a></p>`}
 ${findingsByUrgency(file.report.findings)}
 ${details(folder, file)}`,
   );

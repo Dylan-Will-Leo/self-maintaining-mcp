@@ -38,6 +38,9 @@ describe('createWebServer', () => {
       defaults: await readFile(DEFAULT_SETTINGS_PATH, 'utf8'),
       readFile: (path) => readFile(path, 'utf8'),
       listFiles,
+      commands: {},
+      clock: () => new Date('2026-10-01T00:00:00.000Z'),
+      newId: () => 'job-1',
       stderr: () => undefined,
     });
   });

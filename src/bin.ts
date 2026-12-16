@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { execFile, spawn } from 'node:child_process';
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { mkdir, readFile, realpath, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname } from 'node:path';
@@ -73,6 +73,7 @@ const registryDeps: RegistryDeps = {
   listFiles,
   listen: createNodeListen(process),
   token: randomBytes(32).toString('hex'),
+  newId: randomUUID,
 };
 
 const commands = createCommands(registryDeps);

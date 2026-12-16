@@ -23,11 +23,12 @@ function deadLetterRow(dir: string, entry: DeadLetterLine): Html {
   const { deadLetter } = entry;
   const source = deadLetter.method === 'work-item' ? `${deadLetter.agent} · ${deadLetter.step}` : `${deadLetter.analyser} · ${deadLetter.method}`;
   const replay = replayArgv(dir, deadLetter);
+  const button = html`<a class="button" href="?command=replay&amp;dead-letter=${encodeURIComponent(deadLetter.id)}#commands">replay</a>`;
   return html`<tr>
 <td><code>${deadLetter.id}</code><br><span class="dim">${deadLetter.generatedAt}</span></td>
 <td>${source}</td>
 <td>${deadLetter.reason}</td>
-<td>${replay === undefined ? none('—') : command(replay)}</td>
+<td>${replay === undefined ? none('—') : html`${command(replay)}${button}`}</td>
 </tr>
 `;
 }
@@ -42,6 +43,8 @@ export function renderServerPage(folder: ServerFolderView): string {
     html`<h1>${folder.name}</h1>
 <p class="dim"><code>${folder.dir}</code></p>
 ${folder.error === undefined ? '' : html`<p class="error">failed to load: ${folder.error}</p>`}
+<section id="commands" data-server-dir="${folder.dir}" data-server-name="${folder.name}"><h2>Run a command</h2><p class="dim">Loading the commands…</p></section>
+<section id="job" hidden></section>
 ${section('Reports', folder.reports.map((file) => reportRow(folder.name, file)), html`<tr><th>Report</th><th>Kind</th><th>Generated</th><th>Findings</th></tr>`)}
 ${section('Code factory runs', folder.runs.map((file) => runRow(folder.name, file)), html`<tr><th>Run</th><th>Branch</th><th>Outcome</th></tr>`)}
 ${section('Dead letters', folder.deadLetters.map((entry) => deadLetterRow(folder.dir, entry)), html`<tr><th>Dead letter</th><th>From</th><th>Reason</th><th>Replay</th></tr>`)}`,

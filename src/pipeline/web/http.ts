@@ -9,6 +9,7 @@ export type WebResponse = {
   readonly status: number;
   readonly headers: Readonly<Record<string, string>>;
   readonly body: string;
+  readonly events?: AsyncIterable<string>;  // written after body, chunk by chunk, until it ends or the client leaves
 };
 
 export type WebHandler = (request: WebRequest) => Promise<WebResponse>;

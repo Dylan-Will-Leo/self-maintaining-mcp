@@ -52,6 +52,8 @@ describe('ui', () => {
       listFiles,
       listen: createNodeListen(signals),
       token: TOKEN,
+      newId: () => 'job-1',
+      commands: {},
     };
   }
 

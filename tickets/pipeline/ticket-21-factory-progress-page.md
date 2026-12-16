@@ -1,6 +1,6 @@
 # Live `factory` progress in the page
 
-Branch: `feature/web-ui--factory-progress-page`, from `epic/web-ui`. Step 6 of the [web UI plan](../../plans/PIPELINE/WEB-UI.md). Depends on [running commands as jobs](ticket-19-run-commands.md), and starts once `epic/cli-ui` [ticket 11](../archive/pipeline/ticket-11-factory-progress.md) is in `main` and `main` is merged into `epic/web-ui`.
+Branch: `feature/web-ui--factory-progress-page`, from `epic/web-ui`. Step 6 of the [web UI plan](../../plans/PIPELINE/WEB-UI.md). Depends on [running commands as jobs](../archive/pipeline/ticket-19-run-commands.md), and starts once `epic/cli-ui` [ticket 11](../archive/pipeline/ticket-11-factory-progress.md) is in `main` and `main` is merged into `epic/web-ui`.
 
 ## What is the problem we are trying to solve?
 

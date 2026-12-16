@@ -40,6 +40,7 @@ export function aRegistryDeps(overrides: Partial<RegistryDeps> = {}): RegistryDe
     listFiles,
     listen: notUsed('listen'),
     token: 'fake-token',
+    newId: notUsed('newId'),
     ...overrides,
   };
 }
