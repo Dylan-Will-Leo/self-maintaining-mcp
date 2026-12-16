@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 import type { BaseChatModel } from '@langchain/core/language_models/chat_models';
-import { loadSpec, parseSpecSettings, phase1SpecAnalysers, renderSpecReport, runSpecAgent, type SpecAnalyser, type SpecContext } from '../../api/index.js';
+import { loadSpec, parseSpecSettings, phase2SpecAnalysers, renderSpecReport, runSpecAgent, type SpecAnalyser, type SpecContext } from '../../api/index.js';
 import type { ToolLister } from '../../code-factory/index.js';
 import { type AgentConfig, type DeadLetterSink, loadAgentConfig, type ModelRole, type ModelSettings, type SecretRules } from '../../shared/index.js';
 import { type CommandDeps, defineCommand, EXIT } from '../command.js';
@@ -31,7 +31,7 @@ export const spec = defineCommand({
     const config = rulesOnly ? undefined : loadAgentConfig(deps.env);
     const model = config === undefined ? noModel() : deps.createModel(config, 'analyser', specSettings.model);
     const ctx = await loadContext(folder, changelog, deps);
-    const analysers = phase1SpecAnalysers(specSettings).map((analyser): SpecAnalyser => (rulesOnly ? { ...analyser, modelStep: undefined } : analyser));
+    const analysers = phase2SpecAnalysers(specSettings).map((analyser): SpecAnalyser => (rulesOnly ? { ...analyser, modelStep: undefined } : analyser));
     const deadLetters = deps.createDeadLetterSink(serverFolderPaths(server).deadLetters);
     const report = await runSpecAgent(ctx, { settings: specSettings, analysers, clock: deps.clock, model, deadLetters });
     const reports = await writeReportFiles(server, `${report.generatedAt.slice(0, 10)}-spec`, report, renderSpecReport(report), deps);

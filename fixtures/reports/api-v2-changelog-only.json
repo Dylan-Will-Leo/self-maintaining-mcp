@@ -1,0 +1,40 @@
+{
+  "server": "orders",
+  "generatedAt": "2026-10-01T00:00:00.000Z",
+  "spec": {
+    "title": "Orders API",
+    "before": "1.0.0",
+    "after": "2.0.0"
+  },
+  "findings": [
+    {
+      "id": "1d5ad6a380460893",
+      "analyser": "changelog-review",
+      "category": "compatibility",
+      "method": "model",
+      "urgency": "high",
+      "confidence": 0.7,
+      "target": {
+        "kind": "operation",
+        "name": "listOrders"
+      },
+      "title": "`listOrders` is now limited to 10 requests per minute per key, down from 100; `list_orders` will start getting 429s.",
+      "evidence": [
+        {
+          "source": "changelog",
+          "ref": "changelog",
+          "detail": "GET /orders (listOrders) is now limited to 10 requests per minute per API key, down from 100"
+        },
+        {
+          "source": "config",
+          "ref": "api-bindings.yaml",
+          "detail": "`list_orders` calls `listOrders`"
+        }
+      ],
+      "suggestion": "Make `list_orders` honour `Retry-After` on a 429 and retry once, and say in its description that it is rate limited. Fetch fewer pages per call where a caller asks for many.",
+      "related": []
+    }
+  ],
+  "skipped": [],
+  "deadLetters": []
+}

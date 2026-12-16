@@ -22,11 +22,12 @@ One end-to-end test over all phase 2 fixtures, report fixtures for the new analy
   - Each phase 2 fixture yields exactly its findings.
   - A malformed model response on each hybrid analyser is dead-lettered, and its rule findings stay.
 - `npm run fixtures:reports` records `reports/api-v1-drifted.json` and `reports/api-v2-changelog-only.json`. The code factory's `api-compatibility` end-to-end test fixes the `spec-drift` finding on a repo fixture.
-- Close the open questions this phase decided: central settings, `ResponseShape` unions.
+- Close the open questions this phase decided: central settings, `ResponseShape` unions. Both were already moved to the plan's design notes as decisions.
+- `spec` and the code factory's rerun run `phase2SpecAnalysers`. Every spec report without a changelog now lists `changelog-review` as skipped, `does not apply`, and the terminal summary says `(1 analyser skipped)`.
 
 ## Definition of done
 
-- [ ] End-to-end test passes; no test calls OpenRouter
-- [ ] New report fixtures recorded and the code factory fixes the drift finding
-- [ ] Typecheck, lint, build and the relevant tests pass
-- [ ] API plan step 7 ticked: analysers tables, types and open questions match what was built
+- [x] End-to-end test passes; no test calls OpenRouter
+- [x] New report fixtures recorded and the code factory fixes the drift finding
+- [x] Typecheck, lint, build and the relevant tests pass
+- [x] API plan step 7 ticked: analysers tables, types and open questions match what was built
