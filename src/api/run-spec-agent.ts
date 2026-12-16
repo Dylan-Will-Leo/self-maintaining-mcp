@@ -39,7 +39,7 @@ export async function runSpecAgent(ctx: SpecContext, deps: RunSpecAgentDeps): Pr
   const analyserDeps: AnalyserDeps = { clock: deps.clock };
   const sections = new Map<string, { readonly enabled: boolean }>(Object.entries(deps.settings.analysers));
 
-  const outcomes = isEmpty(delta) && !signalsDisagree(signals, ctx.after)
+  const outcomes = isEmpty(delta) && !signalsDisagree(signals, ctx.after) && ctx.changelog === undefined
     ? []
     : await Promise.all(
         deps.analysers.map(async (analyser) => ({
