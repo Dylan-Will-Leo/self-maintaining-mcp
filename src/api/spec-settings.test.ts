@@ -51,6 +51,7 @@ describe('parseSpecSettings', () => {
       'removed-operations',
       'renamed-operations',
       'spec-drift',
+      'undocumented-operations',
     ]);
   });
 

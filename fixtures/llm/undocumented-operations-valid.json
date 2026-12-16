@@ -1,0 +1,14 @@
+{
+  "findings": [
+    {
+      "target": "GET /orders/{}/history",
+      "urgency": "low",
+      "title": "`GET /orders/{}/history` likely returns one order's status history; wait for the spec before a tool calls it.",
+      "evidence": [
+        { "source": "spec", "ref": "/paths/~1orders~1{orderId}/get", "detail": "GET /orders/{orderId} returns one order, so the path under it reads that order's history" },
+        { "source": "config", "ref": "api-bindings.yaml", "detail": "`get_order` calls `getOrder`, the documented neighbour" }
+      ],
+      "suggestion": "Ask the API's owner to document `GET /orders/{orderId}/history`. Once it is, extend `get_order` with an option to include the history, rather than a new tool."
+    }
+  ]
+}

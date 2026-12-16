@@ -1,0 +1,10 @@
+{
+  "findings": [
+    {
+      "target": "GET /orders/{}/history",
+      "urgency": "eventually",
+      "title": "Call the history endpoint",
+      "evidence": [{ "source": "traffic", "ref": "gateway-logs", "detail": "seen" }]
+    }
+  ]
+}
