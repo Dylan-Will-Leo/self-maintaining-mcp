@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises';
+import { join, posix } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { fixturePath } from '../../../../test/fixtures.js';
 import { AdaptReportSchema } from '../../../mcp/index.js';
@@ -16,13 +17,19 @@ const readJson = async (path: string): Promise<unknown> => JSON.parse(await read
 
 const mainOf = (page: string): string => page.slice(page.indexOf('<main>') + '<main>'.length, page.indexOf('</main>')).trim();
 
+// The page joins the report's path with the platform's separator; the snapshots show it as on POSIX.
+const withPosixPath = (page: string, file: string): string => {
+  const [native, posixPath] = [join(DIR, 'reports', file), posix.join(DIR, 'reports', file)];
+  return page.replaceAll(native, posixPath).replaceAll(encodeURIComponent(native), encodeURIComponent(posixPath));
+};
+
 const aFolder = (view: Partial<ServerFolderView> = {}): ServerFolderView => ({ name: 'orders', dir: DIR, server: 'orders', reports: [], runs: [], deadLetters: [], ...view });
 
 const adaptReport = async (name: string): Promise<ReportFile> => ({ file: '2026-10-01-adapt.json', kind: 'adapt', report: AdaptReportSchema.parse(await readJson(`reports/${name}.json`)) });
 
 describe('renderReportPage', () => {
   it('renderReportPage_adaptReport_groupsFindingsByUrgencyWithEvidenceAndSuggestion', async () => {
-    expect(mainOf(renderReportPage(aFolder(), await adaptReport('loose-schema')))).toMatchInlineSnapshot(`
+    expect(withPosixPath(mainOf(renderReportPage(aFolder(), await adaptReport('loose-schema'))), '2026-10-01-adapt.json')).toMatchInlineSnapshot(`
       "<p><a href="/servers/orders">← orders</a></p><h1><span class="command-name">adapt</span> · orders · 2026-09-01 → 2026-09-30</h1>
       <p class="totals"><strong>2 findings</strong> · <span class="urgency-critical">1 critical</span> · <span class="urgency-low">1 low</span> · <span class="cost">unpriced</span>   <span class="dim">(5 analysers skipped)</span></p>
       <p class="dim">→ /servers/orders/reports/2026-10-01-adapt.json</p>

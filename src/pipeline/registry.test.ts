@@ -1,3 +1,4 @@
+import { basename, join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createRepoFixture, createServerFolderFixture, type RepoFixture } from '../../test/fixtures.js';
 import { aRegistryDeps } from '../../test/registry-deps.js';
@@ -52,8 +53,9 @@ describe('createCommands', () => {
 
     await Promise.all([commands.adapt?.run(['--server', orders, ...WINDOW, '--rules-only'], first.io), commands.adapt?.run(['--server', other, '--until', 'not-a-time'], second.io)]);
 
-    expect(first.stdout.join('\n')).toContain(orders);
-    expect(first.stdout.join('\n')).not.toContain(other);
+    const written = JSON.parse(first.stdout.join('\n')) as { readonly reports: { readonly json: string } };
+    expect(written.reports.json).toBe(join(orders, 'reports', '2026-09-30-adapt.json'));
+    expect(first.stdout.join('\n')).not.toContain(basename(other));
     expect(first.stderr).toEqual([]);
     expect(second.stdout).toEqual([]);
     expect(second.stderr).toEqual([commands.adapt?.info.usage]);
