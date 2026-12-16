@@ -99,16 +99,38 @@ type ServerFolder = {
   };
 };
 
-type CommandDeps = {            // what every command gets from src/bin.ts
+type CommandDeps = {            // what every command gets from the registry
   clock: Clock;
   readFile: (path: string) => Promise<string>;
   writeFile: (path: string, text: string) => Promise<void>;
   stdout: (line: string) => void;
   stderr: (line: string) => void;
 };
+
+type CommandIo = {              // where one run of a command writes
+  stdout: (line: string) => void;
+  stderr: (line: string) => void;
+  terminal?: TerminalSettings;  // a web UI job passes one with no terminal; the registry's own otherwise
+};
+
+type CommandInfo = {             // from a command's defineCommand spec
+  name: string;
+  summary: string;               // one line, for the CLI's usage, the shell and the web UI
+  usage: string;
+  options: Record<string, { type: 'string' | 'boolean'; multiple?: boolean }>;
+  required: string[];
+  confirm?: 'always' | { unless: string };  // factory: { unless: 'dry-run' }; revise and learn: 'always'
+  cliOnly?: true;                // collect-spec and ui: never run from the web UI
+};
+
+type RegisteredCommand = {
+  info: CommandInfo;
+  parses: (argv: readonly string[]) => boolean;  // the flags pass the parser run uses
+  run: (argv: readonly string[], io: CommandIo) => Promise<number>;
+};
 ```
 
-Each command adds what it needs: `env` for `loadAgentConfig`, `fetch`, `run` for git, `createModel`, `createGitHubClient` and the `ToolLister`.
+Each command adds what it needs: `env` for `loadAgentConfig`, `fetch`, `run` for git, `createModel`, `createGitHubClient` and the `ToolLister`. `RegistryDeps` in `src/pipeline/registry.ts` is all of them, apart from `stdout` and `stderr`. `src/bin.ts` builds it once from `process`, and `createCommands(deps)` builds every command from it. The CLI, the shell's catalog and the web UI all take their commands from that registry.
 
 ## Contracts
 
@@ -154,7 +176,7 @@ Reads and validates one server folder and the config files in its repo.
   So `adapt ... | jq`, `$(adapt ...)` and CI get the JSON line, and `adapt ... > out.json` still shows the summary. A script that runs in a pseudo-terminal and parses stdout, such as `expect`, needs `--json`. `collect-spec`, `pr-outcome` and `learn` have no summary and print the JSON line in every mode. Colour is off with `NO_COLOR`.
 - With no command, in a terminal, the CLI opens an interactive shell (`runShell` in `src/pipeline/shell/`). It opens with a banner (`renderBanner` in `src/pipeline/ui/banner.ts`, art in `banner-art.ts`): the MCP wordmark, the version, the model provider and models or a warning that none is set, the server folder and its latest reports, and how to get help. Under 60 columns the banner is one line. Commands are typed without the program name, `--server` defaults to the shell's server folder (passed relative to the current folder when inside it, so report paths stay short), and `--report latest` picks the newest adapt and spec reports. `/server <dir>`, `/help`, `/reports` and `/exit` (or Ctrl-D) are its own commands. Tab completes commands, flags, report files and paths. History is kept in `~/.self-maintaining-mcp/history`. Each command runs as a child of the binary: its summary shows, its JSON line is hidden unless the command has no summary, and Ctrl-C stops it without closing the shell. Outside a terminal, no command prints usage and exits `2`.
 - Exit codes: `0` success, `1` the run failed or a collector, analyser or work item failed, `2` usage. The JSON summary names what failed.
-- Each command is built with `defineCommand({ usage, options, required, run })` in `src/pipeline/command.ts`. It returns `2` with usage on a missing, empty or unknown flag, and `1` with the message when `run` throws `InvalidServerFolder`, `InvalidSpec`, `InvalidBindings`, `InvalidReport`, `InvalidAdaptInput`, `InvalidAgentConfig`, `ToolListFailed`, `DirtyWorkingTree`, `DetachedHead`, `GitHubAuthFailed`, `GitHubNotFound`, `InvalidTraceLog` or `InvalidMemoryFile`. Any other error keeps its stack.
+- Each command is built with `defineCommand({ summary, usage, options, required, confirm, cliOnly, run })` in `src/pipeline/command.ts`, and registered under its name in `createCommands` in `src/pipeline/registry.ts`. With no command, or an unknown one, the CLI prints every command with its summary. It returns `2` with usage on a missing, empty or unknown flag, and `1` with the message when `run` throws `InvalidServerFolder`, `InvalidSpec`, `InvalidBindings`, `InvalidReport`, `InvalidAdaptInput`, `InvalidAgentConfig`, `ToolListFailed`, `DirtyWorkingTree`, `DetachedHead`, `GitHubAuthFailed`, `GitHubNotFound`, `InvalidTraceLog` or `InvalidMemoryFile`. Any other error keeps its stack.
 
 ## Fixtures
 

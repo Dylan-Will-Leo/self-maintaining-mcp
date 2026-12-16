@@ -1,15 +1,22 @@
-export type Command = (args: readonly string[]) => Promise<number>;
+import type { CommandIo, Registry } from './registry.js';
 
 export type CliDeps = {
-  readonly commands: Readonly<Record<string, Command>>;
-  readonly stderr: (line: string) => void;
+  readonly commands: Registry;
+  readonly io: CommandIo;
 };
 
-export async function runCli([name, ...args]: readonly string[], { commands, stderr }: CliDeps): Promise<number> {
+function usage(commands: Registry): string {
+  const names = Object.keys(commands);
+  const width = Math.max(0, ...names.map((name) => name.length));
+  const lines = Object.values(commands).map(({ info }) => `  ${info.name.padEnd(width)}  ${info.summary}`);
+  return ['Usage: self-maintaining-mcp <command> [options]', `Commands: ${names.join(', ')}`, '', ...lines].join('\n');
+}
+
+export async function runCli([name, ...args]: readonly string[], { commands, io }: CliDeps): Promise<number> {
   const command = name === undefined ? undefined : commands[name];
   if (command === undefined) {
-    stderr(`Usage: self-maintaining-mcp <command> [options]\nCommands: ${Object.keys(commands).join(', ')}`);
+    io.stderr(usage(commands));
     return 2;
   }
-  return command(args);
+  return command.run(args, io);
 }

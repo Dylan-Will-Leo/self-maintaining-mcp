@@ -15,6 +15,8 @@ export type ReviseDeps = CommandDeps & CodeFactoryDepsInput & Pick<EarlierRunDep
 
 // No dry run: revising means pushing to the PR's branch and replying on it.
 export const revise = defineCommand({
+  summary: 'Answer the review comments on a code factory pull request with new commits',
+  confirm: 'always',
   usage: USAGE,
   options: { server: { type: 'string' }, run: { type: 'string' }, settings: { type: 'string' } },
   required: ['server', 'run'],

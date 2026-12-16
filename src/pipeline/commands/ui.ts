@@ -22,6 +22,8 @@ export type UiDeps = CommandDeps &
 const parsePort = (text: string): number | undefined => (/^\d{1,5}$/.test(text) && Number(text) <= 65_535 ? Number(text) : undefined);
 
 export const ui = defineCommand({
+  summary: 'Open the web UI on a folder of server folders',
+  cliOnly: true,
   usage: USAGE,
   options: { servers: { type: 'string' }, port: { type: 'string' }, settings: { type: 'string' } },
   required: ['servers'],

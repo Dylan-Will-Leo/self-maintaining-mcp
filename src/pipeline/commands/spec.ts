@@ -17,6 +17,7 @@ export type SpecDeps = CommandDeps & {
 };
 
 export const spec = defineCommand({
+  summary: 'Compare the newest spec observation with the API snapshot and find what breaks',
   usage: USAGE,
   options: { server: { type: 'string' }, changelog: { type: 'string' }, settings: { type: 'string' } },
   required: ['server'],

@@ -26,6 +26,7 @@ const USAGE = 'Usage: self-maintaining-mcp replay --server <dir> --dead-letter <
 type AnalyserDeadLetter = Exclude<DeadLetter, { method: 'work-item' }>;
 
 export const replay = defineCommand({
+  summary: 'Run the failed step of an adapt dead letter again',
   usage: USAGE,
   options: { server: { type: 'string' }, 'dead-letter': { type: 'string' }, settings: { type: 'string' } },
   required: ['server', 'dead-letter'],

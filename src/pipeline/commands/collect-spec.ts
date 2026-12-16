@@ -11,6 +11,8 @@ export type CollectSpecDeps = {
 
 // No --server: it runs in the company's CI, which has no server folder.
 export const collectSpec = defineCommand({
+  summary: "Record one spec observation, from the company's CI",
+  cliOnly: true,
   usage: 'Usage: self-maintaining-mcp collect-spec --spec <path> --ref <sha> --out <observations.jsonl>',
   options: { spec: { type: 'string' }, ref: { type: 'string' }, out: { type: 'string' } },
   required: ['spec', 'ref', 'out'],

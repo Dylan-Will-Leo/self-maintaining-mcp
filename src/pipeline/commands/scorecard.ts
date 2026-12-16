@@ -13,6 +13,7 @@ export type ScorecardDeps = CommandDeps & {
 };
 
 export const scorecard = defineCommand({
+  summary: 'Score each agent from the traces of every server folder',
   usage: USAGE,
   options: { server: { type: 'string', multiple: true }, since: { type: 'string' }, until: { type: 'string' }, settings: { type: 'string' } },
   required: ['server'],

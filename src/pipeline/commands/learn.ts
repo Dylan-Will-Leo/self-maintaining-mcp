@@ -34,6 +34,8 @@ export type LearnDeps = CommandDeps & {
 };
 
 export const learn = defineCommand({
+  summary: 'Propose memory edits for one agent from its traces, as a pull request on this repo',
+  confirm: 'always',
   usage: USAGE,
   options: { agent: { type: 'string' }, repo: { type: 'string' }, 'github-repo': { type: 'string' }, server: { type: 'string', multiple: true }, settings: { type: 'string' } },
   required: ['agent', 'repo', 'github-repo'],

@@ -12,6 +12,7 @@ import { runCli } from '../cli.js';
 import { adapt } from '../commands/adapt.js';
 import { globFiles } from '../source-files.js';
 import { catalogOf } from './catalog.js';
+import type { RegisteredCommand } from '../registry.js';
 import { listDirectory } from './list-directory.js';
 import { runShell, type ShellDeps } from './shell.js';
 
@@ -60,7 +61,8 @@ function shellDeps(terminal: Terminal, home: string, cwd: string, runs: (readonl
     runCommand: async (argv) => {
       runs.push(argv);
       const stdout: string[] = [];
-      const exitCode = await runCli(argv, { commands: { adapt: (args) => adapt(args, { ...adaptDeps, stdout: (line) => stdout.push(line) }) }, stderr: print });
+      const command: RegisteredCommand = { info: { name: 'adapt', summary: adapt.summary, usage: adapt.usage, options: adapt.options, required: adapt.required }, parses: adapt.parses, run: (args, io) => adapt(args, { ...adaptDeps, stdout: io.stdout, stderr: io.stderr }) };
+      const exitCode = await runCli(argv, { commands: { adapt: command }, io: { stdout: (line) => stdout.push(line), stderr: print } });
       return { exitCode, stdout };
     },
     readFile: (path) => readFile(path, 'utf8'),
