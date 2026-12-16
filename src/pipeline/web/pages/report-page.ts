@@ -1,25 +1,14 @@
 import { join } from 'node:path';
-import type { AdaptCost } from '../../../mcp/index.js';
+import type { Finding } from '../../../shared/index.js';
+import type { FindingsSummary } from '../../ui/findings-summary.js';
+import { adaptSummary } from '../../ui/adapt-summary.js';
+import { specSummary } from '../../ui/spec-summary.js';
 import type { ReportFile, ServerFolderView } from '../server-folders.js';
 import { type Html, html, page } from './html.js';
-import { command, errorBlock, findingsByUrgency, plural, serverHref, urgencyCounts } from './parts.js';
+import { renderFindingsSummaryHtml } from './findings-summary-html.js';
+import { command, errorBlock, findingsByUrgency, serverHref } from './parts.js';
 
 type Report = Exclude<ReportFile, { error: string }>;
-
-const formatCost = (cost: AdaptCost): string =>
-  cost.unpriced === true ? `unpriced · ${cost.inputTokens} input and ${cost.outputTokens} output tokens` : `$${cost.totalUsd.toFixed(4)} · ${plural(cost.calls, 'model call')}`;
-
-function heading(file: Report): string {
-  if (file.kind === 'spec') return `spec · ${file.report.server} · ${file.report.spec.title} ${file.report.spec.before} → ${file.report.spec.after}`;
-  return `adapt · ${file.report.server} · ${file.report.window.from.slice(0, 10)} → ${file.report.window.to.slice(0, 10)}`;
-}
-
-function summary(file: Report): Html {
-  const { findings, deadLetters, skipped } = file.report;
-  const cost = file.kind === 'adapt' && file.report.cost !== undefined ? formatCost(file.report.cost) : undefined;
-  const parts = [urgencyCounts(findings), deadLetters.length === 0 ? '' : html` · <span class="error">${plural(deadLetters.length, 'dead letter')}</span>`, cost === undefined ? '' : html` · ${cost}`];
-  return html`<p class="summary">${parts}${skipped.length === 0 ? '' : html` <span class="dim">(${plural(skipped.length, 'analyser')} skipped)</span>`}</p>`;
-}
 
 function details(folder: ServerFolderView, file: Report): Html {
   const { skipped, deadLetters } = file.report;
@@ -35,16 +24,23 @@ ${deadLetters.length === 0 ? '' : html`<h2>Dead letters</h2>
 const factoryHref = (folder: ServerFolderView, file: string): string =>
   `${serverHref(folder.name)}?${new URLSearchParams({ command: 'factory', report: join(folder.dir, 'reports', file), 'dry-run': '1' }).toString()}#commands`;
 
+function summaryOf(folder: ServerFolderView, file: Report): FindingsSummary<Finding> {
+  const reportPath = join(folder.dir, 'reports', file.file);
+  if (file.kind === 'spec') return specSummary(file.report, { reportPath });
+  // A report doesn't record --rules-only. One that made no model call reads the same, as the terminal showed it.
+  return adaptSummary(file.report, { command: 'adapt', rulesOnly: (file.report.cost?.calls ?? 0) === 0, reportPath });
+}
+
 export function renderReportPage(folder: ServerFolderView, file: ReportFile): string {
   const back = html`<p><a href="${serverHref(folder.name)}">← ${folder.name}</a></p>`;
   if ('error' in file) return page(file.file, html`${back}${errorBlock(file.file, file.error)}`);
+  const summary = summaryOf(folder, file);
   return page(
     file.file,
-    html`${back}<h1>${heading(file)}</h1>
-<p class="dim">${file.file} · generated ${file.report.generatedAt}</p>
-${summary(file)}
-${file.report.findings.length === 0 ? '' : html`<p><a class="button" href="${factoryHref(folder, file.file)}">send to factory</a></p>`}
-${findingsByUrgency(file.report.findings)}
+    html`${back}${renderFindingsSummaryHtml(summary)}
+<p class="dim">generated ${file.report.generatedAt}</p>
+${summary.findings.length === 0 ? '' : html`<p><a class="button" href="${factoryHref(folder, file.file)}">send to factory</a></p>`}
+${findingsByUrgency(summary.findings)}
 ${details(folder, file)}`,
   );
 }

@@ -7,27 +7,38 @@ const URGENCIES: readonly Urgency[] = ['critical', 'high', 'medium', 'low'];
 const URGENCY_WIDTH = Math.max(...URGENCIES.map((urgency) => urgency.length));
 const INDENT = '  ';
 
-type SummaryFinding = { readonly analyser: string; readonly urgency: Urgency; readonly title: string };
-type SummaryDeadLetter = { readonly analyser: string; readonly method: string; readonly id: string; readonly reason: string };
+export type SummaryFinding = { readonly analyser: string; readonly urgency: Urgency; readonly title: string };
+export type SummaryDeadLetter = { readonly analyser: string; readonly method: string; readonly id: string; readonly reason: string };
+export type UrgencyCount = { readonly urgency: Urgency; readonly count: number };
 
-// What the adapt and spec summaries share: findings by urgency, dead letters, totals and the report path.
-export type FindingsSummary = {
+// What the adapt and spec summaries share, decided once for the terminal and the web UI: findings most urgent first,
+// counts by urgency, dead letters, cost and the report path. Renderers only choose the look, and how many findings fit.
+export type FindingsSummary<F extends SummaryFinding = SummaryFinding> = {
   readonly header: Header;
-  readonly findings: readonly SummaryFinding[];
+  readonly findings: readonly F[];  // most urgent first
+  readonly counts: readonly UrgencyCount[];  // urgencies with findings, most urgent first
   readonly deadLetters: readonly SummaryDeadLetter[];
   readonly skipped: number;
   readonly cost?: string;  // already formatted, such as $0.0061
   readonly reportPath: string;
 };
 
+export type FindingsSummaryInput<F extends SummaryFinding> = Omit<FindingsSummary<F>, 'counts'>;
+
+export function findingsSummary<F extends SummaryFinding>(input: FindingsSummaryInput<F>): FindingsSummary<F> {
+  const findings = URGENCIES.flatMap((urgency) => input.findings.filter((finding) => finding.urgency === urgency));
+  const counts = URGENCIES.flatMap((urgency) => {
+    const count = findings.filter((finding) => finding.urgency === urgency).length;
+    return count === 0 ? [] : [{ urgency, count }];
+  });
+  return { ...input, findings, counts };
+}
+
 const urgencyColour = (palette: Palette, urgency: Urgency): ((text: string) => string) =>
   ({ critical: (text: string) => palette.bold(palette.red(text)), high: palette.red, medium: palette.yellow, low: palette.blue })[urgency];
 
-const byUrgency = (findings: readonly SummaryFinding[]): SummaryFinding[] =>
-  URGENCIES.flatMap((urgency) => findings.filter((finding) => finding.urgency === urgency));
-
 function findingLines(findings: readonly SummaryFinding[], options: TerminalOptions, palette: Palette): string[] {
-  const shown = byUrgency(findings).slice(0, MAX_FINDINGS_SHOWN);
+  const shown = findings.slice(0, MAX_FINDINGS_SHOWN);
   const analyserWidth = Math.max(0, ...shown.map((finding) => finding.analyser.length));
   const lines = shown.map(({ analyser, urgency, title }) => {
     const prefix = `${INDENT}● ${urgency.padEnd(URGENCY_WIDTH)}  ${analyser.padEnd(analyserWidth)}  `;
@@ -47,10 +58,7 @@ function deadLetterLines(deadLetters: readonly SummaryDeadLetter[], options: Ter
 }
 
 function totalsLine(summary: FindingsSummary, palette: Palette): string {
-  const counts = URGENCIES.flatMap((urgency) => {
-    const count = summary.findings.filter((finding) => finding.urgency === urgency).length;
-    return count === 0 ? [] : [urgencyColour(palette, urgency)(`${count} ${urgency}`)];
-  });
+  const counts = summary.counts.map(({ urgency, count }) => urgencyColour(palette, urgency)(`${count} ${urgency}`));
   const total = summary.findings.length === 0 ? palette.green('✓ no findings') : palette.bold(plural(summary.findings.length, 'finding'));
   const deadLetters = summary.deadLetters.length === 0 ? [] : [palette.red(plural(summary.deadLetters.length, 'dead letter'))];
   const cost = summary.cost === undefined ? [] : [palette.magenta(summary.cost)];

@@ -141,7 +141,7 @@ describe('createWebServer', () => {
     const [report, run] = await Promise.all([request('/servers/loose-schema/reports/2026-10-01-adapt.json'), request('/servers/loose-schema/runs/00ea9a7c51d03baa')]);
 
     expect(report.status).toBe(200);
-    expect(report.body).toContain('<h1>adapt · orders · 2026-09-01 → 2026-09-30</h1>');
+    expect(report.body).toContain('<h1><span class="command">adapt</span> · orders · 2026-09-01 → 2026-09-30</h1>');
     expect(run.status).toBe(200);
     expect(run.body).toContain('<h1>factory · orders · run 00ea9a7c51d03baa</h1>');
   });
