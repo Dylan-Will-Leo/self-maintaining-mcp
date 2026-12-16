@@ -1,33 +1,28 @@
-import { type Urgency, UrgencySchema } from '../../../shared/index.js';
-import { type ReportFile, type RunFile, type ServerFolderView, isFailed } from '../server-folders.js';
+import { isFailed, type ReportFile, type RunFile, type ServerFolderView } from '../server-folders.js';
 import { type Html, html, page } from './html.js';
+import { none, plural, reportHref, runHref, serverHref, urgencyCounts } from './parts.js';
 
-const plural = (count: number, word: string): string => `${count} ${word}${count === 1 ? '' : 's'}`;
+type Report = Exclude<ReportFile, { error: string }>;
+type Run = Exclude<RunFile, { error: string }>;
 
-export const serverHref = (name: string): string => `/servers/${encodeURIComponent(name)}`;
-
-export function urgencyCounts(findings: readonly { readonly urgency: Urgency }[]): Html {
-  if (findings.length === 0) return html`<span class="ok">no findings</span>`;
-  const counts = UrgencySchema.options.flatMap((urgency) => {
-    const count = findings.filter((finding) => finding.urgency === urgency).length;
-    return count === 0 ? [] : [html`<span class="urgency-${urgency}">${count} ${urgency}</span>`];
-  });
-  return html`${plural(findings.length, 'finding')}: ${counts.map((count, index) => html`${index === 0 ? '' : ' · '}${count}`)}`;
+function newestReport(folder: ServerFolderView, kind: Report['kind']): Html {
+  const newest = folder.reports.find((file): file is Report => !isFailed(file) && file.kind === kind);
+  if (newest === undefined) return none();
+  return html`<a href="${reportHref(folder.name, newest.file)}">${newest.file}</a><br>${urgencyCounts(newest.report.findings)}`;
 }
 
-function newestReport(folder: ServerFolderView, kind: 'adapt' | 'spec'): Html {
-  const newest = folder.reports.find((file): file is Extract<ReportFile, { kind: typeof kind }> => !isFailed(file) && file.kind === kind);
-  if (newest === undefined) return html`<span class="none">none</span>`;
-  return html`<a href="${serverHref(folder.name)}/reports/${encodeURIComponent(newest.file)}">${newest.file}</a><br>${urgencyCounts(newest.report.findings)}`;
+export function runOutcomes(run: Run['run']): string {
+  const committed = run.outcomes.filter((outcome) => outcome.status === 'committed').length;
+  return `${committed} of ${plural(run.workItems.length, 'work item')} committed`;
 }
 
 function lastRun(folder: ServerFolderView): Html {
-  const newest = folder.runs.find((file): file is Exclude<RunFile, { error: string }> => !isFailed(file));
-  if (newest === undefined) return html`<span class="none">none</span>`;
-  const committed = newest.run.outcomes.filter((outcome) => outcome.status === 'committed').length;
-  const id = newest.file.replace(/\.json$/, '');
-  return html`<a href="${serverHref(folder.name)}/runs/${encodeURIComponent(id)}">${newest.run.branch}</a><br>${committed} of ${plural(newest.run.workItems.length, 'work item')} committed`;
+  const newest = folder.runs.find((file): file is Run => !isFailed(file));
+  if (newest === undefined) return none();
+  return html`<a href="${runHref(folder.name, newest.file)}">${newest.run.branch}</a><br>${runOutcomes(newest.run)}`;
 }
+
+export const deadLetterCount = (count: number): Html => (count === 0 ? none('0') : html`<span class="error">${count}</span>`);
 
 function row(folder: ServerFolderView): Html {
   const name = html`<a href="${serverHref(folder.name)}">${folder.name}</a>${folder.server !== undefined && folder.server !== folder.name ? html` <span class="dim">(${folder.server})</span>` : ''}`;
@@ -37,7 +32,7 @@ function row(folder: ServerFolderView): Html {
 <td>${newestReport(folder, 'adapt')}</td>
 <td>${newestReport(folder, 'spec')}</td>
 <td>${lastRun(folder)}</td>
-<td>${folder.deadLetters === 0 ? html`<span class="none">0</span>` : html`<span class="error">${folder.deadLetters}</span>`}</td>
+<td>${deadLetterCount(folder.deadLetters.length)}</td>
 </tr>
 `;
 }

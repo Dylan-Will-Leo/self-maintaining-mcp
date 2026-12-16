@@ -2,8 +2,11 @@ import { join } from 'node:path';
 import { errorReason } from '../../shared/index.js';
 import { type WebHandler, type WebRequest, type WebResponse, htmlResponse, notFound, textResponse } from './http.js';
 import { renderHomePage } from './pages/home-page.js';
+import { renderReportPage } from './pages/report-page.js';
+import { renderRunPage } from './pages/run-page.js';
+import { renderServerPage } from './pages/server-page.js';
 import { admit, isPlainName, SECURITY_HEADERS } from './security.js';
-import { listServerFolders, type ServerFolderDeps } from './server-folders.js';
+import { listServerFolders, readServerFolderView, type ServerFolderDeps, serverFolderNames } from './server-folders.js';
 
 export type WebServerDeps = ServerFolderDeps & {
   readonly servers: string;  // the folder of server folders, absolute
@@ -21,7 +24,7 @@ export function createWebServer(deps: WebServerDeps): WebHandler {
   const routes: readonly Route[] = [
     (url, request) => (request.method === 'GET' && url.pathname === '/' ? home(deps) : undefined),
     (url, request) => (request.method === 'GET' && url.pathname.startsWith('/static/') ? staticFile(deps, url.pathname.slice('/static/'.length)) : undefined),
-    (url) => (url.pathname.startsWith('/servers/') ? serverPath(url) : undefined),
+    (url, request) => (request.method === 'GET' && url.pathname.startsWith('/servers/') ? serverPath(deps, url) : undefined),
   ];
 
   return async (request) => {
@@ -54,10 +57,22 @@ async function staticFile(deps: WebServerDeps, name: string): Promise<WebRespons
 }
 
 // Each segment after /servers/ is one plain name: a server folder, then a file in it.
-function serverPath(url: URL): Promise<WebResponse> {
+async function serverPath(deps: WebServerDeps, url: URL): Promise<WebResponse> {
   const segments = url.pathname.slice('/servers/'.length).split('/').map(decodeSegment);
-  if (segments.some((segment) => segment === undefined || !isPlainName(segment))) return Promise.resolve(textResponse(403, 'Forbidden: outside --servers'));
-  return Promise.resolve(notFound());
+  if (!segments.every((segment): segment is string => segment !== undefined && isPlainName(segment))) return textResponse(403, 'Forbidden: outside --servers');
+  const [name, section, file, ...rest] = segments;
+  if (name === undefined || rest.length > 0 || !(await serverFolderNames(deps.servers, deps)).includes(name)) return notFound();
+  const folder = await readServerFolderView(deps.servers, name, deps);
+  if (section === undefined) return htmlResponse(renderServerPage(folder));
+  if (section === 'reports') {
+    const report = folder.reports.find((entry) => entry.file === file);
+    return report === undefined ? notFound() : htmlResponse(renderReportPage(folder, report));
+  }
+  if (section === 'runs') {
+    const run = folder.runs.find((entry) => entry.file === `${file ?? ''}.json`);
+    return run === undefined ? notFound() : htmlResponse(renderRunPage(folder, run));
+  }
+  return notFound();
 }
 
 // URL parsing resolves `..` away, so a request for /servers/%2e%2e/x would quietly become /x.

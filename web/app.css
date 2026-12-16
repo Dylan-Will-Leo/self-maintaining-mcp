@@ -18,3 +18,11 @@ pre { white-space: pre-wrap; word-break: break-word; margin: 0.25rem 0; }
 .urgency-high { color: var(--high); }
 .urgency-medium { color: var(--medium); }
 .urgency-low { color: var(--low); }
+.summary { font-size: 1.05rem; }
+.facts { padding-left: 1.2rem; }
+.finding { border-left: 3px solid var(--line); padding: 0.1rem 0 0.1rem 0.9rem; margin: 0.75rem 0 1.25rem; }
+.finding h3 { font-size: 1rem; margin: 0 0 0.2rem; }
+.finding p { margin: 0.25rem 0; }
+.evidence { margin: 0.25rem 0; padding-left: 1.2rem; }
+.command { background: color-mix(in srgb, var(--line) 35%, transparent); padding: 0.35rem 0.6rem; border-radius: 4px; }
+td ul { margin: 0; padding-left: 1.1rem; }

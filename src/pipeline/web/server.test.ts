@@ -28,7 +28,8 @@ describe('createWebServer', () => {
     await cp(fixturePath('reports/loose-schema.json'), join(looseSchema, 'reports', '2026-10-01-adapt.json'));
     await cp(fixturePath('reports/api-v2-removed-endpoint.json'), join(looseSchema, 'reports', '2026-10-01-spec.json'));
     await cp(fixturePath('factory-runs/loose-schema/run.json'), join(looseSchema, 'runs', '00ea9a7c51d03baa.json'));
-    await writeFile(join(looseSchema, 'dead-letters.jsonl'), '{"id":"a"}\n{"id":"b"}\n', 'utf8');
+    await cp(fixturePath('dead-letters/mixed.jsonl'), join(looseSchema, 'dead-letters.jsonl'));
+    await writeFile(join(looseSchema, 'reports', '2026-09-01-adapt.json'), '{"server":"orders"}', 'utf8');
     handler = createWebServer({
       servers,
       port: PORT,
@@ -59,7 +60,7 @@ describe('createWebServer', () => {
     expect(row).toContain('2 findings: <span class="urgency-critical">1 critical</span> · <span class="urgency-low">1 low</span>');
     expect(row).toContain('2026-10-01-spec.json');
     expect(row).toContain('code-factory/orders-2026-10-01</a><br>1 of 1 work item committed');
-    expect(row).toContain('<span class="error">2</span>');
+    expect(row).toContain('<span class="error">4</span>');
     expect(rowOf(body, 'orders')).toContain('<td><span class="none">none</span></td>');
   });
 
@@ -123,6 +124,38 @@ describe('createWebServer', () => {
   it.each(['/servers/%2e%2e/etc', '/servers/..%2F..%2Fetc', '/servers/orders/reports/..%5C..%5Cpipeline.yaml', '/servers/%2Fetc'])('get_%s_isRefusedAsOutsideServers', async (url) => {
     expect((await request(url)).status).toBe(403);
   });
+
+  it('get_serverFolder_listsItsReportsRunsAndDeadLetters', async () => {
+    const { status, body } = await request('/servers/loose-schema');
+
+    expect(status).toBe(200);
+    expect(body).toContain('<a href="/servers/loose-schema/reports/2026-10-01-adapt.json">2026-10-01-adapt.json</a>');
+    expect(body).toContain('<a href="/servers/loose-schema/runs/00ea9a7c51d03baa">00ea9a7c51d03baa</a>');
+    expect(body).toContain(`--dead-letter 3f1c9a7e5b2d4c60`);
+  });
+
+  it('get_reportAndRun_rendersEachPage', async () => {
+    const [report, run] = await Promise.all([request('/servers/loose-schema/reports/2026-10-01-adapt.json'), request('/servers/loose-schema/runs/00ea9a7c51d03baa')]);
+
+    expect(report.status).toBe(200);
+    expect(report.body).toContain('<h1>adapt · orders · 2026-09-01 → 2026-09-30</h1>');
+    expect(run.status).toBe(200);
+    expect(run.body).toContain('<h1>factory · orders · run 00ea9a7c51d03baa</h1>');
+  });
+
+  it('get_reportFailingItsSchema_showsTheErrorNotA500', async () => {
+    const { status, body } = await request('/servers/loose-schema/reports/2026-09-01-adapt.json');
+
+    expect(status).toBe(200);
+    expect(body).toContain('This file fails its schema:');
+  });
+
+  it.each(['/servers/payments', '/servers/loose-schema/reports/2026-12-01-adapt.json', '/servers/loose-schema/runs/0000000000000000', '/servers/loose-schema/reports', '/servers/loose-schema/logs/x', '/servers/loose-schema/runs/00ea9a7c51d03baa/x'])(
+    'get_%s_is404',
+    async (url) => {
+      expect((await request(url)).status).toBe(404);
+    },
+  );
 
   it('get_staticFiles_servesTheStylesheetAndNothingElse', async () => {
     expect(await request('/static/app.css')).toMatchObject({ status: 200, headers: { 'content-type': 'text/css; charset=utf-8' } });

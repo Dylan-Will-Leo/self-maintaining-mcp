@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { type SpecReport, SpecReportSchema } from '../../api/index.js';
 import { CodeFactoryRunSchema } from '../../code-factory/index.js';
 import { type AdaptReport, AdaptReportSchema } from '../../mcp/index.js';
-import { errorReason } from '../../shared/index.js';
+import { type DeadLetter, DeadLetterSchema, errorReason } from '../../shared/index.js';
 import { isMissing } from '../folder-files.js';
 import { loadServerFolder, serverFolderPaths } from '../server-folder.js';
 
@@ -28,6 +28,8 @@ export type ParsedRun = z.output<typeof CodeFactoryRunSchema>;
 
 export type RunFile = { readonly file: string; readonly run: ParsedRun } | Failed;
 
+export type DeadLetterLine = { readonly line: number; readonly deadLetter: DeadLetter } | { readonly line: number; readonly error: string };
+
 export type ServerFolderView = {
   readonly name: string;  // the folder's name under --servers
   readonly dir: string;
@@ -35,7 +37,7 @@ export type ServerFolderView = {
   readonly error?: string;  // why the folder failed to load
   readonly reports: readonly ReportFile[];  // newest first
   readonly runs: readonly RunFile[];  // newest first
-  readonly deadLetters: number;
+  readonly deadLetters: readonly DeadLetterLine[];  // in file order
 };
 
 export const isFailed = (file: ReportFile | RunFile): file is Failed => 'error' in file;
@@ -63,7 +65,7 @@ export async function readServerFolderView(servers: string, name: string, deps: 
     ),
     readJsonFiles(paths.reports, deps, parseReport),
     readJsonFiles(paths.runs, deps, (file, json) => parseWith(CodeFactoryRunSchema, json, (run) => ({ file, run }), file)),
-    countLines(paths.deadLetters, deps),
+    readDeadLetters(paths.deadLetters, deps),
   ]);
   return { name, dir, ...loaded, reports, runs, deadLetters };
 }
@@ -98,11 +100,25 @@ async function readJsonFiles<T>(dir: string, deps: WebFileDeps, parse: (file: st
   );
 }
 
-async function countLines(path: string, deps: WebFileDeps): Promise<number> {
+// Line by line, as replay reads them: one bad line is shown with its error, not hidden with the rest.
+async function readDeadLetters(path: string, deps: WebFileDeps): Promise<readonly DeadLetterLine[]> {
+  let text: string;
   try {
-    return (await deps.readFile(path)).split('\n').filter((line) => line.trim() !== '').length;
+    text = await deps.readFile(path);
   } catch (error) {
-    if (isMissing(error)) return 0;
+    if (isMissing(error)) return [];
     throw error;
   }
+  return text.split(/\r?\n/).flatMap((content, index) => {
+    if (content.trim() === '') return [];
+    const line = index + 1;
+    let json: unknown;
+    try {
+      json = JSON.parse(content);
+    } catch (error) {
+      return [{ line, error: `not JSON: ${errorReason(error)}` }];
+    }
+    const parsed = DeadLetterSchema.safeParse(json);
+    return [parsed.success ? { line, deadLetter: parsed.data } : { line, error: z.prettifyError(parsed.error) }];
+  });
 }

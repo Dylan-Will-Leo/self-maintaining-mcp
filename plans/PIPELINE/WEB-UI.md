@@ -107,7 +107,7 @@ Every route needs the token. Pages return HTML; `/api/*` returns JSON.
 The web UI is epic `epic/web-ui`, branched from `main` after `epic/cli-ui` was merged into it.
 
 1. The `ui` command and its localhost server: token, `Host` and `Origin` checks, the server folder list — [ticket 16](../../tickets/archive/pipeline/ticket-16-ui-command.md). Done.
-2. Report, run and dead letter pages — [ticket 17](../../tickets/pipeline/ticket-17-report-pages.md).
+2. Report, run and dead letter pages — [ticket 17](../../tickets/archive/pipeline/ticket-17-report-pages.md). Done.
 3. The command registry, shared by `bin.ts`, the web UI and the shell — [ticket 18](../../tickets/pipeline/ticket-18-command-registry.md). After `epic/cli-ui` ticket 15.
 4. Run commands from the page as jobs — [ticket 19](../../tickets/pipeline/ticket-19-run-commands.md).
 5. One summary for the terminal and the page — [ticket 20](../../tickets/pipeline/ticket-20-shared-summaries.md). After `epic/cli-ui` ticket 10.
