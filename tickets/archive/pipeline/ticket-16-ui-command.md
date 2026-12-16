@@ -1,6 +1,6 @@
 # The `ui` command and its localhost server
 
-Branch: `feature/web-ui--ui-command`, from `epic/web-ui`. Step 1 of the [web UI plan](../../plans/PIPELINE/WEB-UI.md).
+Branch: `feature/web-ui--ui-command`, from `epic/web-ui`. Step 1 of the [web UI plan](../../../plans/PIPELINE/WEB-UI.md).
 
 ## What is the problem we are trying to solve?
 
@@ -31,14 +31,16 @@ $ self-maintaining-mcp ui --servers servers
   - `Content-Security-Policy: default-src 'self'`. No CORS headers.
 - `GET /` reads each subfolder of `--servers` with `loadServerFolder`. A folder that fails to load is listed with its error, not hidden. Newest reports come from `reports/*.json` by date, parsed with `AdaptReportSchema` and `SpecReportSchema`.
 - Pages are HTML from pure functions in `src/pipeline/web/pages/`, with one `escapeHtml` used for every value. Static files (one stylesheet, one script) live in `web/` at the package root, resolved like `DEFAULT_SETTINGS_PATH`, and are added to the package's `files`.
-- This ticket builds the plan's chosen page approach. If review picks React and Vite instead, the routing, security and data loading stay as written; only `pages/` and the build change.
+- `UiDeps` also takes `listFiles` (names, folders and modification times), so the server folder list reads no folder through `node:fs` directly. The newest report and run are by modification time, then name.
+- A `POST` with no `Origin` is refused too, and so is any URL with a `.` or `..` segment, before it is parsed.
+- This ticket builds the plan's chosen page approach. Pages built on the server were chosen: no dependency, and they test like the terminal renderers.
 
 ## Definition of done
 
-- [ ] Tests written first (TDD) and passing: the server folder list on a temp `servers/` with copies of `fixtures/servers/orders` and `loose-schema`, and with one folder that fails to load
-- [ ] Tests for each refusal: no token, a wrong token, a foreign `Host`, a cross-origin `POST`, and a request for a path outside `--servers`
-- [ ] A test that a finding title holding `<script>` is escaped on the page
-- [ ] A test that no environment value reaches any page, with a fake `OPENROUTER_API_KEY` set
-- [ ] `ui` with a taken port exits `1`; with no server folder under `--servers` exits `1`
-- [ ] Typecheck, lint, build and the relevant tests pass
-- [ ] PIPELINE CLI table, `.claude/MAP.md` and `.claude/CLAUDE.md` commands updated
+- [x] Tests written first (TDD) and passing: the server folder list on a temp `servers/` with copies of `fixtures/servers/orders` and `loose-schema`, and with one folder that fails to load
+- [x] Tests for each refusal: no token, a wrong token, a foreign `Host`, a cross-origin `POST`, and a request for a path outside `--servers`
+- [x] A test that a finding title holding `<script>` is escaped on the page
+- [x] A test that no environment value reaches any page, with a fake `OPENROUTER_API_KEY` set
+- [x] `ui` with a taken port exits `1`; with no server folder under `--servers` exits `1`
+- [x] Typecheck, lint, build and the relevant tests pass
+- [x] PIPELINE CLI table, `.claude/MAP.md` and `.claude/CLAUDE.md` commands updated
