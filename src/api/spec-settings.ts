@@ -20,6 +20,7 @@ export const SpecSettingsSchema = z
         'renamed-operations': section({ candidateConfidence: RateSchema }),
         'spec-drift': section({ boundUrgency: UrgencySchema, unboundUrgency: UrgencySchema, extraFieldUrgency: UrgencySchema }),
         'deprecation-headers': section({ sunsetWithinDays: z.int().positive(), nearSunsetUrgency: UrgencySchema, urgency: UrgencySchema }),
+        'changelog-review': section({ changelogChars: z.int().positive() }),
         'new-operations': section({}),
         'new-fields': section({}),
         'undocumented-operations': section({ minCalls: z.int().positive() }),

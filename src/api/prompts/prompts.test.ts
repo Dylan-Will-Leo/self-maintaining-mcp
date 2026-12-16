@@ -4,17 +4,22 @@ import { loadApiFixture, loadBindingsFixture, loadSpecSettingsFixture } from '..
 import { RULE_FINDINGS_KEY, usesRuleFindings } from '../../shared/index.js';
 import { loadSpec } from '../load-spec.js';
 import { phase1SpecAnalysers } from '../analysers/index.js';
+import { createChangelogReviewAnalyser } from '../analysers/changelog-review.js';
 import { createUndocumentedOperationsAnalyser } from '../analysers/undocumented-operations.js';
 import type { SpecAnalyser, SpecModelStep } from '../spec-analyser.js';
 import { computeSpecDelta } from '../spec-delta.js';
 import { checkBindings } from '../tool-bindings.js';
-import { SPEC_DATA_RULES, SPEC_OUTPUT_RULES } from './shared.js';
+import { CHANGELOG_OUTPUT_RULES, SPEC_DATA_RULES, SPEC_OUTPUT_RULES } from './shared.js';
 
 const settings = await loadSpecSettingsFixture();
 
 type WithModelStep = SpecAnalyser & { readonly modelStep: SpecModelStep };
 
-const ANALYSERS: readonly WithModelStep[] = [...phase1SpecAnalysers(settings), createUndocumentedOperationsAnalyser(settings.analysers['undocumented-operations'])].flatMap((analyser) =>
+const ANALYSERS: readonly WithModelStep[] = [
+  ...phase1SpecAnalysers(settings),
+  createUndocumentedOperationsAnalyser(settings.analysers['undocumented-operations']),
+  createChangelogReviewAnalyser(settings.analysers['changelog-review']),
+].flatMap((analyser) =>
   analyser.modelStep === undefined ? [] : [{ ...analyser, modelStep: analyser.modelStep }],
 );
 
@@ -29,7 +34,7 @@ const systemMessage = async ({ modelStep }: WithModelStep): Promise<string> => {
 
 describe('spec analyser prompts', () => {
   it('prompts_everyAnalyserWithAModelStep_isCovered', () => {
-    expect(ANALYSERS.map((a) => a.name)).toEqual(['renamed-operations', 'new-operations', 'new-fields', 'undocumented-operations']);
+    expect(ANALYSERS.map((a) => a.name)).toEqual(['renamed-operations', 'new-operations', 'new-fields', 'undocumented-operations', 'changelog-review']);
   });
 
   it.each(cases)('prompt_%s_belongsToItsAnalyserAndHasAVersion', (name, analyser) => {
@@ -41,7 +46,7 @@ describe('spec analyser prompts', () => {
     const system = await systemMessage(analyser);
 
     expect(system).toContain(SPEC_DATA_RULES);
-    expect(system).toContain(SPEC_OUTPUT_RULES);
+    expect(system).toContain(analyser.name === 'changelog-review' ? CHANGELOG_OUTPUT_RULES : SPEC_OUTPUT_RULES);
   });
 
   it.each(cases)('prompt_%s_describesExactlyTheDataBlocksItsModelStepSends', async (_, analyser) => {

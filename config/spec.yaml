@@ -31,6 +31,9 @@ analysers:
     nearSunsetUrgency: high      # a Sunset header within sunsetWithinDays, or passed, on a bound operation
     urgency: medium              # any other Deprecation or Sunset header the spec doesn't show
     confidence: 1
+  changelog-review:
+    changelogChars: 20000        # the changelog is cut to this length before the model sees it
+    confidence: 1                # model-only: its findings carry model.findingConfidence
   new-operations:
     confidence: 1
   new-fields:

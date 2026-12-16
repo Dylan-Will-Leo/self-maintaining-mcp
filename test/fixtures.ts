@@ -113,6 +113,8 @@ export async function loadUsageLogFixture(name: string): Promise<UsageEvent[]> {
   return parseUsageLog(await readFile(fixturePath(`logs/${name}.jsonl`), 'utf8'));
 }
 
+export const loadChangelogFixture = (name: string): Promise<string> => readFile(fixturePath(`api/${name}/changelog.md`), 'utf8');
+
 export async function loadSourceConfigFixture(name: string): Promise<ApiSourceConfig> {
   const relativePath = `api/${name}/api.yaml`;
   const text = await readFile(fixturePath(relativePath), 'utf8');
